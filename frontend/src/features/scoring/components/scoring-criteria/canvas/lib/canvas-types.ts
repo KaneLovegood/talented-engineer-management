@@ -21,6 +21,7 @@ export interface ApplicationFormCanvasHost {
   criteria?: AssignableCriterionOption[];
   editable: boolean;
   initialBlocks?: CanvasDocumentBlock[] | null;
+  onBlocksChange?: (blocks: CanvasDocumentBlock[]) => void;
   onSave: (blocks: CanvasDocumentBlock[]) => Promise<unknown>;
   onSaved?: (result: unknown) => void;
   readOnlyHint: string;

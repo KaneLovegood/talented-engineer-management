@@ -13,9 +13,11 @@ import {
 } from '../schemas/scoring-set-version.schema';
 import type { RuleSetFormTemplateResponse, ScoringRuleSetResponse } from '../scoring.types';
 import { DEFAULT_ROLE_LABELS, type ScoringAccess } from './scoring-access';
+import type { ScoringAccessScope } from './scoring-access-scope';
 import type { ScoringAudit } from './scoring-audit';
 import type { CriterionSnapshot } from './scoring-criterion-snapshot';
 import type { ScoringReusableScope } from './scoring-reusable-scope';
+import type { RuleSetBundleCopy } from './scoring-rule-set-bundle-copy';
 import type { RuleSetsRead } from './scoring-rule-sets-read';
 
 /** Tạo / sửa rule-set, tách từ scoring.service.ts (không đổi logic). */
@@ -35,8 +37,10 @@ export class RuleSetsWrite {
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     private readonly versionModel: Model<ScoringRuleSetVersionDocument>,
     private readonly access: ScoringAccess,
+    private readonly accessScope: ScoringAccessScope,
     private readonly reusableScope: ScoringReusableScope,
     private readonly snapshot: CriterionSnapshot,
+    private readonly bundleCopy: RuleSetBundleCopy,
     private readonly audit: ScoringAudit,
     private readonly read: RuleSetsRead,
     private readonly requireOwnedRuleSet: (
@@ -55,10 +59,12 @@ export class RuleSetsWrite {
     const publication = await this.reusableScope.resolvePublicationMetadata(user, dto);
     const reuseCriterionIds = dto.reuseCriterionIds ?? [];
     const systemCriterionCodes = dto.systemCriterionCodes ?? [];
-    if (reuseCriterionIds.length && dto.systemCriteriaProfileId) {
-      throw new BadRequestException(
-        'Chỉ được chọn một nguồn tiêu chí: bộ tiêu chí cá nhân hoặc mẫu hệ thống.',
-      );
+    const sourceCount =
+      Number(reuseCriterionIds.length > 0) +
+      Number(Boolean(dto.sourceRuleSetId)) +
+      Number(Boolean(dto.libraryTemplateId));
+    if (sourceCount > 1) {
+      throw new BadRequestException('Chỉ được chọn một nguồn sao chép khi tạo bộ tiêu chí.');
     }
     const sourceVersions = reuseCriterionIds.length
       ? await this.versionModel
@@ -120,6 +126,13 @@ export class RuleSetsWrite {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const bundle = dto.sourceRuleSetId
+          ? await this.bundleCopy.prepareFromRuleSet(user, dto.sourceRuleSetId, session)
+          : dto.libraryTemplateId
+            ? await this.bundleCopy.prepareFromLibraryTemplate(user, dto.libraryTemplateId, session)
+            : null;
+        const copiedFormTemplate = bundle?.applicationFormTemplate ?? null;
+
         await this.ruleSetModel.create(
           [
             {
@@ -136,11 +149,14 @@ export class RuleSetsWrite {
               majorName: publication.majorName,
               majorCode: publication.majorCode,
               allowedCoordinatorIds: dto.allowedCoordinatorIds ?? [],
+              applicationFormTemplate: copiedFormTemplate
+                ? (structuredClone(copiedFormTemplate) as Record<string, unknown>)
+                : null,
             },
           ],
           { session },
         );
-        const embeddedCriteria: EmbeddedEvaluationCriterion[] = [];
+        const embeddedCriteria: EmbeddedEvaluationCriterion[] = bundle ? [...bundle.criteria] : [];
         for (const sourceCriterion of sourceCriteria) {
           embeddedCriteria.push(
             await this.snapshot.buildCriterionSnapshot(sourceCriterion, session),
@@ -183,6 +199,9 @@ export class RuleSetsWrite {
               status: 'DRAFT',
               scoringPolicy: 'SUBMITTED_ONLY',
               criteria: embeddedCriteria,
+              applicationFormTemplate: copiedFormTemplate
+                ? (structuredClone(copiedFormTemplate) as Record<string, unknown>)
+                : null,
             },
           ],
           { session },
@@ -194,6 +213,8 @@ export class RuleSetsWrite {
           ruleSetId,
           {
             reusedCriterionIds: reuseCriterionIds,
+            sourceRuleSetId: dto.sourceRuleSetId ?? null,
+            libraryTemplateId: dto.libraryTemplateId ?? null,
             systemCriteriaProfileId: dto.systemCriteriaProfileId ?? null,
             systemCriterionCodes,
             publicationScope: publication.publicationScope,
@@ -289,12 +310,7 @@ export class RuleSetsWrite {
     return this.read.getRuleSet(user, ruleSetId);
   }
 
-  async updateRuleSetFormTemplate(
-    user: AuthUser,
-    ruleSetId: string,
-    template: Record<string, unknown>,
-  ): Promise<RuleSetFormTemplateResponse> {
-    await this.requireOwnedRuleSet(user, ruleSetId);
+  private assertValidFormTemplate(template: Record<string, unknown>): void {
     if (!template || typeof template !== 'object' || Array.isArray(template)) {
       throw new BadRequestException('Mẫu đơn đăng ký không hợp lệ.');
     }
@@ -302,6 +318,15 @@ export class RuleSetsWrite {
     if (blocks !== undefined && !Array.isArray(blocks)) {
       throw new BadRequestException('Mẫu đơn đăng ký không hợp lệ: blocks phải là mảng.');
     }
+  }
+
+  async updateRuleSetFormTemplate(
+    user: AuthUser,
+    ruleSetId: string,
+    template: Record<string, unknown>,
+  ): Promise<RuleSetFormTemplateResponse> {
+    await this.requireOwnedRuleSet(user, ruleSetId);
+    this.assertValidFormTemplate(template);
 
     const session = await this.connection.startSession();
     try {
@@ -311,6 +336,20 @@ export class RuleSetsWrite {
           { $set: { applicationFormTemplate: template } },
           { session },
         );
+        const latestDraft = await this.versionModel
+          .findOne({ scoringRuleSetId: ruleSetId, status: 'DRAFT' })
+          .select({ _id: 1 })
+          .sort({ versionNumber: -1 })
+          .session(session)
+          .lean()
+          .exec();
+        if (latestDraft) {
+          await this.versionModel.updateOne(
+            { _id: latestDraft._id },
+            { $set: { applicationFormTemplate: template, updatedAt: new Date() } },
+            { session },
+          );
+        }
         await this.audit.createAudit(
           user,
           'UPDATE',
@@ -325,5 +364,44 @@ export class RuleSetsWrite {
     }
 
     return this.read.getRuleSetFormTemplate(user, ruleSetId);
+  }
+
+  async updateVersionFormTemplate(
+    user: AuthUser,
+    versionId: string,
+    template: Record<string, unknown>,
+  ): Promise<RuleSetFormTemplateResponse> {
+    const version = await this.accessScope.requireEditableVersion(user, versionId);
+    this.assertValidFormTemplate(template);
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await this.versionModel.updateOne(
+          { _id: versionId },
+          { $set: { applicationFormTemplate: template, updatedAt: new Date() } },
+          { session },
+        );
+        if (version.versionNumber === 1) {
+          await this.ruleSetModel.updateOne(
+            { _id: version.scoringRuleSetId },
+            { $set: { applicationFormTemplate: template } },
+            { session },
+          );
+        }
+        await this.audit.createAudit(
+          user,
+          'UPDATE',
+          'ScoringRuleSetVersion',
+          versionId,
+          { updatedFields: { applicationFormTemplate: true } },
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    return this.read.getVersionFormTemplate(user, versionId);
   }
 }

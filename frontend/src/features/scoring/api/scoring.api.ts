@@ -93,10 +93,12 @@ export async function updateRuleSet(
 
 export async function getRuleSetFormTemplate(
   ruleSetId: string,
+  versionId?: string,
 ): Promise<RuleSetFormTemplateResponse> {
   return (
     await apiClient.get<RuleSetFormTemplateResponse>(
       `/scoring/rule-sets/${ruleSetId}/form-template`,
+      { params: versionId ? { versionId } : undefined },
     )
   ).data;
 }
@@ -108,6 +110,26 @@ export async function updateRuleSetFormTemplate(
   return (
     await apiClient.put<RuleSetFormTemplateResponse>(
       `/scoring/rule-sets/${ruleSetId}/form-template`,
+      { applicationFormTemplate: template ?? { blocks: [] } },
+    )
+  ).data;
+}
+
+export async function getVersionFormTemplate(
+  versionId: string,
+): Promise<RuleSetFormTemplateResponse> {
+  return (
+    await apiClient.get<RuleSetFormTemplateResponse>(`/scoring/versions/${versionId}/form-template`)
+  ).data;
+}
+
+export async function updateVersionFormTemplate(
+  versionId: string,
+  template: RuleSetFormTemplateResponse['applicationFormTemplate'],
+): Promise<RuleSetFormTemplateResponse> {
+  return (
+    await apiClient.put<RuleSetFormTemplateResponse>(
+      `/scoring/versions/${versionId}/form-template`,
       { applicationFormTemplate: template ?? { blocks: [] } },
     )
   ).data;

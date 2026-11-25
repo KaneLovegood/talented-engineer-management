@@ -20,6 +20,8 @@ export interface RuleSetSetupProps {
   onSavingChange?: (saving: boolean) => void;
   onUpdated?: (updated: ScoringRuleSet) => void | Promise<void>;
   initialSystemTemplateId?: string;
+  initialSourceRuleSetId?: string;
+  initialLibraryTemplateId?: string;
   initialTemplateKind?: CreateRuleSetInput['templateKind'];
   initialApplicableCohort?: string;
   initialFacultyCode?: string;

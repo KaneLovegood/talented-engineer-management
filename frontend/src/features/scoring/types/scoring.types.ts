@@ -199,6 +199,8 @@ export interface CreateRuleSetInput {
   majorCode?: string;
   reuseCriterionIds?: string[];
   allowedCoordinatorIds?: Array<string | { code: string; role: 1 | 2 | 3 }>;
+  sourceRuleSetId?: string;
+  libraryTemplateId?: string;
 }
 
 export interface UpdateRuleSetInput {

@@ -1,9 +1,9 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
@@ -18,18 +18,17 @@ import {
   DEFAULT_KSTN_TEMPLATE_CONFIG,
 } from '@/features/admission-cycles/types/application-form-template.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { getFaculties, getMajors } from '@/features/departments/api/departments.api';
 import { ApplicationFormCanvas } from '@/features/scoring/components/scoring-criteria/application-form-canvas';
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 import { createTemplate } from '@/features/template-library/api/template-library.api';
 import { CriteriaTemplateForm } from '@/features/template-library/components/criteria-template-form';
 import { StudyPlanTemplateCanvas } from '@/features/template-library/components/study-plan-template-canvas';
 import {
-  buildTemplateScopes,
   type TemplateBuilderDraft,
   TYPE_INFO,
 } from '@/features/template-library/components/template-builder.types';
 import { TemplateBuilderMetadataSection } from '@/features/template-library/components/template-builder-metadata-section';
+import { useTemplateBuilderScope } from '@/features/template-library/hooks/use-template-builder-scope';
 import { useTemplateBuilderSource } from '@/features/template-library/hooks/use-template-builder-source';
 import type { TemplateLibraryType } from '@/features/template-library/types/template-library.types';
 import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
@@ -63,113 +62,18 @@ export function TemplateBuilderView() {
     DEFAULT_STUDY_PLAN_TEMPLATE,
   );
 
-  const roles = user?.roleCodes ?? [];
-  const isMajorOnly =
-    roles.includes('MAJOR_HEAD') &&
-    !isSystemAdmin &&
-    !roles.includes('SCHOOL_LEADERSHIP') &&
-    !roles.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') &&
-    !roles.includes('FACULTY_ADMINISTRATOR') &&
-    !roles.includes('FACULTY_LEADERSHIP_REPRESENTATIVE');
-
-  const isFacultyOnly =
-    (roles.includes('FACULTY_ADMINISTRATOR') ||
-      roles.includes('FACULTY_LEADERSHIP_REPRESENTATIVE')) &&
-    !isSystemAdmin &&
-    !roles.includes('SCHOOL_LEADERSHIP') &&
-    !roles.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE');
-
-  const facultiesQuery = useQuery({
-    queryKey: ['departments', 'faculties'],
-    queryFn: () => getFaculties(),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const majorsQuery = useQuery({
-    queryKey: ['departments', 'majors'],
-    queryFn: () => getMajors(),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const faculties = facultiesQuery.data ?? [];
-  const majors = majorsQuery.data ?? [];
-
-  useEffect(() => {
-    if (isMajorOnly && user?.majorCodes?.[0]) {
-      const code = user.majorCodes[0];
-      setMajorCode(code);
-      setPublicationScope('SECTOR');
-      const foundMajor = majors.find((m) => m.code === code);
-      if (foundMajor?.facultyCode) {
-        setManagingDepartment(foundMajor.facultyCode);
-      }
-    } else if (isFacultyOnly && user?.facultyCodes?.[0]) {
-      const code = user.facultyCodes[0];
-      setManagingDepartment(code);
-      setPublicationScope('DEPARTMENT');
-      const firstMajor = majors.find((m) => m.facultyCode === code);
-      if (firstMajor) {
-        setMajorCode(firstMajor.code);
-      }
-    } else if (isSystemAdmin || roles.includes('SCHOOL_LEADERSHIP')) {
-      setPublicationScope('SCHOOL_WIDE');
-    }
-  }, [user, isMajorOnly, isFacultyOnly, isSystemAdmin, roles, majors]);
-
-  const canCreateTemplate = canCreate('CRITERIA');
-  const scopes = useMemo(
-    () =>
-      validType && canCreateTemplate
-        ? buildTemplateScopes({
-            isSystemAdmin,
-            roles,
-            isMajorOnly,
-            isFacultyOnly,
-            faculties: facultiesQuery.data ?? [],
-            majors: majorsQuery.data ?? [],
-            userFacultyCodes: user?.facultyCodes,
-            userMajorCodes: user?.majorCodes,
-          })
-        : [],
-    [
-      validType,
-      canCreateTemplate,
+  const { faculties, isFacultyOnly, isLoadingScopes, isMajorOnly, majors, scopes, selectedScope } =
+    useTemplateBuilderScope({
+      canCreateTemplate: canCreate('CRITERIA'),
       isSystemAdmin,
-      roles,
-      isMajorOnly,
-      isFacultyOnly,
-      facultiesQuery.data,
-      majorsQuery.data,
-      user?.facultyCodes,
-      user?.majorCodes,
-    ],
-  );
-  const isLoadingScopes = facultiesQuery.isLoading || majorsQuery.isLoading;
-
-  useEffect(() => {
-    if (scopes.length === 0) {
-      return;
-    }
-    if (!scopeValue || !scopes.some((s) => s.value === scopeValue)) {
-      if (isMajorOnly && user?.majorCodes?.[0]) {
-        const majorScope = scopes.find((s) => s.majorCode === user.majorCodes[0]);
-        if (majorScope) {
-          setScopeValue(majorScope.value);
-          return;
-        }
-      }
-      if (isFacultyOnly && user?.facultyCodes?.[0]) {
-        const facultyScope = scopes.find((s) => s.facultyCode === user.facultyCodes[0]);
-        if (facultyScope) {
-          setScopeValue(facultyScope.value);
-          return;
-        }
-      }
-      setScopeValue(scopes[0].value);
-    }
-  }, [scopes, scopeValue, isMajorOnly, isFacultyOnly, user]);
-
-  const selectedScope = scopes.find((scope) => scope.value === scopeValue);
+      scopeValue,
+      setMajorCode,
+      setManagingDepartment,
+      setPublicationScope,
+      setScopeValue,
+      user,
+      validType,
+    });
 
   const { clearDraft, restoredFromDraft } = useWorkspaceFormDraft<TemplateBuilderDraft>({
     formKey: 'template-create',
@@ -242,6 +146,15 @@ export function TemplateBuilderView() {
       if (hydrated.admissionBlocks) {
         setAdmissionBlocks(hydrated.admissionBlocks);
       }
+      if (hydrated.criteria) {
+        setCriteria(hydrated.criteria);
+      }
+      if (hydrated.applicableCohort) {
+        setApplicableCohort(hydrated.applicableCohort);
+      }
+      if (hydrated.templateKind) {
+        setTemplateKind(hydrated.templateKind);
+      }
       if (hydrated.studyPlanConfig) {
         setStudyPlanConfig(hydrated.studyPlanConfig);
       }
@@ -260,6 +173,10 @@ export function TemplateBuilderView() {
 
         const content: Record<string, unknown> = {
           applicableCohort,
+          applicationFormTemplate: {
+            ...DEFAULT_KSTN_TEMPLATE_CONFIG,
+            blocks: admissionBlocks,
+          },
           managingDepartment,
           majorCode,
           templateKind,
@@ -317,16 +234,16 @@ export function TemplateBuilderView() {
 
   const admissionCanvasHost = useMemo(
     () => ({
-      blocks: admissionBlocks,
-      setBlocks: setAdmissionBlocks,
-      criteria: [],
-      ruleSet: null,
       editable: true,
+      initialBlocks: admissionBlocks,
+      onBlocksChange: setAdmissionBlocks,
+      onSave: async (blocks: CanvasDocumentBlock[]) => {
+        setAdmissionBlocks(blocks);
+        notification.success('Đã cập nhật bố cục trên trang giấy.');
+      },
       readOnlyHint: '',
-      onSave: async () => {},
-      isSaving: saveMutation.isPending,
     }),
-    [admissionBlocks, saveMutation.isPending],
+    [admissionBlocks],
   );
 
   const handleCancel = () => {
@@ -401,7 +318,9 @@ export function TemplateBuilderView() {
           {type === 'CRITERIA' && (
             <div className="space-y-6">
               <CriteriaTemplateForm
+                admissionBlocks={admissionBlocks}
                 name={name}
+                setAdmissionBlocks={setAdmissionBlocks}
                 setName={setName}
                 description={description}
                 setDescription={setDescription}

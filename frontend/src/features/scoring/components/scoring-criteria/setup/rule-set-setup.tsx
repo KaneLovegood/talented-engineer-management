@@ -1,6 +1,6 @@
 'use client';
 
-import { LoaderCircle } from 'lucide-react';
+import { Copy, LoaderCircle } from 'lucide-react';
 import { useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,7 @@ export function RuleSetSetup(props: RuleSetSetupProps) {
     applicableCohort,
     availableMajors,
     clearDraft,
+    copySourceName,
     description,
     error,
     facultyOptions,
@@ -60,6 +61,16 @@ export function RuleSetSetup(props: RuleSetSetupProps) {
       onSubmit={handleSubmit}
       className="w-full"
     >
+      {!isDetailMode && copySourceName ? (
+        <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/80 px-4 py-3 text-xs text-blue-900">
+          <Copy className="mt-0.5 size-4 shrink-0 text-[#0B57D0]" aria-hidden="true" />
+          <span>
+            Đang sao chép trọn bộ tiêu chí đánh giá và mẫu đơn giấy đi kèm từ{' '}
+            <strong>&ldquo;{copySourceName}&rdquo;</strong>. Sau khi tạo, bộ mới hoạt động hoàn toàn
+            độc lập để bạn chỉnh sửa tự do.
+          </span>
+        </div>
+      ) : null}
       <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
           {/* Hàng 1: Tên bộ tiêu chí (Full width) */}

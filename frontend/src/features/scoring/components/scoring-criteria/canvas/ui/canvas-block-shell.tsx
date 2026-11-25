@@ -94,15 +94,23 @@ export function AssignedChips({
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-1">
       {codes.map((code) => {
-        const name = criteriaByCode.get(code)?.name ?? code;
+        const criterion = criteriaByCode.get(code);
+        const isOrphan = !criterion;
+        const label = isOrphan ? `Đã xóa: ${code}` : criterion.name;
         return (
           <span
             key={code}
-            title={name}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-px text-[10.5px] font-bold text-emerald-800"
+            title={
+              isOrphan ? `Tiêu chí ${code} không còn tồn tại trong phiên bản này` : criterion.name
+            }
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-px text-[10.5px] font-bold ${
+              isOrphan
+                ? 'border-rose-300 bg-rose-50 text-rose-800'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+            }`}
           >
             <Link2 className="size-2.5 shrink-0" />
-            <span className="max-w-[260px] truncate">{name}</span>
+            <span className="max-w-[260px] truncate">{label}</span>
             {isDraft && (
               <button
                 type="button"
@@ -110,9 +118,13 @@ export function AssignedChips({
                   e.stopPropagation();
                   onRemove(blockId, code);
                 }}
-                aria-label={`Gỡ tiêu chí ${name}`}
+                aria-label={`Gỡ tiêu chí ${label}`}
                 title="Gỡ gán"
-                className="grid size-3.5 cursor-pointer place-items-center rounded-full text-emerald-600 transition-colors outline-none hover:bg-emerald-100 focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className={`grid size-3.5 cursor-pointer place-items-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
+                  isOrphan
+                    ? 'text-rose-600 hover:bg-rose-100 focus-visible:ring-rose-500'
+                    : 'text-emerald-600 hover:bg-emerald-100 focus-visible:ring-emerald-500'
+                }`}
               >
                 <X className="size-3" />
               </button>

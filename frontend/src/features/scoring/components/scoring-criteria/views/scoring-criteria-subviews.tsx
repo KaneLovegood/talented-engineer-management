@@ -56,6 +56,8 @@ export function Page({
 
 export function ScoringCriteriaCreateView({
   initialSystemTemplateId,
+  initialSourceRuleSetId,
+  initialLibraryTemplateId,
   initialTemplateKind,
   initialApplicableCohort,
   initialFacultyCode,
@@ -66,6 +68,8 @@ export function ScoringCriteriaCreateView({
   onCreated,
 }: {
   initialSystemTemplateId?: string;
+  initialSourceRuleSetId?: string;
+  initialLibraryTemplateId?: string;
   initialTemplateKind?: CreateRuleSetInput['templateKind'];
   initialApplicableCohort?: string;
   initialFacultyCode?: string;
@@ -85,6 +89,8 @@ export function ScoringCriteriaCreateView({
       />
       <RuleSetSetup
         initialSystemTemplateId={initialSystemTemplateId}
+        initialSourceRuleSetId={initialSourceRuleSetId}
+        initialLibraryTemplateId={initialLibraryTemplateId}
         initialTemplateKind={initialTemplateKind}
         initialApplicableCohort={initialApplicableCohort}
         initialFacultyCode={initialFacultyCode}
@@ -103,6 +109,7 @@ export function ScoringCriteriaManagerList({
   canDeactivate,
   canDelete,
   canManage,
+  onCopyRuleSet,
   onCreate,
   onManage,
   canManageSystemTemplates,
@@ -115,6 +122,7 @@ export function ScoringCriteriaManagerList({
   canDeactivate: boolean;
   canDelete: boolean;
   canManage: boolean;
+  onCopyRuleSet?: (ruleSet: ScoringRuleSet) => void;
   onCreate: (systemTemplateId?: string) => void;
   onManage: (ruleSetId: string, versionId?: string) => void;
   canManageSystemTemplates: boolean;
@@ -211,6 +219,7 @@ export function ScoringCriteriaManagerList({
         isSearching={vm.isSearching}
         isStatusChangePending={vm.isStatusChangePending}
         onCloneVersion={(ruleSet, versionId) => vm.setCloneConfirm({ ruleSet, versionId })}
+        onCopyRuleSet={onCopyRuleSet}
         onCreate={() => onCreate()}
         onDeleteVersion={(ruleSet, version) => vm.setDeleteVersionConfirm({ ruleSet, version })}
         onManage={onManage}

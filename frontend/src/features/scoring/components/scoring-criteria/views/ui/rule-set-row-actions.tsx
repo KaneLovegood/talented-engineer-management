@@ -1,6 +1,15 @@
 'use client';
 
-import { CheckCircle2, Eye, MoreVertical, Pencil, Power, RotateCcw, Trash2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  Copy,
+  Eye,
+  MoreVertical,
+  Pencil,
+  Power,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 
 import {
   DropdownMenu,
@@ -54,6 +63,7 @@ const STATUS_ACTION_META: Record<
 };
 
 interface RuleSetRowActionsProps {
+  canCreate?: boolean;
   canDeactivate: boolean;
   canDelete: boolean;
   canManage: boolean;
@@ -61,6 +71,7 @@ interface RuleSetRowActionsProps {
   isDeleteVersionPending: boolean;
   isStatusChangePending: boolean;
   onCloneVersion: (ruleSet: ScoringRuleSet, versionId?: string) => void;
+  onCopyRuleSet?: (ruleSet: ScoringRuleSet) => void;
   onDeleteVersion: (
     ruleSet: ScoringRuleSet,
     version: NonNullable<ScoringRuleSet['latestVersion']>,
@@ -73,6 +84,7 @@ interface RuleSetRowActionsProps {
 }
 
 export function RuleSetRowActions({
+  canCreate = false,
   canDeactivate,
   canDelete,
   canManage,
@@ -80,6 +92,7 @@ export function RuleSetRowActions({
   isDeleteVersionPending,
   isStatusChangePending,
   onCloneVersion,
+  onCopyRuleSet,
   onDeleteVersion,
   onManage,
   onOpenChange,
@@ -198,6 +211,13 @@ export function RuleSetRowActions({
             <DropdownMenuItem onClick={handleEditClick}>
               <Pencil className="size-4" aria-hidden="true" />
               Chỉnh sửa
+            </DropdownMenuItem>
+          ) : null}
+
+          {canCreate && onCopyRuleSet ? (
+            <DropdownMenuItem onClick={() => onCopyRuleSet(ruleSet)}>
+              <Copy className="size-4" aria-hidden="true" />
+              Sao chép trọn bộ
             </DropdownMenuItem>
           ) : null}
 

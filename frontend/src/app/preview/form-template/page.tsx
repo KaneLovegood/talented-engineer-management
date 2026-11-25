@@ -10,6 +10,7 @@ import { ReuseFormTemplatePreview } from '@/features/scoring/components/scoring-
 function FormTemplatePreviewContent() {
   const searchParams = useSearchParams();
   const sourceRuleSetId = searchParams.get('sourceRuleSetId') ?? '';
+  const sourceVersionId = searchParams.get('sourceVersionId') ?? undefined;
   const sourceName = searchParams.get('name') ?? '';
 
   return (
@@ -17,6 +18,7 @@ function FormTemplatePreviewContent() {
       <div className="mx-auto max-w-5xl">
         <ReuseFormTemplatePreview
           sourceRuleSetId={sourceRuleSetId}
+          sourceVersionId={sourceVersionId}
           sourceName={sourceName}
           fullPage={true}
         />

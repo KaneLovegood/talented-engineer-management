@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { usePersistentViewMode } from '@/components/ui/view-mode-switch';
@@ -51,6 +51,7 @@ function toScope(value: string, scopes: TemplateScopeChoice[]): CopyTemplateLibr
 }
 
 export function useTemplateLibraryView() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const { user, isSystemAdmin, canRead, canCreate, canUpdate } = useRbac();
@@ -262,6 +263,12 @@ export function useTemplateLibraryView() {
   };
 
   const openCopy = (template: TemplateLibraryItem) => {
+    if (template.templateType === 'CRITERIA') {
+      router.push(
+        `/dashboard/scoring?action=create&libraryTemplateId=${encodeURIComponent(template.id)}`,
+      );
+      return;
+    }
     setCopying(template);
     setCopyName(`${template.name} (bản sao)`);
     setCopyScope('');

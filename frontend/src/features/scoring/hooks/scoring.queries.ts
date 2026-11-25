@@ -6,6 +6,7 @@ import {
   getRuleSet,
   getRuleSetCoordinators,
   getRuleSetFormTemplate,
+  getVersionFormTemplate,
   listCriteria,
   listCriterionTemplates,
   listReusableCriteria,
@@ -30,8 +31,12 @@ export const scoringQueryKeys = {
   criteria: (versionId: string) => ['scoring', 'criteria', versionId] as const,
   ruleSetsRoot: () => ['scoring', 'rule-sets'] as const,
   ruleSet: (ruleSetId: string) => ['scoring', 'rule-set', ruleSetId] as const,
-  ruleSetFormTemplate: (ruleSetId: string) =>
-    ['scoring', 'rule-set', ruleSetId, 'form-template'] as const,
+  ruleSetFormTemplate: (ruleSetId: string, versionId?: string) =>
+    versionId
+      ? (['scoring', 'rule-set', ruleSetId, 'form-template', versionId] as const)
+      : (['scoring', 'rule-set', ruleSetId, 'form-template'] as const),
+  versionFormTemplate: (versionId: string) =>
+    ['scoring', 'version', versionId, 'form-template'] as const,
   ruleSetCoordinators: (ruleSetId: string) =>
     ['scoring', 'rule-set', ruleSetId, 'coordinators'] as const,
   ruleSets: (params: RuleSetListParams = {}) =>
@@ -125,11 +130,23 @@ export const ruleSetCoordinatorsQueryOptions = (ruleSetId: string, enabled = tru
     staleTime: 30_000,
   });
 
-export const ruleSetFormTemplateQueryOptions = (ruleSetId: string, enabled = true) =>
+export const ruleSetFormTemplateQueryOptions = (
+  ruleSetId: string,
+  enabled = true,
+  versionId?: string,
+) =>
   queryOptions({
     enabled: enabled && Boolean(ruleSetId),
-    queryFn: () => getRuleSetFormTemplate(ruleSetId),
-    queryKey: scoringQueryKeys.ruleSetFormTemplate(ruleSetId),
+    queryFn: () => getRuleSetFormTemplate(ruleSetId, versionId),
+    queryKey: scoringQueryKeys.ruleSetFormTemplate(ruleSetId, versionId),
+    staleTime: 30_000,
+  });
+
+export const versionFormTemplateQueryOptions = (versionId: string, enabled = true) =>
+  queryOptions({
+    enabled: enabled && Boolean(versionId),
+    queryFn: () => getVersionFormTemplate(versionId),
+    queryKey: scoringQueryKeys.versionFormTemplate(versionId),
     staleTime: 30_000,
   });
 

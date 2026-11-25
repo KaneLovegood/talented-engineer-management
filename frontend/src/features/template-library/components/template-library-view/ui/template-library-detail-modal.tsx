@@ -1,16 +1,6 @@
 'use client';
 
-import {
-  Archive,
-  Calendar,
-  CheckCircle2,
-  ClipboardList,
-  Copy,
-  Globe,
-  Layers,
-  RotateCcw,
-  X,
-} from 'lucide-react';
+import { Archive, Calendar, CheckCircle2, Copy, Globe, Layers, RotateCcw, X } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -26,7 +16,6 @@ import {
 } from '@/features/admission-cycles/types/application-form-template.types';
 import type { BlockRenderCtx } from '@/features/scoring/components/scoring-criteria/canvas/ui/block-render-ctx';
 import { CanvasPaper } from '@/features/scoring/components/scoring-criteria/canvas/ui/canvas-paper';
-import { ScoringCriteriaTable } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criteria-table';
 import { ScoringCriterionDetailDrawer } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-detail-drawer';
 import { ScoringCriterionScoreExampleDialog } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-score-example';
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
@@ -39,6 +28,7 @@ import {
   TYPE_ICONS,
   TYPE_LABELS,
 } from '../lib/template-library-constants';
+import { CriteriaTemplateDetailPreview } from './criteria-template-detail-preview';
 
 interface TemplateLibraryDetailModalProps {
   canCopy?: boolean;
@@ -298,54 +288,17 @@ export function TemplateLibraryDetailModal({
 
           {/* 1. CRITERIA TEMPLATE CONTENT */}
           {template.templateType === 'CRITERIA' && (
-            <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-5 py-3.5 dark:border-neutral-800">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 sm:text-base dark:text-neutral-100">
-                    Danh sách tiêu chí đánh giá ({criteria.length})
-                  </h3>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-neutral-400">
-                    {templateKindLabel && (
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700 dark:bg-neutral-800 dark:text-neutral-300">
-                        Loại đợt: {templateKindLabel}
-                      </span>
-                    )}
-                    {applicableCohort && (
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700 dark:bg-neutral-800 dark:text-neutral-300">
-                        Khóa áp dụng: K{applicableCohort.replace(/^K/i, '')}
-                      </span>
-                    )}
-                    {criteria.length > 0 && (
-                      <span className="rounded-full bg-blue-50 px-2.5 py-0.5 font-semibold text-[#0B57D0] dark:bg-blue-950/60 dark:text-blue-400">
-                        Tổng điểm tối đa: {totalMaxScore}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {criteria.length === 0 ? (
-                <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-                  <div className="flex size-12 items-center justify-center rounded-xl bg-blue-50 text-[#0B57D0]">
-                    <ClipboardList className="size-6" aria-hidden="true" />
-                  </div>
-                  <p className="mt-3 text-sm font-semibold text-slate-900 dark:text-neutral-100">
-                    Chưa có tiêu chí nào trong mẫu này
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400">
-                    Bạn có thể sao chép mẫu để chỉnh sửa và bổ sung tiêu chí đánh giá.
-                  </p>
-                </div>
-              ) : (
-                <ScoringCriteriaTable
-                  criteria={criteria}
-                  isEditable={false}
-                  onEdit={() => undefined}
-                  onDetail={(criterion) => setDetailingCriterion(criterion)}
-                  onPreview={(criterion) => setPreviewingCriterion(criterion)}
-                />
-              )}
-            </section>
+            <CriteriaTemplateDetailPreview
+              applicableCohort={applicableCohort}
+              content={content}
+              criteria={criteria}
+              isPreviewWithSample={isPreviewWithSample}
+              onDetailCriterion={(criterion) => setDetailingCriterion(criterion)}
+              onPreviewChange={setIsPreviewWithSample}
+              onPreviewCriterion={(criterion) => setPreviewingCriterion(criterion)}
+              templateKindLabel={templateKindLabel}
+              totalMaxScore={totalMaxScore}
+            />
           )}
 
           {/* 2. ADMISSION FORM TEMPLATE CONTENT */}
@@ -412,7 +365,9 @@ export function TemplateLibraryDetailModal({
                 }}
               >
                 <Copy className="size-3.5" aria-hidden="true" />
-                <span>Sao chép mẫu</span>
+                <span>
+                  {template.templateType === 'CRITERIA' ? 'Sao chép trọn bộ' : 'Sao chép mẫu'}
+                </span>
               </Button>
             )}
             {canManage &&

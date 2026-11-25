@@ -6,6 +6,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
 } from 'class-validator';
@@ -75,6 +76,14 @@ export class CreateRuleSetDto {
   @ArrayUnique()
   @IsString({ each: true })
   allowedCoordinatorIds?: string[];
+
+  @IsOptional()
+  @IsUUID('7')
+  sourceRuleSetId?: string;
+
+  @IsOptional()
+  @IsUUID('7')
+  libraryTemplateId?: string;
 
   /** @deprecated Legacy clients are rejected before any collection is read. */
   @IsOptional()

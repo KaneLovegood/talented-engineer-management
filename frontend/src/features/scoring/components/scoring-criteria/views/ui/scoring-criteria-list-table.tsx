@@ -40,6 +40,7 @@ interface ScoringCriteriaListTableProps {
   isSearching: boolean;
   isStatusChangePending: boolean;
   onCloneVersion: (ruleSet: ScoringRuleSet, versionId?: string) => void;
+  onCopyRuleSet?: (ruleSet: ScoringRuleSet) => void;
   onCreate: () => void;
   onDeleteVersion: (
     ruleSet: ScoringRuleSet,
@@ -89,6 +90,7 @@ export function ScoringCriteriaListTable({
   isSearching,
   isStatusChangePending,
   onCloneVersion,
+  onCopyRuleSet,
   onCreate,
   onDeleteVersion,
   onManage,
@@ -192,12 +194,14 @@ export function ScoringCriteriaListTable({
 
       {/* Chế độ lưới (Grid cards) */}
       <ScoringCriteriaGridMode
+        canCreate={canCreate}
         canDeactivate={canDeactivate}
         canDelete={canDelete}
         canManage={canManage}
         isDeleteVersionPending={isDeleteVersionPending}
         isStatusChangePending={isStatusChangePending}
         onCloneVersion={onCloneVersion}
+        onCopyRuleSet={onCopyRuleSet}
         onDeleteVersion={onDeleteVersion}
         onManage={onManage}
         onRequestStatusChange={onRequestStatusChange}
@@ -360,6 +364,7 @@ export function ScoringCriteriaListTable({
                       <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end pr-1">
                           <RuleSetRowActions
+                            canCreate={canCreate}
                             canDeactivate={canDeactivate}
                             canDelete={canDelete}
                             canManage={canManage}
@@ -367,6 +372,7 @@ export function ScoringCriteriaListTable({
                             isDeleteVersionPending={isDeleteVersionPending}
                             isStatusChangePending={isStatusChangePending}
                             onCloneVersion={onCloneVersion}
+                            onCopyRuleSet={onCopyRuleSet}
                             onDeleteVersion={onDeleteVersion}
                             onManage={onManage}
                             onOpenChange={(open) => {

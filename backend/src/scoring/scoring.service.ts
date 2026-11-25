@@ -246,8 +246,9 @@ export class ScoringService {
   async getRuleSetFormTemplate(
     user: AuthUser,
     ruleSetId: string,
+    versionId?: string,
   ): Promise<RuleSetFormTemplateResponse> {
-    return this.ruleSetsRead.getRuleSetFormTemplate(user, ruleSetId);
+    return this.ruleSetsRead.getRuleSetFormTemplate(user, ruleSetId, versionId);
   }
 
   async updateRuleSetFormTemplate(
@@ -256,6 +257,21 @@ export class ScoringService {
     template: Record<string, unknown>,
   ): Promise<RuleSetFormTemplateResponse> {
     return this.ruleSetsWrite.updateRuleSetFormTemplate(user, ruleSetId, template);
+  }
+
+  async getVersionFormTemplate(
+    user: AuthUser,
+    versionId: string,
+  ): Promise<RuleSetFormTemplateResponse> {
+    return this.ruleSetsRead.getVersionFormTemplate(user, versionId);
+  }
+
+  async updateVersionFormTemplate(
+    user: AuthUser,
+    versionId: string,
+    template: Record<string, unknown>,
+  ): Promise<RuleSetFormTemplateResponse> {
+    return this.ruleSetsWrite.updateVersionFormTemplate(user, versionId, template);
   }
 
   async listVersions(user: AuthUser, ruleSetId: string): Promise<RuleSetVersionResponse[]> {

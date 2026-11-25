@@ -19,6 +19,7 @@ import { CriterionInput } from './scoring-criterion-input';
 import { CriterionSnapshot } from './scoring-criterion-snapshot';
 import { ScoringReusable } from './scoring-reusable';
 import { ScoringReusableScope } from './scoring-reusable-scope';
+import { RuleSetBundleCopy } from './scoring-rule-set-bundle-copy';
 import { RuleSetsLifecycle } from './scoring-rule-sets-lifecycle';
 import { RuleSetsRead } from './scoring-rule-sets-read';
 import { RuleSetsWrite } from './scoring-rule-sets-write';
@@ -123,13 +124,24 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     scoringAudit,
     versionUsage,
   );
+  const criterionInput = new CriterionInput(connection, reusableScope);
+  const bundleCopy = new RuleSetBundleCopy(
+    connection,
+    versionModel,
+    facultyModel,
+    reusableScope,
+    snapshot,
+    criterionInput,
+  );
   const ruleSetsWrite = new RuleSetsWrite(
     connection,
     ruleSetModel,
     versionModel,
     scoringAccess,
+    accessScope,
     reusableScope,
     snapshot,
+    bundleCopy,
     scoringAudit,
     ruleSetsRead,
     requireOwnedRuleSet,
@@ -170,7 +182,6 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     validationRules,
     versionRemoval,
   );
-  const criterionInput = new CriterionInput(connection, reusableScope);
   const criteriaWrite = new CriteriaWrite(
     connection,
     versionModel,

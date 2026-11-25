@@ -60,6 +60,7 @@ import {
   ruleSetsQueryOptions,
   scoringQueryKeys,
   systemTemplatesManagementQueryOptions,
+  versionFormTemplateQueryOptions,
   versionsQueryOptions,
 } from '@/features/scoring/hooks/scoring.queries';
 import { useRuleSetComments } from '@/features/scoring/hooks/scoring-comments.queries';
@@ -75,6 +76,7 @@ import {
   type VersionDeactivateBlockedResponse,
 } from '@/features/scoring/types/scoring.types';
 import { openCriterionPreviewFromCriterion } from '@/features/scoring/utils/criterion-preview';
+import { computeFormTemplateSyncStatus } from '@/features/scoring/utils/form-template-sync';
 import { notification, notifyApiError } from '@/lib/notification';
 
 import { ScoringCommentsSidebar } from '../comments/scoring-comments-sidebar';
@@ -89,6 +91,7 @@ import { ScoringRuleSetShareModal } from '../dialogs/scoring-rule-set-share-moda
 import { RuleSetTemplateDesignerView } from '../rule-set-template-designer-view';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 import { SystemTemplateSetup } from '../setup/system-template-setup';
+import { FormTemplateSyncBadge, FormTemplateSyncBanner } from '../ui/form-template-sync-banner';
 import { ScoringCriteriaReuseView } from './scoring-criteria-reuse-view';
 import {
   Page,
@@ -114,6 +117,7 @@ function EvaluationCriteriaManageView({
   initialRuleSetId,
   initialVersionId,
   initialOpenShare = false,
+  initialOpenDesigner = false,
   onExit,
   onOpenReuse,
   isSystemTemplate = false,
@@ -121,6 +125,7 @@ function EvaluationCriteriaManageView({
   initialRuleSetId?: string;
   initialVersionId?: string;
   initialOpenShare?: boolean;
+  initialOpenDesigner?: boolean;
   onExit?: () => void;
   onOpenReuse?: (ruleSetId: string, versionId: string) => void;
   isSystemTemplate?: boolean;
@@ -132,7 +137,7 @@ function EvaluationCriteriaManageView({
   const [previewing, setPreviewing] = useState<EvaluationCriterion | null>(null);
   const [detailing, setDetailing] = useState<EvaluationCriterion | null>(null);
   const [showReuseLibrary, setShowReuseLibrary] = useState(false);
-  const [showTemplateDesigner, setShowTemplateDesigner] = useState(false);
+  const [showTemplateDesigner, setShowTemplateDesigner] = useState(Boolean(initialOpenDesigner));
   const [showForm, setShowForm] = useState(false);
   const [showEnglishBenchmarkModal, setShowEnglishBenchmarkModal] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -154,6 +159,11 @@ function EvaluationCriteriaManageView({
       setIsShareModalOpen(true);
     }
   }, [initialOpenShare]);
+  useEffect(() => {
+    if (initialOpenDesigner) {
+      setShowTemplateDesigner(true);
+    }
+  }, [initialOpenDesigner]);
   const [isRequestAccessOpen, setIsRequestAccessOpen] = useState(false);
 
   const { user, canRead } = useRbac();
@@ -217,6 +227,18 @@ function EvaluationCriteriaManageView({
 
   const selectedVersion = versions.find((item) => item.id === selectedVersionId) ?? null;
   const selectedRuleSet = ruleSets.find((item) => item.id === selectedRuleSetId) ?? null;
+  const versionFormQuery = useQuery(
+    versionFormTemplateQueryOptions(selectedVersionId, Boolean(selectedVersionId)),
+  );
+  const formSync = useMemo(
+    () =>
+      computeFormTemplateSyncStatus({
+        criteria,
+        formTemplate: versionFormQuery.data?.applicationFormTemplate ?? null,
+        templateKind: selectedRuleSet?.templateKind,
+      }),
+    [criteria, selectedRuleSet?.templateKind, versionFormQuery.data?.applicationFormTemplate],
+  );
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [activeCommentTarget, setActiveCommentTarget] = useState<{
     targetId: string;
@@ -343,19 +365,44 @@ function EvaluationCriteriaManageView({
     isPartial?: boolean,
     diff?: Partial<CriterionInput>,
   ) {
-    await saveMutation.mutateAsync({ id, input, isPartial, diff });
+    const prevCriterion = id ? criteria.find((item) => item.id === id) : null;
+    const prevKeys = (prevCriterion?.inputSchema ?? [])
+      .map((f) => f.key)
+      .sort()
+      .join('|');
+    const saved = await saveMutation.mutateAsync({ id, input, isPartial, diff });
     setEditing(null);
     setShowForm(false);
     notification.success(id ? 'Đã cập nhật tiêu chí.' : 'Đã thêm tiêu chí.');
+    const nextKeys = (saved.inputSchema ?? [])
+      .map((f) => f.key)
+      .sort()
+      .join('|');
+    if (
+      id &&
+      prevCriterion &&
+      formSync.assignedCodes.has(prevCriterion.code.toUpperCase()) &&
+      prevKeys !== nextKeys
+    ) {
+      notification.info(
+        'Trường dữ liệu của tiêu chí vừa thay đổi — hãy kiểm tra lại hiển thị trên mẫu đơn.',
+      );
+    }
     await queryClient.invalidateQueries({
       queryKey: scoringQueryKeys.versions(selectedRuleSetId),
     });
   }
 
   async function remove(id: string) {
+    const removedCriterion = criteria.find((item) => item.id === id);
     try {
       await deleteMutation.mutateAsync(id);
       notification.success('Đã xóa tiêu chí.');
+      if (removedCriterion && formSync.assignedCodes.has(removedCriterion.code.toUpperCase())) {
+        notification.warning(
+          'Tiêu chí vừa xóa đang gắn trên mẫu đơn giấy. Vui lòng cập nhật lại mẫu đơn trước khi công bố.',
+        );
+      }
       setDeleteCriterionId(null);
       setEditing(null);
       setShowForm(false);
@@ -536,12 +583,14 @@ function EvaluationCriteriaManageView({
     return <AccessDeniedView />;
   }
 
-  if (showTemplateDesigner && selectedRuleSet) {
+  if (showTemplateDesigner && selectedRuleSet && selectedVersionId) {
     return (
       <RuleSetTemplateDesignerView
         ruleSet={selectedRuleSet}
+        versionId={selectedVersionId}
+        versionNumber={selectedVersion?.versionNumber}
         criteria={criteria}
-        canSave={isManageable}
+        canSave={isEditable}
         onExit={() => setShowTemplateDesigner(false)}
       />
     );
@@ -873,6 +922,13 @@ function EvaluationCriteriaManageView({
             />
           ) : null}
 
+          {isEditable && formSync.severity !== 'ok' ? (
+            <FormTemplateSyncBanner
+              status={formSync}
+              onOpenDesigner={() => setShowTemplateDesigner(true)}
+            />
+          ) : null}
+
           <section
             className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xs"
             aria-labelledby="criteria-title"
@@ -958,7 +1014,16 @@ function EvaluationCriteriaManageView({
                           ? 'Cần thêm ít nhất 1 tiêu chí trước khi có thể công bố phiên bản.'
                           : 'Công bố phiên bản'
                       }
-                      onClick={() => setShowPublishConfirm(true)}
+                      onClick={() => {
+                        if (formSync.orphanedCodes.length > 0) {
+                          notification.error(
+                            'Mẫu đơn xét tuyển còn gắn tiêu chí đã bị xóa. Vui lòng cập nhật mẫu đơn trước khi công bố.',
+                          );
+                          setShowTemplateDesigner(true);
+                          return;
+                        }
+                        setShowPublishConfirm(true);
+                      }}
                       className="flex items-center gap-1.5 rounded-lg border-emerald-200 bg-white text-emerald-700 shadow-2xs hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
                     >
                       {isBusy ? (
@@ -975,17 +1040,18 @@ function EvaluationCriteriaManageView({
                       <span>{isBusy ? 'Đang công bố...' : 'Công bố'}</span>
                     </Button>
                   ) : null}
-                  {isManageable && selectedRuleSet ? (
+                  {isManageable && selectedRuleSet && selectedVersionId ? (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => setShowTemplateDesigner(true)}
-                      title="Mở trình thiết kế mẫu đơn xét tuyển của bộ tiêu chí (thêm khối, gán tiêu chí, định dạng)"
+                      title="Mở trình thiết kế mẫu đơn xét tuyển của phiên bản bộ tiêu chí (thêm khối, gán tiêu chí, định dạng)"
                       className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
                     >
                       <PenTool aria-hidden="true" className="size-4 shrink-0" />
                       <span>Thiết kế mẫu đơn</span>
+                      <FormTemplateSyncBadge status={formSync} />
                     </Button>
                   ) : null}
                 </div>
@@ -1242,7 +1308,11 @@ function EvaluationCriteriaManageView({
         variant="success"
         title="Xác nhận công bố phiên bản"
         description={`Công bố phiên bản ${selectedVersion?.versionNumber}? Sau khi công bố, cấu hình tiêu chí của phiên bản này sẽ được khóa chỉnh sửa để đảm bảo tính an toàn dữ liệu.`}
-        note="Nếu cần thay đổi sau khi công bố, bạn có thể tạo một phiên bản mới bất kỳ lúc nào."
+        note={
+          formSync.unassignedCriteria.length > 0
+            ? `Lưu ý: Có ${formSync.unassignedCriteria.length} tiêu chí chưa gán lên mẫu đơn giấy (${formSync.unassignedCriteria.map((c) => c.name).join(', ')}). Nếu đây là chủ đích, bạn vẫn có thể công bố.`
+            : 'Nếu cần thay đổi sau khi công bố, bạn có thể tạo một phiên bản mới bất kỳ lúc nào.'
+        }
         confirmText="Xác nhận công bố"
         isLoading={publishMutation.isPending}
         onConfirm={publish}
@@ -1302,6 +1372,9 @@ export function ScoringCriteriaView() {
   const templateKindParam = searchParams.get('templateKind') ?? searchParams.get('type');
   const cohortParam = searchParams.get('cohort') ?? searchParams.get('applicableCohort');
   const systemTemplateIdParam = searchParams.get('systemTemplateId');
+  const sourceRuleSetIdParam = searchParams.get('sourceRuleSetId');
+  const libraryTemplateIdParam = searchParams.get('libraryTemplateId');
+  const openDesignerParam = searchParams.get('openDesigner') === 'true';
   const nameParam = searchParams.get('name') ?? searchParams.get('ruleSetName');
   const descriptionParam = searchParams.get('description');
   const facultyCodeParam = searchParams.get('facultyCode');
@@ -1314,6 +1387,8 @@ export function ScoringCriteriaView() {
     | {
         mode: 'create';
         systemTemplateId?: string;
+        sourceRuleSetId?: string;
+        libraryTemplateId?: string;
         templateKind?: CreateRuleSetInput['templateKind'];
         applicableCohort?: string;
         facultyCode?: string;
@@ -1337,6 +1412,8 @@ export function ScoringCriteriaView() {
       return {
         mode: 'create',
         systemTemplateId: systemTemplateIdParam ?? undefined,
+        sourceRuleSetId: sourceRuleSetIdParam ?? undefined,
+        libraryTemplateId: libraryTemplateIdParam ?? undefined,
         templateKind: (templateKindParam as CreateRuleSetInput['templateKind']) ?? undefined,
         applicableCohort: cohortParam ?? undefined,
         facultyCode: facultyCodeParam ?? undefined,
@@ -1366,6 +1443,8 @@ export function ScoringCriteriaView() {
       setRoute({
         mode: 'create',
         systemTemplateId: systemTemplateIdParam ?? undefined,
+        sourceRuleSetId: sourceRuleSetIdParam ?? undefined,
+        libraryTemplateId: libraryTemplateIdParam ?? undefined,
         templateKind: (templateKindParam as CreateRuleSetInput['templateKind']) ?? undefined,
         applicableCohort: cohortParam ?? undefined,
         facultyCode: facultyCodeParam ?? undefined,
@@ -1391,6 +1470,8 @@ export function ScoringCriteriaView() {
     ruleSetIdParam,
     versionIdParam,
     systemTemplateIdParam,
+    sourceRuleSetIdParam,
+    libraryTemplateIdParam,
     templateKindParam,
     cohortParam,
     nameParam,
@@ -1489,13 +1570,20 @@ export function ScoringCriteriaView() {
     return (
       <ScoringCriteriaCreateView
         initialSystemTemplateId={route.systemTemplateId}
+        initialSourceRuleSetId={route.sourceRuleSetId}
+        initialLibraryTemplateId={route.libraryTemplateId}
         initialTemplateKind={route.templateKind}
         initialApplicableCohort={route.applicableCohort}
         initialFacultyCode={route.facultyCode}
         initialMajorCode={route.majorCode}
         initialName={route.name}
         initialDescription={route.description}
-        onCancel={() => setRoute({ mode: 'list' })}
+        onCancel={() => {
+          if (libraryTemplateIdParam || sourceRuleSetIdParam || systemTemplateIdParam) {
+            router.replace('/dashboard/scoring');
+          }
+          setRoute({ mode: 'list' });
+        }}
         onCreated={async (ruleSet) => {
           await queryClient.invalidateQueries({
             queryKey: scoringQueryKeys.ruleSetsRoot(),
@@ -1503,6 +1591,7 @@ export function ScoringCriteriaView() {
           setRoute({
             mode: 'manage',
             ruleSetId: ruleSet.id,
+            versionId: ruleSet.latestVersion?.id,
           });
         }}
       />
@@ -1515,6 +1604,7 @@ export function ScoringCriteriaView() {
         key={`${route.ruleSetId}-${route.versionId ?? 'default'}`}
         initialRuleSetId={route.ruleSetId}
         initialVersionId={route.versionId}
+        initialOpenDesigner={openDesignerParam}
         initialOpenShare={
           searchParams.get('modal') === 'share' || searchParams.get('openShare') === 'true'
         }
@@ -1631,6 +1721,7 @@ export function ScoringCriteriaView() {
       canDeactivate={canDeactivateCriteria}
       canDelete={canDeleteCriteria}
       canManage={canUpdateCriteria}
+      onCopyRuleSet={(ruleSet) => setRoute({ mode: 'create', sourceRuleSetId: ruleSet.id })}
       onCreate={(systemTemplateId) => setRoute({ mode: 'create', systemTemplateId })}
       onManage={(ruleSetId, versionId) => setRoute({ mode: 'manage', ruleSetId, versionId })}
       canManageSystemTemplates={canManageSystemTemplates}

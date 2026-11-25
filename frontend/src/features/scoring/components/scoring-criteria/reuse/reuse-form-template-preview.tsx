@@ -11,12 +11,14 @@ import { ruleSetFormTemplateQueryOptions } from '@/features/scoring/hooks/scorin
 
 interface ReuseFormTemplatePreviewProps {
   sourceRuleSetId: string;
+  sourceVersionId?: string;
   sourceName?: string;
   fullPage?: boolean;
 }
 
 export function ReuseFormTemplatePreview({
   sourceRuleSetId,
+  sourceVersionId,
   sourceName,
   fullPage = false,
 }: ReuseFormTemplatePreviewProps) {
@@ -24,7 +26,7 @@ export function ReuseFormTemplatePreview({
   const [isPreviewWithSample, setIsPreviewWithSample] = useState(true);
 
   const templateQuery = useQuery({
-    ...ruleSetFormTemplateQueryOptions(sourceRuleSetId),
+    ...ruleSetFormTemplateQueryOptions(sourceRuleSetId, Boolean(sourceRuleSetId), sourceVersionId),
     enabled: Boolean(sourceRuleSetId),
   });
 
@@ -177,7 +179,7 @@ export function ReuseFormTemplatePreview({
             type="button"
             onClick={() => {
               window.open(
-                `/preview/form-template?sourceRuleSetId=${sourceRuleSetId}&name=${encodeURIComponent(sourceName || '')}`,
+                `/preview/form-template?sourceRuleSetId=${sourceRuleSetId}${sourceVersionId ? `&sourceVersionId=${encodeURIComponent(sourceVersionId)}` : ''}&name=${encodeURIComponent(sourceName || '')}`,
                 '_blank',
               );
             }}
