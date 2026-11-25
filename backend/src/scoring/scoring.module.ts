@@ -15,6 +15,10 @@ import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.sc
 import { NotificationsModule } from '../notifications/notifications.module';
 import { FacultyEntity, FacultySchema } from '../programs/schemas/faculty.schema';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
+import {
+  TemplateLibraryEntity,
+  TemplateLibrarySchema,
+} from '../template-library/schemas/template-library.schema';
 import { CriterionTemplateController } from './criterion-template.controller';
 import { CriterionTemplateService } from './criterion-template.service';
 import {
@@ -48,6 +52,7 @@ import { ScoringSharingService } from './services/scoring-sharing.service';
       { name: ApplicationEntity.name, schema: ApplicationSchema },
       { name: AchievementTypeEntity.name, schema: AchievementTypeSchema },
       { name: AuthUserEntity.name, schema: AuthUserSchema },
+      { name: TemplateLibraryEntity.name, schema: TemplateLibrarySchema },
     ]),
   ],
   controllers: [ScoringController, CriterionTemplateController, ScoringCommentsController],

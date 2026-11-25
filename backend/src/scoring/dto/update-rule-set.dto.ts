@@ -6,16 +6,25 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
 } from 'class-validator';
 
 import { PublicationScope } from '../schemas/scoring-set.schema';
 
 export class UpdateRuleSetDto {
-  /** Lets an unclassified legacy rule set be assigned a review-cycle kind. */
+  /** Lets an unclassified legacy rule set or a v1 DRAFT rule set update its review-cycle kind. */
   @IsOptional()
   @IsIn(['ADMISSION', 'PROMOTION', 'COMPLETION'])
   templateKind?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^K\d+$/, {
+    message: 'Khóa áp dụng phải có dạng K theo sau bởi chữ số, ví dụ K18.',
+  })
+  @MaxLength(100)
+  entryCohortCode?: string;
 
   @IsOptional()
   @IsString()

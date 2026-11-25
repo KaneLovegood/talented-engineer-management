@@ -3,18 +3,21 @@
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 
 import { useStaffStartHub } from './staff-start-hub/hooks/use-staff-start-hub';
-import { StartHubContextPanels } from './staff-start-hub/ui/start-hub-context-panels';
-import { StartHubDock } from './staff-start-hub/ui/start-hub-dock';
+import { StartHubCommandBar } from './staff-start-hub/ui/start-hub-command-bar';
 import { StartHubGreeting } from './staff-start-hub/ui/start-hub-greeting';
-import { StartHubSpotlight } from './staff-start-hub/ui/start-hub-spotlight';
+import { StartHubStream } from './staff-start-hub/ui/start-hub-stream';
 
-/** Centered Command Spotlight start hub for staff, shown on dashboard home and new workspace tabs. */
+/** Monolith Minimal start hub for staff, shown on dashboard home and new workspace tabs. */
 export function StaffStartHub() {
   const hub = useStaffStartHub();
 
+  const isSearching = hub.query.trim().length > 0;
+  const activeOptionId =
+    isSearching && hub.searchEntries.length > 0 ? `start-hub-opt-${hub.selectedIndex}` : undefined;
+
   return (
     <DriveSheetMain scrollClassName="flex flex-col">
-      <div className="m-auto flex w-full max-w-[760px] flex-col items-center gap-5 px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col items-center px-4 pt-10 pb-12 sm:px-6 sm:pt-14 sm:pb-16 lg:pt-16">
         <StartHubGreeting
           dateLabel={hub.dateLabel}
           timeLabel={hub.timeLabel}
@@ -23,33 +26,43 @@ export function StaffStartHub() {
           activeCyclesSummary={hub.activeCyclesSummary}
         />
 
-        <StartHubSpotlight
-          inputRef={hub.searchInputRef}
-          query={hub.query}
-          scope={hub.scope}
-          openTabCount={hub.openTabCount}
-          createActionCount={hub.createActionCount}
-          entries={hub.spotlightEntries}
-          selectedIndex={hub.selectedIndex}
-          onQueryChange={hub.handleQueryChange}
-          onScopeChange={hub.handleScopeChange}
-          onSelectedIndexChange={hub.setSelectedIndex}
-          onKeyDown={hub.handleSpotlightKeyDown}
-          onSelectEntry={hub.handleSelectSpotlight}
-        />
+        <div className="mt-7 w-full">
+          <StartHubCommandBar
+            inputRef={hub.searchInputRef}
+            query={hub.query}
+            isSearching={isSearching}
+            hasResults={hub.searchEntries.length > 0}
+            activeOptionId={activeOptionId}
+            quickActions={hub.quickActions}
+            onQueryChange={hub.handleQueryChange}
+            onKeyDown={hub.handleSearchKeyDown}
+            onSelectQuickAction={hub.handleSelectQuickAction}
+          />
+        </div>
 
-        <StartHubContextPanels
+        <StartHubStream
+          query={hub.query}
+          isSearchingRemote={hub.isSearchingRemote}
+          searchEntries={hub.searchEntries}
+          selectedIndex={hub.selectedIndex}
+          activeTab={hub.activeTab}
           resumeEntries={hub.resumeEntries}
-          isFreshSession={hub.isFreshSession}
+          dockModules={hub.dockModules}
+          allModules={hub.allModules}
+          modulesExpanded={hub.modulesExpanded}
           feedItems={hub.feedItems}
-          feedFilter={hub.feedFilter}
+          hasAnyNotifications={hub.hasAnyNotifications}
           unreadCount={hub.unreadCount}
-          onFeedFilterChange={hub.setFeedFilter}
+          unreadOnly={hub.unreadOnly}
+          onTabChange={hub.setActiveTab}
+          onSelectedIndexChange={hub.setSelectedIndex}
+          onSelectSearchEntry={hub.handleSelectSearchEntry}
+          onClearSearch={() => hub.handleQueryChange('')}
           onSelectResume={hub.handleSelectResume}
+          onToggleModulesExpanded={hub.handleToggleModulesExpanded}
+          onToggleUnreadOnly={hub.handleToggleUnreadOnly}
           onSelectNotification={hub.handleSelectNotification}
         />
-
-        <StartHubDock dockModules={hub.dockModules} allModules={hub.allModules} />
       </div>
     </DriveSheetMain>
   );

@@ -127,7 +127,6 @@ export function buildCreateCyclePayload(
   const {
     academicYear,
     allowPaperSubmission,
-    applicationFormTemplate,
     description,
     endDate,
     name,
@@ -169,18 +168,17 @@ export function buildCreateCyclePayload(
   }
 
   const isRosterCycle = isRosterCycleType(type);
+  const resolvedStudyPlan =
+    studyPlanTemplate?.content.studyPlanTemplate ?? studyPlanTemplate?.content.templateConfig;
   const payload: CreateAdmissionCycleInput = {
     ...(sourceCycleId ? { rosterEnrollmentIds, sourceCycleId } : {}),
     academicYear: academicYear.trim(),
     allowPaperSubmission,
-    ...(!isRosterCycle && (applicationFormTemplate || studyPlanTemplate)
+    ...(!isRosterCycle && resolvedStudyPlan
       ? {
           applicationFormTemplate: {
             ...DEFAULT_KSTN_TEMPLATE_CONFIG,
-            ...(applicationFormTemplate?.content ?? {}),
-            ...(studyPlanTemplate
-              ? { studyPlanTemplate: studyPlanTemplate.content.studyPlanTemplate }
-              : {}),
+            studyPlanTemplate: resolvedStudyPlan,
           } as CreateAdmissionCycleInput['applicationFormTemplate'],
         }
       : {}),

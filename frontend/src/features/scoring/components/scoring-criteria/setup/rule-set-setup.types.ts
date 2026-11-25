@@ -13,6 +13,7 @@ export const ROLE_TITLE_LABELS: Record<string, string> = {
 
 export interface RuleSetSetupProps {
   mode?: 'create' | 'detail';
+  layout?: 'sheet' | 'embedded';
   ruleSet?: ScoringRuleSet | null;
   isEditable?: boolean;
   isEditing?: boolean;
@@ -20,6 +21,8 @@ export interface RuleSetSetupProps {
   onSavingChange?: (saving: boolean) => void;
   onUpdated?: (updated: ScoringRuleSet) => void | Promise<void>;
   initialSystemTemplateId?: string;
+  initialSourceRuleSetId?: string;
+  initialLibraryTemplateId?: string;
   initialTemplateKind?: CreateRuleSetInput['templateKind'];
   initialApplicableCohort?: string;
   initialFacultyCode?: string;

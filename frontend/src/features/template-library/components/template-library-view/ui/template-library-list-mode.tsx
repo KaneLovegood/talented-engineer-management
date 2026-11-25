@@ -1,6 +1,15 @@
 'use client';
 
-import { Archive, ArrowDown, ArrowUp, ArrowUpDown, Copy, Eye, RotateCcw } from 'lucide-react';
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Copy,
+  Eye,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import React from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
@@ -23,12 +32,14 @@ export function TemplateLibraryListMode({ vm }: { vm: TemplateLibraryViewModel }
   const [suppressedRowId, setSuppressedRowId] = React.useState<string | null>(null);
 
   const {
+    canDeleteTemplate,
     canManage,
     handleSort,
     openCopy,
     openDetail,
     scopes,
     setArchiving,
+    setDeleting,
     setRestoring,
     sortDirection,
     sortField,
@@ -58,7 +69,7 @@ export function TemplateLibraryListMode({ vm }: { vm: TemplateLibraryViewModel }
         {/* Header tuân thủ màu sắc cấu hình giao diện của người dùng */}
         <div
           role="row"
-          className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_minmax(0,0.8fr)_140px] items-center gap-4 border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
+          className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_minmax(0,0.8fr)_172px] items-center gap-4 border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
         >
           <div role="columnheader">
             <button
@@ -147,7 +158,7 @@ export function TemplateLibraryListMode({ vm }: { vm: TemplateLibraryViewModel }
                   setHoveredRowId((prev) => (prev === template.id ? null : prev));
                   setSuppressedRowId((prev) => (prev === template.id ? null : prev));
                 }}
-                className="group focus-visible:ring-accent/40 grid min-h-12 cursor-pointer grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_minmax(0,0.8fr)_140px] items-center gap-4 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 outline-none select-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-inset sm:px-5 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
+                className="group focus-visible:ring-accent/40 grid min-h-12 cursor-pointer grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_minmax(0,0.8fr)_172px] items-center gap-4 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 outline-none select-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-inset sm:px-5 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
               >
                 {/* Cột 1: Tên mẫu & mô tả */}
                 <div role="cell" className="min-w-0 pr-2">
@@ -285,6 +296,22 @@ export function TemplateLibraryListMode({ vm }: { vm: TemplateLibraryViewModel }
                             </button>
                           </SimpleTooltip>
                         ))}
+
+                      {canDeleteTemplate && (
+                        <SimpleTooltip content="Xóa mẫu">
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setDeleting(template);
+                            }}
+                            aria-label={`Xóa mẫu ${template.name}`}
+                            className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-600 active:bg-rose-200 dark:text-neutral-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                          >
+                            <Trash2 className="size-4" />
+                          </button>
+                        </SimpleTooltip>
+                      )}
                     </div>
 
                     <TemplateLibraryActionMenu

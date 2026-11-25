@@ -113,6 +113,19 @@ export class TemplateLibraryService {
     return this.update(user, id, { isActive });
   }
 
+  async remove(user: AuthUser, id: string): Promise<void> {
+    if (!this.isSystemAdmin(user)) {
+      throw new ForbiddenException('Chỉ quản trị viên hệ thống mới được xóa vĩnh viễn mẫu.');
+    }
+    const deleted = await this.templateModel.findByIdAndDelete(id).lean().exec();
+    if (!deleted) {
+      throw new NotFoundException('Không tìm thấy mẫu.');
+    }
+    await this.templateModel
+      .updateMany({ sourceTemplateId: id }, { $set: { sourceTemplateId: null } })
+      .exec();
+  }
+
   private async getManageableTemplate(user: AuthUser, id: string) {
     const template = await this.templateModel.findById(id).exec();
     if (!template) {

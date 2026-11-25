@@ -17,23 +17,29 @@ import { clearCycleCreateDraft } from '@/features/admission-cycles/components/ad
 import { canAccessDashboardPath } from '@/features/auth/authorization';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { markNotificationRead } from '@/features/notifications/api/notifications.api';
+import { relativeTime } from '@/features/notifications/lib/notification-view-helpers';
 import { useNotificationsStore } from '@/features/notifications/stores/notifications.store';
 import type { NotificationResponse } from '@/features/notifications/types/notifications.types';
-import { getWorkspaceIcon, hasActiveDraftForTab } from '@/features/workspace-tabs/lib/route-meta';
+import {
+  hasActiveDraftForTab,
+  resolveWorkspaceRouteMeta,
+} from '@/features/workspace-tabs/lib/route-meta';
 import { resolveStackedBackTab } from '@/features/workspace-tabs/lib/stacked-tab';
 import { MAX_WORKSPACE_TABS } from '@/features/workspace-tabs/types';
 import { useWorkspaceTabsStore } from '@/features/workspace-tabs/workspace-tabs.store';
 import { notification } from '@/lib/notification';
 
 import {
+  EXTRA_SEARCH_ACTIONS,
+  filterPermittedStartHubItems,
   formatClockTime,
   formatGreetingName,
   formatVietnameseDate,
   getTimeGreeting,
   MODULE_ITEMS,
-  normalizeSearchText,
-  PREFERRED_DOCK_IDS,
   QUICK_ACTIONS,
+  SEARCH_ONLY_ITEMS,
+  selectDockModules,
   type StartHubItem,
   summarizeActiveCycles,
 } from '../lib/start-hub-catalog';
@@ -44,8 +50,27 @@ import {
   getServerRecentVisitsSnapshot,
   subscribeRecentVisits,
 } from '../lib/start-hub-recents';
-import type { FeedFilter, ResumeEntry } from '../ui/start-hub-context-panels';
-import type { SpotlightEntry, SpotlightScope } from '../ui/start-hub-spotlight';
+import {
+  buildActivitySearchCandidates,
+  mapItemsToSearchCandidates,
+  rankSearchCandidates,
+  type SearchCandidate,
+  type SearchTagTone,
+} from '../lib/start-hub-search';
+import { useStartHubLiveSearch } from './use-start-hub-live-search';
+
+export type StartHubTab = 'recent' | 'modules' | 'notifications';
+
+export interface StartHubResumeItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  badgeTone: SearchTagTone;
+  href: string;
+  tabId?: string;
+  actionId?: string;
+}
 
 const EMPTY_ROLE_CODES: readonly string[] = [];
 
@@ -55,9 +80,10 @@ export function useStaffStartHub() {
   const { user, canCreate, canUpdate } = useRbac();
 
   const [query, setQuery] = useState('');
-  const [scope, setScope] = useState<SpotlightScope>('all');
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [feedFilter, setFeedFilter] = useState<FeedFilter>('all');
+  const [activeTab, setActiveTab] = useState<StartHubTab>('recent');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [modulesExpanded, setModulesExpanded] = useState(false);
   const [now, setNow] = useState<Date>(() => new Date());
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -92,9 +118,7 @@ export function useStaffStartHub() {
   });
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(new Date());
-    }, 30_000);
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -111,257 +135,211 @@ export function useStaffStartHub() {
       event.preventDefault();
       searchInputRef.current?.focus();
     };
-
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, []);
 
-  const permittedActions = useMemo(
-    () =>
-      QUICK_ACTIONS.filter((item) => {
-        const pathname = item.href.split('?')[0];
-        if (!canAccessDashboardPath(roleCodes, pathname, permissions)) {
-          return false;
-        }
-        if (item.requiredCreateResource && !canCreate(item.requiredCreateResource)) {
-          return false;
-        }
-        if (item.requiredUpdateResource && !canUpdate(item.requiredUpdateResource)) {
-          return false;
-        }
-        return true;
-      }),
-    [canCreate, canUpdate, permissions, roleCodes],
-  );
+  const { permittedActions, permittedExtraActions, permittedModules, permittedSearchOnlyItems } =
+    useMemo(() => {
+      const canAccess = (p: string) => canAccessDashboardPath(roleCodes, p, permissions);
+      return {
+        permittedActions: filterPermittedStartHubItems(
+          QUICK_ACTIONS,
+          canAccess,
+          canCreate,
+          canUpdate,
+        ),
+        permittedExtraActions: filterPermittedStartHubItems(
+          EXTRA_SEARCH_ACTIONS,
+          canAccess,
+          canCreate,
+          canUpdate,
+        ),
+        permittedModules: filterPermittedStartHubItems(
+          MODULE_ITEMS,
+          canAccess,
+          canCreate,
+          canUpdate,
+        ),
+        permittedSearchOnlyItems: filterPermittedStartHubItems(
+          SEARCH_ONLY_ITEMS,
+          canAccess,
+          canCreate,
+          canUpdate,
+        ),
+      };
+    }, [canCreate, canUpdate, permissions, roleCodes]);
 
-  const permittedModules = useMemo(
-    () =>
-      MODULE_ITEMS.filter((item) => {
-        const pathname = item.href.split('?')[0];
-        return canAccessDashboardPath(roleCodes, pathname, permissions);
-      }),
-    [permissions, roleCodes],
-  );
-
-  const dockModules = useMemo<StartHubItem[]>(() => {
-    const byId = new Map(permittedModules.map((item) => [item.id, item]));
-    const picked: StartHubItem[] = [];
-    for (const id of PREFERRED_DOCK_IDS) {
-      const found = byId.get(id);
-      if (found) {
-        picked.push(found);
-      }
-    }
-    if (picked.length < 6) {
-      const pickedIds = new Set(picked.map((item) => item.id));
-      for (const item of permittedModules) {
-        if (!pickedIds.has(item.id) && picked.length < 6) {
-          picked.push(item);
-        }
-      }
-    }
-    return picked;
-  }, [permittedModules]);
+  const dockModules = useMemo(() => selectDockModules(permittedModules), [permittedModules]);
 
   const otherOpenTabs = useMemo(() => {
     const stackedBackTab = resolveStackedBackTab(tabs, activeTabId, drafts);
-    const filtered = tabs.filter((tab) => tab.id !== activeTabId && tab.href !== '/dashboard');
-
-    return [...filtered].sort((a, b) => {
-      const aDraft = hasActiveDraftForTab(a, drafts) ? 1 : 0;
-      const bDraft = hasActiveDraftForTab(b, drafts) ? 1 : 0;
-      if (aDraft !== bDraft) {
-        return bDraft - aDraft;
-      }
-      const aBack = stackedBackTab?.id === a.id ? 1 : 0;
-      const bBack = stackedBackTab?.id === b.id ? 1 : 0;
-      return bBack - aBack;
-    });
+    return tabs
+      .filter((tab) => tab.id !== activeTabId && tab.href !== '/dashboard')
+      .sort((a, b) => {
+        const aDraft = hasActiveDraftForTab(a, drafts) ? 1 : 0;
+        const bDraft = hasActiveDraftForTab(b, drafts) ? 1 : 0;
+        if (aDraft !== bDraft) {
+          return bDraft - aDraft;
+        }
+        return (stackedBackTab?.id === b.id ? 1 : 0) - (stackedBackTab?.id === a.id ? 1 : 0);
+      })
+      .map((tab) => ({
+        id: tab.id,
+        title: tab.customTitle ?? tab.title,
+        href: tab.href,
+        isDraft: hasActiveDraftForTab(tab, drafts),
+      }));
   }, [activeTabId, drafts, tabs]);
 
-  const spotlightEntries = useMemo<SpotlightEntry[]>(() => {
-    const tabEntries: SpotlightEntry[] = otherOpenTabs.map((tab) => {
-      const isDraft = hasActiveDraftForTab(tab, drafts);
-      const title = tab.customTitle ?? tab.title;
-      return {
-        id: `tab:${tab.id}`,
-        kind: 'tab',
-        title,
-        subtitle: isDraft
-          ? 'Tab đang mở · Bản nháp chưa lưu'
-          : 'Tab đang mở · Chuyển nhanh không mở trùng',
-        tag: isDraft ? 'Đang nhập dở' : 'Tab mở',
-        isDraft,
-        href: tab.href,
-        tabId: tab.id,
-        icon: getWorkspaceIcon(tab.iconKey),
-        keywords: `${title} ${tab.href} tab dang mo nhap`,
-      };
-    });
+  const activeCycles = useMemo(() => activeCyclesQuery.data ?? [], [activeCyclesQuery.data]);
+  const { liveCandidates, isSearchingRemote } = useStartHubLiveSearch({
+    query,
+    userId,
+    roleCodes,
+    permissions,
+    activeCycles,
+  });
 
-    const createEntries: SpotlightEntry[] = permittedActions.map((action) => ({
-      id: `create:${action.id}`,
-      kind: 'create',
-      title: action.title,
-      subtitle: action.description,
-      tag: 'Tạo mới',
-      href: action.href,
-      actionId: action.id,
-      icon: action.icon,
-      keywords: `${action.title} ${action.description} ${action.keywords}`,
-    }));
+  const permittedRecentVisits = useMemo(
+    () =>
+      recentVisits.filter((visit) =>
+        canAccessDashboardPath(roleCodes, visit.href.split('?')[0], permissions),
+      ),
+    [permissions, recentVisits, roleCodes],
+  );
 
-    const moduleEntries: SpotlightEntry[] = permittedModules.map((mod) => ({
-      id: `mod:${mod.id}`,
-      kind: 'module',
-      title: mod.title,
-      subtitle: mod.description,
-      tag: 'Phân hệ',
-      href: mod.href,
-      icon: mod.icon,
-      keywords: `${mod.title} ${mod.description} ${mod.keywords}`,
-    }));
-
-    const normalizedQuery = normalizeSearchText(query);
-    let pool: SpotlightEntry[];
-
-    if (scope === 'create') {
-      pool = createEntries;
-    } else if (scope === 'tabs') {
-      pool = tabEntries;
-    } else if (normalizedQuery) {
-      pool = [...tabEntries, ...createEntries, ...moduleEntries];
-    } else {
-      const prioritized: SpotlightEntry[] = [];
-      if (tabEntries[0]) {
-        prioritized.push(tabEntries[0]);
-      }
-      for (const entry of createEntries) {
-        if (prioritized.length < 3) {
-          prioritized.push(entry);
-        }
-      }
-      for (const entry of moduleEntries) {
-        if (prioritized.length < 3) {
-          prioritized.push(entry);
-        }
-      }
-      pool = prioritized;
-    }
-
-    if (!normalizedQuery) {
-      return pool.slice(0, scope === 'all' ? 3 : 5);
-    }
-
-    return pool
-      .filter((entry) => normalizeSearchText(entry.keywords).includes(normalizedQuery))
-      .slice(0, 6);
-  }, [drafts, otherOpenTabs, permittedActions, permittedModules, query, scope]);
-
-  const { resumeEntries, isFreshSession } = useMemo<{
-    resumeEntries: ResumeEntry[];
-    isFreshSession: boolean;
-  }>(() => {
-    const items: ResumeEntry[] = [];
-    const seenHrefs = new Set<string>();
+  const allSearchCandidates = useMemo<SearchCandidate[]>(() => {
     const nowMs = now.getTime();
+    return [
+      ...liveCandidates,
+      ...mapItemsToSearchCandidates(
+        [...permittedActions, ...permittedExtraActions],
+        'create',
+        'Tạo mới',
+        'accent',
+        'create',
+        true,
+      ),
+      ...mapItemsToSearchCandidates(permittedModules, 'module', 'Mục quản lý', 'neutral', 'mod'),
+      ...mapItemsToSearchCandidates(
+        permittedSearchOnlyItems,
+        'utility',
+        'Cài đặt',
+        'neutral',
+        'util',
+      ),
+      ...buildActivitySearchCandidates({
+        tabs: otherOpenTabs,
+        recents: permittedRecentVisits.map((visit) => ({
+          href: visit.href,
+          title: visit.title,
+          subtitle: formatRelativeVisitTime(visit.visitedAt, nowMs),
+        })),
+        notifications: notifications.slice(0, 12).map((notif) => ({
+          id: notif.id,
+          title: notif.title,
+          subtitle: relativeTime(notif.createdAt),
+          href: resolveStaffNotificationHref(notif),
+          read: notif.read,
+          message: notif.message,
+        })),
+      }),
+    ];
+  }, [
+    liveCandidates,
+    notifications,
+    now,
+    otherOpenTabs,
+    permittedActions,
+    permittedExtraActions,
+    permittedModules,
+    permittedRecentVisits,
+    permittedSearchOnlyItems,
+  ]);
 
-    for (const tab of otherOpenTabs) {
-      if (items.length >= 3) {
+  const searchEntries = useMemo(
+    () => rankSearchCandidates(allSearchCandidates, query, 10),
+    [allSearchCandidates, query],
+  );
+
+  const resumeEntries = useMemo<StartHubResumeItem[]>(() => {
+    const nowMs = now.getTime();
+    const items: StartHubResumeItem[] = otherOpenTabs.slice(0, 4).map((tab) => ({
+      id: `resume-tab:${tab.id}`,
+      title: tab.title,
+      subtitle: tab.isDraft ? 'Đang mở ở tab khác' : 'Quay lại trang đang mở',
+      badge: tab.isDraft ? 'Chưa lưu' : 'Đang mở',
+      badgeTone: tab.isDraft ? 'warn' : 'accent',
+      href: tab.href,
+      tabId: tab.id,
+    }));
+
+    const seenHrefs = new Set(items.map((item) => item.href));
+    for (const visit of permittedRecentVisits) {
+      if (items.length >= 4) {
         break;
       }
-      const isDraft = hasActiveDraftForTab(tab, drafts);
-      const title = tab.customTitle ?? tab.title;
-      seenHrefs.add(tab.href);
-      items.push({
-        id: `resume-tab:${tab.id}`,
-        title,
-        subtitle: isDraft ? 'Tab đang mở · Dữ liệu chưa lưu' : 'Tab trước đó · Bấm để quay lại',
-        badge: isDraft ? 'Đang nhập dở' : 'Tab mở',
-        variant: isDraft ? 'draft' : 'open-tab',
-        href: tab.href,
-        tabId: tab.id,
-        icon: getWorkspaceIcon(tab.iconKey),
-      });
-    }
-
-    for (const visit of recentVisits) {
-      if (items.length >= 3) {
-        break;
-      }
-      const pathname = visit.href.split('?')[0];
-      if (seenHrefs.has(visit.href) || !canAccessDashboardPath(roleCodes, pathname, permissions)) {
+      if (seenHrefs.has(visit.href)) {
         continue;
       }
       seenHrefs.add(visit.href);
+      const routeTitle = resolveWorkspaceRouteMeta(visit.href).title;
       items.push({
         id: `resume-recent:${visit.href}`,
         title: visit.title,
-        subtitle: formatRelativeVisitTime(visit.visitedAt, nowMs),
-        badge: 'Gần đây',
-        variant: 'recent',
+        subtitle: routeTitle !== visit.title ? routeTitle : 'Đã mở gần đây',
+        badge: formatRelativeVisitTime(visit.visitedAt, nowMs),
+        badgeTone: 'neutral',
         href: visit.href,
-        icon: getWorkspaceIcon(visit.iconKey),
       });
     }
 
     if (items.length > 0) {
-      return { resumeEntries: items, isFreshSession: false };
+      return items;
     }
 
-    const fallback: ResumeEntry[] = [];
-    for (const action of permittedActions.slice(0, 1)) {
-      fallback.push({
-        id: `suggest:${action.id}`,
-        title: action.title,
-        subtitle: action.description,
-        badge: 'Khởi tạo',
-        variant: 'suggested',
-        href: action.href,
-        actionId: action.id,
-        icon: action.icon,
-      });
-    }
-    for (const mod of dockModules) {
-      if (fallback.length >= 3) {
-        break;
-      }
-      fallback.push({
+    const suggestedActions: StartHubResumeItem[] = permittedActions.slice(0, 1).map((action) => ({
+      id: `suggest:${action.id}`,
+      title: action.title,
+      subtitle: action.description,
+      badge: 'Gợi ý',
+      badgeTone: 'accent',
+      href: action.href,
+      actionId: action.id,
+    }));
+    const suggestedModules: StartHubResumeItem[] = dockModules
+      .slice(0, Math.max(0, 4 - suggestedActions.length))
+      .map((mod) => ({
         id: `suggest-mod:${mod.id}`,
         title: mod.title,
         subtitle: mod.description,
-        badge: 'Lối tắt',
-        variant: 'suggested',
+        badge: 'Gợi ý',
+        badgeTone: 'neutral',
         href: mod.href,
-        icon: mod.icon,
-      });
-    }
-
-    return { resumeEntries: fallback, isFreshSession: true };
-  }, [
-    dockModules,
-    drafts,
-    now,
-    otherOpenTabs,
-    permissions,
-    permittedActions,
-    recentVisits,
-    roleCodes,
-  ]);
+      }));
+    return [...suggestedActions, ...suggestedModules];
+  }, [dockModules, now, otherOpenTabs, permittedActions, permittedRecentVisits]);
 
   const feedItems = useMemo(() => {
-    const source =
-      feedFilter === 'unread' ? notifications.filter((item) => !item.read) : notifications;
-    return source.slice(0, 3);
-  }, [feedFilter, notifications]);
+    const source = unreadOnly ? notifications.filter((item) => !item.read) : notifications;
+    return source.slice(0, 4);
+  }, [notifications, unreadOnly]);
 
   const activeCyclesSummary = useMemo(
-    () => summarizeActiveCycles(activeCyclesQuery.data ?? [], now),
-    [activeCyclesQuery.data, now],
+    () => summarizeActiveCycles(activeCycles, now),
+    [activeCycles, now],
   );
 
-  const openHref = useCallback(
-    (href: string, inNewTab: boolean, actionId?: string) => {
+  const openTarget = useCallback(
+    (href: string, inNewTab: boolean, tabId?: string, actionId?: string) => {
+      if (tabId && !inNewTab) {
+        const targetHref = useWorkspaceTabsStore.getState().activateTab(tabId);
+        if (targetHref) {
+          router.push(targetHref);
+        }
+        return;
+      }
       if (actionId === 'create-cycle') {
         clearCycleCreateDraft();
       }
@@ -390,115 +368,123 @@ export function useStaffStartHub() {
     [router],
   );
 
-  const jumpToExistingTab = useCallback(
-    (tabId: string) => {
-      const targetHref = useWorkspaceTabsStore.getState().activateTab(tabId);
-      if (targetHref) {
-        router.push(targetHref);
-      }
-    },
-    [router],
-  );
-
-  const handleSelectSpotlight = useCallback(
-    (entry: SpotlightEntry, inNewTab: boolean) => {
-      if (entry.tabId && !inNewTab) {
-        jumpToExistingTab(entry.tabId);
+  const markNotificationVisited = useCallback(
+    (notif: NotificationResponse) => {
+      if (notif.read) {
         return;
       }
-      openHref(entry.href, inNewTab, entry.actionId);
+      markReadInStore(notif.id);
+      void markNotificationRead(notif.id)
+        .then(() => {
+          void queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+          void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+        })
+        .catch(() => {});
     },
-    [jumpToExistingTab, openHref],
+    [markReadInStore, queryClient],
+  );
+
+  const handleSelectSearchEntry = useCallback(
+    (entry: SearchCandidate, inNewTab: boolean) => {
+      if (entry.notificationId) {
+        const matched = notifications.find((item) => item.id === entry.notificationId);
+        if (matched) {
+          markNotificationVisited(matched);
+        }
+      }
+      openTarget(entry.href, inNewTab, entry.tabId, entry.actionId);
+    },
+    [markNotificationVisited, notifications, openTarget],
+  );
+
+  const handleSelectQuickAction = useCallback(
+    (action: StartHubItem, inNewTab: boolean) =>
+      openTarget(action.href, inNewTab, undefined, action.id),
+    [openTarget],
   );
 
   const handleSelectResume = useCallback(
-    (entry: ResumeEntry, inNewTab: boolean) => {
-      if (entry.tabId && !inNewTab) {
-        jumpToExistingTab(entry.tabId);
-        return;
-      }
-      openHref(entry.href, inNewTab, entry.actionId);
-    },
-    [jumpToExistingTab, openHref],
+    (entry: StartHubResumeItem, inNewTab: boolean) =>
+      openTarget(entry.href, inNewTab, entry.tabId, entry.actionId),
+    [openTarget],
   );
 
   const handleSelectNotification = useCallback(
     (notif: NotificationResponse, inNewTab: boolean) => {
-      if (!notif.read) {
-        markReadInStore(notif.id);
-        void markNotificationRead(notif.id)
-          .then(() => {
-            void queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
-            void queryClient.invalidateQueries({ queryKey: ['notifications'] });
-          })
-          .catch(() => {
-            // Silently ignore; SSE or polling will resync.
-          });
-      }
-      openHref(resolveStaffNotificationHref(notif), inNewTab);
+      markNotificationVisited(notif);
+      openTarget(resolveStaffNotificationHref(notif), inNewTab);
     },
-    [markReadInStore, openHref, queryClient],
+    [markNotificationVisited, openTarget],
   );
 
-  const safeSelectedIndex = Math.min(selectedIndex, Math.max(0, spotlightEntries.length - 1));
+  const safeSelectedIndex = Math.min(selectedIndex, Math.max(0, searchEntries.length - 1));
 
   const handleQueryChange = useCallback((value: string) => {
     setQuery(value);
     setSelectedIndex(0);
   }, []);
 
-  const handleScopeChange = useCallback((nextScope: SpotlightScope) => {
-    setScope(nextScope);
-    setSelectedIndex(0);
-  }, []);
-
-  const handleSpotlightKeyDown = useCallback(
+  const handleSearchKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === 'ArrowDown' && spotlightEntries.length > 0) {
-        event.preventDefault();
-        setSelectedIndex((prev) => (prev + 1) % spotlightEntries.length);
-      } else if (event.key === 'ArrowUp' && spotlightEntries.length > 0) {
-        event.preventDefault();
-        setSelectedIndex((prev) => (prev - 1 + spotlightEntries.length) % spotlightEntries.length);
-      } else if (event.key === 'Enter' && spotlightEntries[safeSelectedIndex]) {
-        event.preventDefault();
-        handleSelectSpotlight(spotlightEntries[safeSelectedIndex], event.ctrlKey || event.metaKey);
-      } else if (event.key === 'Escape' && query) {
+      if (event.key === 'Escape' && query) {
         event.preventDefault();
         setQuery('');
         setSelectedIndex(0);
+        return;
+      }
+      if (searchEntries.length === 0) {
+        return;
+      }
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setSelectedIndex((prev) => (prev + 1) % searchEntries.length);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setSelectedIndex((prev) => (prev - 1 + searchEntries.length) % searchEntries.length);
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        setSelectedIndex(0);
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        setSelectedIndex(searchEntries.length - 1);
+      } else if (event.key === 'Enter' && searchEntries[safeSelectedIndex]) {
+        event.preventDefault();
+        handleSelectSearchEntry(searchEntries[safeSelectedIndex], event.ctrlKey || event.metaKey);
       }
     },
-    [handleSelectSpotlight, query, safeSelectedIndex, spotlightEntries],
+    [handleSelectSearchEntry, query, safeSelectedIndex, searchEntries],
   );
 
   return {
     searchInputRef,
     query,
-    scope,
     selectedIndex: safeSelectedIndex,
-    feedFilter,
+    activeTab,
+    unreadOnly,
+    modulesExpanded,
     unreadCount,
+    hasAnyNotifications: notifications.length > 0,
     dateLabel: formatVietnameseDate(now),
     timeLabel: formatClockTime(now),
     greeting: getTimeGreeting(now),
     displayName: formatGreetingName(user?.name),
     activeCyclesSummary,
-    openTabCount: otherOpenTabs.length,
-    createActionCount: permittedActions.length,
-    spotlightEntries,
+    quickActions: permittedActions,
+    searchEntries,
+    isSearchingRemote,
     resumeEntries,
-    isFreshSession,
     feedItems,
     dockModules,
     allModules: permittedModules,
+    setActiveTab,
     setSelectedIndex,
-    setFeedFilter,
     handleQueryChange,
-    handleScopeChange,
-    handleSpotlightKeyDown,
-    handleSelectSpotlight,
+    handleSearchKeyDown,
+    handleSelectSearchEntry,
+    handleSelectQuickAction,
     handleSelectResume,
     handleSelectNotification,
+    handleToggleUnreadOnly: useCallback(() => setUnreadOnly((prev) => !prev), []),
+    handleToggleModulesExpanded: useCallback(() => setModulesExpanded((prev) => !prev), []),
   };
 }

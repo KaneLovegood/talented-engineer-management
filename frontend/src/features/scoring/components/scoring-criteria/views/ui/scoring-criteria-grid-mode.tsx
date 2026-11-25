@@ -16,12 +16,14 @@ import {
 } from './scoring-criteria-labels';
 
 interface ScoringCriteriaGridModeProps {
+  canCreate?: boolean;
   canDeactivate: boolean;
   canDelete: boolean;
   canManage: boolean;
   isDeleteVersionPending: boolean;
   isStatusChangePending: boolean;
   onCloneVersion: (ruleSet: ScoringRuleSet, versionId?: string) => void;
+  onCopyRuleSet?: (ruleSet: ScoringRuleSet) => void;
   onDeleteVersion: (
     ruleSet: ScoringRuleSet,
     version: NonNullable<ScoringRuleSet['latestVersion']>,
@@ -33,12 +35,14 @@ interface ScoringCriteriaGridModeProps {
 }
 
 export function ScoringCriteriaGridMode({
+  canCreate = false,
   canDeactivate,
   canDelete,
   canManage,
   isDeleteVersionPending,
   isStatusChangePending,
   onCloneVersion,
+  onCopyRuleSet,
   onDeleteVersion,
   onManage,
   onRequestStatusChange,
@@ -104,12 +108,14 @@ export function ScoringCriteriaGridMode({
 
                   <div className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <RuleSetRowActions
+                      canCreate={canCreate}
                       canDeactivate={canDeactivate}
                       canDelete={canDelete}
                       canManage={canManage}
                       isDeleteVersionPending={isDeleteVersionPending}
                       isStatusChangePending={isStatusChangePending}
                       onCloneVersion={onCloneVersion}
+                      onCopyRuleSet={onCopyRuleSet}
                       onDeleteVersion={onDeleteVersion}
                       onManage={onManage}
                       onRequestStatusChange={onRequestStatusChange}

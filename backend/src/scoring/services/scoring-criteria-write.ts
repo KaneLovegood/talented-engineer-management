@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { type Connection, type Model, Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -7,16 +7,18 @@ import type { AuthUser } from '../../auth/auth.types';
 import type { CopyCriteriaOptions } from '../dto/copy-criteria.dto';
 import type { CriterionDto, PatchCriterionDto } from '../dto/criterion.dto';
 import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
-import {
-  type EmbeddedEvaluationCriterion,
-  getVersionCriteria,
-  type ScoringRuleSetVersionDocument,
-  type VersionCriterionRecord,
+import type {
+  EmbeddedEvaluationCriterion,
+  ScoringRuleSetVersionDocument,
 } from '../schemas/scoring-set-version.schema';
 import type { EvaluationCriterionResponse } from '../scoring.types';
 import type { ScoringValidatorService } from '../scoring-validator.service';
 import type { ScoringAccessScope } from './scoring-access-scope';
 import type { ScoringAudit } from './scoring-audit';
+import {
+  assertCopyCriteriaNoDuplicates,
+  resolveCopyCriteriaBundle,
+} from './scoring-criteria-copy-helper';
 import type { CriterionInput } from './scoring-criterion-input';
 import type { CriterionSnapshot } from './scoring-criterion-snapshot';
 import type { ScoringReusableScope } from './scoring-reusable-scope';
@@ -101,10 +103,7 @@ export class CriteriaWrite {
           'CREATE',
           'EvaluationCriterion',
           criterionId,
-          {
-            achievementTypeId: input.achievementTypeId,
-            isMandatory: dto.isMandatory ?? false,
-          },
+          { achievementTypeId: input.achievementTypeId, isMandatory: dto.isMandatory ?? false },
           session,
         );
       });
@@ -128,113 +127,39 @@ export class CriteriaWrite {
     options: CopyCriteriaOptions = {},
   ): Promise<EvaluationCriterionResponse[]> {
     const targetVersion = await this.accessScope.requireEditableVersion(user, targetVersionId);
-    let formTemplate: Record<string, unknown> | null = null;
-    if (options.copyFormTemplate) {
-      if (!options.sourceVersionId) {
-        throw new BadRequestException('Cần chọn phiên bản nguồn để sao chép cả mẫu đơn.');
-      }
-      const sourceVersion = await this.reusableScope.requireReusableSourceVersion(
-        user,
-        options.sourceVersionId,
-      );
-      const source = await this.reusableScope.requireReusableSource(
-        user,
-        sourceVersion.scoringRuleSetId,
-      );
-      if (!source.applicationFormTemplate) {
-        throw new BadRequestException(
-          'Bộ tiêu chí nguồn chưa có mẫu đơn đã lưu. Hãy bỏ chọn sao chép mẫu đơn và tự thiết kế.',
-        );
-      }
-      formTemplate = structuredClone(source.applicationFormTemplate);
-    } else if (!criterionIds.length) {
-      throw new BadRequestException('Cần chọn ít nhất một tiêu chí để sao chép.');
-    }
-    let sourceCriteria: VersionCriterionRecord[];
-    if (options.copyFormTemplate) {
-      const sourceVersionDoc = await this.versionModel
-        .findById(options.sourceVersionId)
-        .select({ _id: 1, criteria: 1 })
-        .lean()
-        .exec();
-      sourceCriteria = getVersionCriteria(sourceVersionDoc);
-    } else {
-      const sourceVersions = await this.versionModel
-        .find({ 'criteria._id': { $in: criterionIds } })
-        .select({ _id: 1, criteria: 1 })
-        .lean()
-        .exec();
-      const requestedIdSet = new Set(criterionIds);
-      sourceCriteria = sourceVersions
-        .flatMap((version) => getVersionCriteria(version))
-        .filter((criterion) => requestedIdSet.has(criterion._id));
-    }
-    if (
-      !sourceCriteria.length ||
-      (!options.copyFormTemplate && sourceCriteria.length !== criterionIds.length)
-    ) {
-      throw new NotFoundException('Một hoặc nhiều tiêu chí nguồn không còn tồn tại.');
-    }
-    if (!options.copyFormTemplate) {
-      for (const versionId of new Set(sourceCriteria.map((item) => item.scoringRuleSetVersionId))) {
-        await this.reusableScope.requireReusableSourceVersion(user, versionId);
-      }
-    }
-
-    const targetCriteriaList = targetVersion.criteria ?? [];
-    const targetCodeSet = new Set(targetCriteriaList.map((item) => item.code));
-    const dupByCode = sourceCriteria.filter((c) => targetCodeSet.has(c.code));
-    if (dupByCode.length) {
-      const names = dupByCode
-        .map((c) => c.name?.trim())
-        .filter(Boolean)
-        .join(', ');
-      throw new ConflictException(
-        `Một hoặc nhiều tiêu chí đã tồn tại trong bộ tiêu chí đích${names ? `: ${names}` : ''}.`,
-      );
-    }
-    const sourceTypeCodes = sourceCriteria
-      .map((criterion) => criterion.criterionTypeCode)
-      .filter((code): code is string => Boolean(code));
-    if (new Set(sourceTypeCodes).size !== sourceTypeCodes.length) {
-      throw new ConflictException('Danh sách sao chép có loại tiêu chí bị trùng.');
-    }
-    const targetTypeCodeSet = new Set(
-      targetCriteriaList
-        .map((item) => item.criterionTypeCode)
-        .filter((code): code is string => Boolean(code)),
+    const { formTemplate, sourceCriteria } = await resolveCopyCriteriaBundle(
+      this.versionModel,
+      this.reusableScope,
+      user,
+      criterionIds,
+      options,
     );
-    const dupByType = sourceCriteria.filter(
-      (c) => c.criterionTypeCode && targetTypeCodeSet.has(c.criterionTypeCode),
-    );
-    if (dupByType.length) {
-      const names = dupByType
-        .map((c) => c.name?.trim())
-        .filter(Boolean)
-        .join(', ');
-      throw new ConflictException(
-        `Một hoặc nhiều loại tiêu chí đã tồn tại trong bộ tiêu chí đích${names ? `: ${names}` : ''}.`,
-      );
-    }
+    assertCopyCriteriaNoDuplicates(targetVersion.criteria ?? [], sourceCriteria);
 
     const copiedCriterionIds: string[] = [];
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
         for (const sourceCriterion of sourceCriteria) {
-          const copiedCriterionId = await this.snapshot.createCriterionSnapshot(
-            sourceCriterion,
-            targetVersionId,
-            session,
+          copiedCriterionIds.push(
+            await this.snapshot.createCriterionSnapshot(sourceCriterion, targetVersionId, session),
           );
-          copiedCriterionIds.push(copiedCriterionId);
         }
         if (formTemplate) {
-          await this.ruleSetModel.updateOne(
-            { _id: targetVersion.scoringRuleSetId },
-            { $set: { applicationFormTemplate: formTemplate } },
-            { session },
-          );
+          if (typeof this.versionModel.updateOne === 'function') {
+            await this.versionModel.updateOne(
+              { _id: targetVersionId },
+              { $set: { applicationFormTemplate: formTemplate } },
+              { session },
+            );
+          }
+          if (!targetVersion.versionNumber || targetVersion.versionNumber === 1) {
+            await this.ruleSetModel.updateOne(
+              { _id: targetVersion.scoringRuleSetId },
+              { $set: { applicationFormTemplate: formTemplate } },
+              { session },
+            );
+          }
           await this.audit.createAudit(
             user,
             'UPDATE',
@@ -478,13 +403,13 @@ export class CriteriaWrite {
       user,
       criterion.scoringRuleSetVersionId,
     );
-    if (version.status === 'PUBLISHED') {
-      const remainingCriterion = (version.criteria ?? []).some((item) => item._id !== criterionId);
-      if (!remainingCriterion) {
-        throw new ConflictException(
-          'Phiên bản đã công bố cần ít nhất một tiêu chí. Hãy xóa cả phiên bản nếu không còn dùng đến.',
-        );
-      }
+    if (
+      version.status === 'PUBLISHED' &&
+      !(version.criteria ?? []).some((item) => item._id !== criterionId)
+    ) {
+      throw new ConflictException(
+        'Phiên bản đã công bố cần ít nhất một tiêu chí. Hãy xóa cả phiên bản nếu không còn dùng đến.',
+      );
     }
     const session = await this.connection.startSession();
     try {

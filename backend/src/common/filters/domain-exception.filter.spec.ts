@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException, HttpStatus } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpStatus,
+} from '@nestjs/common';
 
 import { DomainError } from '../errors/domain.error';
 import { ErrorCode } from '../errors/error-code';
@@ -140,6 +145,51 @@ describe('DomainExceptionFilter', () => {
       expect.objectContaining({
         code: ErrorCode.CONFLICT,
         message: 'Dữ liệu trường "email" đã tồn tại trong hệ thống.',
+      }),
+    );
+  });
+
+  it('preserves structured references and blockers from ConflictException payloads', () => {
+    const references = [
+      {
+        cycleId: 'cycle-1',
+        cycleName: 'Đợt 1',
+        cycleStatus: 'IN_PROGRESS',
+        programId: 'program-1',
+        programName: 'Kỹ thuật phần mềm K21',
+        linkType: 'CURRENT',
+        isDeleted: false,
+        applicationCount: 3,
+      },
+    ];
+    const blockers = {
+      evaluationCycleCount: 1,
+      programCycleCount: 1,
+      applicationCount: 3,
+      externalRuleSourceReferenceCount: 0,
+    };
+    const error = new ConflictException({
+      statusCode: 409,
+      code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
+      message: 'Phiên bản không thể xóa vĩnh viễn do đã có dữ liệu liên kết.',
+      references,
+      externalReferences: [],
+      unlinkedApplicationCount: 0,
+      blockers,
+    });
+
+    filter.catch(error, mockHost as never);
+
+    expect(mockResponse.status).toHaveBeenCalledWith(HttpStatus.CONFLICT);
+    expect(mockResponse.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: HttpStatus.CONFLICT,
+        code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
+        message: 'Phiên bản không thể xóa vĩnh viễn do đã có dữ liệu liên kết.',
+        references,
+        externalReferences: [],
+        unlinkedApplicationCount: 0,
+        blockers,
       }),
     );
   });

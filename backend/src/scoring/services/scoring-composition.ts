@@ -19,6 +19,7 @@ import { CriterionInput } from './scoring-criterion-input';
 import { CriterionSnapshot } from './scoring-criterion-snapshot';
 import { ScoringReusable } from './scoring-reusable';
 import { ScoringReusableScope } from './scoring-reusable-scope';
+import { RuleSetBundleCopy } from './scoring-rule-set-bundle-copy';
 import { RuleSetsLifecycle } from './scoring-rule-sets-lifecycle';
 import { RuleSetsRead } from './scoring-rule-sets-read';
 import { RuleSetsWrite } from './scoring-rule-sets-write';
@@ -83,7 +84,13 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
 
   const scoringAccess = new ScoringAccess();
   const scoringAudit = new ScoringAudit(auditModel);
-  const versionUsage = new VersionUsage(versionModel, evaluationCycleModel, applicationModel);
+  const versionUsage = new VersionUsage(
+    versionModel,
+    evaluationCycleModel,
+    applicationModel,
+    programModel,
+    ruleSetModel,
+  );
   const snapshot = new CriterionSnapshot(versionModel);
   const accessScope = new ScoringAccessScope(
     ruleSetModel,
@@ -115,7 +122,6 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     connection,
     versionModel,
     ruleSetModel,
-    programModel,
     evaluationCycleModel,
     applicationModel,
     scoringAccess,
@@ -123,13 +129,24 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     scoringAudit,
     versionUsage,
   );
+  const criterionInput = new CriterionInput(connection, reusableScope);
+  const bundleCopy = new RuleSetBundleCopy(
+    connection,
+    versionModel,
+    facultyModel,
+    reusableScope,
+    snapshot,
+    criterionInput,
+  );
   const ruleSetsWrite = new RuleSetsWrite(
     connection,
     ruleSetModel,
     versionModel,
     scoringAccess,
+    accessScope,
     reusableScope,
     snapshot,
+    bundleCopy,
     scoringAudit,
     ruleSetsRead,
     requireOwnedRuleSet,
@@ -139,11 +156,11 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     ruleSetModel,
     versionModel,
     evaluationCycleModel,
-    applicationModel,
     scoringAccess,
     accessScope,
     scoringAudit,
     ruleSetsRead,
+    versionUsage,
   );
   const coordinators = new ScoringCoordinators(
     connection,
@@ -170,7 +187,6 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     validationRules,
     versionRemoval,
   );
-  const criterionInput = new CriterionInput(connection, reusableScope);
   const criteriaWrite = new CriteriaWrite(
     connection,
     versionModel,

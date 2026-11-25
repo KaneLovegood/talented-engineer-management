@@ -68,6 +68,7 @@ export interface AdmissionCycle {
 
 export interface CycleCriteriaVersionOption {
   criterionCount: number;
+  entryCohortCode?: string | null;
   id: string;
   majorCode: string | null;
   managingDepartment: string | null;

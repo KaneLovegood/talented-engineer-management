@@ -1,4 +1,16 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
@@ -68,5 +80,16 @@ export class TemplateLibraryController {
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
   ) {
     return this.templateLibrary.setActive(user, id, true);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles('SYSTEM_ADMINISTRATOR')
+  @RequirePermission('CRITERIA_DELETE')
+  async remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
+  ): Promise<void> {
+    await this.templateLibrary.remove(user, id);
   }
 }

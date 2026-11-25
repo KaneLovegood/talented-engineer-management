@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import type { Model } from 'mongoose';
 
 import type { AuthUser } from '../../auth/auth.types';
@@ -10,6 +11,7 @@ import {
   type ScoringRuleSetListResponse,
   type ScoringRuleSetResponse,
   type SystemScoringTemplateResponse,
+  type VersionUsageDetailsResponse,
 } from '../scoring.types';
 import type { ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
@@ -275,14 +277,77 @@ export class RuleSetsRead {
     };
   }
 
+  async getRuleSetUsageDetails(
+    user: AuthUser,
+    ruleSetId: string,
+  ): Promise<VersionUsageDetailsResponse> {
+    await this.accessScope.requireVisibleRuleSet(user, ruleSetId);
+    const versions = await this.versionModel
+      .find({ scoringRuleSetId: ruleSetId })
+      .select({ _id: 1 })
+      .lean()
+      .exec();
+    return this.usage.collectUsageDetails(
+      versions.map((v) => v._id),
+      { ruleSetId },
+    );
+  }
+
   async getRuleSetFormTemplate(
     user: AuthUser,
     ruleSetId: string,
+    versionId?: string,
   ): Promise<RuleSetFormTemplateResponse> {
+    if (versionId) {
+      return this.getVersionFormTemplate(user, versionId);
+    }
     const ruleSet = await this.accessScope.requireVisibleRuleSet(user, ruleSetId);
+    const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet);
+    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
+    const latestVersion = await this.versionModel
+      .findOne({
+        scoringRuleSetId: ruleSetId,
+        ...(canManage || canCollaborate
+          ? { status: { $ne: 'ARCHIVED' } }
+          : { status: 'PUBLISHED' }),
+      })
+      .select({ applicationFormTemplate: 1 })
+      .sort({ versionNumber: -1 })
+      .lean()
+      .exec();
     return {
       applicationFormTemplate:
-        (ruleSet.applicationFormTemplate as Record<string, unknown> | null) ?? null,
+        ((latestVersion?.applicationFormTemplate ?? ruleSet.applicationFormTemplate) as Record<
+          string,
+          unknown
+        > | null) ?? null,
+    };
+  }
+
+  async getVersionFormTemplate(
+    user: AuthUser,
+    versionId: string,
+  ): Promise<RuleSetFormTemplateResponse> {
+    const version = await this.versionModel
+      .findById(versionId)
+      .select({ scoringRuleSetId: 1, status: 1, applicationFormTemplate: 1 })
+      .lean()
+      .exec();
+    if (!version) {
+      throw new NotFoundException('Không tìm thấy phiên bản.');
+    }
+    const ruleSet = await this.accessScope.requireVisibleRuleSet(user, version.scoringRuleSetId);
+    const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet);
+    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
+    if (!canManage && !canCollaborate && version.status !== 'PUBLISHED') {
+      throw new NotFoundException('Không tìm thấy phiên bản trong phạm vi của bạn.');
+    }
+    return {
+      applicationFormTemplate:
+        ((version.applicationFormTemplate ?? ruleSet.applicationFormTemplate) as Record<
+          string,
+          unknown
+        > | null) ?? null,
     };
   }
 

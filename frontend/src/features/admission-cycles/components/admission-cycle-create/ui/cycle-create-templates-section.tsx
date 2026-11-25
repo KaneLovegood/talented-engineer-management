@@ -1,32 +1,30 @@
 'use client';
 
-import {
-  AlertCircle,
-  Check,
-  ChevronDown,
-  ExternalLink,
-  FileText,
-  LoaderCircle,
-  RefreshCw,
-} from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { AlertCircle, ExternalLink, FileText, LoaderCircle, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { DEFAULT_STUDY_PLAN_TEMPLATE } from '@/features/achievements/types/study-plan-template.types';
+import type { CycleCriteriaVersionOption } from '@/features/admission-cycles/types/admission-cycle.types';
 import { DEFAULT_CANVAS_BLOCKS } from '@/features/admission-cycles/types/application-form-template.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
-import { formatTemplateScopeLabel } from '@/features/template-library/components/template-library-view/lib/template-library-constants';
+import { versionFormTemplateQueryOptions } from '@/features/scoring/hooks/scoring.queries';
 import { TemplatePreviewLightbox } from '@/features/template-library/components/template-preview-lightbox';
 import type { TemplateLibraryItem } from '@/features/template-library/types/template-library.types';
 import { useOpenChildWorkspaceTab } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
 import { cn } from '@/lib/utils';
 
+import { TemplateDocumentRow } from './template-document-row';
+
+const CRITERIA_VERSION_FORM_PREVIEW_ID = '__criteria_version_form__';
+
 const DEFAULT_ADMISSION_FORM_PREVIEW: TemplateLibraryItem = {
   content: { blocks: DEFAULT_CANVAS_BLOCKS },
   createdAt: '',
-  description: 'Biểu mẫu đơn xét tuyển chuẩn KSTN được áp dụng mặc định cho đợt tuyển sinh.',
+  description: 'Biểu mẫu đơn xét tuyển đi kèm phiên bản bộ tiêu chí đã chọn.',
   facultyCode: null,
-  id: '__default_admission_form__',
+  id: CRITERIA_VERSION_FORM_PREVIEW_ID,
   isActive: true,
   majorCode: null,
   name: 'Mẫu đơn xét tuyển mặc định',
@@ -55,317 +53,30 @@ const DEFAULT_STUDY_PLAN_PREVIEW: TemplateLibraryItem = {
 
 type TemplateSlotKey = 'admission' | 'studyPlan';
 
-interface TemplateDocumentRowProps {
-  defaultPreview: TemplateLibraryItem;
-  isLoading: boolean;
-  isOpen: boolean;
-  label: string;
-  libraryHref: string;
-  onCloseMenu: () => void;
-  onOpenChildTab: (href: string) => (event: React.MouseEvent<HTMLAnchorElement>) => void;
-  onPreview: (template: TemplateLibraryItem) => void;
-  onSelect: (templateId: string) => void;
-  onToggleMenu: () => void;
-  selectedId: string;
-  templates: TemplateLibraryItem[];
-}
-
-function TemplateDocumentRow({
-  defaultPreview,
-  isLoading,
-  isOpen,
-  label,
-  libraryHref,
-  onCloseMenu,
-  onOpenChildTab,
-  onPreview,
-  onSelect,
-  onToggleMenu,
-  selectedId,
-  templates,
-}: TemplateDocumentRowProps) {
-  const menuRef = useRef<HTMLDivElement>(null);
-  const selectedTemplate = templates.find((item) => item.id === selectedId);
-  const isCustomSelected = Boolean(selectedTemplate);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    const handlePointerDown = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        onCloseMenu();
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onCloseMenu();
-      }
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onCloseMenu]);
-
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white px-4 py-3 sm:px-3.5 xl:px-4 dark:border-neutral-800 dark:bg-neutral-900">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="bg-drive-card flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-600 dark:bg-neutral-800 dark:text-neutral-300"
-        >
-          <FileText className="size-4" />
-        </span>
-
-        <div className="min-w-0 flex-1">
-          <span className="block text-sm leading-snug font-semibold text-slate-900 dark:text-neutral-100">
-            {label}
-          </span>
-          <span
-            title={selectedTemplate?.name ?? 'Dùng mẫu mặc định'}
-            className={cn(
-              'mt-0.5 block truncate text-xs',
-              isCustomSelected
-                ? 'font-medium text-slate-700 dark:text-neutral-300'
-                : 'text-slate-500 dark:text-neutral-400',
-            )}
-          >
-            {isLoading && selectedId
-              ? 'Đang tải mẫu đã chọn...'
-              : (selectedTemplate?.name ?? 'Dùng mẫu mặc định')}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-1">
-        <button
-          type="button"
-          disabled={Boolean(isLoading && selectedId)}
-          onClick={() => onPreview(selectedTemplate ?? defaultPreview)}
-          aria-label={`Xem trước ${label.toLowerCase()}`}
-          className="text-drive-blue hover:bg-drive-blue/8 inline-flex h-8 min-w-14 cursor-pointer items-center justify-center gap-1 rounded-lg px-2.5 text-xs leading-none font-semibold whitespace-nowrap transition-colors disabled:opacity-50 dark:text-blue-300 dark:hover:bg-blue-500/15"
-        >
-          {isLoading && selectedId && (
-            <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
-          )}
-          <span>Xem</span>
-        </button>
-
-        <div ref={menuRef} className="relative flex items-center">
-          <button
-            type="button"
-            aria-haspopup="listbox"
-            aria-expanded={isOpen}
-            aria-label={`Đổi ${label.toLowerCase()}`}
-            onClick={onToggleMenu}
-            className="inline-flex h-8 min-w-14 cursor-pointer items-center justify-center gap-0.5 rounded-lg px-2.5 text-xs leading-none font-semibold whitespace-nowrap text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-          >
-            <span>Đổi</span>
-            <ChevronDown
-              aria-hidden="true"
-              className={cn('size-3.5 transition-transform', isOpen && 'rotate-180')}
-            />
-          </button>
-
-          {isOpen && (
-            <div
-              role="listbox"
-              aria-label={`Chọn ${label.toLowerCase()}`}
-              className="animate-in fade-in-0 zoom-in-95 absolute top-full right-0 z-30 mt-2 w-[min(calc(100vw-2.5rem),21rem)] rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-[0_10px_28px_rgba(15,23,42,0.12)] duration-100 dark:border-neutral-700 dark:bg-neutral-900"
-            >
-              {isLoading ? (
-                <div className="flex items-center justify-center gap-2 py-4 text-xs text-slate-500 dark:text-neutral-400">
-                  <LoaderCircle className="text-drive-blue size-3.5 animate-spin" />
-                  <span>Đang tải thư viện biểu mẫu...</span>
-                </div>
-              ) : (
-                <div className="max-h-60 space-y-0.5 overflow-y-auto">
-                  {/* Option mặc định hệ thống */}
-                  <div
-                    role="option"
-                    aria-selected={!selectedId}
-                    tabIndex={0}
-                    onClick={() => {
-                      onSelect('');
-                      onCloseMenu();
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        onSelect('');
-                        onCloseMenu();
-                      }
-                    }}
-                    className={cn(
-                      'flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors outline-none',
-                      !selectedId
-                        ? 'bg-drive-blue-container/35 dark:bg-drive-blue-container/35'
-                        : 'hover:bg-slate-50 dark:hover:bg-neutral-800/70',
-                    )}
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="flex size-3.5 shrink-0 items-center justify-center">
-                        {!selectedId && (
-                          <Check className="text-drive-blue size-3.5 stroke-[2.5] dark:text-blue-300" />
-                        )}
-                      </span>
-                      <div className="min-w-0">
-                        <span
-                          className={cn(
-                            'block truncate text-xs text-slate-900 dark:text-neutral-100',
-                            !selectedId ? 'font-semibold' : 'font-medium',
-                          )}
-                        >
-                          Dùng mẫu mặc định
-                        </span>
-                        <span className="block truncate text-[11px] text-slate-500 dark:text-neutral-400">
-                          Chuẩn KSTN hệ thống
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onCloseMenu();
-                        onPreview(defaultPreview);
-                      }}
-                      className="text-drive-blue shrink-0 cursor-pointer text-xs font-semibold hover:underline dark:text-blue-300"
-                    >
-                      Xem
-                    </button>
-                  </div>
-
-                  {/* Các mẫu trong thư viện */}
-                  {templates.map((template) => {
-                    const isSelected = selectedId === template.id;
-                    const scopeLabel = formatTemplateScopeLabel(template);
-                    const updatedDate = template.updatedAt
-                      ? new Date(template.updatedAt).toLocaleDateString('vi-VN')
-                      : null;
-
-                    return (
-                      <div
-                        key={template.id}
-                        role="option"
-                        aria-selected={isSelected}
-                        tabIndex={0}
-                        onClick={() => {
-                          onSelect(template.id);
-                          onCloseMenu();
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            onSelect(template.id);
-                            onCloseMenu();
-                          }
-                        }}
-                        className={cn(
-                          'flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors outline-none',
-                          isSelected
-                            ? 'bg-drive-blue-container/35 dark:bg-drive-blue-container/35'
-                            : 'hover:bg-slate-50 dark:hover:bg-neutral-800/70',
-                        )}
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="flex size-3.5 shrink-0 items-center justify-center">
-                            {isSelected && (
-                              <Check className="text-drive-blue size-3.5 stroke-[2.5] dark:text-blue-300" />
-                            )}
-                          </span>
-                          <div className="min-w-0">
-                            <span
-                              title={template.name}
-                              className={cn(
-                                'block truncate text-xs text-slate-900 dark:text-neutral-100',
-                                isSelected ? 'font-semibold' : 'font-medium',
-                              )}
-                            >
-                              {template.name}
-                            </span>
-                            <span className="block truncate text-[11px] text-slate-500 tabular-nums dark:text-neutral-400">
-                              {scopeLabel}
-                              {updatedDate ? ` · ${updatedDate}` : ''}
-                            </span>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            onCloseMenu();
-                            onPreview(template);
-                          }}
-                          className="text-drive-blue shrink-0 cursor-pointer text-xs font-semibold hover:underline dark:text-blue-300"
-                        >
-                          Xem
-                        </button>
-                      </div>
-                    );
-                  })}
-
-                  {templates.length === 0 && (
-                    <p className="px-2.5 py-2 text-[11px] text-slate-400 dark:text-neutral-500">
-                      Chưa có mẫu tùy chỉnh trong thư viện.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <div className="mt-1 border-t border-slate-100 pt-1 dark:border-neutral-800">
-                <Link
-                  href={libraryHref}
-                  onClick={(event) => {
-                    onCloseMenu();
-                    onOpenChildTab(libraryHref)(event);
-                  }}
-                  className="text-drive-blue flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-slate-50 hover:underline dark:text-blue-300 dark:hover:bg-neutral-800/70"
-                >
-                  <span>Quản lý tại thư viện mẫu</span>
-                  <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 interface CycleCreateTemplatesSectionProps {
-  admissionFormTemplates: TemplateLibraryItem[];
-  applicationFormTemplateId: string;
   isLoadingTemplates: boolean;
   isTemplatesError: boolean;
-  onApplicationFormTemplateChange: (value: string) => void;
   onOpenChildTab: (href: string) => (event: React.MouseEvent<HTMLAnchorElement>) => void;
   onRetryTemplates: () => void;
   onStudyPlanTemplateChange: (value: string) => void;
+  selectedCriteriaVersion?: CycleCriteriaVersionOption | null;
   studyPlanTemplateId: string;
   studyPlanTemplates: TemplateLibraryItem[];
   templatesErrorMessage: string | null;
 }
 
 /**
- * Clean two-column document cards (`Xem · Đổi ▾`) paired with `CycleCriteriaRadioTable`,
- * with inline popover selection + modal preview for both library and default KSTN templates.
+ * Hai cột giấy tờ đi kèm đợt xét tuyển:
+ * 1) Mẫu đơn xét tuyển: gắn trực tiếp với phiên bản bộ tiêu chí đã chọn (Xem / Cấu hình).
+ * 2) Mẫu kế hoạch học tập: chọn độc lập từ Thư viện mẫu (Xem / Đổi).
  */
 export function CycleCreateTemplatesSection({
-  admissionFormTemplates,
-  applicationFormTemplateId,
   isLoadingTemplates,
   isTemplatesError,
-  onApplicationFormTemplateChange,
   onOpenChildTab,
   onRetryTemplates,
   onStudyPlanTemplateChange,
+  selectedCriteriaVersion = null,
   studyPlanTemplateId,
   studyPlanTemplates,
   templatesErrorMessage,
@@ -379,16 +90,42 @@ export function CycleCreateTemplatesSection({
     slot: TemplateSlotKey;
   } | null>(null);
 
-  const admissionItems = [DEFAULT_ADMISSION_FORM_PREVIEW, ...admissionFormTemplates];
+  const versionFormQuery = useQuery(
+    versionFormTemplateQueryOptions(
+      selectedCriteriaVersion?.id ?? '',
+      Boolean(selectedCriteriaVersion?.id),
+    ),
+  );
+
+  const boundAdmissionTemplate = useMemo<TemplateLibraryItem>(() => {
+    const blocks =
+      versionFormQuery.data?.applicationFormTemplate?.blocks &&
+      versionFormQuery.data.applicationFormTemplate.blocks.length > 0
+        ? versionFormQuery.data.applicationFormTemplate.blocks
+        : DEFAULT_CANVAS_BLOCKS;
+    return {
+      ...DEFAULT_ADMISSION_FORM_PREVIEW,
+      content: { blocks },
+      name: selectedCriteriaVersion
+        ? `Mẫu đơn · ${selectedCriteriaVersion.name} (v${selectedCriteriaVersion.versionNumber})`
+        : DEFAULT_ADMISSION_FORM_PREVIEW.name,
+    };
+  }, [selectedCriteriaVersion, versionFormQuery.data?.applicationFormTemplate?.blocks]);
+
   const studyPlanItems = [DEFAULT_STUDY_PLAN_PREVIEW, ...studyPlanTemplates];
+  const designerHref = selectedCriteriaVersion
+    ? `/dashboard/scoring?action=manage&ruleSetId=${encodeURIComponent(selectedCriteriaVersion.scoringRuleSetId)}&versionId=${encodeURIComponent(selectedCriteriaVersion.id)}&openDesigner=true`
+    : null;
 
   const isDefaultPreviewTemplate = (template: TemplateLibraryItem): boolean =>
-    template.id === DEFAULT_ADMISSION_FORM_PREVIEW.id ||
     template.id === DEFAULT_STUDY_PLAN_PREVIEW.id;
 
   const getTemplateEditHref = (template: TemplateLibraryItem): string | null => {
     if (!canEditTemplate) {
       return null;
+    }
+    if (template.id === CRITERIA_VERSION_FORM_PREVIEW_ID) {
+      return designerHref;
     }
     const params = new URLSearchParams({ type: template.templateType });
     if (!isDefaultPreviewTemplate(template)) {
@@ -420,23 +157,78 @@ export function CycleCreateTemplatesSection({
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TemplateDocumentRow
-          defaultPreview={DEFAULT_ADMISSION_FORM_PREVIEW}
-          isLoading={isLoadingTemplates}
-          isOpen={openSlot === 'admission'}
-          label="Mẫu đơn xét tuyển"
-          libraryHref="/dashboard/templates?type=ADMISSION_FORM"
-          onCloseMenu={() => setOpenSlot((prev) => (prev === 'admission' ? null : prev))}
-          onOpenChildTab={onOpenChildTab}
-          onPreview={(template) =>
-            setPreviewState({ initialTemplateId: template.id, slot: 'admission' })
-          }
-          onSelect={onApplicationFormTemplateChange}
-          onToggleMenu={() => setOpenSlot((prev) => (prev === 'admission' ? null : 'admission'))}
-          selectedId={applicationFormTemplateId}
-          templates={admissionFormTemplates}
-        />
+        {/* Cột 1: Mẫu đơn xét tuyển đi kèm bộ tiêu chí */}
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white px-4 py-3 sm:px-3.5 xl:px-4 dark:border-neutral-800 dark:bg-neutral-900">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="bg-drive-card flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-600 dark:bg-neutral-800 dark:text-neutral-300"
+            >
+              <FileText className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <span className="block text-sm leading-snug font-semibold text-slate-900 dark:text-neutral-100">
+                Mẫu đơn xét tuyển
+              </span>
+              <span
+                title={
+                  selectedCriteriaVersion
+                    ? `Đi kèm: ${selectedCriteriaVersion.name} (v${selectedCriteriaVersion.versionNumber})`
+                    : 'Tự động theo bộ tiêu chí áp dụng'
+                }
+                className={cn(
+                  'mt-0.5 block truncate text-xs',
+                  selectedCriteriaVersion
+                    ? 'font-medium text-slate-700 dark:text-neutral-300'
+                    : 'text-slate-500 dark:text-neutral-400',
+                )}
+              >
+                {!selectedCriteriaVersion
+                  ? 'Tự động theo bộ tiêu chí áp dụng'
+                  : versionFormQuery.isLoading
+                    ? 'Đang tải mẫu đơn đi kèm...'
+                    : `Đi kèm: ${selectedCriteriaVersion.name} (v${selectedCriteriaVersion.versionNumber})`}
+              </span>
+            </div>
+          </div>
 
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              disabled={!selectedCriteriaVersion || versionFormQuery.isLoading}
+              title={
+                selectedCriteriaVersion
+                  ? 'Xem mẫu đơn đi kèm phiên bản bộ tiêu chí đã chọn'
+                  : 'Vui lòng chọn bộ tiêu chí áp dụng ở mục trên trước'
+              }
+              onClick={() =>
+                setPreviewState({
+                  initialTemplateId: CRITERIA_VERSION_FORM_PREVIEW_ID,
+                  slot: 'admission',
+                })
+              }
+              className="text-drive-blue hover:bg-drive-blue/8 inline-flex h-8 min-w-14 cursor-pointer items-center justify-center gap-1 rounded-lg px-2.5 text-xs leading-none font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-45 dark:text-blue-300 dark:hover:bg-blue-500/15"
+            >
+              {versionFormQuery.isLoading && selectedCriteriaVersion && (
+                <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+              )}
+              <span>Xem</span>
+            </button>
+
+            {designerHref && canEditTemplate && (
+              <Link
+                href={designerHref}
+                onClick={onOpenChildTab(designerHref)}
+                className="inline-flex h-8 min-w-14 items-center justify-center gap-1 rounded-lg px-2.5 text-xs leading-none font-semibold whitespace-nowrap text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+              >
+                <span>Cấu hình</span>
+                <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Cột 2: Mẫu kế hoạch học tập */}
         <TemplateDocumentRow
           defaultPreview={DEFAULT_STUDY_PLAN_PREVIEW}
           isLoading={isLoadingTemplates}
@@ -458,25 +250,23 @@ export function CycleCreateTemplatesSection({
       {previewState && (
         <TemplatePreviewLightbox
           appliedTemplateId={
-            previewState.slot === 'admission'
-              ? applicationFormTemplateId || DEFAULT_ADMISSION_FORM_PREVIEW.id
-              : studyPlanTemplateId || DEFAULT_STUDY_PLAN_PREVIEW.id
+            previewState.slot === 'studyPlan'
+              ? studyPlanTemplateId || DEFAULT_STUDY_PLAN_PREVIEW.id
+              : undefined
           }
           getEditHref={getTemplateEditHref}
           initialTemplateId={previewState.initialTemplateId}
           isDefaultTemplate={isDefaultPreviewTemplate}
-          items={previewState.slot === 'admission' ? admissionItems : studyPlanItems}
-          onApply={(templateId) => {
-            if (previewState.slot === 'admission') {
-              onApplicationFormTemplateChange(
-                templateId === DEFAULT_ADMISSION_FORM_PREVIEW.id ? '' : templateId,
-              );
-            } else {
-              onStudyPlanTemplateChange(
-                templateId === DEFAULT_STUDY_PLAN_PREVIEW.id ? '' : templateId,
-              );
-            }
-          }}
+          items={previewState.slot === 'admission' ? [boundAdmissionTemplate] : studyPlanItems}
+          onApply={
+            previewState.slot === 'studyPlan'
+              ? (templateId) => {
+                  onStudyPlanTemplateChange(
+                    templateId === DEFAULT_STUDY_PLAN_PREVIEW.id ? '' : templateId,
+                  );
+                }
+              : undefined
+          }
           onClose={() => setPreviewState(null)}
           onNavigateEdit={(href) => openChildTab(href)}
           onOpenEditLink={onOpenChildTab}

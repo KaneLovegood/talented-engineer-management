@@ -187,10 +187,11 @@ export function CycleCriteriaRadioTable({
               : null;
             const inspectHref = `/dashboard/scoring?action=manage&ruleSetId=${version.scoringRuleSetId}&versionId=${version.id}`;
             const scopeLabel = getScopeLabel(version.publicationScope);
+            const cohortPart = version.entryCohortCode ? ` · Khóa ${version.entryCohortCode}` : '';
 
             const metaLine = isSelectable
-              ? `Phiên bản v${version.versionNumber} · ${version.criterionCount} tiêu chí · ${scopeLabel}`
-              : `${unselectableLabel ?? 'Chưa khả dụng'} · Phiên bản v${version.versionNumber} · ${scopeLabel}`;
+              ? `Phiên bản v${version.versionNumber} · ${version.criterionCount} tiêu chí · ${scopeLabel}${cohortPart}`
+              : `${unselectableLabel ?? 'Chưa khả dụng'} · Phiên bản v${version.versionNumber} · ${scopeLabel}${cohortPart}`;
 
             let rowClass = 'cursor-pointer hover:bg-slate-50/90 dark:hover:bg-neutral-800/60';
             if (!isSelectable) {
