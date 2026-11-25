@@ -13,6 +13,7 @@ import { notification, notifyApiError } from '@/lib/notification';
 import {
   archiveTemplate,
   copyTemplate,
+  deleteTemplate,
   listTemplates,
   restoreTemplate,
 } from '../../../api/template-library.api';
@@ -54,10 +55,11 @@ export function useTemplateLibraryView() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
-  const { user, isSystemAdmin, canRead, canCreate, canUpdate } = useRbac();
+  const { user, isSystemAdmin, canRead, canCreate, canUpdate, canDelete } = useRbac();
 
   const hasReadPermission = canRead('CRITERIA');
   const canManage = canCreate('CRITERIA') && canUpdate('CRITERIA');
+  const canDeleteTemplate = isSystemAdmin && canDelete('CRITERIA');
 
   const initialType = searchParams.get('type');
   const [activeType, setActiveType] = useState<TemplateLibraryType | 'ALL'>(
@@ -84,6 +86,7 @@ export function useTemplateLibraryView() {
   const [copyScope, setCopyScope] = useState('');
   const [archiving, setArchiving] = useState<TemplateLibraryItem | null>(null);
   const [restoring, setRestoring] = useState<TemplateLibraryItem | null>(null);
+  const [deleting, setDeleting] = useState<TemplateLibraryItem | null>(null);
 
   const scopesQuery = useQuery({
     queryKey: ['template-library', 'scopes', user?.id],
@@ -250,6 +253,17 @@ export function useTemplateLibraryView() {
     onError: (error) => notifyApiError(error, { fallback: 'Không thể khôi phục mẫu.' }),
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: deleteTemplate,
+    onSuccess: async (_data, deletedId) => {
+      await queryClient.invalidateQueries({ queryKey: ['template-library'] });
+      notification.success('Đã xóa mẫu khỏi thư viện.');
+      setDeleting(null);
+      setDetailing((prev) => (prev?.id === deletedId ? null : prev));
+    },
+    onError: (error) => notifyApiError(error, { fallback: 'Không thể xóa mẫu.' }),
+  });
+
   const scopes = scopesQuery.data ?? [];
   const selectedCopyScope = toScope(copyScope, scopes);
 
@@ -299,11 +313,14 @@ export function useTemplateLibraryView() {
     activeType,
     archiveMutation,
     archiving,
+    canDeleteTemplate,
     canManage,
     copying,
     copyMutation,
     copyName,
     copyScope,
+    deleteMutation,
+    deleting,
     detailing,
     error,
     handlePageSizeChange,
@@ -329,6 +346,7 @@ export function useTemplateLibraryView() {
     setCopying,
     setCopyName,
     setCopyScope,
+    setDeleting,
     setDetailing,
     setIncludeArchived,
     setPage,

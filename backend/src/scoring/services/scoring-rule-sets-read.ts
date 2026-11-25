@@ -11,6 +11,7 @@ import {
   type ScoringRuleSetListResponse,
   type ScoringRuleSetResponse,
   type SystemScoringTemplateResponse,
+  type VersionUsageDetailsResponse,
 } from '../scoring.types';
 import type { ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
@@ -274,6 +275,22 @@ export class RuleSetsRead {
         ? mapVersion(latestVersion, await this.usage.getVersionUsage(latestVersion._id))
         : null,
     };
+  }
+
+  async getRuleSetUsageDetails(
+    user: AuthUser,
+    ruleSetId: string,
+  ): Promise<VersionUsageDetailsResponse> {
+    await this.accessScope.requireVisibleRuleSet(user, ruleSetId);
+    const versions = await this.versionModel
+      .find({ scoringRuleSetId: ruleSetId })
+      .select({ _id: 1 })
+      .lean()
+      .exec();
+    return this.usage.collectUsageDetails(
+      versions.map((v) => v._id),
+      { ruleSetId },
+    );
   }
 
   async getRuleSetFormTemplate(

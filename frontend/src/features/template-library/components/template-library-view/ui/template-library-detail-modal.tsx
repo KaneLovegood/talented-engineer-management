@@ -1,6 +1,16 @@
 'use client';
 
-import { Archive, Calendar, CheckCircle2, Copy, Globe, Layers, RotateCcw, X } from 'lucide-react';
+import {
+  Archive,
+  Calendar,
+  CheckCircle2,
+  Copy,
+  Globe,
+  Layers,
+  RotateCcw,
+  Trash2,
+  X,
+} from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -32,10 +42,12 @@ import { CriteriaTemplateDetailPreview } from './criteria-template-detail-previe
 
 interface TemplateLibraryDetailModalProps {
   canCopy?: boolean;
+  canDelete?: boolean;
   canManage?: boolean;
   onArchive?: (template: TemplateLibraryItem) => void;
   onClose: () => void;
   onCopy?: (template: TemplateLibraryItem) => void;
+  onDelete?: (template: TemplateLibraryItem) => void;
   onRestore?: (template: TemplateLibraryItem) => void;
   template: TemplateLibraryItem;
 }
@@ -78,10 +90,12 @@ function extractStudyPlanConfig(content: Record<string, unknown>): StudyPlanTemp
 
 export function TemplateLibraryDetailModal({
   canCopy = false,
+  canDelete = false,
   canManage = false,
   onArchive,
   onClose,
   onCopy,
+  onDelete,
   onRestore,
   template,
 }: TemplateLibraryDetailModalProps) {
@@ -402,6 +416,22 @@ export function TemplateLibraryDetailModal({
                       <span>Khôi phục mẫu</span>
                     </Button>
                   ))}
+            {canDelete && onDelete && (
+              <Button
+                type="button"
+                variant="drive-outline"
+                shape="pill"
+                size="pill-sm"
+                onClick={() => {
+                  onClose();
+                  onDelete(template);
+                }}
+                className="border-rose-200 text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
+              >
+                <Trash2 className="size-3.5" aria-hidden="true" />
+                <span>Xóa mẫu</span>
+              </Button>
+            )}
           </div>
 
           <Button

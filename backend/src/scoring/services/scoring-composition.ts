@@ -84,7 +84,13 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
 
   const scoringAccess = new ScoringAccess();
   const scoringAudit = new ScoringAudit(auditModel);
-  const versionUsage = new VersionUsage(versionModel, evaluationCycleModel, applicationModel);
+  const versionUsage = new VersionUsage(
+    versionModel,
+    evaluationCycleModel,
+    applicationModel,
+    programModel,
+    ruleSetModel,
+  );
   const snapshot = new CriterionSnapshot(versionModel);
   const accessScope = new ScoringAccessScope(
     ruleSetModel,
@@ -116,7 +122,6 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     connection,
     versionModel,
     ruleSetModel,
-    programModel,
     evaluationCycleModel,
     applicationModel,
     scoringAccess,
@@ -151,11 +156,11 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     ruleSetModel,
     versionModel,
     evaluationCycleModel,
-    applicationModel,
     scoringAccess,
     accessScope,
     scoringAudit,
     ruleSetsRead,
+    versionUsage,
   );
   const coordinators = new ScoringCoordinators(
     connection,

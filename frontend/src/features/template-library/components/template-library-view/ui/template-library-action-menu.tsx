@@ -1,6 +1,6 @@
 'use client';
 
-import { Archive, Copy, Eye, MoreVertical, RotateCcw } from 'lucide-react';
+import { Archive, Copy, Eye, MoreVertical, RotateCcw, Trash2 } from 'lucide-react';
 import React from 'react';
 
 import {
@@ -28,7 +28,16 @@ export function TemplateLibraryActionMenu({
   template,
   vm,
 }: TemplateLibraryActionMenuProps) {
-  const { canManage, openCopy, openDetail, scopes, setArchiving, setRestoring } = vm;
+  const {
+    canDeleteTemplate,
+    canManage,
+    openCopy,
+    openDetail,
+    scopes,
+    setArchiving,
+    setDeleting,
+    setRestoring,
+  } = vm;
 
   const canCopy = canManage && scopes.length > 0;
 
@@ -65,7 +74,7 @@ export function TemplateLibraryActionMenu({
           <span>Xem chi tiết</span>
         </DropdownMenuItem>
 
-        {canManage && <DropdownMenuSeparator />}
+        {canCopy && <DropdownMenuSeparator />}
 
         {canCopy && (
           <DropdownMenuItem
@@ -79,7 +88,7 @@ export function TemplateLibraryActionMenu({
           </DropdownMenuItem>
         )}
 
-        {canCopy && <DropdownMenuSeparator />}
+        {canManage && <DropdownMenuSeparator />}
 
         {canManage &&
           (template.isActive ? (
@@ -103,6 +112,22 @@ export function TemplateLibraryActionMenu({
               <span>Khôi phục mẫu</span>
             </DropdownMenuItem>
           ))}
+
+        {canDeleteTemplate && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              destructive
+              onClick={(e) => {
+                e.stopPropagation();
+                setDeleting(template);
+              }}
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              <span>Xóa mẫu</span>
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

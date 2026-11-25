@@ -68,7 +68,7 @@ export function useRuleSetForm({
     isDetailMode && ruleSet ? ruleSet.majorCode || '' : (initialMajorCode ?? ''),
   );
   const [majorName, setMajorName] = useState<string>(() =>
-    isDetailMode && ruleSet ? ruleSet.majorName || 'Kỹ thuật Phần mềm' : 'Kỹ thuật Phần mềm',
+    isDetailMode && ruleSet ? ruleSet.majorName || '' : '',
   );
   const [publicationScope, setPublicationScope] = useState<PublicationScope>(() =>
     isDetailMode && ruleSet ? ruleSet.publicationScope || 'DEPARTMENT' : 'DEPARTMENT',
@@ -351,6 +351,7 @@ export function useRuleSetForm({
           authorName: ruleSet.authorName || authorName,
           authorRole: ruleSet.authorRole || authorRole,
           description: description.trim(),
+          ...(applicableCohort.trim() ? { entryCohortCode: `K${applicableCohort.trim()}` } : {}),
           majorCode: targetMajorCode,
           majorName: targetMajorName,
           managingDepartment: deptName,

@@ -9,8 +9,8 @@ import {
   Copy,
   Eye,
   MoreVertical,
+  PauseCircle,
   Plus,
-  Power,
   RotateCcw,
   Trash2,
 } from 'lucide-react';
@@ -221,7 +221,7 @@ export function SystemTemplateListTable({
             <DropdownMenuItem onClick={() => onRequestStatusChange(template, !template.isActive)}>
               {template.isActive ? (
                 <>
-                  <Power className="size-4 text-rose-600" aria-hidden="true" />
+                  <PauseCircle className="size-4 text-amber-600" aria-hidden="true" />
                   Dừng hoạt động mẫu
                 </>
               ) : (
@@ -441,12 +441,12 @@ export function SystemTemplateListTable({
                                     }
                                     className={`flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors ${
                                       template.isActive
-                                        ? 'text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/60'
+                                        ? 'text-amber-600 hover:bg-amber-50 hover:text-amber-700 dark:text-amber-400 dark:hover:bg-amber-950/60'
                                         : 'text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 dark:text-emerald-400 dark:hover:bg-emerald-950/60'
                                     }`}
                                   >
                                     {template.isActive ? (
-                                      <Power className="size-4" />
+                                      <PauseCircle className="size-4" />
                                     ) : (
                                       <CheckCircle2 className="size-4" />
                                     )}

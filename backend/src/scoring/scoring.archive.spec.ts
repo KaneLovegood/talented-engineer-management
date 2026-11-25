@@ -402,4 +402,74 @@ describe('ScoringService version archive', () => {
     expect(fixture.versionModel.deleteOne).not.toHaveBeenCalled();
     expect(fixture.auditModel.create).not.toHaveBeenCalled();
   });
+
+  it('includes structured program, cycle, linkType, and blocker details when deletion is blocked', async () => {
+    const fixture = createFixture({ evaluationCycleCount: 1, published: true });
+
+    try {
+      await fixture.service.deleteVersion(user, 'version-selected');
+      throw new Error('Expected linked version deletion to fail');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'SCORING_RULE_SET_VERSION_DELETE_BLOCKED',
+        references: [
+          expect.objectContaining({
+            cycleId: 'cycle-1',
+            cycleName: 'Đợt 1',
+            cycleStatus: 'IN_PROGRESS',
+            programId: 'program-1',
+            programName: 'SE K18',
+            linkType: 'CURRENT',
+            isDeleted: false,
+          }),
+        ],
+        externalReferences: [],
+        blockers: {
+          evaluationCycleCount: 1,
+          programCycleCount: 1,
+          applicationCount: 0,
+          externalRuleSourceReferenceCount: 0,
+        },
+      });
+    }
+  });
+
+  it('returns version usage details for a visible version', async () => {
+    const fixture = createFixture({ evaluationCycleCount: 1, published: true });
+    const systemAdministrator: AuthUser = { ...user, roleCodes: ['SYSTEM_ADMINISTRATOR'] };
+    fixture.versionModel.findById.mockReturnValueOnce(
+      chainQuery(() => ({
+        _id: 'version-selected',
+        scoringRuleSetId: 'rule-set-1',
+        status: 'PUBLISHED',
+      })) as never,
+    );
+
+    const details = await fixture.service.getVersionUsageDetails(
+      systemAdministrator,
+      'version-selected',
+    );
+
+    expect(details).toMatchObject({
+      ruleSetId: 'rule-set-1',
+      versionId: 'version-selected',
+      usage: {
+        evaluationCycleCount: 1,
+        applicationCount: 0,
+        externalRuleSourceReferenceCount: 0,
+        isInUse: true,
+      },
+      references: [
+        expect.objectContaining({
+          cycleId: 'cycle-1',
+          programId: 'program-1',
+          programName: 'SE K18',
+          linkType: 'CURRENT',
+          isDeleted: false,
+        }),
+      ],
+      externalReferences: [],
+    });
+  });
 });

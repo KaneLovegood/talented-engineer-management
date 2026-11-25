@@ -1,9 +1,10 @@
 'use client';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { ScoringDeleteBlockedModal } from '@/features/scoring/components/scoring-criteria/dialogs/scoring-delete-blocked-modal';
 import type {
+  ScoringDeleteBlockedState,
   ScoringRuleSet,
-  ScoringRuleSetBlockers,
 } from '@/features/scoring/types/scoring.types';
 
 import { getRuleSetCardStatus, type RuleSetCardStatus } from './scoring-criteria-labels';
@@ -39,7 +40,7 @@ function getStatusConfirmText(
 
 interface RuleSetManagerModalsProps {
   cloneConfirm: { ruleSet: ScoringRuleSet; versionId?: string } | null;
-  deleteBlocked: { ruleSet: ScoringRuleSet; blockers: ScoringRuleSetBlockers } | null;
+  deleteBlocked: ScoringDeleteBlockedState | null;
   deleteConfirm: { ruleSet: ScoringRuleSet } | null;
   deleteVersionConfirm: {
     ruleSet: ScoringRuleSet;
@@ -58,6 +59,7 @@ interface RuleSetManagerModalsProps {
   onConfirmDeleteRuleSet: () => Promise<void>;
   onConfirmDeleteVersion: () => Promise<void>;
   onConfirmStatusChange: () => Promise<void>;
+  onProceedDeleteFromBlocked?: () => void;
   pendingStatusChange: { ruleSet: ScoringRuleSet; nextStatus: RuleSetCardStatus } | null;
 }
 
@@ -79,8 +81,11 @@ export function RuleSetManagerModals({
   onConfirmDeleteRuleSet,
   onConfirmDeleteVersion,
   onConfirmStatusChange,
+  onProceedDeleteFromBlocked,
   pendingStatusChange,
 }: RuleSetManagerModalsProps) {
+  const versionUsageKnownUnused = deleteVersionConfirm?.version.usage?.isInUse === false;
+
   return (
     <>
       <ConfirmationModal
@@ -99,7 +104,15 @@ export function RuleSetManagerModals({
         onClose={onCloseDeleteConfirm}
         variant="danger"
         title="Xác nhận xóa vĩnh viễn"
-        description="Xóa vĩnh viễn bộ tiêu chí nếu chưa được gắn cho chương trình hay đợt xét tuyển nào. Thao tác này không thể hoàn tác."
+        description={
+          deleteConfirm ? (
+            <>
+              Xóa vĩnh viễn bộ tiêu chí <strong>“{deleteConfirm.ruleSet.name}”</strong> cùng toàn bộ
+              phiên bản và tiêu chí đi kèm? Thao tác này chỉ thực hiện được khi bộ tiêu chí chưa
+              phát sinh dữ liệu liên kết và không thể hoàn tác.
+            </>
+          ) : null
+        }
         confirmText="Xóa vĩnh viễn"
         isLoading={isDeletingRuleSet}
         onConfirm={onConfirmDeleteRuleSet}
@@ -110,48 +123,29 @@ export function RuleSetManagerModals({
         onClose={onCloseDeleteVersion}
         variant="danger"
         title="Xác nhận xóa phiên bản"
-        description={`Xóa vĩnh viễn phiên bản ${deleteVersionConfirm?.version.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? Phiên bản này chưa được gắn cho chương trình hay đợt xét tuyển nào. Thao tác này không thể hoàn tác.`}
+        description={
+          deleteVersionConfirm ? (
+            <>
+              Xóa vĩnh viễn <strong>phiên bản v{deleteVersionConfirm.version.versionNumber}</strong>{' '}
+              của <strong>“{deleteVersionConfirm.ruleSet.name}”</strong> cùng toàn bộ tiêu chí và
+              quy tắc đi kèm?{' '}
+              {versionUsageKnownUnused
+                ? 'Phiên bản này hiện chưa được gắn cho đợt xét tuyển hay dữ liệu liên kết nào.'
+                : 'Thao tác này chỉ thực hiện được khi phiên bản chưa phát sinh dữ liệu liên kết.'}{' '}
+              Thao tác này không thể hoàn tác.
+            </>
+          ) : null
+        }
         confirmText="Xóa phiên bản"
         isLoading={isDeletingVersion}
         onConfirm={onConfirmDeleteVersion}
       />
 
-      <ConfirmationModal
-        isOpen={Boolean(deleteBlocked)}
+      <ScoringDeleteBlockedModal
+        blocked={deleteBlocked}
         onClose={onCloseDeleteBlocked}
-        variant="warning"
-        title="Không thể xóa vĩnh viễn"
-        description="Bộ tiêu chí đã được gắn cho chương trình, đợt xét tuyển hoặc có dữ liệu liên kết nên không thể xóa vĩnh viễn."
-        cancelText="Quay lại"
-        confirmText="Đóng"
-        onConfirm={onCloseDeleteBlocked}
-      >
-        {deleteBlocked ? (
-          <div className="bg-bg text-fg-muted rounded-xl p-3 text-xs">
-            <p className="text-fg font-semibold">Dữ liệu liên kết được ghi nhận:</p>
-            <ul className="text-fg-subtle mt-1.5 list-disc space-y-1 pl-4">
-              {(deleteBlocked.blockers.programCycleCount ??
-                deleteBlocked.blockers.evaluationCycleCount ??
-                0) > 0 ? (
-                <li>
-                  {deleteBlocked.blockers.programCycleCount ??
-                    deleteBlocked.blockers.evaluationCycleCount}{' '}
-                  đợt xét chọn đang áp dụng
-                </li>
-              ) : null}
-              {deleteBlocked.blockers.applicationCount > 0 ? (
-                <li>{deleteBlocked.blockers.applicationCount} hồ sơ sinh viên đã đăng ký</li>
-              ) : null}
-              {deleteBlocked.blockers.externalRuleSourceReferenceCount > 0 ? (
-                <li>
-                  {deleteBlocked.blockers.externalRuleSourceReferenceCount} tiêu chí của bộ khác
-                  đang kế thừa quy tắc
-                </li>
-              ) : null}
-            </ul>
-          </div>
-        ) : null}
-      </ConfirmationModal>
+        onProceedDelete={onProceedDeleteFromBlocked}
+      />
 
       <ConfirmationModal
         isOpen={Boolean(cloneConfirm)}

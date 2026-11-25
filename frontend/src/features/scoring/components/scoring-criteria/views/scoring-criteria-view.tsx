@@ -15,10 +15,10 @@ import {
   LoaderCircle,
   MessageSquare,
   MoreHorizontal,
+  PauseCircle,
   Pencil,
   PenTool,
   Plus,
-  Power,
   RotateCcw,
   Save,
   Share2,
@@ -50,6 +50,7 @@ import {
   deactivateVersion,
   deleteCriterion,
   deleteVersion,
+  extractDeleteBlockedPayload,
   publishVersion,
   saveCriterion,
   scoringErrorMessage,
@@ -72,7 +73,9 @@ import {
   type EvaluationCriterion,
   isVersionEditableInPlace,
   type RuleSetVersion,
+  type ScoringDeleteBlockedState,
   type ScoringRuleSet,
+  type ScoringRuleSetListResponse,
   type VersionDeactivateBlockedResponse,
 } from '@/features/scoring/types/scoring.types';
 import { openCriterionPreviewFromCriterion } from '@/features/scoring/utils/criterion-preview';
@@ -87,10 +90,21 @@ import { ScoringCriterionForm } from '../criterion/scoring-criterion-form';
 import { ScoringCriterionScoreExampleDialog } from '../criterion/scoring-criterion-score-example';
 import { EnglishBenchmarkModal } from '../dialogs/english-benchmark-modal';
 import { RequestAccessDialog } from '../dialogs/request-access-dialog';
+import {
+  buildBlockedStateFromErrorPayload,
+  buildBlockedStateFromVersionUsage,
+  ScoringDeleteBlockedModal,
+} from '../dialogs/scoring-delete-blocked-modal';
 import { ScoringRuleSetShareModal } from '../dialogs/scoring-rule-set-share-modal';
 import { RuleSetTemplateDesignerView } from '../rule-set-template-designer-view';
 import { RuleSetSetup } from '../setup/rule-set-setup';
 import { SystemTemplateSetup } from '../setup/system-template-setup';
+import type { WizardStep } from '../setup/wizard/wizard.types';
+import {
+  buildWizardUrl,
+  parseWizardStepParam,
+  shouldResumeInCreateWizard,
+} from '../setup/wizard/wizard-routing';
 import { FormTemplateSyncBadge, FormTemplateSyncBanner } from '../ui/form-template-sync-banner';
 import { ScoringCriteriaReuseView } from './scoring-criteria-reuse-view';
 import {
@@ -120,6 +134,7 @@ function EvaluationCriteriaManageView({
   initialOpenDesigner = false,
   onExit,
   onOpenReuse,
+  onResumeDraftWizard,
   isSystemTemplate = false,
 }: {
   initialRuleSetId?: string;
@@ -128,6 +143,7 @@ function EvaluationCriteriaManageView({
   initialOpenDesigner?: boolean;
   onExit?: () => void;
   onOpenReuse?: (ruleSetId: string, versionId: string) => void;
+  onResumeDraftWizard?: (ruleSetId: string, versionId: string) => void;
   isSystemTemplate?: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -145,6 +161,8 @@ function EvaluationCriteriaManageView({
   const [showCloneConfirmModal, setShowCloneConfirmModal] = useState(false);
   const [deleteCriterionId, setDeleteCriterionId] = useState<string | null>(null);
   const [showDeleteVersionConfirm, setShowDeleteVersionConfirm] = useState(false);
+  const [deleteVersionBlocked, setDeleteVersionBlocked] =
+    useState<ScoringDeleteBlockedState | null>(null);
   const [showDeactivateVersionConfirm, setShowDeactivateVersionConfirm] = useState(false);
   const [showActivateVersionConfirm, setShowActivateVersionConfirm] = useState(false);
   const [deactivateBlockedData, setDeactivateBlockedData] = useState<{
@@ -166,8 +184,9 @@ function EvaluationCriteriaManageView({
   }, [initialOpenDesigner]);
   const [isRequestAccessOpen, setIsRequestAccessOpen] = useState(false);
 
-  const { user, canRead } = useRbac();
+  const { user, canCreate, canRead, canUpdate } = useRbac();
   const hasReadPermission = canRead('CRITERIA');
+  const canMutateCriteria = canUpdate('CRITERIA') || canCreate('CRITERIA');
 
   const ruleSetsQuery = useQuery(ruleSetsQueryOptions({ limit: 50 }, !isSystemTemplate));
   const ruleSetQuery = useQuery(
@@ -250,10 +269,12 @@ function EvaluationCriteriaManageView({
     !isSystemTemplate && Boolean(selectedRuleSetId),
   );
 
-  const { data: sharingInfo } = useRuleSetSharing(
-    selectedRuleSetId,
-    !isSystemTemplate && Boolean(selectedRuleSetId),
-  );
+  const {
+    data: sharingInfo,
+    isError: isSharingError,
+    isFetching: isSharingFetching,
+    isPending: isSharingPending,
+  } = useRuleSetSharing(selectedRuleSetId, !isSystemTemplate && Boolean(selectedRuleSetId));
 
   const isOwner = Boolean(
     !isSystemTemplate &&
@@ -292,6 +313,63 @@ function EvaluationCriteriaManageView({
 
   const baseManageable = selectedRuleSet ? selectedRuleSet.isManageable !== false : true;
   const isManageable = baseManageable && canEditRuleSet;
+
+  useEffect(() => {
+    if (
+      !onResumeDraftWizard ||
+      !hasReadPermission ||
+      !canMutateCriteria ||
+      user?.roleCodes?.includes('STUDENT') ||
+      (!isSystemTemplate &&
+        (Boolean(isSharingPending) || Boolean(isSharingFetching) || Boolean(isSharingError))) ||
+      versionsQuery.isPending ||
+      versionsQuery.isFetching ||
+      Boolean(versionsQuery.isError) ||
+      !versionsData ||
+      !selectedRuleSetId ||
+      !selectedRuleSet ||
+      selectedRuleSet.id !== selectedRuleSetId ||
+      showTemplateDesigner ||
+      showReuseLibrary ||
+      showForm ||
+      Boolean(editing) ||
+      isShareModalOpen
+    ) {
+      return;
+    }
+    if (
+      shouldResumeInCreateWizard({
+        isSystemTemplate,
+        isManageable: isManageable && canMutateCriteria,
+        ruleSet: selectedRuleSet,
+        versions,
+      })
+    ) {
+      onResumeDraftWizard(selectedRuleSet.id, versions[0].id);
+    }
+  }, [
+    canMutateCriteria,
+    editing,
+    hasReadPermission,
+    isManageable,
+    isShareModalOpen,
+    isSharingError,
+    isSharingFetching,
+    isSharingPending,
+    isSystemTemplate,
+    onResumeDraftWizard,
+    selectedRuleSet,
+    selectedRuleSetId,
+    showForm,
+    showReuseLibrary,
+    showTemplateDesigner,
+    user?.roleCodes,
+    versions,
+    versionsData,
+    versionsQuery.isError,
+    versionsQuery.isFetching,
+    versionsQuery.isPending,
+  ]);
   const isDraft = selectedVersion?.status === 'DRAFT' && isManageable;
   const isEditable = isManageable && isVersionEditableInPlace(selectedVersion);
   const isPublishedAndEditable = isEditable && selectedVersion?.status === 'PUBLISHED';
@@ -519,6 +597,24 @@ function EvaluationCriteriaManageView({
         notification.success(`Đã xóa vĩnh viễn phiên bản ${selectedVersion.versionNumber}.`);
       }
     } catch (error) {
+      const blockedPayload = extractDeleteBlockedPayload(error);
+      if (blockedPayload) {
+        setShowDeleteVersionConfirm(false);
+        void queryClient.invalidateQueries({
+          queryKey: scoringQueryKeys.versions(selectedRuleSetId),
+        });
+        setDeleteVersionBlocked(
+          buildBlockedStateFromErrorPayload(blockedPayload, {
+            scope: 'version',
+            ruleSetId: selectedRuleSet.id,
+            ruleSetName: selectedRuleSet.name,
+            entryCohortCode: selectedRuleSet.entryCohortCode,
+            versionId: selectedVersion.id,
+            versionNumber: selectedVersion.versionNumber,
+          }),
+        );
+        return;
+      }
       notifyApiError(error, {
         fallback: 'Không thể xóa vĩnh viễn phiên bản này.',
         id: 'delete-scoring-version-error',
@@ -820,9 +916,9 @@ function EvaluationCriteriaManageView({
                         <DropdownMenuItem
                           disabled={isBusy}
                           onClick={() => setShowDeactivateVersionConfirm(true)}
-                          className="text-rose-600 focus:bg-rose-50 focus:text-rose-700"
+                          className="text-amber-700 focus:bg-amber-50 focus:text-amber-800"
                         >
-                          <Power className="size-4 text-rose-600" aria-hidden="true" />
+                          <PauseCircle className="size-4 text-amber-600" aria-hidden="true" />
                           <span>Dừng phiên bản</span>
                         </DropdownMenuItem>
                       ) : (
@@ -840,7 +936,19 @@ function EvaluationCriteriaManageView({
                     {selectedVersion && (
                       <DropdownMenuItem
                         disabled={isBusy}
-                        onClick={() => setShowDeleteVersionConfirm(true)}
+                        onClick={() => {
+                          if (selectedVersion.usage?.isInUse && selectedRuleSet) {
+                            setDeleteVersionBlocked(
+                              buildBlockedStateFromVersionUsage(
+                                selectedRuleSet,
+                                selectedVersion,
+                                'version',
+                              ),
+                            );
+                            return;
+                          }
+                          setShowDeleteVersionConfirm(true);
+                        }}
                         className="text-rose-600 focus:bg-rose-50 focus:text-rose-700"
                       >
                         <Trash2 className="size-4 text-rose-600" aria-hidden="true" />
@@ -1201,12 +1309,23 @@ function EvaluationCriteriaManageView({
         }
         description={
           versions.length <= 1
-            ? `Đây là phiên bản cuối cùng của bộ tiêu chí. Xóa phiên bản này cũng sẽ xóa bộ tiêu chí "${selectedRuleSet?.name}". Thao tác này không thể hoàn tác.`
-            : `Xóa phiên bản ${selectedVersion?.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? Phiên bản này chưa được gắn cho chương trình hay đợt xét tuyển nào. Thao tác này không thể hoàn tác.`
+            ? `Đây là phiên bản cuối cùng của bộ tiêu chí. Xóa phiên bản này cũng sẽ xóa bộ tiêu chí "${selectedRuleSet?.name}". ${selectedVersion?.usage?.isInUse === false ? 'Phiên bản này hiện chưa được gắn cho đợt xét tuyển hay dữ liệu liên kết nào.' : 'Thao tác này chỉ thực hiện được khi phiên bản chưa phát sinh dữ liệu liên kết.'} Thao tác này không thể hoàn tác.`
+            : `Xóa phiên bản v${selectedVersion?.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? ${selectedVersion?.usage?.isInUse === false ? 'Phiên bản này hiện chưa được gắn cho đợt xét tuyển hay dữ liệu liên kết nào.' : 'Thao tác này chỉ thực hiện được khi phiên bản chưa phát sinh dữ liệu liên kết.'} Thao tác này không thể hoàn tác.`
         }
         confirmText={versions.length <= 1 ? 'Xóa phiên bản và bộ tiêu chí' : 'Xóa phiên bản'}
         isLoading={deleteVersionMutation.isPending}
         onConfirm={removeSelectedVersion}
+      />
+      <ScoringDeleteBlockedModal
+        blocked={deleteVersionBlocked}
+        onClose={() => setDeleteVersionBlocked(null)}
+        onProceedDelete={() => {
+          setDeleteVersionBlocked(null);
+          void queryClient.invalidateQueries({
+            queryKey: scoringQueryKeys.versions(selectedRuleSetId),
+          });
+          setShowDeleteVersionConfirm(true);
+        }}
       />
       <ConfirmationModal
         isOpen={showDeactivateVersionConfirm}
@@ -1381,11 +1500,15 @@ export function ScoringCriteriaView() {
   const majorCodeParam = searchParams.get('majorCode');
   const ruleSetIdParam = searchParams.get('ruleSetId') ?? searchParams.get('id');
   const versionIdParam = searchParams.get('versionId');
+  const stepParam = parseWizardStepParam(searchParams.get('step'));
 
   const [route, setRoute] = useState<
     | { mode: 'list' }
     | {
         mode: 'create';
+        ruleSetId?: string;
+        versionId?: string;
+        step?: WizardStep;
         systemTemplateId?: string;
         sourceRuleSetId?: string;
         libraryTemplateId?: string;
@@ -1411,6 +1534,9 @@ export function ScoringCriteriaView() {
     if (actionParam === 'create') {
       return {
         mode: 'create',
+        ruleSetId: ruleSetIdParam ?? undefined,
+        versionId: versionIdParam ?? undefined,
+        step: stepParam,
         systemTemplateId: systemTemplateIdParam ?? undefined,
         sourceRuleSetId: sourceRuleSetIdParam ?? undefined,
         libraryTemplateId: libraryTemplateIdParam ?? undefined,
@@ -1442,6 +1568,9 @@ export function ScoringCriteriaView() {
     } else if (actionParam === 'create') {
       setRoute({
         mode: 'create',
+        ruleSetId: ruleSetIdParam ?? undefined,
+        versionId: versionIdParam ?? undefined,
+        step: stepParam,
         systemTemplateId: systemTemplateIdParam ?? undefined,
         sourceRuleSetId: sourceRuleSetIdParam ?? undefined,
         libraryTemplateId: libraryTemplateIdParam ?? undefined,
@@ -1469,6 +1598,7 @@ export function ScoringCriteriaView() {
     actionParam,
     ruleSetIdParam,
     versionIdParam,
+    stepParam,
     systemTemplateIdParam,
     sourceRuleSetIdParam,
     libraryTemplateIdParam,
@@ -1563,12 +1693,28 @@ export function ScoringCriteriaView() {
     return <AccessDeniedView />;
   }
 
+  const openWizardRoute = (ruleSetId: string, versionId?: string) => {
+    router.replace(buildWizardUrl({ ruleSetId, versionId }));
+    setRoute({ mode: 'create', ruleSetId, versionId });
+  };
+
+  const openActivatedManageRoute = (ruleSetId: string, versionId?: string) => {
+    const versionQuery = versionId ? `&versionId=${encodeURIComponent(versionId)}` : '';
+    router.replace(
+      `/dashboard/scoring?action=manage&ruleSetId=${encodeURIComponent(ruleSetId)}${versionQuery}`,
+    );
+    setRoute({ mode: 'manage', ruleSetId, versionId });
+  };
+
   if (route.mode === 'create') {
-    if (!canCreateCriteria) {
+    if (route.ruleSetId ? !canCreateCriteria && !canUpdateCriteria : !canCreateCriteria) {
       return <AccessDeniedView />;
     }
     return (
       <ScoringCriteriaCreateView
+        initialRuleSetId={route.ruleSetId}
+        initialVersionId={route.versionId}
+        initialStep={route.step}
         initialSystemTemplateId={route.systemTemplateId}
         initialSourceRuleSetId={route.sourceRuleSetId}
         initialLibraryTemplateId={route.libraryTemplateId}
@@ -1579,20 +1725,25 @@ export function ScoringCriteriaView() {
         initialName={route.name}
         initialDescription={route.description}
         onCancel={() => {
-          if (libraryTemplateIdParam || sourceRuleSetIdParam || systemTemplateIdParam) {
+          if (
+            actionParam === 'create' ||
+            ruleSetIdParam ||
+            versionIdParam ||
+            Boolean(route.ruleSetId) ||
+            Boolean(stepParam) ||
+            libraryTemplateIdParam ||
+            sourceRuleSetIdParam ||
+            systemTemplateIdParam
+          ) {
             router.replace('/dashboard/scoring');
           }
           setRoute({ mode: 'list' });
         }}
+        onActivated={openActivatedManageRoute}
+        onNonResumableDraft={openActivatedManageRoute}
         onCreated={async (ruleSet) => {
-          await queryClient.invalidateQueries({
-            queryKey: scoringQueryKeys.ruleSetsRoot(),
-          });
-          setRoute({
-            mode: 'manage',
-            ruleSetId: ruleSet.id,
-            versionId: ruleSet.latestVersion?.id,
-          });
+          await queryClient.invalidateQueries({ queryKey: scoringQueryKeys.ruleSetsRoot() });
+          openActivatedManageRoute(ruleSet.id, ruleSet.latestVersion?.id);
         }}
       />
     );
@@ -1608,6 +1759,7 @@ export function ScoringCriteriaView() {
         initialOpenShare={
           searchParams.get('modal') === 'share' || searchParams.get('openShare') === 'true'
         }
+        onResumeDraftWizard={openWizardRoute}
         onOpenReuse={(ruleSetId, versionId) => {
           router.push(
             `/dashboard/scoring?action=reuse&ruleSetId=${encodeURIComponent(ruleSetId)}&versionId=${encodeURIComponent(versionId)}`,
@@ -1713,6 +1865,45 @@ export function ScoringCriteriaView() {
           ? 'INACTIVE'
           : 'PUBLISHED';
 
+  const findCachedRuleSet = (ruleSetId: string, versionId?: string): ScoringRuleSet | undefined => {
+    const isFresh = (queryKey: readonly unknown[]) =>
+      typeof queryClient.getQueryState === 'function'
+        ? queryClient.getQueryState(queryKey)?.isInvalidated !== true
+        : true;
+
+    const listEntries =
+      typeof queryClient.getQueriesData === 'function'
+        ? queryClient.getQueriesData<ScoringRuleSetListResponse>({
+            queryKey: scoringQueryKeys.ruleSetsRoot(),
+          })
+        : [];
+    const findByIdInList = (wantFresh: boolean) =>
+      listEntries
+        .filter(([key]) => isFresh(key) === wantFresh)
+        .flatMap(([, data]) => data?.items ?? [])
+        .find((item) => item.id === ruleSetId);
+
+    const directKey =
+      typeof scoringQueryKeys.ruleSet === 'function' ? scoringQueryKeys.ruleSet(ruleSetId) : null;
+    const direct =
+      directKey && typeof queryClient.getQueryData === 'function'
+        ? queryClient.getQueryData<ScoringRuleSet>(directKey)
+        : undefined;
+    const validDirect = direct?.id === ruleSetId ? direct : undefined;
+    const directFresh = directKey ? isFresh(directKey) : false;
+
+    const cached =
+      findByIdInList(true) ??
+      (directFresh ? validDirect : undefined) ??
+      findByIdInList(false) ??
+      validDirect;
+
+    if (!cached || (versionId && cached.latestVersion?.id !== versionId)) {
+      return undefined;
+    }
+    return cached;
+  };
+
   return (
     <ScoringCriteriaManagerList
       topNav={mainTabNav}
@@ -1723,7 +1914,18 @@ export function ScoringCriteriaView() {
       canManage={canUpdateCriteria}
       onCopyRuleSet={(ruleSet) => setRoute({ mode: 'create', sourceRuleSetId: ruleSet.id })}
       onCreate={(systemTemplateId) => setRoute({ mode: 'create', systemTemplateId })}
-      onManage={(ruleSetId, versionId) => setRoute({ mode: 'manage', ruleSetId, versionId })}
+      onManage={(ruleSetId, versionId) => {
+        if (
+          shouldResumeInCreateWizard({
+            isManageable: canCreateCriteria || canUpdateCriteria,
+            ruleSet: findCachedRuleSet(ruleSetId, versionId),
+          })
+        ) {
+          openWizardRoute(ruleSetId, versionId);
+          return;
+        }
+        setRoute({ mode: 'manage', ruleSetId, versionId });
+      }}
       canManageSystemTemplates={canManageSystemTemplates}
       onCreateSystemTemplate={() => setRoute({ mode: 'system-template-create' })}
       onManageSystemTemplate={(ruleSetId) =>

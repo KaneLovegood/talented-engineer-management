@@ -204,8 +204,9 @@ export interface CreateRuleSetInput {
 }
 
 export interface UpdateRuleSetInput {
-  /** Lets an unclassified legacy rule set be assigned a review-cycle kind. */
+  /** Lets an unclassified legacy rule set or a v1 DRAFT rule set update its review-cycle kind. */
   templateKind?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+  entryCohortCode?: string;
   name?: string;
   description?: string;
   authorName?: string;
@@ -463,3 +464,4 @@ export interface ListReusableCriteriaParams {
 }
 export * from './scoring-comments.types';
 export * from './scoring-sharing.types';
+export * from './scoring-usage.types';

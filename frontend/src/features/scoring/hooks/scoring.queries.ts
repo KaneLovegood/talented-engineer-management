@@ -6,7 +6,9 @@ import {
   getRuleSet,
   getRuleSetCoordinators,
   getRuleSetFormTemplate,
+  getRuleSetUsageDetails,
   getVersionFormTemplate,
+  getVersionUsageDetails,
   listCriteria,
   listCriterionTemplates,
   listReusableCriteria,
@@ -31,12 +33,14 @@ export const scoringQueryKeys = {
   criteria: (versionId: string) => ['scoring', 'criteria', versionId] as const,
   ruleSetsRoot: () => ['scoring', 'rule-sets'] as const,
   ruleSet: (ruleSetId: string) => ['scoring', 'rule-set', ruleSetId] as const,
+  ruleSetUsage: (ruleSetId: string) => ['scoring', 'rule-set', ruleSetId, 'usage'] as const,
   ruleSetFormTemplate: (ruleSetId: string, versionId?: string) =>
     versionId
       ? (['scoring', 'rule-set', ruleSetId, 'form-template', versionId] as const)
       : (['scoring', 'rule-set', ruleSetId, 'form-template'] as const),
   versionFormTemplate: (versionId: string) =>
     ['scoring', 'version', versionId, 'form-template'] as const,
+  versionUsage: (versionId: string) => ['scoring', 'version', versionId, 'usage'] as const,
   ruleSetCoordinators: (ruleSetId: string) =>
     ['scoring', 'rule-set', ruleSetId, 'coordinators'] as const,
   ruleSets: (params: RuleSetListParams = {}) =>
@@ -148,6 +152,22 @@ export const versionFormTemplateQueryOptions = (versionId: string, enabled = tru
     queryFn: () => getVersionFormTemplate(versionId),
     queryKey: scoringQueryKeys.versionFormTemplate(versionId),
     staleTime: 30_000,
+  });
+
+export const versionUsageQueryOptions = (versionId: string, enabled = true) =>
+  queryOptions({
+    enabled: enabled && Boolean(versionId),
+    queryFn: () => getVersionUsageDetails(versionId),
+    queryKey: scoringQueryKeys.versionUsage(versionId),
+    staleTime: 0,
+  });
+
+export const ruleSetUsageQueryOptions = (ruleSetId: string, enabled = true) =>
+  queryOptions({
+    enabled: enabled && Boolean(ruleSetId),
+    queryFn: () => getRuleSetUsageDetails(ruleSetId),
+    queryKey: scoringQueryKeys.ruleSetUsage(ruleSetId),
+    staleTime: 0,
   });
 
 export const systemTemplatesQueryOptions = (enabled = true) =>

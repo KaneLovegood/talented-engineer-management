@@ -13,6 +13,7 @@ export const ROLE_TITLE_LABELS: Record<string, string> = {
 
 export interface RuleSetSetupProps {
   mode?: 'create' | 'detail';
+  layout?: 'sheet' | 'embedded';
   ruleSet?: ScoringRuleSet | null;
   isEditable?: boolean;
   isEditing?: boolean;

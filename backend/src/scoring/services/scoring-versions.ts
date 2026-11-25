@@ -12,7 +12,11 @@ import type {
   EmbeddedEvaluationCriterion,
   ScoringRuleSetVersionDocument,
 } from '../schemas/scoring-set-version.schema';
-import type { EvaluationCriterionResponse, RuleSetVersionResponse } from '../scoring.types';
+import type {
+  EvaluationCriterionResponse,
+  RuleSetVersionResponse,
+  VersionUsageDetailsResponse,
+} from '../scoring.types';
 import type { ScoringValidatorService } from '../scoring-validator.service';
 import type { ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
@@ -316,6 +320,30 @@ export class ScoringVersions {
 
   async deleteVersion(user: AuthUser, versionId: string): Promise<null> {
     return this.removal.deleteVersion(user, versionId);
+  }
+
+  async getVersionUsageDetails(
+    user: AuthUser,
+    versionId: string,
+  ): Promise<VersionUsageDetailsResponse> {
+    const version = await this.versionModel
+      .findById(versionId)
+      .select({ _id: 1, scoringRuleSetId: 1, status: 1 })
+      .lean()
+      .exec();
+    if (!version) {
+      throw new NotFoundException('Không tìm thấy phiên bản.');
+    }
+    const ruleSet = await this.accessScope.requireVisibleRuleSet(user, version.scoringRuleSetId);
+    const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet);
+    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
+    if (!canManage && !canCollaborate && version.status !== 'PUBLISHED') {
+      throw new NotFoundException('Không tìm thấy phiên bản trong phạm vi của bạn.');
+    }
+    return this.usage.collectUsageDetails([versionId], {
+      ruleSetId: version.scoringRuleSetId,
+      versionId,
+    });
   }
 
   async publishVersion(

@@ -1,7 +1,6 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import axios from 'axios';
 import { useMemo, useState } from 'react';
 
 import type { DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
@@ -12,15 +11,19 @@ import {
   deactivateVersion,
   deleteRuleSet,
   deleteVersion,
+  extractDeleteBlockedPayload,
   publishVersion,
   scoringErrorMessage,
 } from '@/features/scoring/api/scoring.api';
+import {
+  buildBlockedStateFromErrorPayload,
+  buildBlockedStateFromVersionUsage,
+} from '@/features/scoring/components/scoring-criteria/dialogs/scoring-delete-blocked-modal';
 import { ruleSetsQueryOptions, scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
 import type {
-  DeleteRuleSetBlockedResponse,
   RuleSetLifecycle,
+  ScoringDeleteBlockedState,
   ScoringRuleSet,
-  ScoringRuleSetBlockers,
   ScoringRuleSetListResponse,
   SystemScoringTemplate,
 } from '@/features/scoring/types/scoring.types';
@@ -68,10 +71,7 @@ export function useScoringManagerList({ onManage, statusTab }: UseScoringManager
     ruleSet: ScoringRuleSet;
     version: NonNullable<ScoringRuleSet['latestVersion']>;
   } | null>(null);
-  const [deleteBlocked, setDeleteBlocked] = useState<{
-    ruleSet: ScoringRuleSet;
-    blockers: ScoringRuleSetBlockers;
-  } | null>(null);
+  const [deleteBlocked, setDeleteBlocked] = useState<ScoringDeleteBlockedState | null>(null);
   const [cloneConfirm, setCloneConfirm] = useState<{
     ruleSet: ScoringRuleSet;
     versionId?: string;
@@ -315,29 +315,71 @@ export function useScoringManagerList({ onManage, statusTab }: UseScoringManager
     }
   }
 
+  function requestDeleteVersion(
+    ruleSet: ScoringRuleSet,
+    version: NonNullable<ScoringRuleSet['latestVersion']>,
+  ) {
+    if (version.usage?.isInUse) {
+      setDeleteBlocked(buildBlockedStateFromVersionUsage(ruleSet, version, 'version'));
+      return;
+    }
+    setDeleteVersionConfirm({ ruleSet, version });
+  }
+
+  function handleProceedDeleteFromBlocked() {
+    if (!deleteBlocked) {
+      return;
+    }
+    const target = deleteBlocked;
+    setDeleteBlocked(null);
+    void queryClient.invalidateQueries({ queryKey: scoringQueryKeys.ruleSetsRoot() });
+
+    const matchedRuleSet = rawRuleSets.find(
+      (item) =>
+        item.id === target.ruleSetId &&
+        (target.scope === 'ruleSet' || item.latestVersion?.id === target.versionId),
+    );
+    if (!matchedRuleSet) {
+      return;
+    }
+    if (target.scope === 'version' && matchedRuleSet.latestVersion) {
+      setDeleteVersionConfirm({
+        ruleSet: matchedRuleSet,
+        version: {
+          ...matchedRuleSet.latestVersion,
+          usage: {
+            evaluationCycleCount: 0,
+            applicationCount: 0,
+            externalRuleSourceReferenceCount: 0,
+            isInUse: false,
+          },
+        },
+      });
+      return;
+    }
+    setDeleteConfirm({ ruleSet: matchedRuleSet });
+  }
+
   async function handleConfirmDelete() {
     if (!deleteConfirm) {
       return;
     }
+    const targetRuleSet = deleteConfirm.ruleSet;
     try {
-      await deleteMutation.mutateAsync(deleteConfirm.ruleSet.id);
+      await deleteMutation.mutateAsync(targetRuleSet.id);
     } catch (cause) {
-      if (
-        axios.isAxiosError(cause) &&
-        cause.response?.data &&
-        (cause.response.data as { code?: string }).code === 'SCORING_RULE_SET_DELETE_BLOCKED'
-      ) {
-        const payload = cause.response.data as DeleteRuleSetBlockedResponse;
-        const targetRuleSet = deleteConfirm.ruleSet;
+      const blockedPayload = extractDeleteBlockedPayload(cause);
+      if (blockedPayload) {
         setDeleteConfirm(null);
-        setDeleteBlocked({
-          ruleSet: targetRuleSet,
-          blockers: payload.blockers ?? {
-            evaluationCycleCount: 0,
-            applicationCount: 0,
-            externalRuleSourceReferenceCount: 0,
-          },
-        });
+        void queryClient.invalidateQueries({ queryKey: scoringQueryKeys.ruleSetsRoot() });
+        setDeleteBlocked(
+          buildBlockedStateFromErrorPayload(blockedPayload, {
+            scope: 'ruleSet',
+            ruleSetId: targetRuleSet.id,
+            ruleSetName: targetRuleSet.name,
+            entryCohortCode: targetRuleSet.entryCohortCode,
+          }),
+        );
         return;
       }
       notifyApiError(cause, {
@@ -351,9 +393,26 @@ export function useScoringManagerList({ onManage, statusTab }: UseScoringManager
     if (!deleteVersionConfirm) {
       return;
     }
+    const { ruleSet: targetRuleSet, version: targetVersion } = deleteVersionConfirm;
     try {
-      await deleteVersionMutation.mutateAsync(deleteVersionConfirm.version.id);
+      await deleteVersionMutation.mutateAsync(targetVersion.id);
     } catch (cause) {
+      const blockedPayload = extractDeleteBlockedPayload(cause);
+      if (blockedPayload) {
+        setDeleteVersionConfirm(null);
+        void queryClient.invalidateQueries({ queryKey: scoringQueryKeys.ruleSetsRoot() });
+        setDeleteBlocked(
+          buildBlockedStateFromErrorPayload(blockedPayload, {
+            scope: 'version',
+            ruleSetId: targetRuleSet.id,
+            ruleSetName: targetRuleSet.name,
+            entryCohortCode: targetRuleSet.entryCohortCode,
+            versionId: targetVersion.id,
+            versionNumber: targetVersion.versionNumber,
+          }),
+        );
+        return;
+      }
       notifyApiError(cause, {
         fallback: 'Không thể xóa phiên bản tiêu chí. Vui lòng thử lại.',
         id: 'delete-scoring-version-from-list-error',
@@ -374,6 +433,7 @@ export function useScoringManagerList({ onManage, statusTab }: UseScoringManager
     error: ruleSetsQuery.error ? scoringErrorMessage(ruleSetsQuery.error) : null,
     handleConfirmDelete,
     handleConfirmDeleteVersion,
+    handleProceedDeleteFromBlocked,
     handleResetFilters,
     handleSort,
     isFilterActive,
@@ -384,6 +444,7 @@ export function useScoringManagerList({ onManage, statusTab }: UseScoringManager
     pagination,
     pendingStatusChange,
     rawRuleSets,
+    requestDeleteVersion,
     requestStatusChange,
     ruleSetsQuery,
     searchQuery,

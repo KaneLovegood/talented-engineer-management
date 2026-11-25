@@ -247,6 +247,9 @@ export class RuleSetsWrite {
     const ruleSet = await this.requireOwnedRuleSet(user, ruleSetId);
 
     const updateFields: Record<string, any> = {};
+    if (dto.entryCohortCode !== undefined) {
+      updateFields.entryCohortCode = dto.entryCohortCode.trim();
+    }
     if (dto.name !== undefined) {
       updateFields.name = dto.name.trim();
     }
@@ -264,7 +267,7 @@ export class RuleSetsWrite {
     }
     if (dto.templateKind !== undefined) {
       if (ruleSet.templateKind && ruleSet.templateKind !== dto.templateKind) {
-        throw new ConflictException('Không thể đổi loại của bộ tiêu chí đã được phân loại.');
+        await this.assertCanChangeTemplateKind(ruleSetId);
       }
       updateFields.templateKind = dto.templateKind;
     }
@@ -308,6 +311,19 @@ export class RuleSetsWrite {
     }
 
     return this.read.getRuleSet(user, ruleSetId);
+  }
+
+  private async assertCanChangeTemplateKind(ruleSetId: string): Promise<void> {
+    const versions = await this.versionModel
+      .find({ scoringRuleSetId: ruleSetId })
+      .select({ versionNumber: 1, status: 1 })
+      .lean()
+      .exec();
+    const isSingleInitialDraft =
+      versions.length === 1 && versions[0].versionNumber === 1 && versions[0].status === 'DRAFT';
+    if (!isSingleInitialDraft) {
+      throw new ConflictException('Không thể đổi loại của bộ tiêu chí đã được phân loại.');
+    }
   }
 
   private assertValidFormTemplate(template: Record<string, unknown>): void {
