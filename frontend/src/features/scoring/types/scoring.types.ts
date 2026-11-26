@@ -416,6 +416,14 @@ export interface ReusableSourceSummary {
   entryCohortCode: string | null;
   templateKind?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
   criterionCount?: number;
+  sourceOrigin?: 'TEMPLATE_LIBRARY' | 'SYSTEM_RULE_SET' | 'RULE_SET';
+  publicationScope?: PublicationScope;
+  facultyCode?: string | null;
+  majorCode?: string | null;
+  managingDepartment?: string | null;
+  majorName?: string | null;
+  description?: string;
+  hasFormTemplate?: boolean;
 }
 
 export interface ReusableSourceListResponse {

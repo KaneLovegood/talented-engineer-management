@@ -3,6 +3,7 @@
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { AnchoredFloatingPortal } from '@/components/ui/anchored-floating-portal';
 import type { Scope } from '@/features/template-library/components/template-builder.types';
 import { cn } from '@/lib/utils';
 
@@ -47,28 +48,6 @@ function SearchableScopePicker({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const selected = options.find((option) => option.value === value) ?? null;
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    const handlePointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen && options.length > 5) {
@@ -127,70 +106,75 @@ function SearchableScopePicker({
         />
       </button>
 
-      {isOpen && (
-        <div
-          role="listbox"
-          aria-label={label}
-          className="animate-in fade-in-0 zoom-in-95 absolute top-full left-0 z-30 mt-1.5 w-full min-w-[240px] rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-[0_10px_28px_rgba(15,23,42,0.12)] duration-100 dark:border-neutral-700 dark:bg-neutral-900"
-        >
-          {options.length > 5 && (
-            <div className="relative mb-1.5 px-0.5 pt-0.5">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                ref={inputRef}
-                type="text"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={searchPlaceholder}
-                className="bg-drive-card/70 focus:border-drive-blue h-8 w-full rounded-lg border border-slate-200/90 pr-2.5 pl-8 text-xs text-slate-900 outline-none placeholder:text-slate-400 focus:bg-white dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
-              />
-            </div>
-          )}
-
-          <div className="max-h-56 space-y-0.5 overflow-y-auto">
-            {filtered.length === 0 ? (
-              <p className="px-3 py-4 text-center text-xs text-slate-400 dark:text-neutral-500">
-                {emptyText}
-              </p>
-            ) : (
-              filtered.map((option) => {
-                const isSelected = option.value === value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    onClick={() => {
-                      onChange(option.value);
-                      setIsOpen(false);
-                    }}
-                    className={cn(
-                      'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors outline-none',
-                      isSelected
-                        ? 'bg-drive-blue-container/40 text-drive-blue font-semibold dark:bg-blue-950/60 dark:text-blue-200'
-                        : 'font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800/70',
-                    )}
-                  >
-                    <span className="truncate">{option.label}</span>
-                    <span className="flex shrink-0 items-center gap-1.5">
-                      {option.badge && (
-                        <span className="text-[10px] font-medium text-slate-400 dark:text-neutral-500">
-                          {option.badge}
-                        </span>
-                      )}
-                      {isSelected && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
-                    </span>
-                  </button>
-                );
-              })
-            )}
+      <AnchoredFloatingPortal
+        open={isOpen}
+        anchorRef={containerRef}
+        onDismiss={() => setIsOpen(false)}
+        matchAnchorWidth
+        minWidth={240}
+        maxHeight={300}
+        sideOffset={6}
+        role="listbox"
+        aria-label={label}
+        className="animate-in fade-in-0 zoom-in-95 flex flex-col rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-[0_10px_28px_rgba(15,23,42,0.12)] duration-100 dark:border-neutral-700 dark:bg-neutral-900"
+      >
+        {options.length > 5 && (
+          <div className="relative mb-1.5 shrink-0 px-0.5 pt-0.5">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={searchPlaceholder}
+              className="bg-drive-card/70 focus:border-drive-blue h-8 w-full rounded-lg border border-slate-200/90 pr-2.5 pl-8 text-xs text-slate-900 outline-none placeholder:text-slate-400 focus:bg-white dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+            />
           </div>
+        )}
+
+        <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">
+          {filtered.length === 0 ? (
+            <p className="px-3 py-4 text-center text-xs text-slate-400 dark:text-neutral-500">
+              {emptyText}
+            </p>
+          ) : (
+            filtered.map((option) => {
+              const isSelected = option.value === value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  onClick={() => {
+                    onChange(option.value);
+                    setIsOpen(false);
+                  }}
+                  className={cn(
+                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors outline-none',
+                    isSelected
+                      ? 'bg-drive-blue-container/40 text-drive-blue font-semibold dark:bg-blue-950/60 dark:text-blue-200'
+                      : 'font-medium text-slate-700 hover:bg-slate-50 dark:text-neutral-200 dark:hover:bg-neutral-800/70',
+                  )}
+                >
+                  <span className="truncate">{option.label}</span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {option.badge && (
+                      <span className="text-[10px] font-medium text-slate-400 dark:text-neutral-500">
+                        {option.badge}
+                      </span>
+                    )}
+                    {isSelected && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+                  </span>
+                </button>
+              );
+            })
+          )}
         </div>
-      )}
+      </AnchoredFloatingPortal>
     </div>
   );
 }

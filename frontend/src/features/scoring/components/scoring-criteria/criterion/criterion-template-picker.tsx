@@ -1,8 +1,8 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Check, Search, Sparkles, Trash2, X } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
@@ -14,12 +14,19 @@ import {
 } from '@/features/scoring/hooks/scoring.queries';
 import type { CriterionTemplateResponse } from '@/features/scoring/types/scoring.types';
 import { notification, notifyApiError } from '@/lib/notification';
+import { cn } from '@/lib/utils';
 
 const CATEGORY_LABELS: Record<string, string> = {
   ALL: 'Tất cả',
   ACADEMIC: 'Học tập & Điểm số',
   PERSONAL_ACHIEVEMENT: 'Thành tích & Khen thưởng',
   OTHER: 'Hoạt động & Khác',
+};
+
+const METHOD_LABELS: Record<string, string> = {
+  LINEAR: 'Mức điểm tăng/giảm',
+  MATRIX: 'Bảng tra 2 điều kiện',
+  TIERS: 'Mức điểm cố định',
 };
 
 export function CriterionTemplatePicker({
@@ -33,6 +40,7 @@ export function CriterionTemplatePicker({
 }) {
   const queryClient = useQueryClient();
   const { user } = useAuthSession();
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [pendingDeleteTemplate, setPendingDeleteTemplate] =
@@ -40,12 +48,7 @@ export function CriterionTemplatePicker({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const isSystemAdmin = Boolean(user?.roleCodes.includes('SYSTEM_ADMINISTRATOR'));
-  const canDeleteTemplate = (tpl: CriterionTemplateResponse) => {
-    if (isSystemAdmin) {
-      return true;
-    }
-    return !tpl.isSystem;
-  };
+  const canDeleteTemplate = (tpl: CriterionTemplateResponse) => isSystemAdmin || !tpl.isSystem;
 
   const handleDeleteTemplate = async () => {
     if (!pendingDeleteTemplate) {
@@ -73,16 +76,33 @@ export function CriterionTemplatePicker({
   } = useQuery(criterionTemplatesQueryOptions(isOpen));
 
   useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    closeButtonRef.current?.focus();
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !pendingDeleteTemplate) {
         onClose();
       }
     };
-    if (isOpen) {
-      window.addEventListener('keydown', handleEscape);
-    }
+    window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, pendingDeleteTemplate]);
 
   const filteredTemplates = useMemo(() => {
     return templates.filter((tpl) => {
@@ -97,187 +117,237 @@ export function CriterionTemplatePicker({
     });
   }, [templates, selectedCategory, search]);
 
-  if (!isOpen) {
+  const hasActiveFilter = search.trim() !== '' || selectedCategory !== 'ALL';
+
+  if (!isOpen || typeof document === 'undefined') {
     return null;
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="template-picker-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-    >
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div className="border-line-strong relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl">
-        {/* Header */}
-        <div className="border-line flex items-center justify-between border-b px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="bg-accent-soft text-accent grid size-9 place-items-center rounded-xl">
-              <Sparkles className="size-5" />
-            </span>
-            <div>
-              <h2
-                id="template-picker-title"
-                className="text-fg font-[family-name:var(--font-hanken)] text-lg font-bold"
-              >
-                Chọn tiêu chí mẫu
-              </h2>
-              <p className="text-fg-muted text-xs">
-                Sao chép cấu hình form sinh viên và công thức chấm điểm từ mẫu có sẵn
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng"
-            className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+    <>
+      {createPortal(
+        <div
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !pendingDeleteTemplate) {
+              onClose();
+            }
+          }}
+          className="animate-in fade-in fixed inset-0 z-[120] flex items-center justify-center bg-black/45 p-3 backdrop-blur-[1px] duration-150 sm:p-6"
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="template-picker-title"
+            className="border-line/80 bg-drive-surface animate-in zoom-in-95 flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border shadow-[0_18px_50px_rgba(15,23,42,0.18)] duration-150 sm:rounded-[28px]"
           >
-            <X aria-hidden="true" className="size-4" />
-          </button>
-        </div>
-
-        {/* Toolbar: Search + Category Filter */}
-        <div className="border-line bg-bg flex flex-col gap-3 border-b px-6 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative max-w-md flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm kiếm tiêu chí mẫu..."
-              className="border-line-strong focus:border-accent focus:ring-accent/20 h-9 w-full rounded-lg border bg-white pr-3 pl-9 text-xs outline-none focus:ring-2"
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-1">
-            {Object.entries(CATEGORY_LABELS).map(([catKey, catLabel]) => (
+            {/* Minimal Editorial Header */}
+            <header className="border-line/70 bg-drive-surface flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4 sm:px-6 sm:py-5">
+              <div className="min-w-0 flex-1">
+                <h2
+                  id="template-picker-title"
+                  className="text-fg font-[family-name:var(--font-hanken)] text-lg leading-snug font-bold tracking-[-0.02em] sm:text-xl"
+                >
+                  Chọn tiêu chí mẫu
+                </h2>
+                <p className="text-fg-muted mt-0.5 text-xs leading-relaxed sm:text-[13px]">
+                  Sao chép cấu hình biểu mẫu và công thức chấm điểm từ mẫu có sẵn.
+                </p>
+              </div>
               <button
-                key={catKey}
+                ref={closeButtonRef}
                 type="button"
-                onClick={() => setSelectedCategory(catKey)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                  selectedCategory === catKey
-                    ? 'bg-accent text-white shadow-xs'
-                    : 'border-line text-fg-muted border bg-white hover:bg-slate-100'
-                }`}
+                onClick={onClose}
+                aria-label="Đóng cửa sổ chọn tiêu chí mẫu"
+                className="text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-drive-blue/40 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-xl leading-none transition-colors outline-none focus-visible:ring-2"
               >
-                {catLabel}
+                <span aria-hidden="true">×</span>
               </button>
-            ))}
-          </div>
-        </div>
+            </header>
 
-        {/* Body / List of templates */}
-        <div className="flex-1 overflow-y-auto p-6">
-          {isLoading ? (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="h-36 animate-pulse rounded-xl bg-slate-100" />
-              ))}
-            </div>
-          ) : error ? (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-center text-xs text-rose-700">
-              Không thể tải danh sách tiêu chí mẫu. Vui lòng thử lại.
-            </div>
-          ) : filteredTemplates.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center text-slate-500">
-              <BookOpen className="mb-2 size-8 text-slate-400" />
-              <p className="text-sm font-medium">Không tìm thấy tiêu chí mẫu phù hợp</p>
-              <p className="mt-1 text-xs text-slate-400">Hãy thử tìm kiếm với từ khóa khác.</p>
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {filteredTemplates.map((template) => {
-                const groupMethods = (template.scoring?.groups ?? []).map((g) => g.method);
-                return (
-                  <article
-                    key={template.id}
-                    className="border-line-strong/70 hover:border-accent flex flex-col justify-between rounded-xl border bg-white p-4 shadow-2xs transition hover:shadow-md"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <h3 className="text-accent text-sm font-bold">{template.name}</h3>
-                            {template.isSystem && (
-                              <span className="bg-accent-soft text-accent rounded px-1.5 py-0.5 text-[10px] font-semibold">
-                                Mẫu hệ thống
-                              </span>
-                            )}
-                          </div>
-                        </div>
+            {/* Toolbar: Pill Search + Category Tabs */}
+            <div className="border-line/60 bg-surface-2/40 flex shrink-0 flex-col gap-2.5 border-b px-5 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Tìm theo tên hoặc mô tả tiêu chí mẫu..."
+                aria-label="Tìm kiếm tiêu chí mẫu"
+                className="focus:border-accent focus:ring-accent/20 h-8.5 w-full shrink-0 rounded-full border border-slate-300/80 bg-white px-4 text-xs text-slate-900 shadow-2xs transition-colors outline-none placeholder:text-slate-400 focus:ring-2 sm:text-sm lg:w-72 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+              />
 
-                        <span className="bg-accent-soft text-accent shrink-0 rounded-md px-2 py-0.5 text-xs font-bold">
-                          {template.maxScore} đ
-                        </span>
-                      </div>
-
-                      <p className="text-fg-muted mt-2 line-clamp-2 text-xs leading-relaxed">
-                        {template.description || 'Không có mô tả.'}
-                      </p>
-
-                      <div className="text-fg-subtle mt-3 flex flex-wrap items-center gap-2 text-[11px]">
-                        <span className="rounded bg-slate-100 px-2 py-0.5">
-                          {template.inputSchema?.length ?? 0} trường dữ liệu
-                        </span>
-                        {groupMethods.includes('TIERS') && (
-                          <span className="rounded bg-slate-100 px-2 py-0.5">Mức điểm cố định</span>
-                        )}
-                        {groupMethods.includes('LINEAR') && (
-                          <span className="rounded bg-slate-100 px-2 py-0.5">
-                            Mức điểm tăng/giảm
-                          </span>
-                        )}
-                        {groupMethods.includes('MATRIX') && (
-                          <span className="rounded bg-slate-100 px-2 py-0.5">
-                            Bảng tra 2 điều kiện
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="border-line mt-4 flex items-center justify-between border-t pt-3">
-                      {canDeleteTemplate(template) ? (
-                        <button
-                          type="button"
-                          onClick={() => setPendingDeleteTemplate(template)}
-                          className="flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 active:scale-95"
-                          title="Xóa mẫu tiêu chí này"
-                        >
-                          <Trash2 aria-hidden="true" className="size-3.5" />
-                          <span>Xóa mẫu</span>
-                        </button>
-                      ) : (
-                        <div />
+              <div
+                role="tablist"
+                aria-label="Phân loại tiêu chí mẫu"
+                className="flex items-center gap-1 overflow-x-auto pb-0.5 lg:shrink-0 lg:overflow-visible lg:pb-0"
+              >
+                {Object.entries(CATEGORY_LABELS).map(([catKey, catLabel]) => {
+                  const isSelected = selectedCategory === catKey;
+                  return (
+                    <button
+                      key={catKey}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => setSelectedCategory(catKey)}
+                      className={cn(
+                        'shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs whitespace-nowrap transition-colors outline-none',
+                        isSelected
+                          ? 'bg-accent-soft text-accent font-semibold shadow-2xs'
+                          : 'text-fg-muted hover:bg-surface-2 hover:text-fg font-medium',
                       )}
+                    >
+                      {catLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
+            {/* Body */}
+            <div className="bg-surface-2/45 dark:bg-drive-bg min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+              {isLoading ? (
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div
+                      key={n}
+                      className="bg-drive-surface border-line/60 h-36 animate-pulse rounded-2xl border"
+                    />
+                  ))}
+                </div>
+              ) : error ? (
+                <div
+                  role="alert"
+                  className="border-danger/30 bg-danger-soft text-danger rounded-2xl border p-4 text-center text-xs font-medium"
+                >
+                  Không thể tải danh sách tiêu chí mẫu. Vui lòng thử lại.
+                </div>
+              ) : filteredTemplates.length === 0 ? (
+                <div className="border-line/80 bg-drive-surface/70 flex flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-12 text-center">
+                  <p className="text-fg text-sm font-semibold">
+                    Không tìm thấy tiêu chí mẫu phù hợp
+                  </p>
+                  <p className="text-fg-muted mt-1 text-xs">
+                    Thử thay đổi từ khóa hoặc chọn lại phân loại để xem các mẫu hiện có.
+                  </p>
+                  {hasActiveFilter ? (
+                    <div className="mt-4">
                       <Button
                         type="button"
-                        size="sm"
+                        variant="drive-outline"
+                        shape="pill"
+                        size="pill-sm"
                         onClick={() => {
-                          onSelect(template);
-                          onClose();
+                          setSearch('');
+                          setSelectedCategory('ALL');
                         }}
-                        className="bg-accent hover:bg-accent-strong h-8 gap-1 text-xs text-white"
                       >
-                        <Check aria-hidden="true" className="size-3.5" /> Sử dụng mẫu này
+                        Xóa bộ lọc
                       </Button>
                     </div>
-                  </article>
-                );
-              })}
+                  ) : null}
+                </div>
+              ) : (
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  {filteredTemplates.map((template) => {
+                    const methodTexts = Array.from(
+                      new Set(
+                        (template.scoring?.groups ?? [])
+                          .map((g) => METHOD_LABELS[g.method])
+                          .filter(Boolean),
+                      ),
+                    );
+                    const metaSummary = [
+                      `${template.inputSchema?.length ?? 0} trường`,
+                      ...methodTexts,
+                    ].join(' · ');
+
+                    return (
+                      <article
+                        key={template.id}
+                        className="border-line/70 bg-drive-surface hover:border-drive-blue/45 flex flex-col justify-between rounded-2xl border p-4 transition-all hover:shadow-xs"
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="min-w-0 flex-1">
+                              <h3 className="text-fg text-sm leading-snug font-semibold">
+                                {template.name}
+                              </h3>
+                              {template.isSystem ? (
+                                <span className="text-drive-blue mt-0.5 inline-block text-[11px] font-medium">
+                                  Mẫu hệ thống
+                                </span>
+                              ) : null}
+                            </div>
+
+                            <span className="text-drive-blue shrink-0 text-xs font-bold whitespace-nowrap tabular-nums">
+                              {template.maxScore} đ
+                            </span>
+                          </div>
+
+                          <p className="text-fg-muted mt-2 line-clamp-2 text-xs leading-relaxed">
+                            {template.description || 'Chưa có mô tả cho mẫu tiêu chí này.'}
+                          </p>
+
+                          <p className="text-fg-subtle mt-3 text-[11px] font-medium">
+                            {metaSummary}
+                          </p>
+                        </div>
+
+                        <div className="border-line/60 mt-4 flex items-center justify-between gap-2 border-t pt-3">
+                          {canDeleteTemplate(template) ? (
+                            <button
+                              type="button"
+                              onClick={() => setPendingDeleteTemplate(template)}
+                              className="h-8 cursor-pointer rounded-full px-3 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                              title="Xóa mẫu tiêu chí này"
+                            >
+                              Xóa mẫu
+                            </button>
+                          ) : (
+                            <div />
+                          )}
+
+                          <Button
+                            type="button"
+                            variant="drive-primary"
+                            shape="pill"
+                            size="pill-sm"
+                            onClick={() => {
+                              onSelect(template);
+                              onClose();
+                            }}
+                            className="h-8 px-3.5 text-xs"
+                          >
+                            Sử dụng mẫu này
+                          </Button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </div>
+
+            {/* Footer */}
+            <footer className="border-line/70 bg-drive-surface flex shrink-0 items-center justify-between gap-3 border-t px-5 py-3 sm:px-6">
+              <span className="text-fg-muted text-xs tabular-nums">
+                {filteredTemplates.length} mẫu khả dụng
+              </span>
+              <Button
+                type="button"
+                variant="drive-outline"
+                shape="pill"
+                size="pill-sm"
+                onClick={onClose}
+              >
+                Đóng
+              </Button>
+            </footer>
+          </section>
+        </div>,
+        document.body,
+      )}
 
       {/* Delete Template Confirmation Modal */}
       <ConfirmationModal
@@ -291,6 +361,6 @@ export function CriterionTemplatePicker({
         confirmText="Xác nhận xóa"
         cancelText="Hủy bỏ"
       />
-    </div>
+    </>
   );
 }

@@ -3,6 +3,7 @@
 import { Check, ChevronDown, Download, Loader2, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { AnchoredFloatingPortal } from '@/components/ui/anchored-floating-portal';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -68,19 +69,6 @@ export function AppearanceFontDropdown({
       resetSearchState();
     }
   };
-
-  // Click outside to close dropdown
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        handleCloseDropdown();
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [handleCloseDropdown]);
 
   // Focus search input when dropdown opens
   useEffect(() => {
@@ -234,167 +222,171 @@ export function AppearanceFontDropdown({
       </button>
 
       {/* Dropdown Popover */}
-      {isOpen && (
-        <div
-          id="appearance-font-listbox"
-          role="listbox"
-          aria-label="Danh sách font chữ"
-          className="border-line bg-surface absolute top-full left-0 z-50 mt-1.5 max-h-80 w-full overflow-hidden rounded-2xl border py-1 shadow-xl"
-        >
-          {/* Search / Custom Font Input */}
-          <div className="border-line/60 border-b p-2">
-            <div className="bg-surface-2/60 relative flex items-center rounded-full px-3">
-              <Search className="text-fg-muted size-3.5 shrink-0" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => handleSearchInputChange(e.target.value)}
-                placeholder="Tìm kiếm hoặc gợi ý font từ Google..."
-                className="text-fg placeholder:text-fg-muted h-8 w-full bg-transparent px-2 text-xs outline-none"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    if (catalogFonts.length > 0) {
-                      handleFontItemClick(catalogFonts[0]);
-                    } else if (dynamicSearchResult) {
-                      void handleDownloadAndSelectFont(dynamicSearchResult.family);
-                    }
-                  } else if (e.key === 'Escape') {
-                    handleCloseDropdown();
+      <AnchoredFloatingPortal
+        open={isOpen}
+        anchorRef={containerRef}
+        onDismiss={handleCloseDropdown}
+        matchAnchorWidth
+        maxHeight={320}
+        sideOffset={6}
+        id="appearance-font-listbox"
+        role="listbox"
+        aria-label="Danh sách font chữ"
+        className="border-line bg-surface animate-in fade-in-0 zoom-in-95 flex flex-col overflow-hidden rounded-2xl border py-1 shadow-xl"
+      >
+        {/* Search / Custom Font Input */}
+        <div className="border-line/60 shrink-0 border-b p-2">
+          <div className="bg-surface-2/60 relative flex items-center rounded-full px-3">
+            <Search className="text-fg-muted size-3.5 shrink-0" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => handleSearchInputChange(e.target.value)}
+              placeholder="Tìm kiếm hoặc gợi ý font từ Google..."
+              className="text-fg placeholder:text-fg-muted h-8 w-full bg-transparent px-2 text-xs outline-none"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (catalogFonts.length > 0) {
+                    handleFontItemClick(catalogFonts[0]);
+                  } else if (dynamicSearchResult) {
+                    void handleDownloadAndSelectFont(dynamicSearchResult.family);
                   }
+                } else if (e.key === 'Escape') {
+                  handleCloseDropdown();
+                }
+              }}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Xóa tìm kiếm"
+                onClick={() => {
+                  resetSearchState();
+                  searchInputRef.current?.focus();
                 }}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Xóa tìm kiếm"
-                  onClick={() => {
-                    resetSearchState();
-                    searchInputRef.current?.focus();
-                  }}
-                  className="text-fg-muted hover:text-fg cursor-pointer rounded-full p-0.5"
-                >
-                  <X className="size-3" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Font list */}
-          <div className="max-h-60 space-y-0.5 overflow-y-auto p-1.5">
-            {catalogFonts.map((font) => {
-              const isSelected = previewFont.toLowerCase() === font.name.toLowerCase();
-              const isReady = Boolean(font.isDownloaded ?? font.isSystem);
-
-              return (
-                <div
-                  key={font.name}
-                  onClick={() => handleFontItemClick(font)}
-                  className={cn(
-                    'hover:bg-surface-2/80 flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors',
-                    isSelected && 'bg-accent-soft text-accent font-semibold',
-                  )}
-                >
-                  {/* Font info */}
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <span
-                      className="truncate text-sm"
-                      style={isReady ? { fontFamily: `'${font.name}', sans-serif` } : undefined}
-                    >
-                      {font.name}
-                    </span>
-
-                    {font.isDefault && (
-                      <span className="border-line text-fg-muted py-0.2 shrink-0 rounded-full border px-1.5 text-[10px]">
-                        Mặc định
-                      </span>
-                    )}
-                    {font.isSystem && !font.isDefault && (
-                      <span className="border-line text-fg-muted py-0.2 shrink-0 rounded-full border px-1.5 text-[10px]">
-                        Hệ thống
-                      </span>
-                    )}
-                    {font.isDownloaded && !font.isDefault && !font.isSystem && (
-                      <span className="border-accent/30 bg-accent-soft/50 text-accent py-0.2 shrink-0 rounded-full border px-1.5 text-[10px]">
-                        Đã tải
-                      </span>
-                    )}
-                    {!isReady && (
-                      <span className="text-fg-muted/70 shrink-0 text-[10px]">Google Font</span>
-                    )}
-                  </div>
-
-                  {/* Actions / Status */}
-                  <div className="ml-2 flex shrink-0 items-center">
-                    {renderFontAction(font, isSelected)}
-                  </div>
-                </div>
-              );
-            })}
-
-            {/* Fallback động khi không có trong catalog nhưng tìm thấy trên Google Fonts */}
-            {catalogFonts.length === 0 && (
-              <>
-                {dynamicSearchPhase === 'searching' && (
-                  <div className="text-fg-muted flex items-center gap-2 px-3 py-3 text-xs">
-                    <Loader2 className="text-accent size-3.5 shrink-0 animate-spin" />
-                    <span>
-                      Đang tìm &ldquo;
-                      <span className="text-fg font-medium">{debouncedQuery}</span>
-                      &rdquo; trên Google Fonts…
-                    </span>
-                  </div>
-                )}
-
-                {dynamicSearchPhase === 'found' && dynamicSearchResult && (
-                  <div className="border-line/70 bg-surface-2/40 my-1 flex items-center justify-between gap-2 rounded-xl border px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="text-fg truncate text-xs font-semibold">
-                        {dynamicSearchResult.family}
-                      </p>
-                      <p className="text-fg-muted text-[11px]">Tìm thấy trên Google Fonts</p>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      shape="pill"
-                      variant="drive-primary"
-                      disabled={downloadingFontName === dynamicSearchResult.family}
-                      onClick={() => void handleDownloadAndSelectFont(dynamicSearchResult.family)}
-                      className="shrink-0 gap-1.5 rounded-full px-3.5 text-xs"
-                    >
-                      {downloadingFontName === dynamicSearchResult.family ? (
-                        <>
-                          <Loader2 className="size-3.5 animate-spin" />
-                          Đang tải…
-                        </>
-                      ) : (
-                        <>
-                          <Download className="size-3.5" />
-                          Tải về
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                )}
-
-                {dynamicSearchPhase === 'not-found' && (
-                  <p className="text-fg-muted px-3 py-3 text-xs">
-                    Không tìm thấy font &ldquo;
-                    <span className="text-fg font-medium">{debouncedQuery}</span>
-                    &rdquo; trên Google Fonts.
-                  </p>
-                )}
-              </>
-            )}
-
-            {downloadError && (
-              <p className="text-danger px-3 py-1.5 text-xs font-medium">{downloadError}</p>
+                className="text-fg-muted hover:text-fg cursor-pointer rounded-full p-0.5"
+              >
+                <X className="size-3" />
+              </button>
             )}
           </div>
         </div>
-      )}
+
+        {/* Font list */}
+        <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1.5">
+          {catalogFonts.map((font) => {
+            const isSelected = previewFont.toLowerCase() === font.name.toLowerCase();
+            const isReady = Boolean(font.isDownloaded ?? font.isSystem);
+
+            return (
+              <div
+                key={font.name}
+                onClick={() => handleFontItemClick(font)}
+                className={cn(
+                  'hover:bg-surface-2/80 flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors',
+                  isSelected && 'bg-accent-soft text-accent font-semibold',
+                )}
+              >
+                {/* Font info */}
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <span
+                    className="truncate text-sm"
+                    style={isReady ? { fontFamily: `'${font.name}', sans-serif` } : undefined}
+                  >
+                    {font.name}
+                  </span>
+
+                  {font.isDefault && (
+                    <span className="border-line text-fg-muted py-0.2 shrink-0 rounded-full border px-1.5 text-[10px]">
+                      Mặc định
+                    </span>
+                  )}
+                  {font.isSystem && !font.isDefault && (
+                    <span className="border-line text-fg-muted py-0.2 shrink-0 rounded-full border px-1.5 text-[10px]">
+                      Hệ thống
+                    </span>
+                  )}
+                  {font.isDownloaded && !font.isDefault && !font.isSystem && (
+                    <span className="border-accent/30 bg-accent-soft/50 text-accent py-0.2 shrink-0 rounded-full border px-1.5 text-[10px]">
+                      Đã tải
+                    </span>
+                  )}
+                  {!isReady && (
+                    <span className="text-fg-muted/70 shrink-0 text-[10px]">Google Font</span>
+                  )}
+                </div>
+
+                {/* Actions / Status */}
+                <div className="ml-2 flex shrink-0 items-center">
+                  {renderFontAction(font, isSelected)}
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Fallback động khi không có trong catalog nhưng tìm thấy trên Google Fonts */}
+          {catalogFonts.length === 0 && (
+            <>
+              {dynamicSearchPhase === 'searching' && (
+                <div className="text-fg-muted flex items-center gap-2 px-3 py-3 text-xs">
+                  <Loader2 className="text-accent size-3.5 shrink-0 animate-spin" />
+                  <span>
+                    Đang tìm &ldquo;
+                    <span className="text-fg font-medium">{debouncedQuery}</span>
+                    &rdquo; trên Google Fonts…
+                  </span>
+                </div>
+              )}
+
+              {dynamicSearchPhase === 'found' && dynamicSearchResult && (
+                <div className="border-line/70 bg-surface-2/40 my-1 flex items-center justify-between gap-2 rounded-xl border px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="text-fg truncate text-xs font-semibold">
+                      {dynamicSearchResult.family}
+                    </p>
+                    <p className="text-fg-muted text-[11px]">Tìm thấy trên Google Fonts</p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    shape="pill"
+                    variant="drive-primary"
+                    disabled={downloadingFontName === dynamicSearchResult.family}
+                    onClick={() => void handleDownloadAndSelectFont(dynamicSearchResult.family)}
+                    className="shrink-0 gap-1.5 rounded-full px-3.5 text-xs"
+                  >
+                    {downloadingFontName === dynamicSearchResult.family ? (
+                      <>
+                        <Loader2 className="size-3.5 animate-spin" />
+                        Đang tải…
+                      </>
+                    ) : (
+                      <>
+                        <Download className="size-3.5" />
+                        Tải về
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+
+              {dynamicSearchPhase === 'not-found' && (
+                <p className="text-fg-muted px-3 py-3 text-xs">
+                  Không tìm thấy font &ldquo;
+                  <span className="text-fg font-medium">{debouncedQuery}</span>
+                  &rdquo; trên Google Fonts.
+                </p>
+              )}
+            </>
+          )}
+
+          {downloadError && (
+            <p className="text-danger px-3 py-1.5 text-xs font-medium">{downloadError}</p>
+          )}
+        </div>
+      </AnchoredFloatingPortal>
     </div>
   );
 }

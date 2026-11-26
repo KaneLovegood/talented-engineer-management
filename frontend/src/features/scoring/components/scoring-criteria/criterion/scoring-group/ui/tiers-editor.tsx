@@ -189,16 +189,16 @@ export function TiersEditor({ field, onChange, tiers }: TiersEditorProps) {
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between">
-        <p className="text-[11px] text-slate-500">
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-[11px] leading-snug text-slate-500">
           Thiết lập các mức điểm cho từng điều kiện đạt được:
         </p>
         <button
           type="button"
           onClick={addRangeTier}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium whitespace-nowrap text-slate-700 transition hover:bg-slate-50"
         >
-          <Plus aria-hidden="true" className="size-3" />
+          <Plus aria-hidden="true" className="size-3.5 shrink-0" />
           <span>Thêm mức</span>
         </button>
       </div>
@@ -220,138 +220,150 @@ export function TiersEditor({ field, onChange, tiers }: TiersEditorProps) {
             return (
               <div
                 key={idx}
-                className="space-y-2 rounded-lg border border-slate-200/80 bg-white p-2.5 transition"
+                className="space-y-2 rounded-xl border border-slate-200/80 bg-white p-2.5 transition sm:p-3"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {/* Left: Badge + Condition controls */}
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-                    {/* Badge Index */}
-                    <span className="grid size-5.5 shrink-0 place-items-center rounded bg-slate-100 font-mono text-[11px] font-semibold text-slate-700">
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                  {/* Row 1 (mobile): Index + Mode select + mobile delete */}
+                  <div className="flex items-center gap-1.5 sm:shrink-0">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-md bg-slate-100 font-mono text-[11px] font-semibold text-slate-700">
                       {idx + 1}
                     </span>
 
-                    {/* Mode dropdown */}
                     <select
                       value={mode}
                       onChange={(e) => handleModeChange(idx, e.target.value as TierMode)}
-                      className="h-7.5 shrink-0 cursor-pointer rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-slate-800 transition outline-none focus:border-slate-800"
+                      className="border-line/80 bg-surface text-fg focus:border-accent h-8 min-w-0 flex-1 cursor-pointer rounded-md border px-2 text-xs font-medium transition outline-none sm:flex-initial"
                     >
-                      <option value="gte">≥ Từ mốc trở lên</option>
-                      <option value="range">Khoảng [Từ A đến dưới B)</option>
-                      <option value="range_inc">Khoảng [Từ A đến B] (lấy cả B)</option>
-                      <option value="lt">&lt; Dưới mốc</option>
-                      <option value="lte">≤ Tối đa</option>
-                      <option value="gt">&gt; Lớn hơn mốc</option>
-                      <option value="all">Mọi mức (Không giới hạn)</option>
+                      <option value="gte">Từ mốc trở lên (≥)</option>
+                      <option value="range">Trong khoảng (từ A đến dưới B)</option>
+                      <option value="range_inc">Trong khoảng (từ A đến đúng B)</option>
+                      <option value="lt">Nhỏ hơn mốc (&lt;)</option>
+                      <option value="lte">Từ mốc trở xuống (≤)</option>
+                      <option value="gt">Lớn hơn mốc (&gt;)</option>
+                      <option value="all">Mọi giá trị (không giới hạn)</option>
                     </select>
-
-                    {/* Mode specific inputs */}
-                    {(mode === 'gte' || mode === 'gt') && (
-                      <div className="flex items-center gap-1 text-xs text-slate-600">
-                        <span className="text-[11px] text-slate-400">Mốc:</span>
-                        <div className="w-16 sm:w-20">
-                          <NumberInput
-                            className="h-7.5 w-full rounded-md border border-slate-200 bg-white px-2 font-mono text-xs text-slate-900 transition outline-none focus:border-slate-800"
-                            value={tier.min}
-                            onChange={(v) =>
-                              updateTier(idx, { mode, min: Number.isNaN(v) ? undefined : v })
-                            }
-                            placeholder="0"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {(mode === 'range' || mode === 'range_inc') && (
-                      <div className="flex items-center gap-1 text-xs text-slate-600">
-                        <span className="text-[11px] text-slate-400">Từ:</span>
-                        <div className="w-14 sm:w-16">
-                          <NumberInput
-                            className="h-7.5 w-full rounded-md border border-slate-200 bg-white px-2 font-mono text-xs text-slate-900 transition outline-none focus:border-slate-800"
-                            value={tier.min}
-                            onChange={(v) =>
-                              updateTier(idx, { mode, min: Number.isNaN(v) ? undefined : v })
-                            }
-                            placeholder="0"
-                          />
-                        </div>
-                        <span className="text-[11px] text-slate-400">
-                          {mode === 'range' ? 'đến dưới:' : 'đến:'}
-                        </span>
-                        <div className="w-14 sm:w-16">
-                          <NumberInput
-                            className="h-7.5 w-full rounded-md border border-slate-200 bg-white px-2 font-mono text-xs text-slate-900 transition outline-none focus:border-slate-800"
-                            value={tier.max}
-                            onChange={(v) =>
-                              updateTier(idx, { mode, max: Number.isNaN(v) ? undefined : v })
-                            }
-                            placeholder="10"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {(mode === 'lt' || mode === 'lte') && (
-                      <div className="flex items-center gap-1 text-xs text-slate-600">
-                        <span className="text-[11px] text-slate-400">Mốc:</span>
-                        <div className="w-16 sm:w-20">
-                          <NumberInput
-                            className="h-7.5 w-full rounded-md border border-slate-200 bg-white px-2 font-mono text-xs text-slate-900 transition outline-none focus:border-slate-800"
-                            value={tier.max}
-                            onChange={(v) =>
-                              updateTier(idx, { mode, max: Number.isNaN(v) ? undefined : v })
-                            }
-                            placeholder="0"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {mode === 'all' && (
-                      <span className="text-xs text-slate-400 italic">
-                        Áp dụng cho mọi giá trị {field.label}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Right: Score + Delete */}
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <div className="flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50/60 px-2 py-0.5">
-                      <span className="text-[11px] font-medium text-slate-500">Điểm:</span>
-                      <div className="flex w-14 items-center gap-0.5 sm:w-16">
-                        <NumberInput
-                          className="h-6.5 w-full border-0 bg-transparent px-1 text-center font-mono text-xs font-semibold text-slate-900 outline-none"
-                          value={tier.score}
-                          onChange={(v) =>
-                            updateTier(idx, {
-                              mode,
-                              score: Number.isNaN(v) ? (undefined as unknown as number) : v,
-                            })
-                          }
-                          placeholder="0"
-                        />
-                        <span className="text-xs font-semibold text-slate-400">đ</span>
-                      </div>
-                    </div>
 
                     <button
                       type="button"
                       onClick={() => removeTier(idx)}
                       aria-label={`Xoá mức ${idx + 1}`}
-                      className="grid size-7 place-items-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                      className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 sm:hidden"
                     >
                       <Trash2 aria-hidden="true" className="size-3.5" />
                     </button>
                   </div>
+
+                  {/* Row 2 (mobile) / Inline (desktop): Threshold inputs + Score + desktop delete */}
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+                      {(mode === 'gte' || mode === 'gt') && (
+                        <>
+                          <span className="text-[11px] font-medium text-slate-500">Mốc:</span>
+                          <div className="w-20">
+                            <NumberInput
+                              className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 font-mono text-xs text-slate-900 transition outline-none focus:border-slate-800"
+                              value={tier.min}
+                              onChange={(v) =>
+                                updateTier(idx, { mode, min: Number.isNaN(v) ? undefined : v })
+                              }
+                              placeholder="0"
+                            />
+                          </div>
+                        </>
+                      )}
+
+                      {(mode === 'range' || mode === 'range_inc') && (
+                        <>
+                          <span className="text-[11px] font-medium text-slate-500">Từ:</span>
+                          <div className="w-16">
+                            <NumberInput
+                              className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 font-mono text-xs text-slate-900 transition outline-none focus:border-slate-800"
+                              value={tier.min}
+                              onChange={(v) =>
+                                updateTier(idx, { mode, min: Number.isNaN(v) ? undefined : v })
+                              }
+                              placeholder="0"
+                            />
+                          </div>
+                          <span className="text-[11px] font-medium text-slate-500">
+                            {mode === 'range' ? 'đến dưới:' : 'đến:'}
+                          </span>
+                          <div className="w-16">
+                            <NumberInput
+                              className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 font-mono text-xs text-slate-900 transition outline-none focus:border-slate-800"
+                              value={tier.max}
+                              onChange={(v) =>
+                                updateTier(idx, { mode, max: Number.isNaN(v) ? undefined : v })
+                              }
+                              placeholder="10"
+                            />
+                          </div>
+                        </>
+                      )}
+
+                      {(mode === 'lt' || mode === 'lte') && (
+                        <>
+                          <span className="text-[11px] font-medium text-slate-500">Mốc:</span>
+                          <div className="w-20">
+                            <NumberInput
+                              className="h-8 w-full rounded-md border border-slate-200 bg-white px-2 font-mono text-xs text-slate-900 transition outline-none focus:border-slate-800"
+                              value={tier.max}
+                              onChange={(v) =>
+                                updateTier(idx, { mode, max: Number.isNaN(v) ? undefined : v })
+                              }
+                              placeholder="0"
+                            />
+                          </div>
+                        </>
+                      )}
+
+                      {mode === 'all' && (
+                        <span className="text-xs text-slate-400 italic">
+                          Mọi giá trị {field.label}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                      <div className="flex h-8 items-center gap-1 rounded-md border border-slate-200 bg-slate-50/70 px-2.5">
+                        <span className="text-[11px] font-medium text-slate-500">Điểm:</span>
+                        <div className="flex w-14 items-center gap-0.5 sm:w-16">
+                          <NumberInput
+                            className="h-6.5 w-full border-0 bg-transparent px-1 text-center font-mono text-xs font-semibold text-slate-900 outline-none"
+                            value={tier.score}
+                            onChange={(v) =>
+                              updateTier(idx, {
+                                mode,
+                                score: Number.isNaN(v) ? (undefined as unknown as number) : v,
+                              })
+                            }
+                            placeholder="0"
+                          />
+                          <span className="text-xs font-semibold text-slate-400">đ</span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => removeTier(idx)}
+                        aria-label={`Xoá mức ${idx + 1}`}
+                        className="hidden size-8 cursor-pointer place-items-center rounded-md text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 sm:grid"
+                      >
+                        <Trash2 aria-hidden="true" className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Natural Vietnamese explanation row */}
-                <div className="flex flex-wrap items-center justify-between gap-1.5 rounded bg-slate-50/70 px-2.5 py-1 font-mono text-[11px] text-slate-600">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="shrink-0 text-slate-400">→</span>
-                    <span className="truncate font-sans sm:whitespace-normal">{desc}</span>
+                <div className="bg-surface-2/70 text-fg-muted flex flex-wrap items-center justify-between gap-1.5 rounded-md px-2.5 py-1.5 text-xs">
+                  <div className="flex min-w-0 items-start gap-1.5">
+                    <span className="text-fg-subtle shrink-0">→</span>
+                    <span className="leading-snug">{desc}</span>
                   </div>
-                  <span className="shrink-0 font-semibold text-slate-900">{scoreDisplay} điểm</span>
+                  <span className="text-accent shrink-0 font-semibold tabular-nums">
+                    {scoreDisplay} điểm
+                  </span>
                 </div>
               </div>
             );

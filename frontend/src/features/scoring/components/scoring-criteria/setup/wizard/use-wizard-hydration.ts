@@ -98,7 +98,8 @@ export function useWizardHydration({
         initialTemplateKind,
       },
     });
-    const deterministicStep = !initialRuleSetId || Boolean(initialStep ?? savedStep);
+    const requestedStep = initialStep ?? savedStep;
+    const deterministicStep = !initialRuleSetId || (Boolean(requestedStep) && requestedStep !== 3);
     const startingStep: WizardStep = initialRuleSetId
       ? resolveInitialWizardStep({
           criteriaCount: 0,

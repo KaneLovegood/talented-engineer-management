@@ -3,11 +3,13 @@
 import { useQuery } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { PinnedPaginationFooter } from '@/components/ui/pagination';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { rolesQueryOptions } from '@/features/roles/hooks/roles.queries';
 import { CoordinatorAssignmentDialog } from '@/features/users/components/coordinator-assignment-dialog';
 import { coordinatorsQueryOptions } from '@/features/users/hooks/users.queries';
 import type { CoordinatorDelegation } from '@/features/users/types/users.types';
+import { cn } from '@/lib/utils';
 
 import {
   facultiesQueryOptions,
@@ -226,63 +228,85 @@ export function FacultyLecturersView({
     setPage(1);
   };
 
+  const showPagination = Boolean(pagination && pagination.total > 0);
+
   return (
-    <div className="space-y-4">
-      <FacultyLecturersFilterBar
-        availableFaculties={availableFaculties}
-        availableMajors={availableMajors}
-        effectiveSelectedMajorCode={effectiveSelectedMajorCode}
-        groupByMajor={groupByMajor}
-        isFacultyLocked={isFacultyLocked}
-        isFilterActive={isFilterActive}
-        onResetFilters={handleResetFilters}
-        onSearchChange={(val) => {
-          setSearch(val);
-          setPage(1);
-        }}
-        onSelectFaculty={(code) => {
-          setSelectedFacultyCode(code);
-          setSelectedMajorCode('ALL');
-          setPage(1);
-        }}
-        onSelectMajor={(code) => {
-          setSelectedMajorCode(code);
-          setPage(1);
-        }}
-        search={search}
-        selectedFacultyCode={selectedFacultyCode}
-      />
+    <>
+      <div
+        className={cn(
+          'mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-4 px-4 sm:px-6 lg:px-8',
+          !showPagination && 'pb-4 sm:pb-6 lg:pb-0',
+        )}
+      >
+        <div className="shrink-0 space-y-3">
+          <FacultyLecturersFilterBar
+            availableFaculties={availableFaculties}
+            availableMajors={availableMajors}
+            effectiveSelectedMajorCode={effectiveSelectedMajorCode}
+            groupByMajor={groupByMajor}
+            isFacultyLocked={isFacultyLocked}
+            isFilterActive={isFilterActive}
+            onResetFilters={handleResetFilters}
+            onSearchChange={(val) => {
+              setSearch(val);
+              setPage(1);
+            }}
+            onSelectFaculty={(code) => {
+              setSelectedFacultyCode(code);
+              setSelectedMajorCode('ALL');
+              setPage(1);
+            }}
+            onSelectMajor={(code) => {
+              setSelectedMajorCode(code);
+              setPage(1);
+            }}
+            search={search}
+            selectedFacultyCode={selectedFacultyCode}
+          />
 
-      {!canUpdateAccountPermissions && (
-        <p className="text-fg-muted text-sm">
-          Bạn đang xem danh sách tài khoản. Quyền cập nhật tài khoản là điều kiện để phân công vai
-          trò.
-        </p>
+          {!canUpdateAccountPermissions && (
+            <p className="text-fg-muted text-sm">
+              Bạn đang xem danh sách tài khoản. Quyền cập nhật tài khoản là điều kiện để phân công
+              vai trò.
+            </p>
+          )}
+        </div>
+
+        <FacultyLecturersTable
+          canUpdateAccountPermissions={canUpdateAccountPermissions}
+          canUpdateCoordinator={canUpdateCoordinator}
+          coordinatorsById={coordinatorsById}
+          getRoleLabel={getRoleLabel}
+          hasActionColumn={hasActionColumn}
+          isFetching={lecturersQuery.isFetching}
+          isLoading={lecturersQuery.isLoading}
+          onAssignCoordinator={setAssigningCoordinator}
+          onEditRole={setRoleEditingLecturer}
+          onSort={handleSort}
+          page={page}
+          pageSize={pageSize}
+          sortDirection={sortDirection}
+          sortField={sortField}
+          sortedLecturers={sortedLecturers}
+        />
+      </div>
+
+      {showPagination && pagination && (
+        <PinnedPaginationFooter
+          page={page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.total}
+          itemLabel="cán bộ, giảng viên"
+          pageSize={pageSize}
+          pageSizeOptions={[5, 10]}
+          onPageSizeChange={(newSize) => {
+            setPageSize(newSize);
+            setPage(1);
+          }}
+          onPageChange={setPage}
+          disabled={lecturersQuery.isFetching}
+        />
       )}
-
-      <FacultyLecturersTable
-        canUpdateAccountPermissions={canUpdateAccountPermissions}
-        canUpdateCoordinator={canUpdateCoordinator}
-        coordinatorsById={coordinatorsById}
-        getRoleLabel={getRoleLabel}
-        hasActionColumn={hasActionColumn}
-        isFetching={lecturersQuery.isFetching}
-        isLoading={lecturersQuery.isLoading}
-        onAssignCoordinator={setAssigningCoordinator}
-        onEditRole={setRoleEditingLecturer}
-        onPageChange={setPage}
-        onPageSizeChange={(newSize) => {
-          setPageSize(newSize);
-          setPage(1);
-        }}
-        onSort={handleSort}
-        page={page}
-        pageSize={pageSize}
-        pagination={pagination}
-        sortDirection={sortDirection}
-        sortField={sortField}
-        sortedLecturers={sortedLecturers}
-      />
 
       {roleEditingLecturer && (
         <AccountPermissionsDialog
@@ -296,6 +320,6 @@ export function FacultyLecturersView({
         isOpen={Boolean(assigningCoordinator)}
         onClose={() => setAssigningCoordinator(null)}
       />
-    </div>
+    </>
   );
 }

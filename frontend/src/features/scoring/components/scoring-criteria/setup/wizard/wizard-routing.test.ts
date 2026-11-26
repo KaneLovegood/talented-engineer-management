@@ -5,9 +5,13 @@ import type { RuleSetVersion } from '@/features/scoring/types/scoring.types';
 import type { WizardStep } from './wizard.types';
 import {
   buildWizardUrl,
+  getWizardStepAccess,
   parseWizardStepParam,
   resolveInitialWizardStep,
   shouldResumeInCreateWizard,
+  STEP2_UNLOCK_REQUIRED_MESSAGE,
+  STEP3_REQUIRES_STEP1_AND_2_MESSAGE,
+  STEP3_UNLOCK_REQUIRED_MESSAGE,
 } from './wizard-routing';
 
 function makeVersion(overrides: Partial<RuleSetVersion> = {}): RuleSetVersion {
@@ -172,6 +176,14 @@ describe('wizard-routing', () => {
         savedStep: 2,
         criteriaCount: 0,
       }),
+    ).toBe(2);
+    expect(
+      resolveInitialWizardStep({
+        hasRuleSetId: true,
+        urlStep: 3,
+        savedStep: 2,
+        criteriaCount: 1,
+      }),
     ).toBe(3);
 
     expect(
@@ -186,6 +198,13 @@ describe('wizard-routing', () => {
         hasRuleSetId: true,
         savedStep: 3,
         criteriaCount: 0,
+      }),
+    ).toBe(2);
+    expect(
+      resolveInitialWizardStep({
+        hasRuleSetId: true,
+        savedStep: 3,
+        criteriaCount: 2,
       }),
     ).toBe(3);
 
@@ -233,5 +252,52 @@ describe('wizard-routing', () => {
     expect(parsed.searchParams.get('ruleSetId')).toBe('rs 1');
     expect(parsed.searchParams.get('versionId')).toBe('ver/2');
     expect(parseWizardStepParam(parsed.searchParams.get('step'))).toBe(2);
+  });
+
+  it('5. computes sequential step unlock states (Step 1 -> Step 2 -> Step 3)', () => {
+    expect(
+      getWizardStepAccess({ isStep1Complete: false, hasRuleSetId: false, criteriaCount: 0 }),
+    ).toEqual({
+      canAccessStep2: false,
+      canAccessStep3: false,
+      step2LockedReason: STEP2_UNLOCK_REQUIRED_MESSAGE,
+      step3LockedReason: STEP3_REQUIRES_STEP1_AND_2_MESSAGE,
+    });
+
+    expect(
+      getWizardStepAccess({ isStep1Complete: true, hasRuleSetId: false, criteriaCount: 0 }),
+    ).toEqual({
+      canAccessStep2: true,
+      canAccessStep3: false,
+      step2LockedReason: null,
+      step3LockedReason: STEP3_UNLOCK_REQUIRED_MESSAGE,
+    });
+
+    expect(
+      getWizardStepAccess({ isStep1Complete: true, hasRuleSetId: true, criteriaCount: 0 }),
+    ).toEqual({
+      canAccessStep2: true,
+      canAccessStep3: false,
+      step2LockedReason: null,
+      step3LockedReason: STEP3_UNLOCK_REQUIRED_MESSAGE,
+    });
+
+    expect(
+      getWizardStepAccess({ isStep1Complete: true, hasRuleSetId: true, criteriaCount: 1 }),
+    ).toEqual({
+      canAccessStep2: true,
+      canAccessStep3: true,
+      step2LockedReason: null,
+      step3LockedReason: null,
+    });
+
+    expect(
+      getWizardStepAccess({ isStep1Complete: false, hasRuleSetId: true, criteriaCount: 3 }),
+    ).toEqual({
+      canAccessStep2: false,
+      canAccessStep3: false,
+      step2LockedReason: STEP2_UNLOCK_REQUIRED_MESSAGE,
+      step3LockedReason: STEP3_REQUIRES_STEP1_AND_2_MESSAGE,
+    });
   });
 });

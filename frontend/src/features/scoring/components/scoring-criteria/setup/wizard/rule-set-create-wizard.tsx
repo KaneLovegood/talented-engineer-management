@@ -6,6 +6,7 @@ import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { scoringErrorMessage } from '@/features/scoring/api/scoring.api';
 import { cn } from '@/lib/utils';
 
@@ -67,15 +68,37 @@ export function RuleSetCreateWizard(props: RuleSetCreateWizardProps) {
   return (
     <DriveSheetMain
       className={wizard.isSubViewOpen ? 'pt-0 pb-0 sm:pt-0 sm:pb-0' : undefined}
-      scrollClassName={wizard.isSubViewOpen ? 'p-0' : 'pb-28'}
+      scrollClassName={
+        wizard.isSubViewOpen ? 'flex flex-col !pt-0 !pb-0 p-0' : 'pb-10 sm:pb-4 lg:pb-8'
+      }
+      footer={
+        !wizard.isSubViewOpen && !hasHydrationBlock ? (
+          <WizardFloatingDock
+            canProceedFromStep1={wizard.canProceedFromStep1}
+            criteriaCount={wizard.criteria.length}
+            hasRuleSetId={Boolean(wizard.ruleSetId)}
+            isActivating={wizard.isActivating}
+            isDiscarding={wizard.isDiscarding}
+            isStep1Complete={wizard.isStep1Complete}
+            isTransitioning={wizard.isTransitioning}
+            onGoToStep={wizard.goToStep}
+            onNextStep={wizard.handleNextStep}
+            onSaveDraft={wizard.handleSaveDraftNow}
+            orphanedCodes={wizard.formSync.orphanedCodes}
+            saveStatus={wizard.saveStatus}
+            step={wizard.step}
+            templateKind={wizard.step1Fields.templateKind}
+          />
+        ) : undefined
+      }
     >
       {!wizard.isSubViewOpen ? (
         <div className="mx-auto w-full max-w-[1440px] px-4 pt-2 sm:px-6 lg:px-8 lg:pt-0">
           {/* Silent Top Bar */}
-          <header className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3 dark:border-neutral-800">
-            <div className="flex min-w-0 items-center gap-2">
+          <header className="mb-4 flex items-center justify-between gap-2 border-b border-slate-200/70 pb-3 sm:mb-6 dark:border-neutral-800">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
               <BackButton
-                className={isBusy ? 'pointer-events-none opacity-45' : undefined}
+                className={cn('shrink-0', isBusy && 'pointer-events-none opacity-45')}
                 onClick={() => {
                   if (!isBusy) {
                     if (hasHydrationBlock) {
@@ -87,19 +110,40 @@ export function RuleSetCreateWizard(props: RuleSetCreateWizardProps) {
                 }}
                 title="Quay lại danh sách bộ tiêu chí"
               />
-              <span className="truncate text-sm font-medium text-slate-600 dark:text-neutral-300">
-                Tiêu chí đánh giá
-              </span>
+              <div className="min-w-0 flex-1">
+                <p
+                  title={wizard.step1Fields.name.trim() || 'Tạo bộ tiêu chí mới'}
+                  className="truncate text-sm font-semibold text-slate-800 dark:text-neutral-100"
+                >
+                  {wizard.step1Fields.name.trim() || 'Tạo bộ tiêu chí mới'}
+                </p>
+                {!hasHydrationBlock && saveStatusView ? (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className={cn(
+                      'mt-0.5 flex items-center gap-1.5 text-[11px] sm:hidden',
+                      saveStatusView.textClass,
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn('size-1.5 shrink-0 rounded-full', saveStatusView.dotClass)}
+                    />
+                    <span className="truncate">{saveStatusView.label}</span>
+                  </div>
+                ) : null}
+              </div>
             </div>
 
             {!hasHydrationBlock ? (
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                 {saveStatusView ? (
                   <div
                     role="status"
                     aria-live="polite"
                     className={cn(
-                      'inline-flex items-center gap-1.5 text-xs',
+                      'hidden items-center gap-1.5 text-xs sm:inline-flex',
                       saveStatusView.textClass,
                     )}
                   >
@@ -107,23 +151,27 @@ export function RuleSetCreateWizard(props: RuleSetCreateWizardProps) {
                       aria-hidden="true"
                       className={cn('size-2 shrink-0 rounded-full', saveStatusView.dotClass)}
                     />
-                    <span>{saveStatusView.label}</span>
+                    <span className="whitespace-nowrap">{saveStatusView.label}</span>
                   </div>
                 ) : null}
 
                 {wizard.hasAnyDraftToDiscard ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    shape="pill"
-                    size="sm"
-                    disabled={isBusy}
-                    onClick={wizard.requestDiscardDraft}
-                    className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
-                  >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
-                    <span>Xóa nháp</span>
-                  </Button>
+                  <SimpleTooltip content="Xóa bản nháp">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      shape="pill"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={wizard.requestDiscardDraft}
+                      aria-label="Xóa nháp"
+                      title="Xóa bản nháp"
+                      className="size-8 px-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 sm:h-8 sm:w-auto sm:px-3 dark:text-rose-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
+                    >
+                      <Trash2 className="size-4 sm:size-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">Xóa nháp</span>
+                    </Button>
+                  </SimpleTooltip>
                 ) : null}
               </div>
             ) : null}
@@ -146,7 +194,9 @@ export function RuleSetCreateWizard(props: RuleSetCreateWizardProps) {
 
       <div
         className={
-          wizard.isSubViewOpen ? undefined : 'mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8'
+          wizard.isSubViewOpen
+            ? 'flex min-h-0 flex-1 flex-col'
+            : 'mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8'
         }
       >
         {wizard.hydrationError ? (
@@ -209,7 +259,7 @@ export function RuleSetCreateWizard(props: RuleSetCreateWizardProps) {
         ) : null}
 
         {!hasHydrationBlock && wizard.step === 1 ? (
-          <div className="mx-auto w-full max-w-[860px]">
+          <div className="mx-auto w-full max-w-[920px]">
             <RuleSetSetupFields {...wizard.step1Fields} />
           </div>
         ) : null}
@@ -256,24 +306,6 @@ export function RuleSetCreateWizard(props: RuleSetCreateWizardProps) {
           />
         ) : null}
       </div>
-
-      {!wizard.isSubViewOpen && !hasHydrationBlock ? (
-        <WizardFloatingDock
-          canProceedFromStep1={wizard.canProceedFromStep1}
-          criteriaCount={wizard.criteria.length}
-          hasRuleSetId={Boolean(wizard.ruleSetId)}
-          isActivating={wizard.isActivating}
-          isDiscarding={wizard.isDiscarding}
-          isTransitioning={wizard.isTransitioning}
-          onGoToStep={wizard.goToStep}
-          onNextStep={wizard.handleNextStep}
-          onSaveDraft={wizard.handleSaveDraftNow}
-          orphanedCodes={wizard.formSync.orphanedCodes}
-          saveStatus={wizard.saveStatus}
-          step={wizard.step}
-          templateKind={wizard.step1Fields.templateKind}
-        />
-      ) : null}
 
       <ConfirmationModal
         isOpen={wizard.showDiscardConfirm}

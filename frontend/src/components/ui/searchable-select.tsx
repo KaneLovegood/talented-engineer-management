@@ -4,6 +4,8 @@ import { Check, ChevronDown, Search, X } from 'lucide-react';
 import * as React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { AnchoredFloatingPortal } from './anchored-floating-portal';
+
 export interface SearchableSelectOption {
   value: string;
   label: string;
@@ -82,18 +84,6 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
     }, [options, searchQuery]);
 
     useEffect(() => {
-      function handleClickOutside(event: MouseEvent) {
-        if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-          setIsOpen(false);
-        }
-      }
-      document.addEventListener('mousedown', handleClickOutside);
-      return () => {
-        document.removeEventListener('mousedown', handleClickOutside);
-      };
-    }, []);
-
-    useEffect(() => {
       if (isOpen && searchInputRef.current) {
         searchInputRef.current.focus();
       } else if (!isOpen) {
@@ -152,7 +142,7 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
               : `bg-surface flex h-10 w-full items-center justify-between rounded-lg border px-3 text-left text-sm transition-colors focus:outline-none ${stateClassName}`
           }
         >
-          <span className="truncate">
+          <span className={isPlain ? 'min-w-0 truncate' : 'min-w-0 flex-1 truncate'}>
             {selectedOption ? (
               isPlain ? (
                 formatSelectedLabel ? (
@@ -163,10 +153,12 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
                   <span className="text-base font-bold sm:text-lg">{selectedOption.label}</span>
                 )
               ) : (
-                <span className="flex items-center gap-1.5">
-                  <span>{selectedOption.label}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate">{selectedOption.label}</span>
                   {selectedOption.sublabel ? (
-                    <span className="text-fg-subtle text-xs">({selectedOption.sublabel})</span>
+                    <span className="text-fg-subtle shrink-0 text-xs">
+                      ({selectedOption.sublabel})
+                    </span>
                   ) : null}
                 </span>
               )
@@ -215,68 +207,72 @@ export const SearchableSelect = React.forwardRef<HTMLButtonElement, SearchableSe
           </div>
         </button>
 
-        {isOpen && !disabled ? (
-          <div
-            className={`animate-in fade-in-50 slide-in-from-top-1 border-line bg-surface absolute z-50 mt-1 max-h-64 w-full min-w-[240px] overflow-hidden rounded-lg border shadow-lg ring-1 ring-black/5 ${
-              align === 'right' ? 'right-0' : 'left-0'
-            }`}
-          >
-            {/* Search Header */}
-            <div className="border-line bg-surface-2 flex items-center border-b px-3 py-2">
-              <Search className="text-fg-subtle mr-2 size-4 shrink-0" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={searchPlaceholder}
-                className="placeholder:text-fg-subtle w-full bg-transparent text-sm outline-none"
-              />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="text-fg-subtle hover:bg-surface-3 hover:text-fg ml-1 rounded p-0.5"
-                >
-                  <X className="size-3.5" />
-                </button>
-              ) : null}
-            </div>
-
-            {/* Options List */}
-            <div className="max-h-48 overflow-y-auto p-1">
-              {filteredOptions.length === 0 ? (
-                <div className="text-fg-subtle px-3 py-4 text-center text-xs">
-                  Không tìm thấy kết quả phù hợp
-                </div>
-              ) : (
-                filteredOptions.map((opt) => {
-                  const isSelected = opt.value === value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => handleSelect(opt.value)}
-                      className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors ${
-                        isSelected
-                          ? 'bg-accent-soft/30 text-accent font-medium'
-                          : 'text-fg hover:bg-surface-2'
-                      }`}
-                    >
-                      <span className="truncate pr-2">
-                        {opt.label}
-                        {opt.sublabel ? (
-                          <span className="text-fg-subtle ml-1.5 text-xs">({opt.sublabel})</span>
-                        ) : null}
-                      </span>
-                      {isSelected ? <Check className="text-accent size-4 shrink-0" /> : null}
-                    </button>
-                  );
-                })
-              )}
-            </div>
+        <AnchoredFloatingPortal
+          open={isOpen && !disabled}
+          anchorRef={containerRef}
+          onDismiss={() => setIsOpen(false)}
+          align={align === 'right' ? 'end' : 'start'}
+          matchAnchorWidth
+          minWidth={240}
+          maxHeight={260}
+          sideOffset={4}
+          className="animate-in fade-in-50 border-line bg-surface flex flex-col overflow-hidden rounded-lg border shadow-lg ring-1 ring-black/5"
+        >
+          {/* Search Header */}
+          <div className="border-line bg-surface-2 flex shrink-0 items-center border-b px-3 py-2">
+            <Search className="text-fg-subtle mr-2 size-4 shrink-0" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={searchPlaceholder}
+              className="placeholder:text-fg-subtle w-full bg-transparent text-sm outline-none"
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="text-fg-subtle hover:bg-surface-3 hover:text-fg ml-1 rounded p-0.5"
+              >
+                <X className="size-3.5" />
+              </button>
+            ) : null}
           </div>
-        ) : null}
+
+          {/* Options List */}
+          <div className="min-h-0 flex-1 overflow-y-auto p-1">
+            {filteredOptions.length === 0 ? (
+              <div className="text-fg-subtle px-3 py-4 text-center text-xs">
+                Không tìm thấy kết quả phù hợp
+              </div>
+            ) : (
+              filteredOptions.map((opt) => {
+                const isSelected = opt.value === value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => handleSelect(opt.value)}
+                    className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                      isSelected
+                        ? 'bg-accent-soft/30 text-accent font-medium'
+                        : 'text-fg hover:bg-surface-2'
+                    }`}
+                  >
+                    <span className="truncate pr-2">
+                      {opt.label}
+                      {opt.sublabel ? (
+                        <span className="text-fg-subtle ml-1.5 text-xs">({opt.sublabel})</span>
+                      ) : null}
+                    </span>
+                    {isSelected ? <Check className="text-accent size-4 shrink-0" /> : null}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </AnchoredFloatingPortal>
       </div>
     );
   },

@@ -1,13 +1,14 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ClipboardList, Languages, Plus, RefreshCw, RotateCcw } from 'lucide-react';
+import { AlertCircle, BookCopy, ClipboardList, Languages, Plus, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { deleteCriterion, saveCriterion } from '@/features/scoring/api/scoring.api';
 import { CriterionErrorBoundary } from '@/features/scoring/components/scoring-criteria/criterion/criterion-error-boundary';
 import { ScoringCriteriaTable } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criteria-table';
@@ -181,6 +182,7 @@ export function WizardCriteriaStep({
   if (showReuseView && versionId) {
     return (
       <ScoringCriteriaReuseView
+        embedded
         targetRuleSet={ruleSet}
         targetRuleSetId={ruleSetId}
         targetVersionId={versionId}
@@ -266,7 +268,7 @@ export function WizardCriteriaStep({
           variant="dashed"
           icon={<ClipboardList aria-hidden="true" />}
           title="Chưa có tiêu chí nào"
-          description="Phiên bản nháp này hiện chưa có tiêu chí đánh giá. Bạn có thể thêm tiêu chí mới hoặc dùng lại tiêu chí từ mẫu hệ thống và các bộ trước."
+          description="Phiên bản nháp này hiện chưa có tiêu chí đánh giá. Bạn có thể thêm tiêu chí mới hoặc tham khảo, dùng lại từ Thư viện mẫu và các bộ tiêu chí công khai trong phạm vi của bạn."
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Button
@@ -277,7 +279,7 @@ export function WizardCriteriaStep({
                 disabled={!versionId || isBusy}
                 onClick={() => setShowReuseView(true)}
               >
-                <RotateCcw className="size-4" aria-hidden="true" />
+                <BookCopy className="size-4" aria-hidden="true" />
                 <span>Dùng lại</span>
               </Button>
               <Button
@@ -302,10 +304,7 @@ export function WizardCriteriaStep({
     return (
       <div className="space-y-4">
         {errorMessage ? renderCriteriaError() : null}
-        <section
-          aria-label="Danh sách tiêu chí đánh giá"
-          className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900"
-        >
+        <section aria-label="Danh sách tiêu chí đánh giá">
           <ScoringCriteriaTable
             criteria={criteria}
             isBusy={isBusy}
@@ -321,10 +320,10 @@ export function WizardCriteriaStep({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1040px] space-y-5">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-neutral-100">
+    <div className="mx-auto w-full max-w-[1040px] space-y-4 sm:space-y-5">
+      <header className="flex items-start justify-between gap-2.5 sm:items-center">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-xl dark:text-neutral-100">
             Tiêu chí đánh giá
           </h1>
           <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
@@ -332,44 +331,57 @@ export function WizardCriteriaStep({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="drive-outline"
-            shape="pill"
-            size="pill-sm"
-            onClick={() => setShowEnglishBenchmarkModal(true)}
-            title="Xem bảng quy chuẩn mức điểm tiếng Anh theo CEFR"
-          >
-            <Languages className="text-drive-blue size-4 dark:text-sky-300" aria-hidden="true" />
-            <span>Chuẩn tiếng Anh</span>
-          </Button>
-          <Button
-            type="button"
-            variant="drive-outline"
-            shape="pill"
-            size="pill-sm"
-            disabled={!versionId || isBusy}
-            onClick={() => setShowReuseView(true)}
-            title="Dùng lại tiêu chí cũ"
-          >
-            <RotateCcw className="size-4" aria-hidden="true" />
-            <span>Dùng lại</span>
-          </Button>
-          <Button
-            type="button"
-            variant="drive-tonal"
-            shape="pill"
-            size="pill-sm"
-            disabled={!versionId || isBusy}
-            onClick={() => {
-              setEditingCriterion(null);
-              setShowCriterionForm(true);
-            }}
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            <span>Thêm tiêu chí</span>
-          </Button>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <SimpleTooltip content="Chuẩn tiếng Anh (CEFR)">
+            <Button
+              type="button"
+              variant="drive-outline"
+              shape="pill"
+              size="pill-sm"
+              onClick={() => setShowEnglishBenchmarkModal(true)}
+              aria-label="Chuẩn tiếng Anh"
+              title="Xem bảng quy chuẩn mức điểm tiếng Anh theo CEFR"
+              className="size-9 px-0 sm:w-auto sm:px-4"
+            >
+              <Languages className="text-drive-blue size-4 dark:text-sky-300" aria-hidden="true" />
+              <span className="hidden sm:inline">Chuẩn tiếng Anh</span>
+            </Button>
+          </SimpleTooltip>
+          <SimpleTooltip content="Dùng lại tiêu chí">
+            <Button
+              type="button"
+              variant="drive-outline"
+              shape="pill"
+              size="pill-sm"
+              disabled={!versionId || isBusy}
+              onClick={() => setShowReuseView(true)}
+              aria-label="Dùng lại tiêu chí"
+              title="Tham khảo từ Thư viện mẫu hoặc các bộ tiêu chí khác"
+              className="size-9 px-0 sm:w-auto sm:px-4"
+            >
+              <BookCopy className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Dùng lại</span>
+            </Button>
+          </SimpleTooltip>
+          <SimpleTooltip content="Thêm tiêu chí">
+            <Button
+              type="button"
+              variant="drive-tonal"
+              shape="pill"
+              size="pill-sm"
+              disabled={!versionId || isBusy}
+              onClick={() => {
+                setEditingCriterion(null);
+                setShowCriterionForm(true);
+              }}
+              aria-label="Thêm tiêu chí"
+              title="Thêm tiêu chí mới"
+              className="size-9 px-0 sm:w-auto sm:px-4"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Thêm tiêu chí</span>
+            </Button>
+          </SimpleTooltip>
         </div>
       </header>
 

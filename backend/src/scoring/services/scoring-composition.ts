@@ -17,6 +17,7 @@ import { ScoringCoordinators } from './scoring-coordinators';
 import { CriteriaWrite } from './scoring-criteria-write';
 import { CriterionInput } from './scoring-criterion-input';
 import { CriterionSnapshot } from './scoring-criterion-snapshot';
+import { ScoringLibraryReusable } from './scoring-library-reusable';
 import { ScoringReusable } from './scoring-reusable';
 import { ScoringReusableScope } from './scoring-reusable-scope';
 import { RuleSetBundleCopy } from './scoring-rule-set-bundle-copy';
@@ -110,12 +111,29 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     scoringAccess,
     accessScope,
   );
+  const criterionInput = new CriterionInput(connection, reusableScope);
+  const bundleCopy = new RuleSetBundleCopy(
+    connection,
+    versionModel,
+    facultyModel,
+    reusableScope,
+    snapshot,
+    criterionInput,
+    programModel,
+  );
+  const libraryReusable = new ScoringLibraryReusable(
+    connection,
+    facultyModel,
+    programModel,
+    bundleCopy,
+  );
   const ruleSetsRead = new RuleSetsRead(
     ruleSetModel,
     versionModel,
     scoringAccess,
     accessScope,
     versionUsage,
+    libraryReusable,
   );
   const validationRules = new ScoringValidationRules(versionModel);
   const versionRemoval = new VersionRemoval(
@@ -128,15 +146,6 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     accessScope,
     scoringAudit,
     versionUsage,
-  );
-  const criterionInput = new CriterionInput(connection, reusableScope);
-  const bundleCopy = new RuleSetBundleCopy(
-    connection,
-    versionModel,
-    facultyModel,
-    reusableScope,
-    snapshot,
-    criterionInput,
   );
   const ruleSetsWrite = new RuleSetsWrite(
     connection,
@@ -198,6 +207,7 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     scoringAudit,
     versions,
     ruleSetModel,
+    libraryReusable,
   );
   const templates = new ScoringTemplates(
     connection,
@@ -216,6 +226,7 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     accessScope,
     reusableScope,
     criterionInput,
+    libraryReusable,
   );
 
   return {

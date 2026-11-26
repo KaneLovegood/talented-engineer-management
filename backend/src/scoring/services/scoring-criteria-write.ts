@@ -16,15 +16,17 @@ import type { ScoringValidatorService } from '../scoring-validator.service';
 import type { ScoringAccessScope } from './scoring-access-scope';
 import type { ScoringAudit } from './scoring-audit';
 import {
+  applyCopiedFormTemplate,
   assertCopyCriteriaNoDuplicates,
   resolveCopyCriteriaBundle,
 } from './scoring-criteria-copy-helper';
 import type { CriterionInput } from './scoring-criterion-input';
 import type { CriterionSnapshot } from './scoring-criterion-snapshot';
+import { parseLibraryCriterionId, type ScoringLibraryReusable } from './scoring-library-reusable';
 import type { ScoringReusableScope } from './scoring-reusable-scope';
 import type { ScoringVersions } from './scoring-versions';
 
-/** CRUD tiêu chí trong phiên bản, tách từ scoring.service.ts (không đổi logic). */
+/** CRUD tiêu chí trong phiên bản, tách từ scoring.service.ts. */
 export class CriteriaWrite {
   constructor(
     private readonly connection: Connection,
@@ -37,6 +39,7 @@ export class CriteriaWrite {
     private readonly audit: ScoringAudit,
     private readonly versions: ScoringVersions,
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
+    private readonly libraryReusable?: ScoringLibraryReusable,
   ) {}
 
   async createCriterion(
@@ -127,6 +130,17 @@ export class CriteriaWrite {
     options: CopyCriteriaOptions = {},
   ): Promise<EvaluationCriterionResponse[]> {
     const targetVersion = await this.accessScope.requireEditableVersion(user, targetVersionId);
+    const shouldTryLibraryCopy = Boolean(
+      this.libraryReusable &&
+      (criterionIds.some((id) => parseLibraryCriterionId(id) !== null) ||
+        (options.copyFormTemplate &&
+          options.sourceVersionId &&
+          (await this.libraryReusable.findVisibleTemplate(user, options.sourceVersionId)))),
+    );
+    if (shouldTryLibraryCopy && this.libraryReusable) {
+      return this.copyCriteriaFromLibrary(user, targetVersion, criterionIds, options);
+    }
+
     const { formTemplate, sourceCriteria } = await resolveCopyCriteriaBundle(
       this.versionModel,
       this.reusableScope,
@@ -146,31 +160,16 @@ export class CriteriaWrite {
           );
         }
         if (formTemplate) {
-          if (typeof this.versionModel.updateOne === 'function') {
-            await this.versionModel.updateOne(
-              { _id: targetVersionId },
-              { $set: { applicationFormTemplate: formTemplate } },
-              { session },
-            );
-          }
-          if (!targetVersion.versionNumber || targetVersion.versionNumber === 1) {
-            await this.ruleSetModel.updateOne(
-              { _id: targetVersion.scoringRuleSetId },
-              { $set: { applicationFormTemplate: formTemplate } },
-              { session },
-            );
-          }
-          await this.audit.createAudit(
-            user,
-            'UPDATE',
-            'ScoringRuleSet',
-            targetVersion.scoringRuleSetId,
-            {
-              updatedFields: { applicationFormTemplate: true },
-              sourceVersionId: options.sourceVersionId,
-            },
+          await applyCopiedFormTemplate({
+            audit: this.audit,
+            formTemplate,
+            ruleSetModel: this.ruleSetModel,
             session,
-          );
+            sourceVersionId: options.sourceVersionId,
+            targetVersion,
+            user,
+            versionModel: this.versionModel,
+          });
         }
         await this.versions.touchVersion(targetVersionId, session);
         await this.audit.createAudit(
@@ -197,6 +196,71 @@ export class CriteriaWrite {
 
     const targetCriteria = await this.versions.listCriteria(user, targetVersionId);
     return targetCriteria.filter((criterion) => copiedCriterionIds.includes(criterion.id));
+  }
+
+  private async copyCriteriaFromLibrary(
+    user: AuthUser,
+    targetVersion: ScoringRuleSetVersionDocument,
+    criterionIds: string[],
+    options: CopyCriteriaOptions,
+  ): Promise<EvaluationCriterionResponse[]> {
+    const copiedCriterionIds: string[] = [];
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const bundle = await this.libraryReusable!.prepareCopyBundle(
+          user,
+          criterionIds,
+          options,
+          session,
+        );
+        if (!bundle) {
+          throw new BadRequestException('Không tìm thấy nguồn sao chép trong thư viện mẫu.');
+        }
+        assertCopyCriteriaNoDuplicates(targetVersion.criteria ?? [], bundle.builtCriteria);
+        await this.versionModel.updateOne(
+          { _id: targetVersion._id },
+          { $push: { criteria: { $each: bundle.builtCriteria } } },
+          { session },
+        );
+        copiedCriterionIds.push(...bundle.builtCriteria.map((item) => item._id));
+        if (bundle.formTemplate) {
+          await applyCopiedFormTemplate({
+            audit: this.audit,
+            formTemplate: bundle.formTemplate,
+            ruleSetModel: this.ruleSetModel,
+            session,
+            sourceVersionId: options.sourceVersionId,
+            targetVersion,
+            user,
+            versionModel: this.versionModel,
+          });
+        }
+        await this.versions.touchVersion(targetVersion._id, session);
+        await this.audit.createAudit(
+          user,
+          'COPY',
+          'ScoringRuleSetVersion',
+          targetVersion._id,
+          {
+            sourceCriterionIds: bundle.sourceCriterionIds,
+            copiedCriterionIds,
+            copyFormTemplate: options.copyFormTemplate ?? false,
+          },
+          session,
+        );
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        throw new ConflictException('Một hoặc nhiều tiêu chí đã tồn tại trong bộ tiêu chí đích.');
+      }
+      throw error;
+    } finally {
+      await session.endSession();
+    }
+    return (await this.versions.listCriteria(user, targetVersion._id)).filter((c) =>
+      copiedCriterionIds.includes(c.id),
+    );
   }
 
   async updateCriterion(

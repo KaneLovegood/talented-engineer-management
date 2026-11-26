@@ -4,7 +4,6 @@ import { FileText, Plus, RotateCcw } from 'lucide-react';
 import React from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 
 import type { TemplateLibraryViewModel } from '../hooks/use-template-library-view';
@@ -16,19 +15,13 @@ export function TemplateLibraryTable({ vm }: { vm: TemplateLibraryViewModel }) {
   const {
     activeType,
     canManage,
-    handlePageSizeChange,
     handleResetFilters,
     isFetching,
     isFilterActive,
     isLoading,
     openCreate,
-    page,
-    setPage,
     templates,
-    totalCount,
-    totalPages,
     viewMode,
-    visiblePageSize,
   } = vm;
 
   const emptyTitle = isFilterActive ? 'Không tìm thấy mẫu phù hợp' : 'Chưa có mẫu phù hợp';
@@ -103,23 +96,6 @@ export function TemplateLibraryTable({ vm }: { vm: TemplateLibraryViewModel }) {
 
       {/* Chế độ danh sách kiểu Google Drive */}
       {viewMode === 'list' && <TemplateLibraryListMode vm={vm} />}
-
-      {totalCount > 0 && (
-        <div className="mt-2 shrink-0 pt-1">
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            totalItems={totalCount}
-            onPageChange={setPage}
-            pageSize={visiblePageSize}
-            pageSizeOptions={totalCount > 5 ? [5, 10] : [5]}
-            onPageSizeChange={handlePageSizeChange}
-            disabled={isFetching}
-            itemLabel="mẫu"
-            variant="default"
-          />
-        </div>
-      )}
     </div>
   );
 }

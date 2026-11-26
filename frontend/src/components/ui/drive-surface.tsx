@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -51,9 +51,13 @@ export function IconTile({ className, ...props }: HTMLAttributes<HTMLDivElement>
 export function DriveSheetMain({
   children,
   className,
+  footer,
   scrollClassName,
   ...props
-}: HTMLAttributes<HTMLElement> & { scrollClassName?: string }) {
+}: HTMLAttributes<HTMLElement> & {
+  footer?: ReactNode;
+  scrollClassName?: string;
+}) {
   return (
     <main
       className={cn(
@@ -64,6 +68,11 @@ export function DriveSheetMain({
     >
       <div className="drive-sheet-clip">
         <div className={cn('drive-sheet-scroll', scrollClassName)}>{children}</div>
+        {footer ? (
+          <div data-drive-sheet-footer="" className="shrink-0">
+            {footer}
+          </div>
+        ) : null}
       </div>
     </main>
   );

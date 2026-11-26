@@ -4,16 +4,16 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  "group/button focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:ring-1 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-transparent text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:ring-1 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-1 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         'drive-primary':
           'text-accent-on border-(--theme-button-border) bg-(--theme-button-bg) shadow-2xs hover:bg-(--theme-button-hover)',
         'drive-outline':
-          'border-line-strong bg-drive-surface text-fg hover:bg-surface-2 hover:text-fg dark:hover:bg-surface-3 shadow-2xs transition-colors',
+          'border-line-strong bg-drive-surface text-fg hover:bg-surface-2 hover:text-fg dark:hover:bg-surface-3 bg-clip-padding shadow-2xs transition-colors',
         'drive-outline-accent':
-          'text-accent hover:text-accent-strong hover:bg-accent-soft hover:border-accent/40 dark:bg-drive-surface dark:hover:bg-drive-card active:bg-accent-soft/80 border-slate-300/80 bg-white shadow-2xs transition-all hover:shadow-xs',
+          'text-accent hover:text-accent-strong hover:bg-accent-soft hover:border-accent/40 dark:bg-drive-surface dark:hover:bg-drive-card active:bg-accent-soft/80 border-slate-300/80 bg-white bg-clip-padding shadow-2xs transition-all hover:shadow-xs',
         'drive-tonal': 'bg-accent-soft text-accent hover:bg-accent-soft/80 shadow-2xs',
         'drive-ghost':
           'text-fg-subtle hover:bg-surface-2 hover:text-accent dark:hover:bg-surface-3',
@@ -21,7 +21,7 @@ const buttonVariants = cva(
           'bg-primary text-primary-foreground border-(--theme-button-border) hover:bg-(--theme-button-hover)',
         navy: 'text-accent-on border-(--theme-button-border) bg-(--theme-button-bg) hover:bg-(--theme-button-hover)',
         outline:
-          'border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
+          'border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 bg-clip-padding',
         secondary:
           'bg-secondary text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground border-(--theme-secondary-border) hover:bg-[color-mix(in_oklch,var(--theme-secondary-hover),var(--theme-secondary-hover)_0%)]',
         ghost:

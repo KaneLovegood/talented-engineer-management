@@ -1,8 +1,10 @@
 'use client';
 
 import { Check, CircleHelp, Link2, LoaderCircle, Settings, X } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
+import { AnchoredFloatingPortal } from '@/components/ui/anchored-floating-portal';
 import { searchShareUsers } from '@/features/scoring/api/scoring-sharing.api';
 import {
   useReviewAccessRequest,
@@ -69,6 +71,7 @@ export function ScoringRuleSetShareModal({
   const [searchResults, setSearchResults] = useState<ShareUserSearchItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const searchAnchorRef = useRef<HTMLDivElement>(null);
   const [isCopied, setIsCopied] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -127,7 +130,7 @@ export function ScoringRuleSetShareModal({
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  if (!isOpen) {
+  if (!isOpen || typeof document === 'undefined') {
     return null;
   }
 
@@ -287,13 +290,14 @@ export function ScoringRuleSetShareModal({
   const pendingRequestsList = pendingRequests.filter((r) => r.status === 'PENDING');
   const ruleSetName = sharing?.ruleSetName || 'Bộ tiêu chí';
 
-  return (
+  return createPortal(
     <>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="share-modal-title"
-        className="backdrop-blur-2xs fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/40 p-4"
+        onMouseDown={(event) => event.target === event.currentTarget && !isSaving && onClose()}
+        className="backdrop-blur-2xs fixed inset-0 z-[120] grid place-items-center overflow-y-auto bg-black/45 p-4"
       >
         <section className="my-8 w-full max-w-[500px] rounded-3xl bg-white p-6 shadow-2xl transition-all">
           {currentView === 'SETTINGS' ? (
@@ -349,15 +353,17 @@ export function ScoringRuleSetShareModal({
                   >
                     <CircleHelp className="size-5" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentView('SETTINGS')}
-                    title="Cài đặt chia sẻ"
-                    aria-label="Cài đặt chia sẻ"
-                    className="grid size-8 place-items-center rounded-full text-slate-600 transition-colors hover:bg-slate-100"
-                  >
-                    <Settings className="size-5" />
-                  </button>
+                  {canManageSharing ? (
+                    <button
+                      type="button"
+                      onClick={() => setCurrentView('SETTINGS')}
+                      title="Cài đặt chia sẻ"
+                      aria-label="Cài đặt chia sẻ"
+                      className="grid size-8 place-items-center rounded-full text-slate-600 transition-colors hover:bg-slate-100"
+                    >
+                      <Settings className="size-5" />
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={onClose}
@@ -378,7 +384,7 @@ export function ScoringRuleSetShareModal({
                 <div className="mt-5 space-y-6">
                   {/* Material Outlined Input: Thêm người */}
                   {canManageSharing ? (
-                    <div className="relative">
+                    <div ref={searchAnchorRef} className="relative">
                       <div className="group relative rounded-lg border border-slate-300 px-3.5 py-3 transition-colors focus-within:border-2 focus-within:border-blue-600">
                         <label className="pointer-events-none absolute -top-2 left-3 bg-white px-1 text-xs text-slate-500 transition-colors group-focus-within:font-medium group-focus-within:text-blue-600">
                           Thêm người
@@ -396,32 +402,38 @@ export function ScoringRuleSetShareModal({
                       </div>
 
                       {/* Autocomplete Dropdown - NO ROLES DISPLAYED */}
-                      {isDropdownOpen && searchResults.length > 0 && (
-                        <div className="absolute top-full right-0 left-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
-                          {searchResults.map((u) => (
-                            <button
-                              key={u.id}
-                              type="button"
-                              onClick={() => handleSelectUser(u)}
-                              className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition hover:bg-slate-50"
-                            >
-                              <div className="flex min-w-0 items-center gap-2.5">
-                                <div className="grid size-8 shrink-0 place-items-center rounded-full bg-blue-600 text-xs font-bold text-white">
-                                  {u.name?.charAt(0)?.toUpperCase()}
+                      <AnchoredFloatingPortal
+                        open={isDropdownOpen && searchResults.length > 0}
+                        anchorRef={searchAnchorRef}
+                        onDismiss={() => setIsDropdownOpen(false)}
+                        matchAnchorWidth
+                        maxHeight={224}
+                        sideOffset={4}
+                        className="overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl"
+                      >
+                        {searchResults.map((u) => (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() => handleSelectUser(u)}
+                            className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition hover:bg-slate-50"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <div className="grid size-8 shrink-0 place-items-center rounded-full bg-blue-600 text-xs font-bold text-white">
+                                {u.name?.charAt(0)?.toUpperCase()}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-xs font-semibold text-slate-900">
+                                  {u.name}
                                 </div>
-                                <div className="min-w-0 flex-1">
-                                  <div className="truncate text-xs font-semibold text-slate-900">
-                                    {u.name}
-                                  </div>
-                                  <div className="truncate text-[11px] text-slate-500">
-                                    {u.email || u.institutionalCode}
-                                  </div>
+                                <div className="truncate text-[11px] text-slate-500">
+                                  {u.email || u.institutionalCode}
                                 </div>
                               </div>
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                            </div>
+                          </button>
+                        ))}
+                      </AnchoredFloatingPortal>
                     </div>
                   ) : null}
 
@@ -486,6 +498,7 @@ export function ScoringRuleSetShareModal({
 
       {/* Help Modal */}
       <ScoringRuleSetShareHelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
-    </>
+    </>,
+    document.body,
   );
 }

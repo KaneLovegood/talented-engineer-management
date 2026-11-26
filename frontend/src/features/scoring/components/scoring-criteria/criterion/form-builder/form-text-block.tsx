@@ -1,9 +1,15 @@
 'use client';
 
-import { GripVertical, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
 import type { CriterionTextBlock } from '@/features/scoring/types/scoring.types';
+
+import {
+  GoogleFormCard,
+  GoogleFormUnderlineInput,
+  GoogleFormUnderlineTextarea,
+} from './builder/ui/google-form-primitives';
 
 export interface FormTextBlockProps {
   block: CriterionTextBlock;
@@ -48,11 +54,17 @@ export function FormTextBlock({
   }, [isActive, block.title]);
 
   return (
-    <div
+    <GoogleFormCard
       ref={cardRef}
-      role="region"
-      aria-label={`Ghi chú: ${block.title ?? 'Tiêu đề ghi chú'}`}
-      onClick={onSelect}
+      isActive={isActive}
+      isDragging={isDragging}
+      showDragHandle
+      draggable={canDrag}
+      ariaLabel={`Ghi chú: ${block.title ?? 'Tiêu đề ghi chú'}`}
+      onSelect={onSelect}
+      onDragHandleEnter={() => setIsHandleHovered(true)}
+      onDragHandleLeave={() => setIsHandleHovered(false)}
+      onDragHandleMouseDown={() => setIsHandleHovered(true)}
       onDragStart={onDragStart}
       onDragEnd={(e) => {
         setIsHandleHovered(false);
@@ -60,83 +72,64 @@ export function FormTextBlock({
       }}
       onDragOver={onDragOver}
       onDrop={onDrop}
-      draggable={canDrag}
-      className={`group relative rounded-xl border bg-white p-5 transition-all duration-200 sm:p-6 ${
-        isDragging ? 'border-dashed border-slate-400 opacity-40' : ''
-      } ${
-        isActive
-          ? 'border-accent ring-accent/15 shadow-md ring-2'
-          : 'border-line hover:border-slate-300'
-      }`}
     >
-      {/* Top Drag Handle */}
-      <div className="mb-2 flex items-center justify-center">
-        <div
-          title="Kéo để thay đổi thứ tự"
-          onMouseEnter={() => setIsHandleHovered(true)}
-          onMouseLeave={() => setIsHandleHovered(false)}
-          onMouseDown={() => setIsHandleHovered(true)}
-          className="group-hover:text-accent flex cursor-grab items-center justify-center rounded px-4 py-1 text-slate-400 transition hover:bg-slate-100 active:cursor-grabbing"
-        >
-          <GripVertical className="size-4 rotate-90" />
+      {isActive ? (
+        <div className="space-y-3">
+          <GoogleFormUnderlineInput
+            ref={titleInputRef}
+            type="text"
+            value={block.title ?? ''}
+            onChange={(e) => onUpdate({ ...block, title: e.target.value })}
+            placeholder="Tiêu đề hướng dẫn (tùy chọn)"
+            aria-label="Tiêu đề khối văn bản"
+            className="text-base font-medium"
+          />
+          <GoogleFormUnderlineTextarea
+            value={block.description}
+            onChange={(e) => onUpdate({ ...block, description: e.target.value })}
+            placeholder="Nhập nội dung thông tin, lưu ý cho sinh viên..."
+            aria-label="Nội dung hướng dẫn"
+            subtleRestingLine
+          />
+          <div className="border-line/60 mt-4 flex items-center justify-end border-t pt-3">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+              }}
+              title="Xóa khối này"
+              aria-label="Xóa khối này"
+              className="text-fg-muted hover:bg-danger-soft/60 hover:text-danger flex size-9 cursor-pointer items-center justify-center rounded-full transition-colors active:scale-95"
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
-      </div>
-
-      <div className="flex items-start justify-between gap-4">
-        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-medium tracking-wide text-slate-700 uppercase">
-          Khối văn bản / Hướng dẫn
-        </span>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete();
-          }}
-          title="Xóa khối này"
-          className="rounded-md p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-        >
-          <Trash2 className="size-4" />
-        </button>
-      </div>
-
-      <div className="mt-3 space-y-3">
-        {isActive ? (
-          <>
-            <div>
-              <label className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                Tiêu đề (tùy chọn)
-              </label>
-              <input
-                ref={titleInputRef}
-                type="text"
-                value={block.title ?? ''}
-                onChange={(e) => onUpdate({ ...block, title: e.target.value })}
-                placeholder="Nhập tiêu đề hoặc ghi chú..."
-                className="border-line focus:border-accent mt-1 w-full border-b bg-transparent py-1.5 text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                Nội dung mô tả *
-              </label>
-              <textarea
-                rows={3}
-                value={block.description}
-                onChange={(e) => onUpdate({ ...block, description: e.target.value })}
-                placeholder="Nhập nội dung thông tin, lưu ý cho sinh viên..."
-                className="border-line focus:border-accent mt-1 w-full resize-y rounded-md border bg-white p-2.5 text-xs text-slate-900 outline-none placeholder:text-slate-400"
-              />
-            </div>
-          </>
-        ) : (
-          <div className="cursor-pointer">
-            {block.title && <h4 className="text-sm font-semibold text-slate-900">{block.title}</h4>}
-            <p className="mt-1 text-xs whitespace-pre-line text-slate-600">
+      ) : (
+        <div className="flex cursor-pointer items-start justify-between gap-4">
+          <div className="min-w-0 flex-1">
+            {block.title && (
+              <h4 className="text-fg text-base leading-snug font-medium">{block.title}</h4>
+            )}
+            <p className="text-fg-muted mt-1 text-sm leading-relaxed whitespace-pre-line">
               {block.description || 'Chưa có nội dung mô tả.'}
             </p>
           </div>
-        )}
-      </div>
-    </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete();
+            }}
+            title="Xóa khối này"
+            aria-label="Xóa khối này"
+            className="text-fg-subtle hover:bg-danger-soft/60 hover:text-danger flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-0 transition-all group-hover/gcard:opacity-100 focus-visible:opacity-100"
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </GoogleFormCard>
   );
 }

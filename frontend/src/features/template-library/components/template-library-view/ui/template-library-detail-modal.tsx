@@ -367,7 +367,7 @@ export function TemplateLibraryDetailModal({
         {/* Footer Actions */}
         <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 bg-white px-5 py-3.5 sm:px-7 dark:border-neutral-800 dark:bg-neutral-900">
           <div className="flex flex-wrap items-center gap-2">
-            {canManage && canCopy && onCopy && (
+            {canCopy && onCopy && (
               <Button
                 type="button"
                 variant="drive-outline"
@@ -380,7 +380,7 @@ export function TemplateLibraryDetailModal({
               >
                 <Copy className="size-3.5" aria-hidden="true" />
                 <span>
-                  {template.templateType === 'CRITERIA' ? 'Sao chép trọn bộ' : 'Sao chép mẫu'}
+                  {template.templateType === 'CRITERIA' ? 'Tạo bộ tiêu chí từ mẫu' : 'Sao chép mẫu'}
                 </span>
               </Button>
             )}

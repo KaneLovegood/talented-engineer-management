@@ -27,6 +27,10 @@ export function ScoringGroupCollapsedCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-accent text-[11px] font-semibold">Cấu hình tính điểm</span>
+            <span className="text-slate-300" aria-hidden="true">
+              ·
+            </span>
             <span className="font-semibold text-slate-900">
               {group.method === 'TIERS' && 'Mức điểm cố định'}
               {group.method === 'LINEAR' && 'Mức điểm tăng/giảm'}

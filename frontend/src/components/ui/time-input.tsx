@@ -3,6 +3,8 @@
 import { Check, Clock } from 'lucide-react';
 import React, { forwardRef, useEffect, useId, useMemo, useRef, useState } from 'react';
 
+import { AnchoredFloatingPortal } from './anchored-floating-portal';
+
 export interface TimeInputProps extends Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
   'value' | 'onChange' | 'type'
@@ -69,29 +71,6 @@ export const TimeInput = forwardRef<HTMLInputElement, TimeInputProps>(
     }
 
     const { hour: currentHour, minute: currentMinute } = useMemo(() => parseTime(value), [value]);
-
-    // Click outside & Escape key listener
-    useEffect(() => {
-      if (!isOpen) {
-        return;
-      }
-      const handlePointerDown = (e: PointerEvent) => {
-        if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-          setIsOpen(false);
-        }
-      };
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          setIsOpen(false);
-        }
-      };
-      document.addEventListener('pointerdown', handlePointerDown);
-      document.addEventListener('keydown', handleKeyDown);
-      return () => {
-        document.removeEventListener('pointerdown', handlePointerDown);
-        document.removeEventListener('keydown', handleKeyDown);
-      };
-    }, [isOpen]);
 
     // Khởi tạo vị trí cuộn ở chu kỳ giữa (Set 1) để cuộn vòng tròn mượt mà cả 2 chiều
     useEffect(() => {
@@ -252,126 +231,130 @@ export const TimeInput = forwardRef<HTMLInputElement, TimeInputProps>(
         </div>
 
         {/* Custom Circular Popover */}
-        {isOpen && !disabled && (
-          <div
-            role="dialog"
-            aria-label="Chọn giờ và phút"
-            className="border-line bg-surface animate-in fade-in-0 zoom-in-95 absolute top-full right-0 z-50 mt-1.5 w-64 rounded-2xl border p-3 shadow-xl backdrop-blur-md duration-100"
-          >
-            {/* Header */}
-            <div className="border-line mb-2 flex items-center justify-between border-b pb-2">
-              <span className="text-fg text-xs font-semibold">Chọn giờ kết thúc</span>
-              <span className="bg-surface-2 text-fg rounded px-2 py-0.5 font-mono text-xs font-bold">
-                {currentHour}:{currentMinute}
-              </span>
-            </div>
+        <AnchoredFloatingPortal
+          open={isOpen && !disabled}
+          anchorRef={containerRef}
+          onDismiss={() => setIsOpen(false)}
+          align="end"
+          sideOffset={6}
+          maxHeight={360}
+          role="dialog"
+          aria-label="Chọn giờ và phút"
+          className="border-line bg-surface animate-in fade-in-0 zoom-in-95 w-64 overflow-y-auto rounded-2xl border p-3 shadow-xl backdrop-blur-md duration-100"
+        >
+          {/* Header */}
+          <div className="border-line mb-2 flex items-center justify-between border-b pb-2">
+            <span className="text-fg text-xs font-semibold">Chọn giờ kết thúc</span>
+            <span className="bg-surface-2 text-fg rounded px-2 py-0.5 font-mono text-xs font-bold">
+              {currentHour}:{currentMinute}
+            </span>
+          </div>
 
-            {/* 2 Columns: Giờ 24h & Phút với cuộn vòng tròn vô tận */}
-            <div className="grid grid-cols-2 gap-2 text-center">
-              {/* Column 1: Giờ (00 -> 23 lặp vòng tròn) */}
-              <div>
-                <div className="text-fg-subtle pb-1 text-[10px] font-semibold tracking-wider uppercase">
-                  Giờ
-                </div>
-                <div
-                  ref={hourListRef}
-                  onScroll={handleHourScroll}
-                  className="max-h-44 overflow-y-auto scroll-smooth pr-0.5 text-xs select-none"
-                >
-                  {SETS.map((setIdx) => (
-                    <React.Fragment key={setIdx}>
-                      {HOURS.map((h) => {
-                        const isActive = h === currentHour;
-                        return (
-                          <button
-                            key={`${setIdx}-${h}`}
-                            type="button"
-                            onClick={(e) => handleHourClick(h, e)}
-                            className={`flex h-8 w-full shrink-0 items-center justify-center rounded-lg text-center text-xs transition-colors ${
-                              isActive
-                                ? 'bg-slate-900 font-semibold text-white shadow-2xs dark:bg-slate-100 dark:text-slate-900'
-                                : 'text-fg hover:bg-surface-2'
-                            }`}
-                          >
-                            {h}
-                          </button>
-                        );
-                      })}
-                    </React.Fragment>
-                  ))}
-                </div>
+          {/* 2 Columns: Giờ 24h & Phút với cuộn vòng tròn vô tận */}
+          <div className="grid grid-cols-2 gap-2 text-center">
+            {/* Column 1: Giờ (00 -> 23 lặp vòng tròn) */}
+            <div>
+              <div className="text-fg-subtle pb-1 text-[10px] font-semibold tracking-wider uppercase">
+                Giờ
               </div>
-
-              {/* Column 2: Phút (00 -> 59 lặp vòng tròn) */}
-              <div>
-                <div className="text-fg-subtle pb-1 text-[10px] font-semibold tracking-wider uppercase">
-                  Phút
-                </div>
-                <div
-                  ref={minuteListRef}
-                  onScroll={handleMinuteScroll}
-                  className="max-h-44 overflow-y-auto scroll-smooth pr-0.5 text-xs select-none"
-                >
-                  {SETS.map((setIdx) => (
-                    <React.Fragment key={setIdx}>
-                      {MINUTES.map((m) => {
-                        const isActive = m === currentMinute;
-                        return (
-                          <button
-                            key={`${setIdx}-${m}`}
-                            type="button"
-                            onClick={(e) => handleMinuteClick(m, e)}
-                            className={`flex h-8 w-full shrink-0 items-center justify-center rounded-lg text-center text-xs transition-colors ${
-                              isActive
-                                ? 'bg-slate-900 font-semibold text-white shadow-2xs dark:bg-slate-100 dark:text-slate-900'
-                                : 'text-fg hover:bg-surface-2'
-                            }`}
-                          >
-                            {m}
-                          </button>
-                        );
-                      })}
-                    </React.Fragment>
-                  ))}
-                </div>
+              <div
+                ref={hourListRef}
+                onScroll={handleHourScroll}
+                className="max-h-44 overflow-y-auto scroll-smooth pr-0.5 text-xs select-none"
+              >
+                {SETS.map((setIdx) => (
+                  <React.Fragment key={setIdx}>
+                    {HOURS.map((h) => {
+                      const isActive = h === currentHour;
+                      return (
+                        <button
+                          key={`${setIdx}-${h}`}
+                          type="button"
+                          onClick={(e) => handleHourClick(h, e)}
+                          className={`flex h-8 w-full shrink-0 items-center justify-center rounded-lg text-center text-xs transition-colors ${
+                            isActive
+                              ? 'bg-slate-900 font-semibold text-white shadow-2xs dark:bg-slate-100 dark:text-slate-900'
+                              : 'text-fg hover:bg-surface-2'
+                          }`}
+                        >
+                          {h}
+                        </button>
+                      );
+                    })}
+                  </React.Fragment>
+                ))}
               </div>
             </div>
 
-            {/* Footer with Presets & Done button */}
-            <div className="border-line mt-3 border-t pt-2">
-              <div className="flex items-center justify-between gap-1">
-                <div className="flex items-center gap-1">
-                  {QUICK_PRESETS.map((p) => {
-                    const isPresetActive = `${currentHour}:${currentMinute}` === p.time;
-                    return (
-                      <button
-                        key={p.time}
-                        type="button"
-                        onClick={() => handlePresetClick(p.time)}
-                        className={`rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-medium transition-colors ${
-                          isPresetActive
-                            ? 'border-accent bg-accent/10 text-accent font-bold'
-                            : 'border-line text-fg-subtle hover:text-fg hover:border-slate-300 dark:hover:border-slate-700'
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setIsOpen(false)}
-                  className="bg-surface-2 text-fg flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold transition-colors hover:bg-slate-200 dark:hover:bg-slate-700"
-                >
-                  <Check className="size-3" />
-                  <span>Xong</span>
-                </button>
+            {/* Column 2: Phút (00 -> 59 lặp vòng tròn) */}
+            <div>
+              <div className="text-fg-subtle pb-1 text-[10px] font-semibold tracking-wider uppercase">
+                Phút
+              </div>
+              <div
+                ref={minuteListRef}
+                onScroll={handleMinuteScroll}
+                className="max-h-44 overflow-y-auto scroll-smooth pr-0.5 text-xs select-none"
+              >
+                {SETS.map((setIdx) => (
+                  <React.Fragment key={setIdx}>
+                    {MINUTES.map((m) => {
+                      const isActive = m === currentMinute;
+                      return (
+                        <button
+                          key={`${setIdx}-${m}`}
+                          type="button"
+                          onClick={(e) => handleMinuteClick(m, e)}
+                          className={`flex h-8 w-full shrink-0 items-center justify-center rounded-lg text-center text-xs transition-colors ${
+                            isActive
+                              ? 'bg-slate-900 font-semibold text-white shadow-2xs dark:bg-slate-100 dark:text-slate-900'
+                              : 'text-fg hover:bg-surface-2'
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      );
+                    })}
+                  </React.Fragment>
+                ))}
               </div>
             </div>
           </div>
-        )}
+
+          {/* Footer with Presets & Done button */}
+          <div className="border-line mt-3 border-t pt-2">
+            <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center gap-1">
+                {QUICK_PRESETS.map((p) => {
+                  const isPresetActive = `${currentHour}:${currentMinute}` === p.time;
+                  return (
+                    <button
+                      key={p.time}
+                      type="button"
+                      onClick={() => handlePresetClick(p.time)}
+                      className={`rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-medium transition-colors ${
+                        isPresetActive
+                          ? 'border-accent bg-accent/10 text-accent font-bold'
+                          : 'border-line text-fg-subtle hover:text-fg hover:border-slate-300 dark:hover:border-slate-700'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="bg-surface-2 text-fg flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold transition-colors hover:bg-slate-200 dark:hover:bg-slate-700"
+              >
+                <Check className="size-3" />
+                <span>Xong</span>
+              </button>
+            </div>
+          </div>
+        </AnchoredFloatingPortal>
       </div>
     );
   },

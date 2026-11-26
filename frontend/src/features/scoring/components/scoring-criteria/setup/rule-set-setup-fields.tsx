@@ -179,7 +179,7 @@ export function RuleSetSetupFields({
           placeholder="Nhập tên bộ tiêu chí đánh giá..."
           aria-label="Tên bộ tiêu chí"
           className={cn(
-            'w-full border-0 border-b bg-transparent px-0 pt-1 pb-1.5 text-lg font-bold tracking-tight text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 focus:ring-0 focus:outline-none sm:text-xl lg:text-2xl dark:text-slate-100 dark:placeholder:text-slate-500',
+            'w-full border-0 border-b bg-transparent px-0 pt-1 pb-2 text-lg font-bold tracking-tight text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 focus:ring-0 focus:outline-none sm:text-xl lg:text-2xl dark:text-slate-100 dark:placeholder:text-slate-500',
             isReadOnly
               ? 'cursor-default border-transparent'
               : 'focus:border-drive-blue dark:focus:border-drive-blue border-slate-300 hover:border-slate-400 dark:border-slate-600 dark:hover:border-slate-500',
@@ -187,7 +187,7 @@ export function RuleSetSetupFields({
         />
 
         {!isReadOnly && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
             {suggestedName ? (
               <>
                 <span>
@@ -214,16 +214,16 @@ export function RuleSetSetupFields({
       </div>
 
       {/* 4 Hairline-Divided F-Pattern Bands */}
-      <div className="pt-2">
+      <div>
         {/* Band 1: Đơn vị & khóa áp dụng */}
         <RuleSetFormBand
           title="Đơn vị & khóa áp dụng"
           caption="Khoa quản lý, ngành đào tạo và khóa sinh viên"
           required
         >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_6.5rem] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_7.25rem]">
             {/* Khoa / Đơn vị quản lý */}
-            <div className="space-y-1.5 sm:col-span-5">
+            <div className="min-w-0 space-y-1.5">
               <label
                 htmlFor="rule-set-faculty"
                 className="block text-xs font-medium text-slate-600 dark:text-neutral-400"
@@ -254,7 +254,7 @@ export function RuleSetSetupFields({
             </div>
 
             {/* Ngành áp dụng */}
-            <div className="space-y-1.5 sm:col-span-4">
+            <div className="min-w-0 space-y-1.5">
               <label
                 htmlFor="rule-set-major"
                 className="block text-xs font-medium text-slate-600 dark:text-neutral-400"
@@ -288,7 +288,7 @@ export function RuleSetSetupFields({
             </div>
 
             {/* Khóa áp dụng */}
-            <div className="space-y-1.5 sm:col-span-3">
+            <div className="min-w-0 space-y-1.5">
               <label
                 htmlFor="rule-set-cohort"
                 className="block text-xs font-medium text-slate-600 dark:text-neutral-400"
@@ -377,10 +377,10 @@ export function RuleSetSetupFields({
                 : 'Mô tả mục tiêu, đối tượng áp dụng và lưu ý của bộ tiêu chí...'
             }
             className={cn(
-              'w-full resize-y rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed transition-colors outline-none placeholder:text-slate-400 dark:placeholder:text-neutral-500',
+              'min-h-[96px] w-full resize-y rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed transition-colors outline-none placeholder:text-slate-400 dark:placeholder:text-neutral-500',
               isReadOnly
                 ? 'cursor-default border-slate-200/80 bg-slate-50/70 text-slate-700 dark:border-neutral-800 dark:bg-neutral-800/40 dark:text-neutral-200'
-                : 'bg-drive-card/55 focus:border-drive-blue border-slate-200/90 text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500/15 dark:border-neutral-700 dark:bg-neutral-800/50 dark:text-neutral-100 dark:focus:bg-neutral-900',
+                : 'focus:border-drive-blue border-slate-300 bg-white text-slate-900 hover:border-slate-400 focus:ring-2 focus:ring-blue-500/15 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:border-neutral-600',
             )}
           />
         </RuleSetFormBand>

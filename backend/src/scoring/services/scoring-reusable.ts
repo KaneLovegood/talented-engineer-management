@@ -20,6 +20,7 @@ import type {
 import type { ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
 import type { CriterionInput } from './scoring-criterion-input';
+import { parseLibraryCriterionId, type ScoringLibraryReusable } from './scoring-library-reusable';
 import {
   mapCriterion,
   mapCriterionDefinition,
@@ -32,7 +33,7 @@ import {
 } from './scoring-mappers';
 import type { ScoringReusableScope } from './scoring-reusable-scope';
 
-/** Danh mục + nguồn tái sử dụng tiêu chí, tách từ scoring.service.ts (không đổi logic). */
+/** Danh mục + nguồn tái sử dụng tiêu chí, tách từ scoring.service.ts. */
 export class ScoringReusable {
   constructor(
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
@@ -42,6 +43,7 @@ export class ScoringReusable {
     private readonly accessScope: ScoringAccessScope,
     private readonly reusableScope: ScoringReusableScope,
     private readonly criterionInput: CriterionInput,
+    private readonly libraryReusable?: ScoringLibraryReusable,
   ) {}
 
   getCriterionCatalog(user: AuthUser) {
@@ -152,18 +154,29 @@ export class ScoringReusable {
       .select({
         _id: 1,
         allowedCoordinatorIds: 1,
+        applicationFormTemplate: 1,
+        description: 1,
         isSystemTemplate: 1,
         majorCode: 1,
+        majorName: 1,
+        managingDepartment: 1,
         name: 1,
         ownerMajorHeadId: 1,
         entryCohortCode: 1,
+        publicationScope: 1,
         templateKind: 1,
       })
       .sort({ name: 1, _id: 1 })
       .lean()
       .exec();
+
+    const librarySources =
+      query.kind === 'SYSTEM' && this.libraryReusable
+        ? await this.libraryReusable.listCriteriaSources(user, query.search)
+        : [];
+
     if (!sources.length) {
-      return paginateReusableSources([], page, limit);
+      return paginateReusableSources(librarySources, page, limit);
     }
 
     const [versions, programLinkedRuleSetIds] = await Promise.all([
@@ -205,10 +218,16 @@ export class ScoringReusable {
         if (criterionCount <= 0) {
           continue;
         }
-        reusableSources.push(mapReusableSource(source, criterionCount));
+        const hasFormTemplate = Boolean(
+          reusableVersions[0]?.applicationFormTemplate ?? source.applicationFormTemplate,
+        );
+        reusableSources.push(mapReusableSource(source, criterionCount, hasFormTemplate));
       }
     }
-    return paginateReusableSources(reusableSources, page, limit);
+    const merged = librarySources.length
+      ? [...librarySources, ...reusableSources].sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+      : reusableSources;
+    return paginateReusableSources(merged, page, limit);
   }
 
   async listReusableSourceVersions(
@@ -218,7 +237,18 @@ export class ScoringReusable {
   ): Promise<ReusableSourceVersionsResponse> {
     this.access.assertCriteriaManager(user);
     const isSysAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const source = await this.reusableScope.requireReusableSource(user, sourceId);
+    let source: ScoringRuleSetDocument;
+    try {
+      source = await this.reusableScope.requireReusableSource(user, sourceId);
+    } catch (error) {
+      if (error instanceof NotFoundException && this.libraryReusable) {
+        const template = await this.libraryReusable.findVisibleTemplate(user, sourceId);
+        if (template) {
+          return this.libraryReusable.mapSourceVersions(template);
+        }
+      }
+      throw error;
+    }
     const canManage = source.isSystemTemplate
       ? isSysAdmin
       : await this.accessScope.isRuleSetManageableByUser(user, source);
@@ -245,9 +275,20 @@ export class ScoringReusable {
     versionId: string,
     query: ListReusableCriteriaQueryDto,
   ): Promise<ReusableCriteriaListResponse> {
-    const version = await this.reusableScope.requireReusableDiscoveryVersion(user, versionId);
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
+    let version: ScoringRuleSetVersionDocument;
+    try {
+      version = await this.reusableScope.requireReusableDiscoveryVersion(user, versionId);
+    } catch (error) {
+      if (error instanceof NotFoundException && this.libraryReusable) {
+        const template = await this.libraryReusable.findVisibleTemplate(user, versionId);
+        if (template) {
+          return this.libraryReusable.listTemplateCriteria(template, page, limit);
+        }
+      }
+      throw error;
+    }
     const skip = (page - 1) * limit;
     const allCriteria = [...(version.criteria ?? [])].sort((a, b) => {
       const timeDiff = new Date(a.createdAt ?? 0).getTime() - new Date(b.createdAt ?? 0).getTime();
@@ -268,6 +309,9 @@ export class ScoringReusable {
     criterionId: string,
   ): Promise<EvaluationCriterionResponse> {
     this.access.assertCriteriaManager(user);
+    if (parseLibraryCriterionId(criterionId) && this.libraryReusable) {
+      return this.libraryReusable.getCriterionDetail(user, criterionId);
+    }
     const version = await this.versionModel.findOne({ 'criteria._id': criterionId }).lean().exec();
     const criterion = version?.criteria?.find((item) => item._id === criterionId);
     if (!version || !criterion) {
