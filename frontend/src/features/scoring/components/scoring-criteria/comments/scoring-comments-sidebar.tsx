@@ -2,6 +2,7 @@
 
 import { MessageSquare, MessageSquareDashed, Send, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -92,12 +93,12 @@ export function ScoringCommentsSidebar({
     }
   };
 
-  if (!isOpen) {
+  if (!isOpen || typeof document === 'undefined') {
     return null;
   }
 
-  return (
-    <aside className="fixed inset-y-0 right-0 z-40 flex w-96 flex-col border-l border-slate-200 bg-slate-50 shadow-2xl transition-all duration-300 ease-in-out md:w-[420px]">
+  return createPortal(
+    <aside className="fixed inset-y-0 right-0 z-[115] flex w-96 flex-col border-l border-slate-200 bg-slate-50 shadow-2xl transition-all duration-300 ease-in-out md:w-[420px]">
       {/* Sidebar Header */}
       <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3.5">
         <div className="flex items-center gap-2">
@@ -269,6 +270,7 @@ export function ScoringCommentsSidebar({
           </div>
         )}
       </div>
-    </aside>
+    </aside>,
+    document.body,
   );
 }

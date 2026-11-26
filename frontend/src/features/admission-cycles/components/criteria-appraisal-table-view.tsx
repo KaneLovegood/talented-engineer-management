@@ -34,6 +34,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
+import { PageSizeSelect } from '@/components/ui/page-size-select';
 import { Skeleton, TableRowsSkeleton, TableSkeleton } from '@/components/ui/skeleton';
 import {
   type CriteriaAppraisalCriterion,
@@ -990,18 +991,12 @@ export function CriteriaAppraisalTableView({
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1.5 text-xs text-slate-500">
                   <span className="whitespace-nowrap">Hiển thị:</span>
-                  <select
+                  <PageSizeSelect
                     value={pageSize}
-                    onChange={(e) => setPageSize(Number(e.target.value))}
-                    aria-label="Số bản ghi trên mỗi trang"
-                    className="border-line bg-surface text-fg focus:border-accent focus:ring-accent/20 h-8 cursor-pointer rounded-lg border px-2 text-xs font-medium shadow-2xs transition outline-none focus:ring-2"
-                  >
-                    {[5, 10].map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt} / trang
-                      </option>
-                    ))}
-                  </select>
+                    options={[5, 10]}
+                    onChange={setPageSize}
+                    side="top"
+                  />
                 </div>
                 <span>
                   Hiển thị{' '}

@@ -65,6 +65,12 @@ export class AchievementAttributesValidatorService {
             message: `Bước nhảy (step) phải lớn hơn 0 ở trường "${field.label}".`,
           });
         }
+        if (v.integer && v.step !== undefined && v.step !== null && !Number.isInteger(v.step)) {
+          throw new BadRequestException({
+            code: 'INVALID_STEP',
+            message: `Bước nhảy (step) phải là số nguyên dương khi chọn số nguyên ở trường "${field.label}".`,
+          });
+        }
       } else {
         if (
           (v.min !== undefined && v.min !== null) ||

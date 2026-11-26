@@ -3,36 +3,53 @@ import type { ScoringGroup, ScoringMethod, TierRule } from '@/features/scoring/t
 import { appendOtherTierIfNeeded } from '@/features/scoring/utils/criterion-scoring';
 
 export const scoringGroupFieldClass =
-  'h-8.5 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-800 focus:ring-1 focus:ring-slate-800/10';
+  'border-line/80 bg-surface text-fg placeholder:text-fg-subtle focus:border-accent focus:ring-accent/20 h-8.5 w-full rounded-md border px-2.5 text-xs outline-none transition focus:ring-1';
 
-export const METHOD_GUIDES: Record<
-  ScoringMethod,
-  {
-    title: string;
-    description: string;
-    suggestion: string;
-  }
-> = {
+export interface ScoringMethodExample {
+  condition: string;
+  result: string;
+}
+
+export interface ScoringMethodGuide {
+  title: string;
+  description: string;
+  examples: ScoringMethodExample[];
+  suggestion: string;
+}
+
+export const METHOD_GUIDES: Record<ScoringMethod, ScoringMethodGuide> = {
   TIERS: {
     title: 'Mức điểm cố định',
     description:
-      'Gán mức điểm cố định cho từng phương án lựa chọn hoặc từng khoảng giá trị [Từ - Đến].',
+      'Đạt đúng phương án hoặc rơi vào khoảng giá trị nào thì nhận đúng số điểm đã quy định cho mức đó.',
+    examples: [
+      { condition: 'Giải Nhất / Nhì / Ba', result: '10đ / 7đ / 5đ' },
+      { condition: 'IELTS từ 6.5 đến dưới 7.5', result: '8đ' },
+    ],
     suggestion:
-      'Xếp loại (Xuất sắc / Giỏi), cấp giải thưởng (Nhất / Nhì / Ba), khoảng điểm TOEIC / IELTS, điểm rèn luyện.',
+      'Dùng khi điểm được chia sẵn theo từng hạng rõ ràng như giải thưởng, xếp loại học lực, chứng chỉ TOEIC / IELTS, điểm rèn luyện.',
   },
   LINEAR: {
-    title: 'Mức điểm tăng/giảm',
+    title: 'Mức điểm tăng/giảm theo bước',
     description:
-      'Điểm cơ bản tại mốc đầu, sau đó mỗi bước tăng/giảm giá trị sẽ tự động cộng/trừ điểm.',
+      'Tính điểm khởi đầu từ một mốc tối thiểu, sau đó cứ tăng thêm mỗi bước đều sẽ tự động cộng (hoặc trừ) thêm điểm.',
+    examples: [
+      { condition: 'GPA đạt 3.2 (mốc đầu)', result: '5đ' },
+      { condition: 'Cứ tăng thêm +0.1 GPA', result: '+0.5đ (3.4 → 6đ)' },
+    ],
     suggestion:
-      'Điểm GPA (ví dụ: từ 3.2, mỗi 0.1 cộng +0.25đ), số tín chỉ tích lũy, số giờ nghiên cứu / tập huấn.',
+      'Dùng cho chỉ số tăng liên tục mà không cần chia nhiều khoảng: điểm GPA, số tín chỉ tích lũy, số bài báo, số giờ nghiên cứu.',
   },
   MATRIX: {
-    title: 'Bảng tra 2 điều kiện',
+    title: 'Bảng tra 2 điều kiện kết hợp',
     description:
-      'Kết hợp đồng thời 2 trường thông tin (Hàng × Cột) để tra cứu điểm tại các ô giao nhau.',
+      'Xét đồng thời 2 quy tắc như bảng hàng × cột; ô giao nhau giữa 2 điều kiện là số điểm sinh viên nhận được.',
+    examples: [
+      { condition: 'Giải Quốc gia + Cá nhân', result: '10đ' },
+      { condition: 'Giải Quốc gia + Đồng đội', result: '7đ' },
+    ],
     suggestion:
-      'Tiêu chí phụ thuộc 2 yếu tố (ví dụ: Cấp giải thưởng × Vai trò, Hạng bài báo Q1-Q4 × Tác giả chính/đồng tác giả).',
+      'Dùng khi điểm phụ thuộc cùng lúc 2 yếu tố: Cấp giải × Vai trò tham gia, hoặc Hạng bài báo (Q1–Q4) × Vị trí tác giả.',
   },
 };
 
@@ -59,24 +76,24 @@ export function detectTierMode(tier: TierRule): TierMode {
 
 export function formatTierDescription(tier: TierRule, fieldLabel: string): string {
   const mode = detectTierMode(tier);
-  const minVal = tier.min !== undefined && Number.isFinite(tier.min) ? tier.min : '...';
-  const maxVal = tier.max !== undefined && Number.isFinite(tier.max) ? tier.max : '...';
+  const minVal = tier.min !== undefined && Number.isFinite(tier.min) ? tier.min : 0;
+  const maxVal = tier.max !== undefined && Number.isFinite(tier.max) ? tier.max : 0;
 
   switch (mode) {
     case 'gte':
-      return `Đạt từ ${minVal} ${fieldLabel} trở lên`;
+      return `Khi "${fieldLabel}" từ ${minVal} trở lên`;
     case 'gt':
-      return `Đạt lớn hơn ${minVal} ${fieldLabel}`;
+      return `Khi "${fieldLabel}" lớn hơn ${minVal}`;
     case 'range':
-      return `Từ ${minVal} đến dưới ${maxVal} ${fieldLabel}`;
+      return `Khi "${fieldLabel}" từ ${minVal} đến dưới ${maxVal}`;
     case 'range_inc':
-      return `Từ ${minVal} đến ${maxVal} ${fieldLabel} (lấy cả ${maxVal})`;
+      return `Khi "${fieldLabel}" từ ${minVal} đến đúng ${maxVal}`;
     case 'lt':
-      return `Dưới ${maxVal} ${fieldLabel}`;
+      return `Khi "${fieldLabel}" nhỏ hơn ${maxVal}`;
     case 'lte':
-      return `Tối đa ${maxVal} ${fieldLabel} trở xuống`;
+      return `Khi "${fieldLabel}" từ ${maxVal} trở xuống`;
     case 'all':
-      return `Mọi mức ${fieldLabel} (không giới hạn)`;
+      return `Áp dụng cho mọi giá trị của "${fieldLabel}"`;
   }
 }
 

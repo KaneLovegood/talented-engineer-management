@@ -217,7 +217,7 @@ export function CopyCriteriaDialog({
                   }`}
                 >
                   <Layers className="size-3.5" />
-                  Bộ tiêu chí của bạn
+                  Bộ tiêu chí khả dụng
                 </button>
               </div>
 
@@ -406,7 +406,7 @@ export function CopyCriteriaDialog({
                 </p>
                 <p className="text-fg-subtle mt-1 text-xs">
                   {sources.length === 0
-                    ? 'Thử thay đổi từ khóa tìm kiếm hoặc chuyển đổi giữa Mẫu hệ thống và Bộ tiêu chí của bạn.'
+                    ? 'Thử thay đổi từ khóa tìm kiếm hoặc chuyển đổi giữa Mẫu hệ thống và Bộ tiêu chí khả dụng.'
                     : 'Vui lòng chọn một mẫu hệ thống hoặc bộ tiêu chí có sẵn ở phía trên để xem các tiêu chí có thể sao chép.'}
                 </p>
               </div>

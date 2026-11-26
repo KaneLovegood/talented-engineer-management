@@ -1,6 +1,6 @@
 'use client';
 
-import { BookmarkPlus, Eye, Languages, MoreHorizontal, Sparkles, Trash2 } from 'lucide-react';
+import { BookCopy, BookPlus, Eye, Languages, MoreVertical, Trash2 } from 'lucide-react';
 import React from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
@@ -9,8 +9,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 
 export interface CriterionFormHeaderProps {
   ruleSetName?: string;
@@ -57,158 +59,166 @@ export function CriterionFormHeader({
 }: CriterionFormHeaderProps) {
   const effectiveMaxScore = hasMaxScoreCap ? (maxScore ?? 0) : (calculatedTheoreticalMax ?? 0);
 
+  const renderWeightControl = () =>
+    setWeight ? (
+      <input
+        type="number"
+        min={0.1}
+        step={0.1}
+        value={weight ?? 1}
+        onChange={(e) => {
+          const val = parseFloat(e.target.value);
+          setWeight(Number.isNaN(val) || val <= 0 ? 1 : val);
+        }}
+        className="border-line/80 bg-surface text-fg focus:border-accent focus:ring-accent/20 h-6 w-12 rounded-md border px-1 text-center font-mono text-xs font-semibold outline-none focus:ring-1"
+        title="Cấu hình trọng số tiêu chí"
+        aria-label="Cấu hình trọng số tiêu chí"
+      />
+    ) : (
+      <span className="text-fg font-mono font-semibold tabular-nums">{weight ?? 1}</span>
+    );
+
   return (
     <div
       role="region"
       aria-label="Thanh điều hướng tiêu chí"
-      className="border-line sticky top-16 z-20 border-b bg-white/95 shadow-2xs backdrop-blur-sm"
+      className="border-line/70 bg-surface/95 sticky top-16 z-20 shrink-0 border-b backdrop-blur-sm lg:static lg:z-auto"
     >
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2.5 px-4 sm:gap-3 sm:px-6 lg:px-8">
         {/* Left: Back button & Title info */}
-        <div className="flex min-w-0 items-center gap-3">
-          <BackButton onClick={onClose} title="Quay lại danh sách tiêu chí" />
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+          <BackButton
+            className={isSubmitting ? 'pointer-events-none opacity-45' : undefined}
+            onClick={() => {
+              if (!isSubmitting) {
+                onClose();
+              }
+            }}
+            title="Quay lại danh sách tiêu chí"
+          />
           <div className="min-w-0">
             {ruleSetName ? (
-              <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                <span className="max-w-[180px] truncate font-medium text-slate-600 sm:max-w-xs md:max-w-sm">
-                  {ruleSetName}
-                </span>
+              <div className="text-fg-muted hidden items-center gap-1.5 text-xs sm:flex">
+                <span className="max-w-xs truncate font-medium md:max-w-sm">{ruleSetName}</span>
                 {versionNumber ? (
-                  <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                  <span className="text-fg-subtle shrink-0 font-mono text-xs">
                     · v{versionNumber}
                   </span>
                 ) : null}
               </div>
             ) : null}
-            <h1 className="text-accent truncate text-sm font-bold sm:text-base">
+            <h1 className="text-fg truncate text-sm font-semibold sm:text-base">
               {isEditing ? 'Chỉnh sửa tiêu chí' : 'Tạo tiêu chí'}
             </h1>
           </div>
         </div>
 
-        {/* Right: Score indicator, Preview & Actions */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {/* Weight configuration */}
-          <div className="flex items-center gap-1.5 text-xs text-slate-600">
-            <span className="text-slate-500">Trọng số:</span>
-            {setWeight ? (
-              <input
-                type="number"
-                min={0.1}
-                step={0.1}
-                value={weight ?? 1}
-                onChange={(e) => {
-                  const val = parseFloat(e.target.value);
-                  setWeight(isNaN(val) || val <= 0 ? 1 : val);
-                }}
-                className="focus:border-accent focus:ring-accent/20 h-7 w-12 rounded border border-slate-200 bg-slate-50 px-1 text-center font-mono text-xs font-bold text-slate-900 outline-none focus:bg-white focus:ring-1"
-                title="Cấu hình trọng số tiêu chí"
-                aria-label="Cấu hình trọng số tiêu chí"
-              />
-            ) : (
-              <span className="font-mono font-bold text-slate-900">{weight ?? 1}</span>
-            )}
-          </div>
-
-          {/* Total Score Badge */}
-          <div className="mr-1 flex items-center gap-1 text-xs text-slate-600">
-            <span className="text-slate-500">Tổng điểm:</span>
-            <span className="font-mono font-bold text-slate-900">{effectiveMaxScore}</span>
-          </div>
-
-          {onOpenEnglishBenchmark && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onOpenEnglishBenchmark}
-              title="Xem bảng quy chuẩn mức điểm tiếng Anh theo CEFR"
-              className="hidden h-8 items-center gap-1.5 rounded-lg border-blue-200 bg-blue-50/40 px-2.5 text-xs font-semibold text-blue-700 shadow-2xs hover:bg-blue-100/60 sm:flex"
+        {/* Right: Metrics pill, quick Preview, grouped Overflow Menu, primary Save */}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          {/* Desktop unified metrics pill */}
+          <div className="bg-surface-2/80 text-fg-muted mr-1 hidden h-8.5 items-center gap-2 rounded-full px-3 text-xs sm:inline-flex">
+            <div className="flex items-center gap-1.5">
+              <span>Trọng số:</span>
+              {renderWeightControl()}
+            </div>
+            <span className="bg-line/80 h-3.5 w-px" aria-hidden="true" />
+            <div
+              className="flex items-center gap-1 whitespace-nowrap"
+              title="Tổng điểm tối đa của tiêu chí"
             >
-              <Languages className="size-3.5 text-blue-600" />
-              <span>Chuẩn tiếng Anh</span>
-            </Button>
-          )}
+              <span>Tổng:</span>
+              <span className="text-fg font-mono font-semibold tabular-nums">
+                {effectiveMaxScore} đ
+              </span>
+            </div>
+          </div>
 
-          {/* Menu thao tác grouping Xem mẫu, Lưu mẫu, Xem thử, Xóa */}
+          {/* Frequent action: Preview form (Google Forms Eye icon) */}
+          <SimpleTooltip content="Xem thử biểu mẫu">
+            <button
+              type="button"
+              onClick={onOpenPreview}
+              aria-label="Xem thử biểu mẫu"
+              className="text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-accent/30 flex size-8.5 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2"
+            >
+              <Eye className="size-4.5" aria-hidden="true" />
+            </button>
+          </SimpleTooltip>
+
+          {/* Overflow menu: Templates / Reference / Delete */}
           <DropdownMenu>
             <DropdownMenuTrigger
               type="button"
-              aria-label="Menu thao tác"
-              title="Menu thao tác"
-              className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus:outline-none"
+              aria-label="Thêm tùy chọn"
+              title="Thêm tùy chọn"
+              className="text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-accent/30 flex size-8.5 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2"
             >
-              <MoreHorizontal className="size-3.5 text-slate-500" />
-              <span>Thao tác</span>
+              <MoreVertical className="size-4.5" aria-hidden="true" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="bottom" align="end" className="min-w-[180px] p-1.5">
+            <DropdownMenuContent side="bottom" align="end" className="min-w-[240px] p-1.5">
               <DropdownMenuItem onClick={onOpenTemplatePicker}>
-                <Sparkles className="size-4 text-amber-500" />
-                <span>Áp dụng mẫu</span>
+                <BookCopy className="text-fg-muted size-4" aria-hidden="true" />
+                <span>Chọn mẫu tiêu chí có sẵn</span>
               </DropdownMenuItem>
 
-              {canCreateTemplate && (
+              {canCreateTemplate ? (
                 <DropdownMenuItem disabled={isSavingTemplate} onClick={onSaveAsTemplate}>
-                  <BookmarkPlus className="size-4 text-slate-600" />
-                  <span>Lưu làm mẫu</span>
+                  <BookPlus className="text-fg-muted size-4" aria-hidden="true" />
+                  <span>Lưu tiêu chí này làm mẫu</span>
                 </DropdownMenuItem>
-              )}
+              ) : null}
 
-              <DropdownMenuItem onClick={onOpenPreview}>
-                <Eye className="size-4 text-slate-600" />
-                <span>Xem thử</span>
-              </DropdownMenuItem>
-
-              {onOpenEnglishBenchmark && (
-                <DropdownMenuItem onClick={onOpenEnglishBenchmark}>
-                  <Languages className="size-4 text-blue-600" />
-                  <span>Chuẩn tiếng Anh</span>
-                </DropdownMenuItem>
-              )}
-
-              {isEditing && onDelete && (
+              {onOpenEnglishBenchmark ? (
                 <>
-                  <div className="my-1 border-t border-slate-100" />
-                  <DropdownMenuItem
-                    destructive
-                    disabled={isSubmitting}
-                    onClick={onDelete}
-                    className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                  >
-                    <Trash2 className="size-4 text-rose-500" />
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={onOpenEnglishBenchmark}>
+                    <Languages className="text-accent size-4" aria-hidden="true" />
+                    <span>Tra cứu chuẩn tiếng Anh (CEFR)</span>
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+
+              {isEditing && onDelete ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem destructive disabled={isSubmitting} onClick={onDelete}>
+                    <Trash2 className="size-4" aria-hidden="true" />
                     <span>Xóa tiêu chí</span>
                   </DropdownMenuItem>
                 </>
-              )}
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <div className="mx-0.5 h-5 w-px bg-slate-200" />
+          <div className="bg-line/70 mx-1 hidden h-5 w-px sm:block" aria-hidden="true" />
 
           <Button
             type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={isSubmitting}
-            title="Huỷ"
-            aria-label="Huỷ"
-            className="flex h-8 items-center justify-center rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 active:scale-98 disabled:opacity-50"
-          >
-            Huỷ
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
+            variant="drive-primary"
+            shape="pill"
+            size="pill-sm"
             onClick={onSubmit}
             disabled={isSubmitting || (isEditing && !isDirty)}
-            title={isEditing && !isDirty ? 'Hiện chưa có thay đổi' : 'Lưu'}
-            aria-label={isEditing && !isDirty ? 'Hiện chưa có thay đổi' : 'Lưu'}
-            className="bg-accent hover:bg-accent-strong flex h-8 items-center justify-center rounded-lg px-3.5 text-xs font-semibold text-white shadow-2xs transition active:scale-98 disabled:cursor-not-allowed disabled:opacity-50"
+            title={isEditing && !isDirty ? 'Hiện chưa có thay đổi' : 'Lưu tiêu chí'}
+            aria-label={isEditing && !isDirty ? 'Hiện chưa có thay đổi' : 'Lưu tiêu chí'}
+            className="h-8.5 px-4 sm:px-5"
           >
             Lưu
           </Button>
+        </div>
+      </div>
+
+      {/* Mobile secondary metrics strip */}
+      <div className="border-line/55 bg-surface-2/45 text-fg-muted flex items-center justify-between gap-3 border-t px-4 py-1.5 text-xs sm:hidden">
+        <div className="flex items-center gap-1.5">
+          <span>Trọng số:</span>
+          {renderWeightControl()}
+        </div>
+        <div className="flex items-center gap-1 whitespace-nowrap">
+          <span>Tổng điểm:</span>
+          <span className="text-fg font-mono font-semibold tabular-nums">
+            {effectiveMaxScore} đ
+          </span>
         </div>
       </div>
     </div>

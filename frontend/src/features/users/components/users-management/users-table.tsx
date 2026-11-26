@@ -4,7 +4,6 @@ import { ArrowUpDown, ChevronDown, ChevronUp, Edit2, Users } from 'lucide-react'
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import type { RoleItem } from '@/features/roles/types/roles.types';
 
@@ -84,17 +83,7 @@ interface UsersTableProps {
   itemsCount: number;
   limit: number;
   onEditUser: (user: User) => void;
-  onLimitChange: (limit: number) => void;
-  onPageChange: (page: number) => void;
   onSort: (field: UserSortField) => void;
-  page: number;
-  pagination?: {
-    hasNextPage?: boolean;
-    hasPreviousPage?: boolean;
-    page: number;
-    total: number;
-    totalPages: number;
-  };
   roleLabelMap: Record<string, string>;
   rolesList: readonly RoleItem[];
   sortDirection: 'asc' | 'desc';
@@ -109,11 +98,7 @@ export function UsersTable({
   itemsCount,
   limit,
   onEditUser,
-  onLimitChange,
-  onPageChange,
   onSort,
-  page,
-  pagination,
   roleLabelMap,
   rolesList,
   sortDirection,
@@ -134,7 +119,7 @@ export function UsersTable({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col pt-1">
+    <div className="flex min-h-0 flex-1 flex-col pt-1 pb-3">
       <div className="relative flex min-h-[240px] flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-neutral-800 dark:bg-neutral-900">
         <div className="min-h-0 flex-1 overflow-auto">
           <table aria-busy={isFetching} className="w-full min-w-[860px] text-left text-sm">
@@ -291,25 +276,6 @@ export function UsersTable({
           </table>
         </div>
       </div>
-
-      {pagination && pagination.total > 0 && (
-        <div className="mt-2 shrink-0 pt-1">
-          <Pagination
-            page={page}
-            totalPages={Math.max(1, pagination.totalPages)}
-            totalItems={pagination.total}
-            hasPreviousPage={pagination.hasPreviousPage}
-            hasNextPage={pagination.hasNextPage}
-            onPageChange={onPageChange}
-            pageSize={limit}
-            pageSizeOptions={[10, 20, 50]}
-            onPageSizeChange={onLimitChange}
-            disabled={isFetching}
-            itemLabel="tài khoản"
-            variant="default"
-          />
-        </div>
-      )}
     </div>
   );
 }

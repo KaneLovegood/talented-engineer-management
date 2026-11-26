@@ -64,14 +64,14 @@ export function BuilderBlocksList({
 }: BuilderBlocksListProps) {
   if (resolvedLayout.blocks.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-2xs">
-        <p className="text-xs text-slate-500">Tiêu chí chưa có quy tắc chấm điểm nào.</p>
+      <div className="border-line/70 bg-surface rounded-lg border border-dashed p-10 text-center shadow-[0_1px_2px_rgba(60,64,67,0.06)]">
+        <p className="text-fg-muted text-sm">Tiêu chí chưa có quy tắc chấm điểm nào.</p>
         <button
           type="button"
           onClick={onAddQuestion}
-          className="bg-accent hover:bg-accent-strong mt-3 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white shadow-xs transition active:scale-98"
+          className="bg-accent hover:bg-accent-strong text-accent-on mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-5 py-2 text-xs font-medium shadow-xs transition active:scale-98"
         >
-          + Thêm quy tắc chấm điểm.
+          + Thêm quy tắc chấm điểm
         </button>
       </div>
     );

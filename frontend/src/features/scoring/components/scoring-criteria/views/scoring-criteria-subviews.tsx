@@ -4,6 +4,7 @@ import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import type { DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
+import { PinnedPaginationFooter } from '@/components/ui/pagination';
 import type { CreateRuleSetInput, ScoringRuleSet } from '@/features/scoring/types/scoring.types';
 import { cn } from '@/lib/utils';
 
@@ -29,10 +30,12 @@ export function Page({
   children,
   className,
   containerClassName,
+  footer,
 }: {
   children: React.ReactNode;
   className?: string;
   containerClassName?: string;
+  footer?: React.ReactNode;
 }) {
   return (
     <main
@@ -49,6 +52,7 @@ export function Page({
       >
         {children}
       </div>
+      {footer}
     </main>
   );
 }
@@ -162,10 +166,37 @@ export function ScoringCriteriaManagerList({
     },
   ];
 
+  const showPagination =
+    !(vm.isLoading && vm.sortedRuleSets.length === 0) &&
+    vm.sortedRuleSets.length > 0 &&
+    Boolean(vm.pagination && vm.pagination.total > 0);
+
   return (
     <Page
-      className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-white pt-18 pb-4 text-slate-900 sm:pt-20 sm:pb-6 lg:pb-6 dark:bg-neutral-950 dark:text-neutral-100"
+      className={cn(
+        'flex h-dvh max-h-dvh flex-col overflow-hidden bg-white pt-18 text-slate-900 sm:pt-20 dark:bg-neutral-950 dark:text-neutral-100',
+        showPagination ? 'pb-0' : 'pb-4 sm:pb-6 lg:pb-6',
+      )}
       containerClassName="flex min-h-0 flex-1 flex-col gap-4 space-y-0 pt-0"
+      footer={
+        showPagination && vm.pagination ? (
+          <PinnedPaginationFooter
+            page={vm.page}
+            totalPages={vm.pagination.totalPages}
+            totalItems={vm.pagination.total}
+            hasPreviousPage={vm.pagination.hasPreviousPage}
+            hasNextPage={vm.pagination.hasNextPage}
+            onPageChange={(newPage) => vm.setPage(newPage)}
+            pageSize={vm.visiblePageSize}
+            pageSizeOptions={vm.pagination.total > 5 ? [5, 10] : [5]}
+            onPageSizeChange={(size) => {
+              vm.setPageSize(size);
+              vm.setPage(1);
+            }}
+            itemLabel="bộ tiêu chí"
+          />
+        ) : undefined
+      }
     >
       <div className="shrink-0">
         {/* Thanh bộ lọc & nút thao tác cùng hàng để tổng thể trang gọn và nhích lên trên */}
@@ -229,22 +260,15 @@ export function ScoringCriteriaManagerList({
         onCreate={() => onCreate()}
         onDeleteVersion={vm.requestDeleteVersion}
         onManage={onManage}
-        onPageChange={(newPage) => vm.setPage(newPage)}
-        onPageSizeChange={(size) => {
-          vm.setPageSize(size);
-          vm.setPage(1);
-        }}
         onRequestStatusChange={vm.requestStatusChange}
         onResetFilters={vm.handleResetFilters}
+        onShare={vm.setShareRuleSet}
         onSort={vm.handleSort}
-        page={vm.page}
-        pagination={vm.pagination}
         rawTotalCount={vm.rawRuleSets.length}
         ruleSets={vm.sortedRuleSets}
         sortDirection={vm.sortDirection}
         sortField={vm.sortField}
         viewMode={vm.viewMode}
-        visiblePageSize={vm.visiblePageSize}
       />
 
       <RuleSetManagerModals
@@ -260,6 +284,7 @@ export function ScoringCriteriaManagerList({
         onCloseDeleteBlocked={() => vm.setDeleteBlocked(null)}
         onCloseDeleteConfirm={() => vm.setDeleteConfirm(null)}
         onCloseDeleteVersion={() => vm.setDeleteVersionConfirm(null)}
+        onCloseShare={() => vm.setShareRuleSet(null)}
         onCloseStatusChange={() => vm.setPendingStatusChange(null)}
         onConfirmClone={(ruleSetId, versionId) => vm.cloneMutation.mutate({ ruleSetId, versionId })}
         onConfirmDeleteRuleSet={vm.handleConfirmDelete}
@@ -267,6 +292,7 @@ export function ScoringCriteriaManagerList({
         onConfirmStatusChange={vm.confirmStatusChange}
         onProceedDeleteFromBlocked={vm.handleProceedDeleteFromBlocked}
         pendingStatusChange={vm.pendingStatusChange}
+        shareRuleSet={vm.shareRuleSet}
       />
     </Page>
   );

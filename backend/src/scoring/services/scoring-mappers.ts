@@ -57,15 +57,25 @@ export function pagination(page: number, limit: number, total: number) {
 export function mapReusableSource(
   source: Record<string, any>,
   criterionCount?: number,
+  hasFormTemplate?: boolean,
 ): ReusableSourceSummary {
   const kind: ReusableSourceKind = source.isSystemTemplate ? 'SYSTEM' : 'RULE_SET';
   return {
     id: source._id,
     kind,
+    sourceOrigin: source.isSystemTemplate ? 'SYSTEM_RULE_SET' : 'RULE_SET',
     name: source.name,
     entryCohortCode: source.entryCohortCode,
     ...(source.templateKind ? { templateKind: source.templateKind } : {}),
     ...(criterionCount !== undefined ? { criterionCount } : {}),
+    ...(source.publicationScope ? { publicationScope: source.publicationScope } : {}),
+    ...(source.majorCode !== undefined ? { majorCode: source.majorCode ?? null } : {}),
+    ...(source.majorName !== undefined ? { majorName: source.majorName ?? null } : {}),
+    ...(source.managingDepartment !== undefined
+      ? { managingDepartment: source.managingDepartment ?? null }
+      : {}),
+    ...(typeof source.description === 'string' ? { description: source.description } : {}),
+    ...(hasFormTemplate !== undefined ? { hasFormTemplate } : {}),
   };
 }
 

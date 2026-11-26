@@ -1,9 +1,10 @@
 'use client';
 
-import { Check, CloudUpload, Copy, GripVertical, HelpCircle, Plus, Trash2, X } from 'lucide-react';
+import { Calendar, Check, Copy, HelpCircle, Plus, Trash2, X } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { Switch } from '@/components/ui/switch';
 import type {
   AchievementAttributeField,
   AttributeFieldType,
@@ -17,6 +18,12 @@ import { isOtherOptionValue } from '@/features/scoring/utils/criterion-scoring';
 import { normalizeExclusivePairs } from '@/features/scoring/utils/exclusive-options';
 import { notification } from '@/lib/notification';
 
+import {
+  GoogleFormCard,
+  GoogleFormFilledInput,
+  GoogleFormUnderlineInput,
+} from './builder/ui/google-form-primitives';
+import { QuestionCardPreview } from './question-card-preview';
 import { QuestionOptionsEditor } from './question-options-editor';
 import { QuestionScoringPanel } from './question-scoring-panel';
 import { QuestionTypePicker } from './question-type-picker';
@@ -118,6 +125,15 @@ export function QuestionCard({
       }
       if (val.step !== undefined && val.step !== null && val.step <= 0) {
         notification.error('Bước nhảy phải lớn hơn 0.');
+        return;
+      }
+      if (
+        val.integer &&
+        val.step !== undefined &&
+        val.step !== null &&
+        !Number.isInteger(val.step)
+      ) {
+        notification.error('Bước nhảy phải là số nguyên dương khi chọn số nguyên.');
         return;
       }
     }
@@ -263,11 +279,17 @@ export function QuestionCard({
   };
 
   return (
-    <div
+    <GoogleFormCard
       ref={cardRef}
-      role="region"
-      aria-label={`Quy tắc: ${field.label || 'Chưa đặt tên'}`}
-      onClick={onSelect}
+      isActive={isActive}
+      isDragging={isDragging}
+      showDragHandle={field.type !== 'file'}
+      draggable={canDrag}
+      ariaLabel={`Quy tắc: ${field.label || 'Chưa đặt tên'}`}
+      onSelect={onSelect}
+      onDragHandleEnter={() => setIsHandleHovered(true)}
+      onDragHandleLeave={() => setIsHandleHovered(false)}
+      onDragHandleMouseDown={() => setIsHandleHovered(true)}
       onDragStart={onDragStart}
       onDragEnd={(e) => {
         setIsHandleHovered(false);
@@ -275,43 +297,20 @@ export function QuestionCard({
       }}
       onDragOver={onDragOver}
       onDrop={onDrop}
-      draggable={canDrag}
-      className={`group relative rounded-xl border bg-white p-5 transition-all duration-200 sm:p-6 ${
-        isDragging ? 'border-dashed border-slate-400 opacity-40' : ''
-      } ${
-        isActive
-          ? 'border-accent ring-accent/15 shadow-md ring-2'
-          : 'border-line hover:border-slate-300 hover:shadow-2xs'
-      }`}
     >
-      {/* Drag handle at top (hidden for file upload questions) */}
-      {field.type !== 'file' && (
-        <div className="mb-2 flex items-center justify-center">
-          <div
-            title="Kéo để thay đổi thứ tự"
-            onMouseEnter={() => setIsHandleHovered(true)}
-            onMouseLeave={() => setIsHandleHovered(false)}
-            onMouseDown={() => setIsHandleHovered(true)}
-            className="group-hover:text-accent flex cursor-grab items-center justify-center rounded px-4 py-1 text-slate-400 transition hover:bg-slate-100 active:cursor-grabbing"
-          >
-            <GripVertical className="size-4 rotate-90" />
-          </div>
-        </div>
-      )}
-
       {isActive ? (
         /* Active Editor Mode */
         <div className="space-y-4">
           {/* Row 1: Rule Title & Type Picker (Google Forms style) */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex-1">
-              <input
+            <div className="min-w-0 flex-1">
+              <GoogleFormFilledInput
                 ref={titleInputRef}
                 type="text"
                 value={field.label}
                 onChange={(e) => onUpdateField({ ...field, label: e.target.value })}
                 placeholder="Tên quy tắc"
-                className="focus:border-accent w-full rounded-t-sm border-b-2 border-slate-300 bg-slate-100/70 px-3.5 py-2.5 text-base font-semibold text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 focus:bg-slate-100 focus:outline-none"
+                aria-label="Tên quy tắc"
               />
             </div>
             <div className="shrink-0">
@@ -326,12 +325,14 @@ export function QuestionCard({
 
           {/* Description / Instructions */}
           <div>
-            <input
+            <GoogleFormUnderlineInput
               type="text"
               value={block.description ?? ''}
               onChange={(e) => onUpdateBlock({ ...block, description: e.target.value })}
               placeholder="Thêm gợi ý hoặc hướng dẫn cho quy tắc này..."
-              className="hover:border-line focus:border-accent w-full border-b border-transparent bg-transparent py-1 text-xs text-slate-600 transition outline-none placeholder:text-slate-400 focus:text-slate-900"
+              aria-label="Mô tả quy tắc"
+              subtleRestingLine
+              className="text-fg-muted focus:text-fg text-[13px]"
             />
           </div>
 
@@ -369,8 +370,8 @@ export function QuestionCard({
                     optionCount > 0 &&
                     maxSelect > optionCount;
                   return (
-                    <div className="flex flex-wrap items-center gap-3 pt-3 text-xs text-slate-700">
-                      <span className="font-medium text-slate-800">Số câu được chọn tối đa:</span>
+                    <div className="text-fg-muted flex flex-wrap items-center gap-3 pt-3.5 text-xs">
+                      <span className="text-fg font-medium">Số câu được chọn tối đa:</span>
                       <input
                         type="number"
                         min={1}
@@ -404,13 +405,13 @@ export function QuestionCard({
                             },
                           });
                         }}
-                        className={`focus:border-accent w-20 rounded-md border bg-white px-2.5 py-1 text-xs text-slate-900 transition outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 ${
+                        className={`bg-surface text-fg focus:border-accent disabled:bg-surface-2 disabled:text-fg-subtle h-8 w-20 rounded-md border px-2.5 text-xs transition outline-none disabled:cursor-not-allowed ${
                           isOverLimit
-                            ? 'border-rose-400 hover:border-rose-500 focus:border-rose-500'
-                            : 'border-slate-300 hover:border-slate-400'
+                            ? 'border-danger focus:border-danger'
+                            : 'border-line/80 hover:border-line-strong'
                         }`}
                       />
-                      <label className="flex cursor-pointer items-center gap-1.5 select-none">
+                      <label className="text-fg flex cursor-pointer items-center gap-1.5 select-none">
                         <input
                           type="checkbox"
                           checked={isUnlimited}
@@ -428,14 +429,14 @@ export function QuestionCard({
                         <span>Không giới hạn</span>
                       </label>
                       {isOverLimit ? (
-                        <span className="text-[11px] font-medium text-rose-600">
+                        <span className="text-danger text-xs font-medium">
                           * Số câu được chọn ({maxSelect}) vượt quá số đáp án hiện có ({optionCount}
                           ). Vui lòng giảm số câu hoặc thêm đáp án trước khi lưu.
                         </span>
                       ) : (
                         typeof maxSelect === 'number' &&
                         maxSelect > 1 && (
-                          <span className="text-[11px] text-amber-600">
+                          <span className="text-warn text-xs">
                             * Cho phép chọn tối đa {maxSelect} câu trả lời đồng thời.
                           </span>
                         )
@@ -464,18 +465,16 @@ export function QuestionCard({
                     pendingExclusiveA !== pendingExclusiveB &&
                     !pairExists(pendingExclusiveA, pendingExclusiveB);
                   return (
-                    <div className="space-y-2 pt-3 text-xs text-slate-700">
+                    <div className="text-fg-muted space-y-2 pt-3.5 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-medium text-slate-800">
-                          Đáp án loại trừ lẫn nhau:
-                        </span>
+                        <span className="text-fg font-medium">Đáp án loại trừ lẫn nhau:</span>
                         {!showPairCreator && (
                           <button
                             type="button"
                             onClick={() => setShowPairCreator(true)}
-                            className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900"
+                            className="border-line/80 bg-surface text-fg-muted hover:border-line-strong hover:text-fg inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed px-2.5 py-1 text-xs font-medium transition"
                           >
-                            <Plus className="size-3" />
+                            <Plus className="size-3" aria-hidden="true" />
                             <span>Thêm cặp</span>
                           </button>
                         )}
@@ -485,34 +484,34 @@ export function QuestionCard({
                           {pairs.map(([a, b]) => (
                             <span
                               key={`${a}|||${b}`}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pr-1.5 pl-2.5 text-[11px] font-medium text-slate-700"
+                              className="border-line/70 bg-surface-2/70 text-fg inline-flex items-center gap-1.5 rounded-full border py-1 pr-1.5 pl-2.5 text-xs font-medium"
                             >
                               <span className="max-w-40 truncate" title={a}>
                                 {a}
                               </span>
-                              <X className="size-3 shrink-0 text-slate-400" />
+                              <Plus className="text-fg-subtle size-3 shrink-0" aria-hidden="true" />
                               <span className="max-w-40 truncate" title={b}>
                                 {b}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => handleRemoveExclusivePair(a, b)}
-                                title={`Xóa cặp loại trừ ${a} × ${b}`}
-                                className="grid size-5 place-items-center rounded-full text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                                title={`Xóa cặp loại trừ ${a} + ${b}`}
+                                className="text-fg-subtle hover:bg-surface-3 hover:text-fg grid size-5 cursor-pointer place-items-center rounded-full transition"
                               >
-                                <X className="size-3" />
+                                <X className="size-3" aria-hidden="true" />
                               </button>
                             </span>
                           ))}
                         </div>
                       )}
                       {showPairCreator && (
-                        <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/60 p-2.5">
+                        <div className="border-line/70 bg-surface-2/40 space-y-1.5 rounded-lg border p-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <select
                               value={pendingExclusiveA}
                               onChange={(e) => setPendingExclusiveA(e.target.value)}
-                              className="focus:border-accent max-w-44 truncate rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 outline-none"
+                              className="border-line/80 bg-surface text-fg focus:border-accent h-8 max-w-44 truncate rounded-md border px-2 text-xs outline-none"
                             >
                               <option value="">Chọn đáp án…</option>
                               {options.map((opt) => (
@@ -521,11 +520,11 @@ export function QuestionCard({
                                 </option>
                               ))}
                             </select>
-                            <span className="font-bold text-slate-400">×</span>
+                            <span className="text-fg-subtle font-bold">+</span>
                             <select
                               value={pendingExclusiveB}
                               onChange={(e) => setPendingExclusiveB(e.target.value)}
-                              className="focus:border-accent max-w-44 truncate rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 outline-none"
+                              className="border-line/80 bg-surface text-fg focus:border-accent h-8 max-w-44 truncate rounded-md border px-2 text-xs outline-none"
                             >
                               <option value="">Chọn đáp án…</option>
                               {options.map((opt) => (
@@ -543,9 +542,9 @@ export function QuestionCard({
                                 setPendingExclusiveB('');
                                 setShowPairCreator(false);
                               }}
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              className="border-line/80 bg-surface text-fg hover:bg-surface-2 inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40"
                             >
-                              <Plus className="size-3.5" />
+                              <Plus className="size-3.5" aria-hidden="true" />
                               <span>Thêm</span>
                             </button>
                             <button
@@ -555,12 +554,12 @@ export function QuestionCard({
                                 setPendingExclusiveB('');
                                 setShowPairCreator(false);
                               }}
-                              className="rounded-md px-2 py-1 text-xs font-medium text-slate-500 transition hover:text-slate-900"
+                              className="text-fg-muted hover:text-fg h-8 cursor-pointer rounded-md px-2 text-xs font-medium transition"
                             >
                               Hủy
                             </button>
                           </div>
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-fg-subtle text-xs">
                             Sinh viên không thể chọn đồng thời 2 đáp án trong cùng một cặp.
                           </p>
                         </div>
@@ -571,75 +570,51 @@ export function QuestionCard({
             </div>
           )}
 
-          {/* File Upload Settings (for file types) */}
+          {/* File Upload Settings (Google Forms clean inline layout) */}
           {field.type === 'file' && (
-            <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-              {/* Switch: Chỉ cho phép các loại tệp cụ thể */}
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-800">
+            <div className="space-y-4 pt-2">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-fg text-[13px] font-normal">
                   Chỉ cho phép các loại tệp cụ thể
                 </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(
+                <Switch
+                  checked={Boolean(
                     field.validation?.allowedFileTypes &&
                     field.validation.allowedFileTypes.length > 0,
                   )}
-                  onClick={() => {
-                    const hasTypes = Boolean(
-                      field.validation?.allowedFileTypes &&
-                      field.validation.allowedFileTypes.length > 0,
-                    );
+                  onCheckedChange={(checked) =>
                     onUpdateField({
                       ...field,
                       validation: {
                         ...field.validation,
-                        allowedFileTypes: hasTypes ? undefined : ['pdf', 'image'],
+                        allowedFileTypes: checked ? ['pdf', 'image'] : undefined,
                       },
-                    });
-                  }}
-                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                    field.validation?.allowedFileTypes &&
-                    field.validation.allowedFileTypes.length > 0
-                      ? 'bg-accent'
-                      : 'bg-slate-300'
-                  }`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                      field.validation?.allowedFileTypes &&
-                      field.validation.allowedFileTypes.length > 0
-                        ? 'translate-x-4.5'
-                        : 'translate-x-0.5'
-                    } mt-0.5`}
-                  />
-                </button>
+                    })
+                  }
+                  aria-label="Chỉ cho phép các loại tệp cụ thể"
+                  className="h-5 w-9 [&>[data-slot=switch-thumb]]:size-4 [&>[data-slot=switch-thumb]]:data-[checked]:translate-x-4"
+                />
               </div>
 
-              {/* Grid of file types when switch is on */}
               {Boolean(
                 field.validation?.allowedFileTypes && field.validation.allowedFileTypes.length > 0,
               ) && (
-                <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-x-6 gap-y-2.5 pl-1 sm:grid-cols-2">
                   {FILE_TYPE_OPTIONS.map((item) => {
                     const currentList = field.validation?.allowedFileTypes ?? [];
                     const isChecked = currentList.includes(item.id);
                     return (
                       <label
                         key={item.id}
-                        className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 select-none"
+                        className="text-fg flex cursor-pointer items-center gap-2.5 text-[13px] select-none"
                       >
                         <input
                           type="checkbox"
                           checked={isChecked}
                           onChange={(e) => {
-                            let nextList: string[];
-                            if (e.target.checked) {
-                              nextList = [...currentList, item.id];
-                            } else {
-                              nextList = currentList.filter((id) => id !== item.id);
-                            }
+                            const nextList = e.target.checked
+                              ? [...currentList, item.id]
+                              : currentList.filter((id) => id !== item.id);
                             onUpdateField({
                               ...field,
                               validation: {
@@ -648,7 +623,7 @@ export function QuestionCard({
                               },
                             });
                           }}
-                          className="accent-accent size-3.5 rounded"
+                          className="accent-accent size-4 rounded"
                         />
                         <span>{item.label}</span>
                       </label>
@@ -657,10 +632,9 @@ export function QuestionCard({
                 </div>
               )}
 
-              {/* Selects: Số lượng tệp tối đa & Kích thước tệp tối đa */}
-              <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:gap-6">
-                <div className="flex items-center gap-2 text-xs text-slate-700">
-                  <span className="whitespace-nowrap">Số lượng tệp tối đa</span>
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center justify-between gap-4 sm:max-w-sm">
+                  <span className="text-fg text-[13px]">Số lượng tệp tối đa</span>
                   <select
                     value={field.validation?.maxFiles ?? 1}
                     onChange={(e) =>
@@ -672,7 +646,7 @@ export function QuestionCard({
                         },
                       })
                     }
-                    className="border-line focus:border-accent rounded-md border bg-white px-2.5 py-1 text-xs text-slate-900 outline-none"
+                    className="border-line/80 bg-surface text-fg focus:border-accent h-9 min-w-[96px] cursor-pointer rounded-md border px-2.5 text-[13px] outline-none"
                   >
                     <option value={1}>1</option>
                     <option value={5}>5</option>
@@ -680,8 +654,8 @@ export function QuestionCard({
                   </select>
                 </div>
 
-                <div className="flex items-center gap-2 text-xs text-slate-700">
-                  <span className="whitespace-nowrap">Kích thước tệp tối đa</span>
+                <div className="flex items-center justify-between gap-4 sm:max-w-sm">
+                  <span className="text-fg text-[13px]">Kích thước tệp tối đa</span>
                   <select
                     value={field.validation?.maxFileSizeMb ?? 10}
                     onChange={(e) =>
@@ -693,7 +667,7 @@ export function QuestionCard({
                         },
                       })
                     }
-                    className="border-line focus:border-accent rounded-md border bg-white px-2.5 py-1 text-xs text-slate-900 outline-none"
+                    className="border-line/80 bg-surface text-fg focus:border-accent h-9 min-w-[96px] cursor-pointer rounded-md border px-2.5 text-[13px] outline-none"
                   >
                     <option value={1}>1 MB</option>
                     <option value={10}>10 MB</option>
@@ -704,13 +678,30 @@ export function QuestionCard({
             </div>
           )}
 
-          {/* Simple input preview for non-select, non-file types */}
+          {/* Dotted Google Forms answer line preview for non-select, non-file types */}
           {field.type !== 'select' && field.type !== 'file' && (
-            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/50 p-3 text-xs text-slate-500">
-              {field.type === 'number' && 'Sinh viên sẽ nhập giá trị dạng số.'}
-              {field.type === 'text' && 'Sinh viên sẽ nhập câu trả lời văn bản ngắn.'}
-              {field.type === 'textarea' && 'Sinh viên sẽ nhập đoạn văn bản dài.'}
-              {field.type === 'date' && 'Sinh viên sẽ chọn ngày từ lịch (dd/mm/yyyy).'}
+            <div className="pt-1 pb-2">
+              {field.type === 'number' && (
+                <div className="border-line-strong/60 text-fg-subtle max-w-[260px] border-b border-dotted pb-1.5 text-[13px]">
+                  Sinh viên sẽ nhập giá trị dạng số
+                </div>
+              )}
+              {field.type === 'text' && (
+                <div className="border-line-strong/60 text-fg-subtle max-w-xs border-b border-dotted pb-1.5 text-[13px]">
+                  Văn bản câu trả lời ngắn
+                </div>
+              )}
+              {field.type === 'textarea' && (
+                <div className="border-line-strong/60 text-fg-subtle max-w-lg border-b border-dotted pb-1.5 text-[13px]">
+                  Văn bản câu trả lời dài
+                </div>
+              )}
+              {field.type === 'date' && (
+                <div className="border-line-strong/60 text-fg-subtle flex max-w-[210px] items-center justify-between border-b border-dotted pb-1.5 text-[13px]">
+                  <span>Ngày, tháng, năm</span>
+                  <Calendar className="size-4 shrink-0 opacity-75" aria-hidden="true" />
+                </div>
+              )}
             </div>
           )}
 
@@ -720,23 +711,23 @@ export function QuestionCard({
               <button
                 type="button"
                 onClick={() => setShowValidationSettings(!showValidationSettings)}
-                className="hover:text-accent flex flex-wrap items-center gap-1.5 text-xs text-slate-500 transition"
+                className="text-fg-muted hover:text-accent flex cursor-pointer flex-wrap items-center gap-1.5 text-xs transition"
               >
-                <HelpCircle className="size-3.5" />
+                <HelpCircle className="size-3.5" aria-hidden="true" />
                 <span>
                   {showValidationSettings ? 'Ẩn giới hạn giá trị' : 'Cấu hình giới hạn giá trị'}
                 </span>
                 {!showValidationSettings && validationSummaryParts.length > 0 && (
-                  <span className="font-mono text-[11px] text-slate-600">
+                  <span className="text-fg font-mono text-xs">
                     ({validationSummaryParts.join(', ')})
                   </span>
                 )}
               </button>
 
               {showValidationSettings && (
-                <div className="border-line flex flex-wrap items-end gap-3 rounded-lg border bg-slate-50/50 p-3 text-xs sm:flex-nowrap">
+                <div className="border-line/70 bg-surface-2/40 flex flex-wrap items-end gap-3 rounded-lg border p-3 text-xs sm:flex-nowrap">
                   <div className="min-w-0 flex-1">
-                    <label className="text-[10px] text-slate-500 uppercase">Tối thiểu</label>
+                    <label className="text-fg-muted text-xs font-medium">Tối thiểu</label>
                     <input
                       type="number"
                       value={field.validation?.min ?? ''}
@@ -750,11 +741,11 @@ export function QuestionCard({
                         })
                       }
                       placeholder="0"
-                      className="border-line focus:border-accent focus:ring-accent/20 mt-1 h-8 w-full rounded border bg-white px-2 text-xs text-slate-900 outline-none focus:ring-1"
+                      className="border-line/80 bg-surface text-fg focus:border-accent focus:ring-accent/20 mt-1 h-8 w-full rounded-md border px-2 text-xs outline-none focus:ring-1"
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <label className="text-[10px] text-slate-500 uppercase">Tối đa</label>
+                    <label className="text-fg-muted text-xs font-medium">Tối đa</label>
                     <input
                       type="number"
                       value={field.validation?.max ?? ''}
@@ -768,42 +759,90 @@ export function QuestionCard({
                         })
                       }
                       placeholder="4"
-                      className="border-line focus:border-accent focus:ring-accent/20 mt-1 h-8 w-full rounded border bg-white px-2 text-xs text-slate-900 outline-none focus:ring-1"
+                      className="border-line/80 bg-surface text-fg focus:border-accent focus:ring-accent/20 mt-1 h-8 w-full rounded-md border px-2 text-xs outline-none focus:ring-1"
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <label className="text-[10px] text-slate-500 uppercase">Bước nhảy</label>
+                    <label className="text-fg-muted text-xs font-medium">Bước nhảy</label>
                     <input
                       type="number"
-                      step="any"
+                      min={field.validation?.integer ? 1 : undefined}
+                      step={field.validation?.integer ? 1 : 'any'}
+                      inputMode={field.validation?.integer ? 'numeric' : 'decimal'}
                       value={field.validation?.step ?? ''}
-                      onChange={(e) =>
-                        onUpdateField({
-                          ...field,
-                          validation: {
-                            ...field.validation,
-                            step: e.target.value ? Number(e.target.value) : undefined,
-                          },
-                        })
-                      }
-                      placeholder="0.01"
-                      className="border-line focus:border-accent focus:ring-accent/20 mt-1 h-8 w-full rounded border bg-white px-2 text-xs text-slate-900 outline-none focus:ring-1"
-                    />
-                  </div>
-                  <div className="flex h-8 shrink-0 items-center px-1">
-                    <label className="flex cursor-pointer items-center gap-1.5 text-xs text-slate-800 select-none">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(field.validation?.integer)}
-                        onChange={(e) =>
+                      onKeyDown={(e) => {
+                        if (
+                          field.validation?.integer &&
+                          ['.', ',', 'e', 'E', '-', '+'].includes(e.key)
+                        ) {
+                          e.preventDefault();
+                        }
+                      }}
+                      onPaste={(e) => {
+                        if (!field.validation?.integer) {
+                          return;
+                        }
+                        const pasted = e.clipboardData.getData('text').trim();
+                        if (!/^\d+$/.test(pasted)) {
+                          e.preventDefault();
+                        }
+                      }}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (!raw) {
+                          onUpdateField({
+                            ...field,
+                            validation: { ...field.validation, step: undefined },
+                          });
+                          return;
+                        }
+                        if (field.validation?.integer) {
+                          if (!/^\d+$/.test(raw)) {
+                            return;
+                          }
                           onUpdateField({
                             ...field,
                             validation: {
                               ...field.validation,
-                              integer: e.target.checked,
+                              step: Number.parseInt(raw, 10),
                             },
-                          })
+                          });
+                          return;
                         }
+                        onUpdateField({
+                          ...field,
+                          validation: {
+                            ...field.validation,
+                            step: Number(raw),
+                          },
+                        });
+                      }}
+                      placeholder={field.validation?.integer ? '1' : '0.01'}
+                      className="border-line/80 bg-surface text-fg focus:border-accent focus:ring-accent/20 mt-1 h-8 w-full rounded-md border px-2 text-xs outline-none focus:ring-1"
+                    />
+                  </div>
+                  <div className="flex h-8 shrink-0 items-center px-1">
+                    <label className="text-fg flex cursor-pointer items-center gap-1.5 text-xs select-none">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(field.validation?.integer)}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          const currentStep = field.validation?.step;
+                          const shouldClearStep =
+                            checked &&
+                            currentStep !== undefined &&
+                            currentStep !== null &&
+                            !Number.isInteger(currentStep);
+                          onUpdateField({
+                            ...field,
+                            validation: {
+                              ...field.validation,
+                              integer: checked,
+                              ...(shouldClearStep ? { step: undefined } : {}),
+                            },
+                          });
+                        }}
                         className="accent-accent size-3.5"
                       />
                       <span>Số nguyên</span>
@@ -813,9 +852,9 @@ export function QuestionCard({
                     <button
                       type="button"
                       onClick={handleSaveValidation}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 active:scale-98"
+                      className="border-line/80 bg-surface text-fg hover:bg-surface-2 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition active:scale-98"
                     >
-                      <Check className="size-3.5 text-slate-500" />
+                      <Check className="text-accent size-3.5" aria-hidden="true" />
                       <span>Áp dụng</span>
                     </button>
                   </div>
@@ -826,7 +865,7 @@ export function QuestionCard({
 
           {/* Scoring Rules Section - Always visible for scorable fields */}
           {(field.type === 'number' || field.type === 'select') && (
-            <div className="border-line border-t pt-3">
+            <div className="border-line/60 border-t pt-3">
               <QuestionScoringPanel
                 field={field}
                 allFields={allFields}
@@ -840,160 +879,45 @@ export function QuestionCard({
           {/* Bottom Action Controls (Google Forms Style) — hidden for file evidence
               because "Tệp minh chứng" is a pinned system field that is always required. */}
           {field.type !== 'file' && (
-            <div className="border-line flex items-center justify-end gap-2 border-t pt-4">
+            <div className="border-line/60 mt-4 flex items-center justify-end gap-1.5 border-t pt-3">
               <button
                 type="button"
                 onClick={onDuplicate}
                 title="Tạo bản sao quy tắc này"
-                className="flex size-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 active:scale-95"
+                aria-label="Tạo bản sao quy tắc này"
+                className="text-fg-muted hover:bg-surface-2 hover:text-fg flex size-9 cursor-pointer items-center justify-center rounded-full transition active:scale-95"
               >
-                <Copy className="size-4" />
+                <Copy className="size-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={onDelete}
                 title="Xóa quy tắc này"
-                className="flex size-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-red-50 hover:text-red-600 active:scale-95"
+                aria-label="Xóa quy tắc này"
+                className="text-fg-muted hover:bg-danger-soft/60 hover:text-danger flex size-9 cursor-pointer items-center justify-center rounded-full transition active:scale-95"
               >
-                <Trash2 className="size-4" />
+                <Trash2 className="size-4" aria-hidden="true" />
               </button>
 
-              <div className="mx-1 h-5 w-px bg-slate-200" />
+              <div className="bg-line/70 mx-1.5 h-6 w-px" />
 
-              <label className="flex cursor-pointer items-center gap-2.5 select-none">
-                <span className="text-xs font-medium text-slate-700">Bắt buộc</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(field.required)}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onUpdateField({ ...field, required: !field.required });
-                  }}
-                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                    field.required ? 'bg-accent' : 'bg-slate-300'
-                  }`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                      field.required ? 'translate-x-4.5' : 'translate-x-0.5'
-                    } mt-0.5`}
-                  />
-                </button>
+              <label
+                onClick={(e) => e.stopPropagation()}
+                className="flex cursor-pointer items-center gap-2.5 select-none"
+              >
+                <span className="text-fg-muted text-xs font-medium">Bắt buộc</span>
+                <Switch
+                  checked={Boolean(field.required)}
+                  onCheckedChange={(checked) => onUpdateField({ ...field, required: checked })}
+                  aria-label="Bắt buộc trả lời quy tắc này"
+                  className="h-5 w-9 [&>[data-slot=switch-thumb]]:size-4 [&>[data-slot=switch-thumb]]:data-[checked]:translate-x-4"
+                />
               </label>
             </div>
           )}
         </div>
       ) : (
-        /* Inactive Compact Preview Mode */
-        <div className="cursor-pointer space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h4 className="text-sm font-semibold text-slate-900">
-                {field.label || 'Quy tắc chưa đặt tên'}
-                {field.required && <span className="ml-1 text-red-600">*</span>}
-              </h4>
-              {block.description && (
-                <p className="mt-0.5 text-xs whitespace-pre-line text-slate-500">
-                  {block.description}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Minimal Mock Preview */}
-          <div className="pt-1">
-            {field.type === 'select' && control === 'radio' && (
-              <div className="space-y-1.5">
-                {field.validation?.maxSelect && field.validation.maxSelect > 1 && (
-                  <span className="inline-block rounded bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
-                    Tối đa {field.validation.maxSelect} lựa chọn
-                  </span>
-                )}
-                {(field.options?.slice(0, 3) ?? ['Lựa chọn 1', 'Lựa chọn 2']).map((opt, i) => (
-                  <div key={i} className="flex items-center gap-2 text-xs text-slate-600">
-                    <div
-                      className={
-                        field.validation?.maxSelect &&
-                        (field.validation.maxSelect > 1 || field.validation.maxSelect === 0)
-                          ? 'size-3 rounded-xs border border-slate-300'
-                          : 'size-3 rounded-full border border-slate-300'
-                      }
-                    />
-                    <span>{opt}</span>
-                  </div>
-                ))}
-                {field.validation?.allowOther && (
-                  <div className="flex items-center gap-2 text-xs text-slate-500 italic">
-                    <div
-                      className={
-                        field.validation?.maxSelect &&
-                        (field.validation.maxSelect > 1 || field.validation.maxSelect === 0)
-                          ? 'size-3 rounded-xs border border-slate-300'
-                          : 'size-3 rounded-full border border-slate-300'
-                      }
-                    />
-                    <span>Mục khác...</span>
-                  </div>
-                )}
-                {(field.options?.length ?? 0) > 3 && (
-                  <p className="text-[10px] text-slate-500">
-                    + {field.options ? field.options.length - 3 : 0} lựa chọn khác
-                  </p>
-                )}
-              </div>
-            )}
-            {field.type === 'select' && control === 'scale' && (
-              <div className="flex flex-wrap gap-1.5">
-                {(field.options ?? ['1', '2', '3', '4', '5']).map((opt, i) => (
-                  <div
-                    key={i}
-                    className="border-line flex size-7 items-center justify-center rounded border bg-slate-50 text-[11px] font-medium text-slate-700"
-                  >
-                    {opt}
-                  </div>
-                ))}
-              </div>
-            )}
-            {field.type === 'select' && control === 'dropdown' && (
-              <div className="border-line flex h-8 max-w-xs items-center justify-between rounded border bg-slate-50 px-2.5 text-xs text-slate-600">
-                <span>Chọn một mục...</span>
-                <span className="text-[10px]">▼</span>
-              </div>
-            )}
-            {field.type === 'number' && (
-              <div className="border-line flex h-8 max-w-xs items-center rounded border bg-slate-50 px-2.5 text-xs text-slate-600">
-                Nhập số...
-              </div>
-            )}
-            {field.type === 'text' && <div className="bg-line h-0.5 w-48" />}
-            {field.type === 'textarea' && (
-              <div className="border-line h-10 w-full max-w-sm rounded border bg-slate-50 p-2 text-xs text-slate-600">
-                Văn bản đoạn văn...
-              </div>
-            )}
-            {field.type === 'file' && (
-              <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-300 bg-slate-50/60 p-3 text-xs text-slate-500">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500">
-                    <CloudUpload className="size-3.5" />
-                  </div>
-                  <span className="text-slate-600">
-                    Sinh viên tải tệp lên (tối đa {field.validation?.maxFiles ?? 1} tệp)
-                  </span>
-                </div>
-                <span className="text-[11px] text-slate-400">
-                  Tối đa {field.validation?.maxFileSizeMb ?? 10} MB
-                </span>
-              </div>
-            )}
-            {field.type === 'date' && (
-              <div className="border-line flex h-8 max-w-xs items-center rounded border bg-slate-50 px-2.5 text-xs text-slate-600">
-                dd/mm/yyyy
-              </div>
-            )}
-          </div>
-        </div>
+        <QuestionCardPreview block={block} control={control} field={field} />
       )}
 
       {/* Confirmation Modal for destructive type change */}
@@ -1007,6 +931,6 @@ export function QuestionCard({
         confirmText="Xác nhận đổi"
         cancelText="Hủy bỏ"
       />
-    </div>
+    </GoogleFormCard>
   );
 }

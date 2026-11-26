@@ -8,6 +8,7 @@ import {
   PauseCircle,
   Pencil,
   RotateCcw,
+  Share2,
   Trash2,
 } from 'lucide-react';
 
@@ -79,6 +80,7 @@ interface RuleSetRowActionsProps {
   onManage: (ruleSetId: string, versionId?: string) => void;
   onOpenChange?: (open: boolean) => void;
   onRequestStatusChange: (ruleSet: ScoringRuleSet, nextStatus: RuleSetCardStatus) => void;
+  onShare?: (ruleSet: ScoringRuleSet) => void;
   ruleSet: ScoringRuleSet;
   showQuickActions?: boolean;
 }
@@ -97,12 +99,14 @@ export function RuleSetRowActions({
   onManage,
   onOpenChange,
   onRequestStatusChange,
+  onShare,
   ruleSet,
   showQuickActions = true,
 }: RuleSetRowActionsProps) {
   const latestVersion = ruleSet.latestVersion;
   const status = getRuleSetCardStatus(ruleSet);
   const canEditRuleSet = ruleSet.isManageable !== false && (canManage || ruleSet.isManageable);
+  const canDeactivateRuleSet = canDeactivate && ruleSet.isManageable !== false;
   const canDeleteLatest =
     Boolean(latestVersion) && ruleSet.isManageable !== false && (canDelete || ruleSet.isManageable);
   const needsNewVersionToEdit =
@@ -141,6 +145,22 @@ export function RuleSetRowActions({
             </button>
           </SimpleTooltip>
 
+          {onShare && (
+            <SimpleTooltip content="Chia sẻ quyền truy cập">
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onShare(ruleSet);
+                }}
+                aria-label={`Chia sẻ ${ruleSet.name}`}
+                className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+              >
+                <Share2 className="size-4" aria-hidden="true" />
+              </button>
+            </SimpleTooltip>
+          )}
+
           {canEditRuleSet && (
             <SimpleTooltip content="Chỉnh sửa">
               <button
@@ -157,7 +177,7 @@ export function RuleSetRowActions({
             </SimpleTooltip>
           )}
 
-          {canDeactivate && (
+          {canDeactivateRuleSet && (
             <SimpleTooltip content={statusAction.label}>
               <button
                 type="button"
@@ -207,6 +227,13 @@ export function RuleSetRowActions({
             Xem chi tiết
           </DropdownMenuItem>
 
+          {onShare ? (
+            <DropdownMenuItem onClick={() => onShare(ruleSet)}>
+              <Share2 className="size-4" aria-hidden="true" />
+              Chia sẻ
+            </DropdownMenuItem>
+          ) : null}
+
           {canEditRuleSet ? (
             <DropdownMenuItem onClick={handleEditClick}>
               <Pencil className="size-4" aria-hidden="true" />
@@ -221,7 +248,7 @@ export function RuleSetRowActions({
             </DropdownMenuItem>
           ) : null}
 
-          {canDeactivate ? (
+          {canDeactivateRuleSet ? (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem

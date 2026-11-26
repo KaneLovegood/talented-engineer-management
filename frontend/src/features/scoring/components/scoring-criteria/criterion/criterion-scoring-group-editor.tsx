@@ -54,14 +54,65 @@ export function CriterionScoringGroupEditor({
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 text-xs text-slate-800 transition sm:p-5">
-      {/* Header: Method segmented control & Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-3">
-        {/* Method Segmented Selector */}
+    <div className="border-line/70 bg-surface-2/40 text-fg space-y-3.5 rounded-xl border p-3 text-xs transition sm:space-y-4 sm:p-5">
+      {/* Header: Title + Actions & Method segmented control */}
+      <div className="border-line/60 space-y-3 border-b pb-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <h4 className="text-fg text-sm font-bold tracking-tight sm:text-[15px]">
+              Cấu hình tính điểm
+            </h4>
+            <p className="text-fg-muted mt-0.5 text-xs leading-snug">
+              Thiết lập cách quy đổi câu trả lời của câu hỏi này thành điểm tự động.
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2.5 sm:pt-0.5">
+            <button
+              type="button"
+              onClick={handleReset}
+              aria-label="Đặt lại quy tắc về mặc định"
+              title="Đặt lại quy tắc về mặc định"
+              className="inline-flex size-8 cursor-pointer items-center justify-center gap-1 rounded-full text-xs font-medium text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 sm:h-auto sm:w-auto sm:rounded-none sm:hover:bg-transparent"
+            >
+              <RotateCcw className="size-3.5 sm:size-3" aria-hidden="true" />
+              <span className="hidden sm:inline">Đặt lại</span>
+            </button>
+
+            {onRemove && (
+              <button
+                type="button"
+                onClick={onRemove}
+                aria-label="Xóa quy tắc tính điểm"
+                title="Xóa quy tắc tính điểm"
+                className="inline-flex size-8 cursor-pointer items-center justify-center gap-1 rounded-full text-xs font-medium text-rose-500 transition hover:bg-rose-50 hover:text-rose-700 sm:h-auto sm:w-auto sm:rounded-none sm:hover:bg-transparent"
+              >
+                <Trash2 className="size-3.5 sm:size-3" aria-hidden="true" />
+                <span className="hidden sm:inline">Xóa</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile Method Dropdown */}
+        <div className="sm:hidden">
+          <select
+            value={group.method}
+            onChange={(e) => handleMethodChange(e.target.value as ScoringGroup['method'])}
+            aria-label="Phương thức chấm điểm"
+            className="border-line/80 bg-surface text-fg focus:border-accent h-9 w-full cursor-pointer rounded-lg border px-3 text-xs font-semibold outline-none"
+          >
+            <option value="TIERS">Mức điểm cố định</option>
+            {isNumberField && <option value="LINEAR">Mức điểm tăng/giảm</option>}
+            <option value="MATRIX">Bảng tra 2 điều kiện</option>
+          </select>
+        </div>
+
+        {/* Desktop Method Segmented Selector */}
         <div
           role="radiogroup"
           aria-label="Phương thức chấm điểm"
-          className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs"
+          className="border-line/80 bg-surface hidden rounded-lg border p-0.5 text-xs sm:inline-flex"
         >
           <MethodPillOption
             active={group.method === 'TIERS'}
@@ -83,31 +134,6 @@ export function CriterionScoringGroupEditor({
             method="MATRIX"
             onClick={() => handleMethodChange('MATRIX')}
           />
-        </div>
-
-        {/* Right side actions */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleReset}
-            title="Đặt lại quy tắc về mặc định"
-            className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition hover:text-slate-900"
-          >
-            <RotateCcw className="size-3" />
-            <span>Đặt lại</span>
-          </button>
-
-          {onRemove && (
-            <button
-              type="button"
-              onClick={onRemove}
-              title="Xóa quy tắc tính điểm"
-              className="inline-flex items-center gap-1 text-xs font-medium text-rose-500 transition hover:text-rose-700"
-            >
-              <Trash2 className="size-3" />
-              <span>Xóa</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -152,11 +178,13 @@ export function CriterionScoringGroupEditor({
       <div className="flex justify-end border-t border-slate-200/60 pt-3">
         <Button
           type="button"
-          size="sm"
+          variant="drive-primary"
+          shape="pill"
+          size="pill-sm"
           onClick={handleSaveRule}
-          className="bg-accent hover:bg-accent-strong h-8 gap-1.5 rounded-lg px-4 text-xs font-semibold text-white shadow-xs transition active:scale-98"
+          className="h-8.5 px-5"
         >
-          <Check className="size-3.5" />
+          <Check className="size-3.5" aria-hidden="true" />
           <span>Lưu</span>
         </Button>
       </div>

@@ -1,25 +1,42 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpenCheck, Copy, Layers, LoaderCircle, Search } from 'lucide-react';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, ArrowRight } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
-import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
-import { DetailSkeleton } from '@/components/ui/skeleton';
-import { copyCriteria, scoringErrorMessage } from '@/features/scoring/api/scoring.api';
+import { DriveSheetMain } from '@/components/ui/drive-surface';
+import { PinnedPaginationFooter } from '@/components/ui/pagination';
+import { TableRowsSkeleton } from '@/components/ui/skeleton';
+import { usePersistentViewMode } from '@/components/ui/view-mode-switch';
+import {
+  copyCriteria,
+  listReusableCriteria,
+  scoringErrorMessage,
+} from '@/features/scoring/api/scoring.api';
 import {
   reusableSourcesQueryOptions,
+  reusableSourceVersionsQueryOptions,
   ruleSetQueryOptions,
 } from '@/features/scoring/hooks/scoring.queries';
-import type { ReusableSourceKind, ScoringRuleSet } from '@/features/scoring/types/scoring.types';
+import type {
+  ReusableSourceKind,
+  ReusableSourceSummary,
+  ScoringRuleSet,
+} from '@/features/scoring/types/scoring.types';
 import { useDebounce } from '@/hooks/use-debounce';
+import { cn } from '@/lib/utils';
 
-import { ScoringCriteriaReuseAccordionItem } from '../reuse/scoring-criteria-reuse-accordion-item';
-import { Page } from './scoring-criteria-subviews';
+import { ReuseSourceDrawer } from '../reuse/reuse-source-drawer';
+import { ReuseSourceList } from '../reuse/reuse-source-list';
+import {
+  REUSE_TEMPLATE_KIND_LABELS,
+  type ReuseSourceSortField,
+  ReuseSourceToolbar,
+} from '../reuse/reuse-source-toolbar';
 
 interface ScoringCriteriaReuseViewProps {
+  embedded?: boolean;
   targetRuleSet?: ScoringRuleSet | null;
   targetRuleSetId?: string;
   targetVersionId: string;
@@ -28,6 +45,7 @@ interface ScoringCriteriaReuseViewProps {
 }
 
 export function ScoringCriteriaReuseView({
+  embedded = false,
   targetRuleSet,
   targetRuleSetId,
   targetVersionId,
@@ -35,6 +53,7 @@ export function ScoringCriteriaReuseView({
   onCopied,
 }: ScoringCriteriaReuseViewProps) {
   const queryClient = useQueryClient();
+  const [viewMode, setViewMode] = usePersistentViewMode();
 
   const ruleSetQuery = useQuery({
     ...ruleSetQueryOptions(targetRuleSetId ?? ''),
@@ -44,18 +63,16 @@ export function ScoringCriteriaReuseView({
   const currentTargetRuleSetId = targetRuleSet?.id ?? targetRuleSetId ?? resolvedTargetRuleSet?.id;
 
   const [sourceKind, setSourceKind] = useState<ReusableSourceKind>('SYSTEM');
+  const [kindFilter, setKindFilter] = useState<string>('');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [sourcePage, setSourcePage] = useState(1);
-  const [expandedSourceId, setExpandedSourceId] = useState<string>('');
-  const [activeSourceInfo, setActiveSourceInfo] = useState<{
-    sourceId: string;
-    versionId: string;
-    totalCriteria: number;
-  } | null>(null);
-
-  const [selectedCriterionIds, setSelectedCriterionIds] = useState<string[]>([]);
-  const [copyFormTemplate, setCopyFormTemplate] = useState(false);
+  const [pageSize, setPageSize] = useState(10);
+  const [sortField, setSortField] = useState<ReuseSourceSortField>('name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [inspectingSource, setInspectingSource] = useState<ReusableSourceSummary | null>(null);
+  const [copyingSourceId, setCopyingSourceId] = useState<string | null>(null);
+  const [isDrawerCopying, setIsDrawerCopying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,244 +81,319 @@ export function ScoringCriteriaReuseView({
 
   const sourcesQuery = useQuery(
     reusableSourcesQueryOptions({
-      kind: sourceKind,
-      search: debouncedSearch,
-      page: sourcePage,
-      limit: 10,
       excludeRuleSetId: currentTargetRuleSetId,
+      kind: sourceKind,
+      limit: pageSize,
+      page: sourcePage,
+      search: debouncedSearch,
     }),
   );
-  const sources = (sourcesQuery.data?.items ?? []).filter(
-    (source) => (source.criterionCount ?? 0) > 0 && source.id !== currentTargetRuleSetId,
+
+  const systemCountQuery = useQuery(
+    reusableSourcesQueryOptions({
+      excludeRuleSetId: currentTargetRuleSetId,
+      kind: 'SYSTEM',
+      limit: 1,
+      page: 1,
+      search: '',
+    }),
   );
-  const sourcesPagination = sourcesQuery.data?.pagination;
+  const ruleSetCountQuery = useQuery(
+    reusableSourcesQueryOptions({
+      excludeRuleSetId: currentTargetRuleSetId,
+      kind: 'RULE_SET',
+      limit: 1,
+      page: 1,
+      search: '',
+    }),
+  );
 
-  // Mặc định thu gọn mọi bộ tiêu chí khi mới vào trang, chỉ dọn dẹp ID đang mở nếu không còn trong danh sách
-  useEffect(() => {
-    if (expandedSourceId && sources.length > 0 && !sources.some((s) => s.id === expandedSourceId)) {
-      setExpandedSourceId('');
-      setActiveSourceInfo(null);
-    } else if (!sourcesQuery.isPending && sources.length === 0) {
-      setExpandedSourceId('');
-      setActiveSourceInfo(null);
+  const systemTotal = systemCountQuery.data?.pagination.total;
+  const ruleSetTotal = ruleSetCountQuery.data?.pagination.total;
+
+  const visibleSources = useMemo(() => {
+    const filtered = (sourcesQuery.data?.items ?? []).filter(
+      (source) =>
+        (source.criterionCount ?? 0) > 0 &&
+        source.id !== currentTargetRuleSetId &&
+        (!kindFilter || source.templateKind === kindFilter),
+    );
+    const dir = sortDirection === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      switch (sortField) {
+        case 'cohort':
+          return (a.entryCohortCode ?? '').localeCompare(b.entryCohortCode ?? '', 'vi') * dir;
+        case 'count':
+          return ((a.criterionCount ?? 0) - (b.criterionCount ?? 0)) * dir;
+        case 'kind': {
+          const aKind = a.templateKind
+            ? (REUSE_TEMPLATE_KIND_LABELS[a.templateKind] ?? a.templateKind)
+            : '';
+          const bKind = b.templateKind
+            ? (REUSE_TEMPLATE_KIND_LABELS[b.templateKind] ?? b.templateKind)
+            : '';
+          return aKind.localeCompare(bKind, 'vi') * dir;
+        }
+        case 'name':
+        default:
+          return a.name.localeCompare(b.name, 'vi') * dir;
+      }
+    });
+  }, [currentTargetRuleSetId, kindFilter, sortDirection, sortField, sourcesQuery.data?.items]);
+
+  const handleSort = (field: ReuseSourceSortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
     }
-  }, [sources, expandedSourceId, sourcesQuery.isPending]);
+  };
 
-  const copyMutation = useMutation({
-    mutationFn: (criterionIds: string[]) =>
-      copyCriteria(
-        targetVersionId,
-        criterionIds,
-        copyFormTemplate
-          ? { copyFormTemplate: true, sourceVersionId: activeSourceInfo?.versionId }
-          : {},
-      ),
-  });
-
-  function handleSourceKindChange(kind: ReusableSourceKind) {
+  const handleSourceKindChange = (kind: ReusableSourceKind) => {
     setSourceKind(kind);
+    setKindFilter('');
     setSearch('');
     setSourcePage(1);
-    setExpandedSourceId('');
-    setActiveSourceInfo(null);
-    setSelectedCriterionIds([]);
-  }
+    setInspectingSource(null);
+    setError(null);
+  };
 
-  function handleToggleSelectCriterion(criterionId: string) {
-    setSelectedCriterionIds((current) =>
-      current.includes(criterionId)
-        ? current.filter((id) => id !== criterionId)
-        : [...current, criterionId],
-    );
-  }
+  const handleResetFilters = () => {
+    setSearch('');
+    setKindFilter('');
+    setSourcePage(1);
+  };
 
-  function handleSelectMultipleCriteria(criterionIds: string[], select: boolean) {
-    setSelectedCriterionIds((current) => {
-      const set = new Set(current);
-      if (select) {
-        criterionIds.forEach((id) => set.add(id));
-      } else {
-        criterionIds.forEach((id) => set.delete(id));
-      }
-      return Array.from(set);
+  async function invalidateScoringAfterCopy() {
+    await queryClient.invalidateQueries({
+      predicate: (query) => query.queryKey[0] === 'scoring',
     });
   }
 
-  const handleSelectAsActiveSource = useCallback(
-    (sourceId: string, versionId: string, totalCriteria: number) => {
-      setActiveSourceInfo({ sourceId, versionId, totalCriteria });
-    },
-    [],
-  );
-
-  async function handleCopySelectedCriteria(criterionIds: string[]) {
+  async function handleCopySelected(criterionIds: string[]) {
     if (!criterionIds.length) {
       return;
     }
     setError(null);
+    setIsDrawerCopying(true);
     try {
       const copied = await copyCriteria(targetVersionId, criterionIds, {});
-      await queryClient.invalidateQueries({
-        predicate: (query) => query.queryKey[0] === 'scoring',
-      });
+      await invalidateScoringAfterCopy();
+      setInspectingSource(null);
       await onCopied(copied.length);
     } catch (cause) {
       setError(scoringErrorMessage(cause));
+    } finally {
+      setIsDrawerCopying(false);
     }
   }
 
-  async function handleCopyAllWithTemplate(sourceId: string, versionId: string) {
+  async function handleCopyAllWithTemplate(_sourceId: string, sourceVersionId: string) {
     setError(null);
-    setActiveSourceInfo({ sourceId, versionId, totalCriteria: 0 });
-    setCopyFormTemplate(true);
+    setIsDrawerCopying(true);
     try {
       const copied = await copyCriteria(targetVersionId, [], {
         copyFormTemplate: true,
-        sourceVersionId: versionId,
+        sourceVersionId,
       });
-      await queryClient.invalidateQueries({
-        predicate: (query) =>
-          query.queryKey[0] === 'scoring' && query.queryKey[3] === 'form-template',
-      });
+      await invalidateScoringAfterCopy();
+      setInspectingSource(null);
       await onCopied(copied.length);
     } catch (cause) {
       setError(scoringErrorMessage(cause));
+    } finally {
+      setIsDrawerCopying(false);
     }
   }
 
-  return (
-    <Page>
-      <PageHeader
-        backButton={<BackButton onClick={onExit} title="Quay lại danh sách tiêu chí" />}
-        icon={Copy}
-        title="Dùng Lại Tiêu Chí & Mẫu Đơn"
-        subtitle={
-          resolvedTargetRuleSet
-            ? `Áp dụng vào bộ tiêu chí: ${resolvedTargetRuleSet.name} · Bản sao tiêu chí hoạt động độc lập và chỉnh sửa tự do`
-            : 'Chọn các tiêu chí và mẫu đơn có sẵn từ hệ thống hoặc các bộ tiêu chí khác'
+  async function handleQuickCopyAll(source: ReusableSourceSummary) {
+    setError(null);
+    setCopyingSourceId(source.id);
+    try {
+      const versionsRes = await queryClient.fetchQuery(
+        reusableSourceVersionsQueryOptions(source.id, targetVersionId, true),
+      );
+      const sourceVersionId = versionsRes.items[0]?.id;
+      if (!sourceVersionId) {
+        setError('Bộ tiêu chí này chưa có phiên bản khả dụng để sao chép.');
+        return;
+      }
+      let copied;
+      if (source.hasFormTemplate === false) {
+        const criteriaRes = await listReusableCriteria(sourceVersionId, { limit: 100, page: 1 });
+        const ids = criteriaRes.items.map((item) => item.id);
+        if (!ids.length) {
+          setError('Bộ tiêu chí này chưa có tiêu chí khả dụng để sao chép.');
+          return;
         }
+        copied = await copyCriteria(targetVersionId, ids, {});
+      } else {
+        copied = await copyCriteria(targetVersionId, [], {
+          copyFormTemplate: true,
+          sourceVersionId,
+        });
+      }
+      await invalidateScoringAfterCopy();
+      await onCopied(copied.length);
+    } catch (cause) {
+      setError(scoringErrorMessage(cause));
+    } finally {
+      setCopyingSourceId(null);
+    }
+  }
+
+  const otherKind: ReusableSourceKind = sourceKind === 'SYSTEM' ? 'RULE_SET' : 'SYSTEM';
+  const otherKindTotal = otherKind === 'RULE_SET' ? (ruleSetTotal ?? 0) : (systemTotal ?? 0);
+  const otherKindLabel = otherKind === 'RULE_SET' ? 'Bộ tiêu chí khác' : 'Thư viện mẫu';
+  const isBusy = Boolean(copyingSourceId) || isDrawerCopying;
+  const isFilterActive = Boolean(search.trim() || kindFilter);
+
+  const pagination = sourcesQuery.data?.pagination;
+  const showPagination =
+    !(sourcesQuery.isPending && !visibleSources.length) &&
+    visibleSources.length > 0 &&
+    Boolean(pagination && pagination.total > 0);
+  const paginationFooter =
+    showPagination && pagination ? (
+      <PinnedPaginationFooter
+        fixedBelowLg
+        page={sourcePage}
+        totalPages={pagination.totalPages}
+        totalItems={pagination.total}
+        hasPreviousPage={pagination.hasPreviousPage}
+        hasNextPage={pagination.hasNextPage}
+        onPageChange={setSourcePage}
+        pageSize={pageSize}
+        pageSizeOptions={pagination.total > 5 ? [5, 10, 15] : [5]}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setSourcePage(1);
+        }}
+        itemLabel="bộ tiêu chí"
+      />
+    ) : undefined;
+
+  const content = (
+    <div
+      className={cn(
+        'mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-4 px-4 pt-4 sm:px-6 lg:overflow-hidden lg:px-8',
+        showPagination ? 'pb-20 lg:pb-0' : 'pb-6 lg:pb-6',
+      )}
+    >
+      {/* Silent Top Bar */}
+      <header className="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-slate-200/70 pb-3 dark:border-neutral-800">
+        <BackButton onClick={onExit} title="Quay lại danh sách tiêu chí" />
+        <h1 className="text-fg font-[family-name:var(--font-hanken)] text-base font-bold tracking-tight sm:text-lg">
+          Dùng lại tiêu chí
+        </h1>
+        {resolvedTargetRuleSet ? (
+          <span
+            title={`Đích: ${resolvedTargetRuleSet.name}`}
+            className="bg-surface-2 text-fg-muted inline-flex max-w-[260px] items-center gap-1 truncate rounded-full px-2.5 py-0.5 text-xs font-medium sm:max-w-[380px]"
+          >
+            <ArrowRight className="size-3 shrink-0" aria-hidden="true" />
+            <span className="truncate">{resolvedTargetRuleSet.name}</span>
+          </span>
+        ) : null}
+      </header>
+
+      <ReuseSourceToolbar
+        isFetching={sourcesQuery.isFetching}
+        isFilterActive={isFilterActive}
+        kindFilter={kindFilter}
+        onKindFilterChange={(val) => {
+          setKindFilter(val);
+          setSourcePage(1);
+        }}
+        onResetFilters={handleResetFilters}
+        onSearchChange={setSearch}
+        onSourceKindChange={handleSourceKindChange}
+        onViewModeChange={setViewMode}
+        ruleSetTotal={ruleSetTotal}
+        search={search}
+        sourceKind={sourceKind}
+        systemTotal={systemTotal}
+        viewMode={viewMode}
       />
 
-      {error ? (
+      {error && !inspectingSource ? (
         <div
           role="alert"
-          className="border-danger/30 bg-danger-soft text-danger mb-4 rounded-xl border p-4 text-xs font-semibold"
+          className="border-danger/30 bg-danger-soft text-danger flex shrink-0 items-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium"
         >
-          {error}
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </div>
       ) : null}
 
-      {/* 1. Bộ lọc trên cùng: Loại nguồn và Ô tìm kiếm */}
-      <div className="border-line bg-surface-1 mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4 shadow-2xs">
-        <div className="border-line bg-surface-2 flex items-center rounded-xl border p-1">
-          <button
-            type="button"
-            onClick={() => handleSourceKindChange('SYSTEM')}
-            className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-all ${
-              sourceKind === 'SYSTEM'
-                ? 'text-accent bg-white shadow-xs'
-                : 'text-fg-subtle hover:text-fg'
-            }`}
-          >
-            <BookOpenCheck className="size-4" />
-            <span>Mẫu hệ thống</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSourceKindChange('RULE_SET')}
-            className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition-all ${
-              sourceKind === 'RULE_SET'
-                ? 'text-accent bg-white shadow-xs'
-                : 'text-fg-subtle hover:text-fg'
-            }`}
-          >
-            <Layers className="size-4" />
-            <span>Bộ tiêu chí của bạn</span>
-          </button>
+      {sourcesQuery.isPending && !visibleSources.length ? (
+        <div className="min-h-0 flex-1 overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+          <table className="w-full">
+            <tbody>
+              <TableRowsSkeleton columns={5} rows={5} />
+            </tbody>
+          </table>
         </div>
+      ) : (
+        <ReuseSourceList
+          copyingSourceId={copyingSourceId}
+          isBusy={isBusy}
+          isFilterActive={isFilterActive}
+          isSearching={sourcesQuery.isFetching && visibleSources.length > 0}
+          onExit={onExit}
+          onInspect={(source) => {
+            setError(null);
+            setInspectingSource(source);
+          }}
+          onQuickCopyAll={(source) => void handleQuickCopyAll(source)}
+          onResetFilters={handleResetFilters}
+          onSort={handleSort}
+          onSwitchOtherKind={() => handleSourceKindChange(otherKind)}
+          otherKindLabel={otherKindLabel}
+          otherKindTotal={otherKindTotal}
+          sortDirection={sortDirection}
+          sortField={sortField}
+          sourceKind={sourceKind}
+          sources={visibleSources}
+          viewMode={viewMode}
+        />
+      )}
 
-        <div className="relative min-w-[280px] flex-1 sm:max-w-md">
-          <Search
-            aria-hidden="true"
-            className="text-fg-subtle pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2"
-          />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm kiếm bộ tiêu chí khả dụng theo tên..."
-            className="border-line-strong text-fg placeholder:text-fg-subtle focus:border-accent focus:ring-accent/20 h-10 w-full rounded-xl border bg-white pr-8 pl-10 text-xs transition-colors outline-none focus:ring-1"
-          />
-          {sourcesQuery.isFetching && (
-            <LoaderCircle className="text-accent pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin" />
-          )}
-        </div>
+      {inspectingSource ? (
+        <ReuseSourceDrawer
+          key={inspectingSource.id}
+          error={error}
+          source={inspectingSource}
+          targetName={resolvedTargetRuleSet?.name}
+          targetVersionId={targetVersionId}
+          isCopying={isDrawerCopying}
+          onClose={() => {
+            setError(null);
+            setInspectingSource(null);
+          }}
+          onCopySelected={handleCopySelected}
+          onCopyAllWithTemplate={handleCopyAllWithTemplate}
+        />
+      ) : null}
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col lg:overflow-hidden">
+        {content}
+        {paginationFooter}
       </div>
+    );
+  }
 
-      {/* 2. Danh sách Accordion các bộ tiêu chí */}
-      <div className="space-y-4 pb-28">
-        {sourcesQuery.isPending && !sources.length ? (
-          <DetailSkeleton label="Đang tải danh sách bộ tiêu chí khả dụng..." />
-        ) : sources.length === 0 ? (
-          <div className="border-line-strong text-fg-subtle flex flex-col items-center justify-center rounded-2xl border border-dashed bg-white p-12 text-center text-xs">
-            Không tìm thấy bộ tiêu chí khả dụng nào phù hợp.
-          </div>
-        ) : (
-          sources.map((source) => (
-            <ScoringCriteriaReuseAccordionItem
-              key={source.id}
-              source={source}
-              isExpanded={expandedSourceId === source.id}
-              onToggleExpand={() =>
-                setExpandedSourceId((prev) => (prev === source.id ? '' : source.id))
-              }
-              targetVersionId={targetVersionId}
-              selectedCriterionIds={selectedCriterionIds}
-              onToggleSelectCriterion={handleToggleSelectCriterion}
-              onSelectMultipleCriteria={handleSelectMultipleCriteria}
-              copyFormTemplate={copyFormTemplate}
-              onSelectAsActiveSource={handleSelectAsActiveSource}
-              onCopyAllWithTemplate={handleCopyAllWithTemplate}
-              onCopySelectedCriteria={handleCopySelectedCriteria}
-              isCopying={copyMutation.isPending}
-            />
-          ))
-        )}
-
-        {/* Phân trang danh sách bộ tiêu chí */}
-        {sourcesPagination && sourcesPagination.total > 0 ? (
-          <div className="border-line text-fg-subtle flex items-center justify-between border-t pt-4 text-xs">
-            <span>
-              Trang {sourcesPagination.page} / {sourcesPagination.totalPages} (
-              {sourcesPagination.total} bộ tiêu chí)
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!sourcesPagination.hasPreviousPage || sourcesQuery.isFetching}
-                onClick={() => setSourcePage((p) => Math.max(1, p - 1))}
-                className="h-8 px-3 text-xs"
-              >
-                Trang trước
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!sourcesPagination.hasNextPage || sourcesQuery.isFetching}
-                onClick={() => setSourcePage((p) => p + 1)}
-                className="h-8 px-3 text-xs"
-              >
-                Trang sau
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </div>
-
-      {/* Đã xoá thanh footer cố định theo góp ý thiết kế */}
-    </Page>
+  return (
+    <DriveSheetMain
+      footer={paginationFooter}
+      scrollClassName="flex flex-col !pt-0 !pb-0 lg:overflow-hidden"
+    >
+      {content}
+    </DriveSheetMain>
   );
 }

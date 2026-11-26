@@ -15,10 +15,11 @@ import {
 } from '../scoring.types';
 import type { ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
+import type { ScoringLibraryReusable } from './scoring-library-reusable';
 import { mapVersion } from './scoring-mappers';
 import type { VersionUsage } from './scoring-version-usage';
 
-/** Đọc rule-set / template, tách từ scoring.service.ts (không đổi logic). */
+/** Đọc rule-set / template, tách từ scoring.service.ts. */
 export class RuleSetsRead {
   constructor(
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
@@ -26,6 +27,7 @@ export class RuleSetsRead {
     private readonly access: ScoringAccess,
     private readonly accessScope: ScoringAccessScope,
     private readonly usage: VersionUsage,
+    private readonly libraryReusable?: ScoringLibraryReusable,
   ) {}
 
   async listRuleSets(
@@ -301,7 +303,18 @@ export class RuleSetsRead {
     if (versionId) {
       return this.getVersionFormTemplate(user, versionId);
     }
-    const ruleSet = await this.accessScope.requireVisibleRuleSet(user, ruleSetId);
+    let ruleSet: ScoringRuleSetDocument;
+    try {
+      ruleSet = await this.accessScope.requireVisibleRuleSet(user, ruleSetId);
+    } catch (error) {
+      if (error instanceof NotFoundException && this.libraryReusable) {
+        const libraryForm = await this.libraryReusable.getFormTemplate(user, ruleSetId);
+        if (libraryForm) {
+          return libraryForm;
+        }
+      }
+      throw error;
+    }
     const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet);
     const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
     const latestVersion = await this.versionModel
@@ -334,6 +347,13 @@ export class RuleSetsRead {
       .lean()
       .exec();
     if (!version) {
+      if (this.libraryReusable) {
+        this.access.assertRuleSetViewer(user);
+        const libraryForm = await this.libraryReusable.getFormTemplate(user, versionId);
+        if (libraryForm) {
+          return libraryForm;
+        }
+      }
       throw new NotFoundException('Không tìm thấy phiên bản.');
     }
     const ruleSet = await this.accessScope.requireVisibleRuleSet(user, version.scoringRuleSetId);

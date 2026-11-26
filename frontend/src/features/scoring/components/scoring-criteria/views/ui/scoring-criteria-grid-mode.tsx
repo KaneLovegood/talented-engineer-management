@@ -1,7 +1,8 @@
 'use client';
 
-import { ClipboardList } from 'lucide-react';
+import { ClipboardList, Share2 } from 'lucide-react';
 
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { ViewMode } from '@/components/ui/view-mode-switch';
 import type { ScoringRuleSet } from '@/features/scoring/types/scoring.types';
 
@@ -30,6 +31,7 @@ interface ScoringCriteriaGridModeProps {
   ) => void;
   onManage: (ruleSetId: string, versionId?: string) => void;
   onRequestStatusChange: (ruleSet: ScoringRuleSet, nextStatus: RuleSetCardStatus) => void;
+  onShare?: (ruleSet: ScoringRuleSet) => void;
   ruleSets: ScoringRuleSet[];
   viewMode: ViewMode;
 }
@@ -46,12 +48,13 @@ export function ScoringCriteriaGridMode({
   onDeleteVersion,
   onManage,
   onRequestStatusChange,
+  onShare,
   ruleSets,
   viewMode,
 }: ScoringCriteriaGridModeProps) {
   return (
     <div
-      className={`min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 ${
+      className={`min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 ${
         viewMode === 'list' ? 'sm:hidden' : ''
       }`}
     >
@@ -106,7 +109,25 @@ export function ScoringCriteriaGridMode({
                     </span>
                   </div>
 
-                  <div className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  <div
+                    className="-mr-1 flex shrink-0 items-center gap-0.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {onShare ? (
+                      <SimpleTooltip content="Chia sẻ quyền truy cập">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onShare(ruleSet);
+                          }}
+                          aria-label={`Chia sẻ ${ruleSet.name}`}
+                          className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 opacity-0 transition-all group-hover:opacity-100 hover:bg-slate-200/80 hover:text-slate-900 focus-visible:opacity-100 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                        >
+                          <Share2 className="size-4" aria-hidden="true" />
+                        </button>
+                      </SimpleTooltip>
+                    ) : null}
                     <RuleSetRowActions
                       canCreate={canCreate}
                       canDeactivate={canDeactivate}
@@ -119,6 +140,7 @@ export function ScoringCriteriaGridMode({
                       onDeleteVersion={onDeleteVersion}
                       onManage={onManage}
                       onRequestStatusChange={onRequestStatusChange}
+                      onShare={onShare}
                       ruleSet={ruleSet}
                       showQuickActions={false}
                     />

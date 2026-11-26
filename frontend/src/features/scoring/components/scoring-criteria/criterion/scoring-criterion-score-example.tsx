@@ -2,6 +2,7 @@
 
 import { AlertCircle, Calculator, HelpCircle, X } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
@@ -56,16 +57,20 @@ export function ScoringCriterionScoreExampleDialog({
   const weight = criterion.weight ?? 1;
   const finalScore = Math.round(simulationResult.raw * weight * 10_000) / 10_000;
 
-  return (
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="simulation-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6"
     >
-      <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={onClose} />
+      <div className="fixed inset-0 bg-slate-900/45 backdrop-blur-xs" onClick={onClose} />
 
-      <div className="border-line-strong relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl">
+      <div className="border-line-strong relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border bg-white shadow-2xl">
         {/* Header */}
         <div className="border-line flex items-center justify-between border-b px-6 py-4">
           <div className="flex items-center gap-2.5">
@@ -251,6 +256,7 @@ export function ScoringCriterionScoreExampleDialog({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

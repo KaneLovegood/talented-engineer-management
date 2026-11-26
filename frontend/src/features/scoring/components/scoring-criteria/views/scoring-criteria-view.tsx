@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import {
   AlertCircle,
+  BookCopy,
   BookOpen,
   CheckCircle2,
   ClipboardList,
@@ -298,8 +299,9 @@ function EvaluationCriteriaManageView({
           (Boolean(userCode) && sharingInfo.editorCodes?.includes(userCode)) ||
           coordRole === 3))),
   );
-  const canEditRuleSet =
-    isSystemTemplate || !sharingInfo ? true : isOwner || hasExplicitEditorAccess;
+  const canEditRuleSet = isSystemTemplate
+    ? true
+    : Boolean(sharingInfo && (isOwner || hasExplicitEditorAccess));
   const canCommentRuleSet = Boolean(
     canEditRuleSet ||
     (!isSystemTemplate &&
@@ -309,10 +311,14 @@ function EvaluationCriteriaManageView({
         (coordRole !== undefined && coordRole >= 2))),
   );
   const canShareRuleSet =
-    !isSystemTemplate && Boolean(sharingInfo) && (isOwner || hasExplicitEditorAccess);
+    !isSystemTemplate &&
+    Boolean(sharingInfo) &&
+    (isOwner ||
+      Boolean(user?.roleCodes.includes('SYSTEM_ADMINISTRATOR')) ||
+      hasExplicitEditorAccess);
 
   const baseManageable = selectedRuleSet ? selectedRuleSet.isManageable !== false : true;
-  const isManageable = baseManageable && canEditRuleSet;
+  const isManageable = baseManageable && canEditRuleSet && canMutateCriteria;
 
   useEffect(() => {
     if (
@@ -1093,7 +1099,7 @@ function EvaluationCriteriaManageView({
                         title="Dùng lại tiêu chí cũ"
                         className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
                       >
-                        <RotateCcw aria-hidden="true" className="size-4 shrink-0" />
+                        <BookCopy aria-hidden="true" className="size-4 shrink-0" />
                         <span>Dùng lại</span>
                       </Button>
                       <Button
@@ -1195,7 +1201,7 @@ function EvaluationCriteriaManageView({
                       title="Dùng lại tiêu chí cũ"
                       className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
                     >
-                      <RotateCcw aria-hidden="true" className="size-4 shrink-0" />
+                      <BookCopy aria-hidden="true" className="size-4 shrink-0" />
                       <span>Dùng lại</span>
                     </Button>
                     <Button
@@ -1216,6 +1222,7 @@ function EvaluationCriteriaManageView({
               </div>
             ) : (
               <ScoringCriteriaTable
+                className="p-4 sm:p-5"
                 criteria={criteria}
                 isBusy={isBusy}
                 isEditable={isEditable}
@@ -1915,10 +1922,12 @@ export function ScoringCriteriaView() {
       onCopyRuleSet={(ruleSet) => setRoute({ mode: 'create', sourceRuleSetId: ruleSet.id })}
       onCreate={(systemTemplateId) => setRoute({ mode: 'create', systemTemplateId })}
       onManage={(ruleSetId, versionId) => {
+        const cached = findCachedRuleSet(ruleSetId, versionId);
         if (
           shouldResumeInCreateWizard({
-            isManageable: canCreateCriteria || canUpdateCriteria,
-            ruleSet: findCachedRuleSet(ruleSetId, versionId),
+            isManageable:
+              (canCreateCriteria || canUpdateCriteria) && cached?.isManageable !== false,
+            ruleSet: cached,
           })
         ) {
           openWizardRoute(ruleSetId, versionId);

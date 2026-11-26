@@ -4,7 +4,6 @@ import { ArrowDown, ArrowUp, ArrowUpDown, BookOpenCheck, Plus, RotateCcw } from 
 import React from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { ViewMode } from '@/components/ui/view-mode-switch';
@@ -21,13 +20,6 @@ import {
   ruleSetStatusDotClass,
   ruleSetStatusLabel,
 } from './scoring-criteria-labels';
-
-interface RuleSetPaginationMeta {
-  hasNextPage?: boolean;
-  hasPreviousPage?: boolean;
-  total: number;
-  totalPages: number;
-}
 
 interface ScoringCriteriaListTableProps {
   canCreate: boolean;
@@ -47,19 +39,15 @@ interface ScoringCriteriaListTableProps {
     version: NonNullable<ScoringRuleSet['latestVersion']>,
   ) => void;
   onManage: (ruleSetId: string, versionId?: string) => void;
-  onPageChange: (page: number) => void;
-  onPageSizeChange: (pageSize: number) => void;
   onRequestStatusChange: (ruleSet: ScoringRuleSet, nextStatus: RuleSetCardStatus) => void;
   onResetFilters: () => void;
+  onShare?: (ruleSet: ScoringRuleSet) => void;
   onSort: (field: RuleSetSortField) => void;
-  page: number;
-  pagination?: RuleSetPaginationMeta;
   rawTotalCount: number;
   ruleSets: ScoringRuleSet[];
   sortDirection: 'asc' | 'desc';
   sortField: RuleSetSortField;
   viewMode: ViewMode;
-  visiblePageSize: number;
 }
 
 function renderSortIndicator(
@@ -94,19 +82,15 @@ export function ScoringCriteriaListTable({
   onCreate,
   onDeleteVersion,
   onManage,
-  onPageChange,
-  onPageSizeChange,
   onRequestStatusChange,
   onResetFilters,
+  onShare,
   onSort,
-  page,
-  pagination,
   rawTotalCount,
   ruleSets,
   sortDirection,
   sortField,
   viewMode,
-  visiblePageSize,
 }: ScoringCriteriaListTableProps) {
   const [hoveredRowId, setHoveredRowId] = React.useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
@@ -205,6 +189,7 @@ export function ScoringCriteriaListTable({
         onDeleteVersion={onDeleteVersion}
         onManage={onManage}
         onRequestStatusChange={onRequestStatusChange}
+        onShare={onShare}
         ruleSets={ruleSets}
         viewMode={viewMode}
       />
@@ -249,7 +234,7 @@ export function ScoringCriteriaListTable({
                       {renderSortIndicator('cohort', sortField, sortDirection)}
                     </button>
                   </th>
-                  <th scope="col" className="w-[212px] px-4 py-2.5 text-right font-semibold">
+                  <th scope="col" className="w-[244px] px-4 py-2.5 text-right font-semibold">
                     Thao tác
                   </th>
                 </tr>
@@ -385,6 +370,7 @@ export function ScoringCriteriaListTable({
                               }
                             }}
                             onRequestStatusChange={onRequestStatusChange}
+                            onShare={onShare}
                             ruleSet={ruleSet}
                           />
                         </div>
@@ -395,24 +381,6 @@ export function ScoringCriteriaListTable({
               </tbody>
             </table>
           </div>
-        </div>
-      )}
-
-      {pagination && pagination.total > 0 && (
-        <div className="mt-2 shrink-0 pt-1">
-          <Pagination
-            page={page}
-            totalPages={pagination.totalPages}
-            totalItems={pagination.total}
-            hasPreviousPage={pagination.hasPreviousPage}
-            hasNextPage={pagination.hasNextPage}
-            onPageChange={onPageChange}
-            pageSize={visiblePageSize}
-            pageSizeOptions={pagination.total > 5 ? [5, 10] : [5]}
-            onPageSizeChange={onPageSizeChange}
-            itemLabel="bộ tiêu chí"
-            variant="default"
-          />
         </div>
       )}
     </div>

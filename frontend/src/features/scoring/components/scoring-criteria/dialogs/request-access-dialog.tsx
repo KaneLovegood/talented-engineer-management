@@ -2,6 +2,7 @@
 
 import { KeyRound, LoaderCircle, Send, X } from 'lucide-react';
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -28,7 +29,7 @@ export function RequestAccessDialog({
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  if (!isOpen) {
+  if (!isOpen || typeof document === 'undefined') {
     return null;
   }
 
@@ -50,12 +51,15 @@ export function RequestAccessDialog({
     }
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="request-access-title"
-      className="bg-fg/45 fixed inset-0 z-50 grid place-items-center overflow-y-auto p-4"
+      onMouseDown={(event) =>
+        event.target === event.currentTarget && !createRequestMutation.isPending && onClose()
+      }
+      className="bg-fg/45 fixed inset-0 z-[120] grid place-items-center overflow-y-auto p-4 backdrop-blur-[1px]"
     >
       <section className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-[0_16px_40px_rgba(0,0,0,0.2)]">
         {/* Header */}
@@ -189,6 +193,7 @@ export function RequestAccessDialog({
           </div>
         </form>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

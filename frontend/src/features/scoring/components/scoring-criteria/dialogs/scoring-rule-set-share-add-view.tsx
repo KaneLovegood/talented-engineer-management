@@ -3,6 +3,7 @@
 import { ArrowLeft, Check, CircleHelp, Link2, LoaderCircle, Settings, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
+import { AnchoredFloatingPortal } from '@/components/ui/anchored-floating-portal';
 import { searchShareUsers } from '@/features/scoring/api/scoring-sharing.api';
 import type { ShareUserSearchItem } from '@/features/scoring/types/scoring-sharing.types';
 
@@ -45,6 +46,7 @@ export function ScoringRuleSetShareAddView({
   const [isSearching, setIsSearching] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const searchAnchorRef = useRef<HTMLDivElement>(null);
 
   // Sync initialUsers if changed
   useEffect(() => {
@@ -155,7 +157,10 @@ export function ScoringRuleSetShareAddView({
         {/* Outlined Container with Chips + Search Input + Role Selector */}
         <div className="flex items-start gap-2">
           {/* Outlined Field with Chips */}
-          <div className="group relative flex-1 rounded-lg border border-slate-300 px-3 py-2 pt-2.5 transition-colors focus-within:border-2 focus-within:border-blue-600">
+          <div
+            ref={searchAnchorRef}
+            className="group relative flex-1 rounded-lg border border-slate-300 px-3 py-2 pt-2.5 transition-colors focus-within:border-2 focus-within:border-blue-600"
+          >
             <label className="pointer-events-none absolute -top-2.5 left-3 max-w-[calc(100%-24px)] truncate bg-white px-1 text-xs font-medium whitespace-nowrap text-slate-500 transition-colors group-focus-within:text-blue-600">
               Thêm người
             </label>
@@ -196,32 +201,36 @@ export function ScoringRuleSetShareAddView({
             </div>
 
             {/* Autocomplete Dropdown - NO ROLES DISPLAYED */}
-            {isDropdownOpen && searchResults.length > 0 && (
-              <div className="absolute top-full right-0 left-0 z-30 mt-1 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
-                {searchResults.map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => handleSelectUser(u)}
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition hover:bg-slate-50"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="grid size-8 shrink-0 place-items-center rounded-full bg-blue-600 text-xs font-bold text-white">
-                        {u.name?.charAt(0)?.toUpperCase()}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-xs font-semibold text-slate-900">
-                          {u.name}
-                        </div>
-                        <div className="truncate text-[11px] text-slate-500">
-                          {u.email || u.institutionalCode}
-                        </div>
+            <AnchoredFloatingPortal
+              open={isDropdownOpen && searchResults.length > 0}
+              anchorRef={searchAnchorRef}
+              onDismiss={() => setIsDropdownOpen(false)}
+              matchAnchorWidth
+              maxHeight={216}
+              sideOffset={4}
+              className="overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl"
+            >
+              {searchResults.map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => handleSelectUser(u)}
+                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition hover:bg-slate-50"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="grid size-8 shrink-0 place-items-center rounded-full bg-blue-600 text-xs font-bold text-white">
+                      {u.name?.charAt(0)?.toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs font-semibold text-slate-900">{u.name}</div>
+                      <div className="truncate text-[11px] text-slate-500">
+                        {u.email || u.institutionalCode}
                       </div>
                     </div>
-                  </button>
-                ))}
-              </div>
-            )}
+                  </div>
+                </button>
+              ))}
+            </AnchoredFloatingPortal>
           </div>
 
           {/* Role Dropdown */}

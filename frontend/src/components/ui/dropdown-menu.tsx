@@ -34,14 +34,16 @@ function DropdownMenuContent({
         // z-index đặt ở Positioner (phần tử định vị bằng transform, tạo
         // stacking context bẫy menu con) chứ không chỉ ở Popup, nếu không
         // thead sticky có z-index của bảng sẽ đè lên menu.
-        className="z-[100]"
+        collisionPadding={8}
+        collisionAvoidance={{ side: 'flip', align: 'shift', fallbackAxisSide: 'none' }}
+        className="z-[220]"
       >
         <Menu.Popup
           data-slot="dropdown-menu-content"
           className={cn(
             // relative để z-50 có hiệu lực (Popup mặc định static nên từng bị
             // thead sticky có z-index của bảng đè lên).
-            'border-line text-fg bg-surface relative z-50 min-w-[180px] overflow-hidden rounded-xl border p-1.5 shadow-lg shadow-black/5 transition-all outline-none',
+            'border-line text-fg bg-surface relative z-50 max-h-[min(24rem,calc(100vh-16px))] min-w-[180px] overflow-y-auto rounded-xl border p-1.5 shadow-lg shadow-black/5 transition-all outline-none',
             className,
           )}
           {...props}
