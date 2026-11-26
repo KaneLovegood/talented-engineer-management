@@ -25,7 +25,7 @@ import {
   applyKeepaliveDraftHydration,
   createOrReconcileDraftRuleSet,
 } from './wizard-keepalive-actions';
-import { buildWizardUrl } from './wizard-routing';
+import { buildWizardUrl, getWizardStepAccess } from './wizard-routing';
 import {
   buildCreateRuleSetPayload,
   buildStep1FieldsProps,
@@ -248,12 +248,31 @@ export function useRuleSetWizard(props: RuleSetCreateWizardProps) {
     userId,
   ]);
 
+  const isStep1Complete = h.isMetaHydrated ? h.isStep1Valid : Boolean(h.ruleSetId);
+
   const goToStep = useCallback(
     async (targetStep: WizardStep) => {
       setError(null);
       const activeRuleSetId = h.ruleSetId || h.ruleSetIdRef.current;
       const activeVersionId = h.versionId || h.versionIdRef.current;
       if (targetStep === h.step && (activeRuleSetId || targetStep === 1)) {
+        return;
+      }
+      const access = getWizardStepAccess({
+        criteriaCount: h.criteria.length,
+        hasRuleSetId: Boolean(activeRuleSetId),
+        isStep1Complete,
+      });
+      if (targetStep === 2 && !access.canAccessStep2) {
+        if (access.step2LockedReason) {
+          failValidation(access.step2LockedReason, 'info');
+        }
+        return;
+      }
+      if (targetStep === 3 && !access.canAccessStep3) {
+        if (access.step3LockedReason) {
+          failValidation(access.step3LockedReason, 'info');
+        }
         return;
       }
       if (!activeRuleSetId) {
@@ -271,7 +290,7 @@ export function useRuleSetWizard(props: RuleSetCreateWizardProps) {
         syncStepAndUrl(activeRuleSetId, activeVersionId, targetStep);
       }
     },
-    [autosave, ensureDraftCreated, h, syncStepAndUrl],
+    [autosave, ensureDraftCreated, failValidation, h, isStep1Complete, syncStepAndUrl],
   );
 
   const markLifecycleFinished = useCallback(() => {
@@ -483,6 +502,7 @@ export function useRuleSetWizard(props: RuleSetCreateWizardProps) {
     isDiscarding,
     isFormHydrated: h.isFormHydrated,
     isNonResumable: h.isNonResumable,
+    isStep1Complete,
     isStep1Valid: h.isStep1Valid,
     isSubViewOpen,
     isTransitioning,

@@ -55,4 +55,28 @@ describe('ENGLISH_BENCHMARK_DATA', () => {
     );
     expect(recommended).toEqual(['B2', 'C1', 'C2']);
   });
+
+  it('cung cấp mức điểm và nhãn gợi ý KSTN tương ứng cho B2, C1, C2', () => {
+    const byCefr = new Map(ENGLISH_BENCHMARK_DATA.map((row) => [row.cefr, row]));
+
+    expect(byCefr.get('A1')?.kstnSuggestedScore).toBeUndefined();
+    expect(byCefr.get('A2')?.kstnSuggestedScore).toBeUndefined();
+    expect(byCefr.get('B1')?.kstnSuggestedScore).toBeUndefined();
+
+    expect(byCefr.get('B2')).toMatchObject({
+      kstnSuggestedScore: '1.0 điểm',
+      kstnBadgeLabel: 'Đầu vào tối thiểu',
+      kstnTone: 'entry',
+    });
+    expect(byCefr.get('C1')).toMatchObject({
+      kstnSuggestedScore: '1.5 điểm',
+      kstnBadgeLabel: 'Khuyến nghị',
+      kstnTone: 'recommended',
+    });
+    expect(byCefr.get('C2')).toMatchObject({
+      kstnSuggestedScore: '2.0 điểm',
+      kstnBadgeLabel: 'Tối đa',
+      kstnTone: 'max',
+    });
+  });
 });

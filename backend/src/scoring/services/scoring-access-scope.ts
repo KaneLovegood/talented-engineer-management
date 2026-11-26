@@ -5,7 +5,7 @@ import type { ApplicationDocument } from '../../achievements/schemas/application
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
 import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
-import type { FacultyDocument } from '../../programs/schemas/faculty.schema';
+import { type FacultyDocument, flattenFacultyMajors } from '../../programs/schemas/faculty.schema';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
 import { PublicationScope, type ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
@@ -122,7 +122,9 @@ export class ScoringAccessScope {
       if (
         ruleSet.allowedCoordinatorIds &&
         ruleSet.allowedCoordinatorIds.some((item: any) =>
-          typeof item === 'object' && item !== null ? item.code === userCode : item === user.id,
+          typeof item === 'object' && item !== null
+            ? item.code === userCode && Number(item.role) >= 3
+            : item === user.id,
         )
       ) {
         return true;
@@ -253,7 +255,9 @@ export class ScoringAccessScope {
       if (
         ruleSet.allowedCoordinatorIds &&
         ruleSet.allowedCoordinatorIds.some((item: any) =>
-          typeof item === 'object' && item !== null ? item.code === userCode : item === user.id,
+          typeof item === 'object' && item !== null
+            ? item.code === userCode && Number(item.role) >= 3
+            : item === user.id,
         )
       ) {
         return 'DELEGATED';
@@ -270,7 +274,7 @@ export class ScoringAccessScope {
   }
 
   async requireOwnedRuleSet(user: AuthUser, id: string): Promise<ScoringRuleSetDocument> {
-    this.access.assertCriteriaManager(user);
+    this.access.assertRuleSetViewer(user);
     const ruleSet = await this.ruleSetModel.findOne({ _id: id, deletedAt: null }).exec();
     if (!ruleSet) {
       throw new NotFoundException('Không tìm thấy bộ quy tắc.');
@@ -283,7 +287,7 @@ export class ScoringAccessScope {
   }
 
   async requireOwnedVersion(user: AuthUser, id: string): Promise<ScoringRuleSetVersionDocument> {
-    this.access.assertCriteriaManager(user);
+    this.access.assertRuleSetViewer(user);
     const version = await this.versionModel.findById(id).exec();
     if (!version) {
       throw new NotFoundException('Không tìm thấy phiên bản.');
@@ -296,7 +300,7 @@ export class ScoringAccessScope {
     user: AuthUser,
     versionId: string,
   ): Promise<ScoringRuleSetVersionDocument> {
-    this.access.assertVersionLifecycleManager(user);
+    this.access.assertRuleSetViewer(user);
     const version = await this.versionModel.findById(versionId).exec();
     if (!version) {
       throw new NotFoundException('Không tìm thấy phiên bản.');
@@ -417,6 +421,18 @@ export class ScoringAccessScope {
       }
       if (program.majorCode) {
         majorCodes.add(program.majorCode.trim().toUpperCase());
+      }
+    }
+    if (majorCodes.size && typeof this.facultyModel?.find === 'function') {
+      const majorFaculties = await this.facultyModel
+        .find({ 'majors.code': { $in: Array.from(majorCodes) } })
+        .select({ code: 1, majors: 1 })
+        .lean()
+        .exec();
+      for (const major of flattenFacultyMajors(majorFaculties ?? [])) {
+        if (majorCodes.has(major.code)) {
+          facultyCodes.add(major.facultyCode);
+        }
       }
     }
     const facultyDocs = facultyCodes.size

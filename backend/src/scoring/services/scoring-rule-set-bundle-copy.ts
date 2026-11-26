@@ -5,6 +5,7 @@ import { v7 as uuidv7 } from 'uuid';
 import type { AchievementAttributeField } from '../../achievements/achievement.types';
 import type { AuthUser } from '../../auth/auth.types';
 import { type FacultyDocument, flattenFacultyMajors } from '../../programs/schemas/faculty.schema';
+import type { ProgramDocument } from '../../programs/schemas/program.schema';
 import {
   type TemplateLibraryDocument,
   TemplateLibraryEntity,
@@ -36,6 +37,7 @@ export class RuleSetBundleCopy {
     private readonly reusableScope: ScoringReusableScope,
     private readonly snapshot: CriterionSnapshot,
     private readonly criterionInput: CriterionInput,
+    private readonly programModel?: Model<ProgramDocument>,
   ) {}
 
   async prepareFromRuleSet(
@@ -99,7 +101,7 @@ export class RuleSetBundleCopy {
     const rawCriteria = Array.isArray(content.criteria)
       ? (content.criteria as Array<Record<string, any>>)
       : [];
-    const criteria = await this.buildLibraryCriteria(user, rawCriteria, session);
+    const criteria = await this.buildCriteriaFromLibraryItems(user, rawCriteria, session);
 
     const rawForm =
       content.applicationFormTemplate && typeof content.applicationFormTemplate === 'object'
@@ -116,7 +118,7 @@ export class RuleSetBundleCopy {
     };
   }
 
-  private async buildLibraryCriteria(
+  async buildCriteriaFromLibraryItems(
     user: AuthUser,
     rawCriteria: Array<Record<string, any>>,
     session: ClientSession,
@@ -201,32 +203,52 @@ export class RuleSetBundleCopy {
     if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
       return {};
     }
-    let childFacultyCodes: string[] = [];
-    if (user.majorCodes.length) {
-      const normalizedMajorCodes = new Set(user.majorCodes.map((c) => c.trim().toUpperCase()));
+    const facultyCodes = new Set(
+      (user.facultyCodes ?? []).map((code) => code.trim().toUpperCase()).filter(Boolean),
+    );
+    const majorCodes = new Set(
+      (user.majorCodes ?? []).map((code) => code.trim().toUpperCase()).filter(Boolean),
+    );
+    if (user.programIds?.length && typeof this.programModel?.find === 'function') {
+      const programs = await this.programModel
+        .find({ _id: { $in: user.programIds } })
+        .select({ facultyCode: 1, majorCode: 1 })
+        .session(session)
+        .lean()
+        .exec();
+      for (const program of programs ?? []) {
+        if (program.facultyCode) {
+          facultyCodes.add(program.facultyCode.trim().toUpperCase());
+        }
+        if (program.majorCode) {
+          majorCodes.add(program.majorCode.trim().toUpperCase());
+        }
+      }
+    }
+    if (majorCodes.size) {
       const matchingFaculties = await this.facultyModel
-        .find({ 'majors.code': { $in: [...normalizedMajorCodes] } })
+        .find({ 'majors.code': { $in: [...majorCodes] } })
         .select({ code: 1, majors: 1 })
         .session(session)
         .lean()
         .exec();
-      childFacultyCodes = [
-        ...new Set(
-          flattenFacultyMajors(matchingFaculties)
-            .filter((major) => normalizedMajorCodes.has(major.code))
-            .map((major) => major.facultyCode),
-        ),
-      ];
+      for (const major of flattenFacultyMajors(matchingFaculties ?? [])) {
+        if (majorCodes.has(major.code)) {
+          facultyCodes.add(major.facultyCode);
+        }
+      }
     }
-    const facultyCodes = [...new Set([...user.facultyCodes, ...childFacultyCodes])];
+    const facultyList = [...facultyCodes];
+    const majorList = [...majorCodes];
     return {
       $or: [
         { publicationScope: 'SCHOOL_WIDE' },
-        ...(facultyCodes.length
-          ? [{ publicationScope: 'DEPARTMENT', facultyCode: { $in: facultyCodes } }]
+        { ownerId: user.id },
+        ...(facultyList.length
+          ? [{ publicationScope: 'DEPARTMENT', facultyCode: { $in: facultyList } }]
           : []),
-        ...(user.majorCodes.length
-          ? [{ publicationScope: 'SECTOR', majorCode: { $in: user.majorCodes } }]
+        ...(majorList.length
+          ? [{ publicationScope: 'SECTOR', majorCode: { $in: majorList } }]
           : []),
       ],
     };

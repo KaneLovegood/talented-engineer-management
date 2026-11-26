@@ -62,9 +62,11 @@ export function DriveDropdown<T extends string>({
           side="bottom"
           align={align === 'right' ? 'end' : 'start'}
           sideOffset={4}
-          className="z-[200]"
+          collisionPadding={8}
+          collisionAvoidance={{ side: 'flip', align: 'shift', fallbackAxisSide: 'none' }}
+          className="z-[220]"
         >
-          <Menu.Popup className="animate-in fade-in-50 zoom-in-95 min-w-[200px] rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-xl ring-1 ring-black/5 duration-100 outline-none">
+          <Menu.Popup className="animate-in fade-in-50 zoom-in-95 max-h-[min(18rem,calc(100vh-16px))] min-w-[200px] overflow-y-auto rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-xl ring-1 ring-black/5 duration-100 outline-none">
             {options.map((opt) => {
               const isSelected = opt.value === value;
               const isDestructive = opt.isDestructive;

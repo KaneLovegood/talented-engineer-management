@@ -5,6 +5,7 @@ import React, { useMemo, useState } from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import type { DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
+import { PinnedPaginationFooter } from '@/components/ui/pagination';
 import { usePersistentViewMode } from '@/components/ui/view-mode-switch';
 import {
   activateRuleSet,
@@ -25,6 +26,7 @@ import type {
   SystemScoringTemplate,
 } from '@/features/scoring/types/scoring.types';
 import { notification, notifyApiError } from '@/lib/notification';
+import { cn } from '@/lib/utils';
 
 import { Page } from './scoring-criteria-subviews';
 import {
@@ -258,10 +260,32 @@ export function SystemTemplatesLibraryView({
     });
   }
 
+  const showPagination = !(isLoading && pageTemplates.length === 0) && filteredTemplates.length > 0;
+
   return (
     <Page
-      className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-white pt-18 pb-4 text-slate-900 sm:pt-20 sm:pb-6 lg:pb-6 dark:bg-neutral-950 dark:text-neutral-100"
+      className={cn(
+        'flex h-dvh max-h-dvh flex-col overflow-hidden bg-white pt-18 text-slate-900 sm:pt-20 dark:bg-neutral-950 dark:text-neutral-100',
+        showPagination ? 'pb-0' : 'pb-4 sm:pb-6 lg:pb-6',
+      )}
       containerClassName="flex min-h-0 flex-1 flex-col gap-4 space-y-0 pt-0"
+      footer={
+        showPagination ? (
+          <PinnedPaginationFooter
+            page={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredTemplates.length}
+            pageSize={effectivePageSize}
+            pageSizeOptions={filteredTemplates.length > 5 ? [5, 10] : [5]}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            itemLabel="bộ tiêu chí"
+          />
+        ) : undefined
+      }
     >
       <div className="shrink-0">
         {/* Thanh bộ lọc & nút thao tác cùng hàng để tổng thể trang gọn và nhích lên trên */}
@@ -292,7 +316,6 @@ export function SystemTemplatesLibraryView({
       <SystemTemplateListTable
         canCreate={canCreate}
         canManageSystemTemplates={canManageSystemTemplates}
-        currentPage={currentPage}
         effectivePageSize={effectivePageSize}
         isFilterActive={isFilterActive}
         isLoading={isLoading}
@@ -308,11 +331,6 @@ export function SystemTemplatesLibraryView({
           setDeleteConfirm(template);
         }}
         onManageTemplate={onManageSystemTemplate}
-        onPageChange={setPage}
-        onPageSizeChange={(size) => {
-          setPageSize(size);
-          setPage(1);
-        }}
         onRequestStatusChange={(template, nextActive) =>
           setPendingStatusChange({ template, nextActive })
         }
@@ -323,7 +341,6 @@ export function SystemTemplatesLibraryView({
         sortDirection={sortDirection}
         sortField={sortField}
         totalFilteredCount={filteredTemplates.length}
-        totalPages={totalPages}
         viewMode={viewMode}
       />
 

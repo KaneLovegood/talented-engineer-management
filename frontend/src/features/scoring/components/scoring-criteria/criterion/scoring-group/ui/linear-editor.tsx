@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowRight } from 'lucide-react';
 import { useMemo } from 'react';
 
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
@@ -14,6 +15,10 @@ interface LinearEditorProps {
   onChange: (linear: LinearRule) => void;
 }
 
+function formatNum(value: number): string {
+  return String(Math.round(value * 10_000) / 10_000);
+}
+
 export function LinearEditor({ field, linear, onChange }: LinearEditorProps) {
   const threshold = linear.threshold;
   const baseScore = linear.baseScore;
@@ -25,7 +30,7 @@ export function LinearEditor({ field, linear, onChange }: LinearEditorProps) {
       : undefined;
   const hasCap = rawCap !== undefined && !Number.isNaN(rawCap) && rawCap > 0;
 
-  const previewDescription = useMemo(() => {
+  const { previewDescription, sampleCases } = useMemo(() => {
     const safeThreshold = threshold !== undefined && Number.isFinite(threshold) ? threshold : 0;
     const safeBase = baseScore !== undefined && Number.isFinite(baseScore) ? baseScore : 0;
     const safeUnit =
@@ -35,18 +40,34 @@ export function LinearEditor({ field, linear, onChange }: LinearEditorProps) {
 
     const actionText =
       safePoints > 0
-        ? `cộng thêm ${safePoints} điểm`
+        ? `cộng thêm ${formatNum(safePoints)} điểm`
         : safePoints < 0
-          ? `trừ đi ${Math.abs(safePoints)} điểm`
-          : 'không đổi điểm';
+          ? `trừ ${formatNum(Math.abs(safePoints))} điểm`
+          : 'giữ nguyên số điểm';
 
-    let desc = `Khi "${field.label}" đạt từ ${safeThreshold} trở lên: tính ${safeBase} điểm khởi điểm; sau đó cứ mỗi ${safeUnit} đơn vị tăng thêm sẽ ${actionText}.`;
-
+    const label = field.label.trim() || 'quy tắc này';
+    let desc = `Đạt từ ${formatNum(safeThreshold)} trở lên nhận ${formatNum(safeBase)} điểm; sau đó cứ tăng thêm ${formatNum(safeUnit)} sẽ ${actionText}.`;
+    if (safeThreshold > 0) {
+      desc = `Nếu "${label}" dưới ${formatNum(safeThreshold)} thì 0 điểm. ${desc}`;
+    } else {
+      desc = `Với "${label}": ${desc}`;
+    }
     if (hasCap && rawCap !== undefined) {
-      desc += ` Tối đa không quá ${rawCap} điểm.`;
+      desc += ` Tổng điểm tối đa không vượt quá ${formatNum(rawCap)} điểm.`;
     }
 
-    return desc;
+    const stepIndices = safePoints === 0 ? [0] : [0, 1, 2];
+    const samples = stepIndices.map((step) => {
+      const inputVal = safeThreshold + step * safeUnit;
+      const computed = safeBase + step * safePoints;
+      const capped = hasCap && rawCap !== undefined ? Math.min(computed, rawCap) : computed;
+      return {
+        input: formatNum(inputVal),
+        score: formatNum(capped),
+      };
+    });
+
+    return { previewDescription: desc, sampleCases: samples };
   }, [threshold, field.label, baseScore, unitSize, pointsPerUnit, hasCap, rawCap]);
 
   return (
@@ -54,9 +75,7 @@ export function LinearEditor({ field, linear, onChange }: LinearEditorProps) {
       {/* 4-column parameter grid */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-slate-500">
-            Mốc bắt đầu tính (≥)
-          </span>
+          <span className="text-fg-muted mb-1 block text-xs font-medium">Bắt đầu tính từ (≥)</span>
           <NumberInput
             className={scoringGroupFieldClass}
             value={threshold}
@@ -71,7 +90,7 @@ export function LinearEditor({ field, linear, onChange }: LinearEditorProps) {
         </div>
 
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-slate-500">Điểm khởi điểm</span>
+          <span className="text-fg-muted mb-1 block text-xs font-medium">Điểm tại mốc đầu</span>
           <NumberInput
             className={scoringGroupFieldClass}
             value={baseScore}
@@ -86,9 +105,7 @@ export function LinearEditor({ field, linear, onChange }: LinearEditorProps) {
         </div>
 
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-slate-500">
-            Bước tăng giá trị (+)
-          </span>
+          <span className="text-fg-muted mb-1 block text-xs font-medium">Mỗi khi tăng thêm</span>
           <NumberInput
             className={scoringGroupFieldClass}
             value={unitSize}
@@ -103,9 +120,7 @@ export function LinearEditor({ field, linear, onChange }: LinearEditorProps) {
         </div>
 
         <div>
-          <span className="mb-1 block text-[11px] font-medium text-slate-500">
-            Điểm thay đổi mỗi bước (đ)
-          </span>
+          <span className="text-fg-muted mb-1 block text-xs font-medium">Cộng / trừ thêm (đ)</span>
           <NumberInput
             className={scoringGroupFieldClass}
             value={pointsPerUnit}
@@ -121,8 +136,8 @@ export function LinearEditor({ field, linear, onChange }: LinearEditorProps) {
       </div>
 
       {/* Optional Cap Setting */}
-      <div className="space-y-2 border-t border-slate-200/60 pt-2.5">
-        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 select-none hover:text-slate-900">
+      <div className="border-line/60 space-y-2 border-t pt-2.5">
+        <label className="text-fg flex cursor-pointer items-center gap-2 text-xs font-medium select-none">
           <input
             type="checkbox"
             checked={hasCap}
@@ -142,14 +157,12 @@ export function LinearEditor({ field, linear, onChange }: LinearEditorProps) {
             }}
             className="accent-accent size-3.5 rounded"
           />
-          <span>Thiết lập điểm tối đa</span>
+          <span>Giới hạn mức điểm tối đa</span>
         </label>
 
         {hasCap && (
           <div className="max-w-xs pl-5">
-            <span className="mb-1 block text-[11px] font-medium text-slate-500">
-              Mức điểm tối đa
-            </span>
+            <span className="text-fg-muted mb-1 block text-xs font-medium">Mức điểm tối đa</span>
             <NumberInput
               className={scoringGroupFieldClass}
               value={linear.cap}
@@ -165,12 +178,21 @@ export function LinearEditor({ field, linear, onChange }: LinearEditorProps) {
         )}
       </div>
 
-      {/* Visual formula preview */}
-      <div className="rounded-lg border border-slate-200/80 bg-white p-2.5 text-xs text-slate-700">
-        <div className="flex items-start gap-2">
-          <span className="font-mono text-[11px] leading-relaxed text-slate-700">
-            {previewDescription}
-          </span>
+      {/* Human-friendly formula preview + live sample calculations */}
+      <div className="border-line/70 bg-surface space-y-2 rounded-lg border p-3 text-xs">
+        <p className="text-fg-muted leading-relaxed">{previewDescription}</p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-fg-subtle text-xs font-medium">Tính thử:</span>
+          {sampleCases.map((sample) => (
+            <span
+              key={sample.input}
+              className="border-line/70 bg-surface-2/70 text-fg inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs tabular-nums"
+            >
+              <span>{sample.input}</span>
+              <ArrowRight className="text-fg-subtle size-3" aria-hidden="true" />
+              <strong className="text-accent font-semibold">{sample.score}đ</strong>
+            </span>
+          ))}
         </div>
       </div>
     </div>

@@ -168,6 +168,7 @@ export function CriteriaTemplateDetailPreview({
           </div>
         ) : (
           <ScoringCriteriaTable
+            className="p-4 sm:p-5"
             criteria={criteria}
             isEditable={false}
             onEdit={() => undefined}

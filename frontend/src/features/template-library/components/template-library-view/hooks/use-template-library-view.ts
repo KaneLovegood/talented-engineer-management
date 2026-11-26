@@ -58,10 +58,12 @@ export function useTemplateLibraryView() {
   const { user, isSystemAdmin, canRead, canCreate, canUpdate, canDelete } = useRbac();
 
   const hasReadPermission = canRead('CRITERIA');
-  const canManage = canCreate('CRITERIA') && canUpdate('CRITERIA');
+  const canCreateCriteria = canCreate('CRITERIA');
+  const canManage = canCreateCriteria && canUpdate('CRITERIA');
   const canDeleteTemplate = isSystemAdmin && canDelete('CRITERIA');
 
   const initialType = searchParams.get('type');
+  const initialTemplateId = searchParams.get('templateId');
   const [activeType, setActiveType] = useState<TemplateLibraryType | 'ALL'>(
     TYPE_KEYS.includes(initialType as TemplateLibraryType)
       ? (initialType as TemplateLibraryType)
@@ -81,6 +83,7 @@ export function useTemplateLibraryView() {
   const [showCreate, setShowCreate] = useState(false);
   const [selectedType, setSelectedType] = useState<TemplateLibraryType>('CRITERIA');
   const [detailing, setDetailing] = useState<TemplateLibraryItem | null>(null);
+  const [openedTemplateId, setOpenedTemplateId] = useState<string | null>(null);
   const [copying, setCopying] = useState<TemplateLibraryItem | null>(null);
   const [copyName, setCopyName] = useState('');
   const [copyScope, setCopyScope] = useState('');
@@ -190,6 +193,17 @@ export function useTemplateLibraryView() {
   }, [page, pageSize, sortedTemplates]);
 
   useEffect(() => {
+    if (!initialTemplateId || openedTemplateId === initialTemplateId || !templatesQuery.data) {
+      return;
+    }
+    const found = templatesQuery.data.find((item) => item.id === initialTemplateId);
+    if (found) {
+      setDetailing(found);
+      setOpenedTemplateId(initialTemplateId);
+    }
+  }, [initialTemplateId, openedTemplateId, templatesQuery.data]);
+
+  useEffect(() => {
     setPage(1);
   }, [activeType, scopeFilter, search, includeArchived]);
 
@@ -265,6 +279,11 @@ export function useTemplateLibraryView() {
   });
 
   const scopes = scopesQuery.data ?? [];
+  const canManageLibrary = canManage && scopes.length > 0;
+  const canCopyTemplate = (template: TemplateLibraryItem): boolean =>
+    template.templateType === 'CRITERIA'
+      ? canCreateCriteria && template.isActive
+      : canManageLibrary;
   const selectedCopyScope = toScope(copyScope, scopes);
 
   const openCreate = () => {
@@ -313,8 +332,11 @@ export function useTemplateLibraryView() {
     activeType,
     archiveMutation,
     archiving,
+    canCopyTemplate,
+    canCreateCriteria,
     canDeleteTemplate,
     canManage,
+    canManageLibrary,
     copying,
     copyMutation,
     copyName,

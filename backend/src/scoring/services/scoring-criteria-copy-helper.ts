@@ -1,15 +1,61 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import type { Model } from 'mongoose';
+import type { ClientSession, Model } from 'mongoose';
 
 import type { AuthUser } from '../../auth/auth.types';
 import type { CopyCriteriaOptions } from '../dto/copy-criteria.dto';
+import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import {
   type EmbeddedEvaluationCriterion,
   getVersionCriteria,
   type ScoringRuleSetVersionDocument,
   type VersionCriterionRecord,
 } from '../schemas/scoring-set-version.schema';
+import type { ScoringAudit } from './scoring-audit';
 import type { ScoringReusableScope } from './scoring-reusable-scope';
+
+export async function applyCopiedFormTemplate(params: {
+  audit: ScoringAudit;
+  formTemplate: Record<string, unknown>;
+  ruleSetModel: Model<ScoringRuleSetDocument>;
+  session: ClientSession;
+  sourceVersionId?: string;
+  targetVersion: ScoringRuleSetVersionDocument;
+  user: AuthUser;
+  versionModel: Model<ScoringRuleSetVersionDocument>;
+}): Promise<void> {
+  const {
+    audit,
+    formTemplate,
+    ruleSetModel,
+    session,
+    sourceVersionId,
+    targetVersion,
+    user,
+    versionModel,
+  } = params;
+  if (typeof versionModel.updateOne === 'function') {
+    await versionModel.updateOne(
+      { _id: targetVersion._id },
+      { $set: { applicationFormTemplate: formTemplate } },
+      { session },
+    );
+  }
+  if (!targetVersion.versionNumber || targetVersion.versionNumber === 1) {
+    await ruleSetModel.updateOne(
+      { _id: targetVersion.scoringRuleSetId },
+      { $set: { applicationFormTemplate: formTemplate } },
+      { session },
+    );
+  }
+  await audit.createAudit(
+    user,
+    'UPDATE',
+    'ScoringRuleSet',
+    targetVersion.scoringRuleSetId,
+    { updatedFields: { applicationFormTemplate: true }, sourceVersionId },
+    session,
+  );
+}
 
 export interface ResolvedCopyCriteriaBundle {
   formTemplate: Record<string, unknown> | null;
@@ -81,7 +127,9 @@ export async function resolveCopyCriteriaBundle(
   return { formTemplate, sourceCriteria };
 }
 
-function throwIfDuplicateCriteria(duplicates: VersionCriterionRecord[], entityLabel: string): void {
+type CopyCandidate = Pick<EmbeddedEvaluationCriterion, 'code' | 'criterionTypeCode' | 'name'>;
+
+function throwIfDuplicateCriteria(duplicates: CopyCandidate[], entityLabel: string): void {
   if (!duplicates.length) {
     return;
   }
@@ -97,7 +145,7 @@ function throwIfDuplicateCriteria(duplicates: VersionCriterionRecord[], entityLa
 /** Kiểm tra trùng mã tiêu chí hoặc trùng loại tiêu chí trước khi copy sang phiên bản đích. */
 export function assertCopyCriteriaNoDuplicates(
   targetCriteriaList: EmbeddedEvaluationCriterion[],
-  sourceCriteria: VersionCriterionRecord[],
+  sourceCriteria: CopyCandidate[],
 ): void {
   const targetCodeSet = new Set(targetCriteriaList.map((item) => item.code));
   throwIfDuplicateCriteria(

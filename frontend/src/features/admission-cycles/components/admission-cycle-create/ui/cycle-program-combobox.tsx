@@ -3,6 +3,7 @@
 import { AlertCircle, Check, ChevronDown, LoaderCircle, RefreshCw, Search, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
+import { AnchoredFloatingPortal } from '@/components/ui/anchored-floating-portal';
 import type { CycleCreationProgramItem } from '@/features/admission-cycles/types/admission-cycle.types';
 import { cn } from '@/lib/utils';
 
@@ -103,28 +104,6 @@ export function CycleProgramCombobox({
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!isDropdownOpen) {
-      return;
-    }
-    const handlePointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsDropdownOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isDropdownOpen]);
 
   useEffect(() => {
     if (isDropdownOpen) {
@@ -308,101 +287,107 @@ export function CycleProgramCombobox({
         />
       </button>
 
-      {isDropdownOpen && (
-        <div className="animate-in fade-in-0 zoom-in-95 absolute right-0 left-0 z-30 mt-1.5 rounded-xl border border-slate-200/90 bg-white p-2.5 shadow-[0_8px_28px_rgba(15,23,42,0.12)] duration-100 dark:border-neutral-700 dark:bg-neutral-900">
-          <div className="focus-within:border-drive-blue bg-drive-card/80 flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 transition-colors focus-within:bg-white dark:border-neutral-700 dark:bg-neutral-800/70">
-            {picker.isFetching ? (
-              <LoaderCircle className="text-drive-blue size-3.5 shrink-0 animate-spin" />
-            ) : (
-              <Search className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-            )}
-            <input
-              ref={searchInputRef}
-              id="cycle-program-search"
-              type="text"
-              value={picker.searchInput}
-              onKeyDown={handleSearchKeyDown}
-              onChange={(event) => {
-                picker.setSearchInput(event.target.value);
+      <AnchoredFloatingPortal
+        open={isDropdownOpen}
+        anchorRef={containerRef}
+        onDismiss={() => setIsDropdownOpen(false)}
+        matchAnchorWidth
+        maxHeight={360}
+        sideOffset={6}
+        className="animate-in fade-in-0 zoom-in-95 flex flex-col rounded-xl border border-slate-200/90 bg-white p-2.5 shadow-[0_8px_28px_rgba(15,23,42,0.12)] duration-100 dark:border-neutral-700 dark:bg-neutral-900"
+      >
+        <div className="focus-within:border-drive-blue bg-drive-card/80 flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 transition-colors focus-within:bg-white dark:border-neutral-700 dark:bg-neutral-800/70">
+          {picker.isFetching ? (
+            <LoaderCircle className="text-drive-blue size-3.5 shrink-0 animate-spin" />
+          ) : (
+            <Search className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+          )}
+          <input
+            ref={searchInputRef}
+            id="cycle-program-search"
+            type="text"
+            value={picker.searchInput}
+            onKeyDown={handleSearchKeyDown}
+            onChange={(event) => {
+              picker.setSearchInput(event.target.value);
+              setHighlightedIndex(0);
+            }}
+            placeholder="Tìm tên chương trình, ngành, khóa..."
+            className="w-full bg-transparent text-xs text-slate-900 outline-none placeholder:text-slate-400 sm:text-sm dark:text-neutral-100 dark:placeholder:text-neutral-500"
+          />
+          {picker.searchInput && (
+            <button
+              type="button"
+              aria-label="Xóa từ khóa tìm kiếm"
+              onClick={() => {
+                picker.setSearchInput('');
                 setHighlightedIndex(0);
               }}
-              placeholder="Tìm tên chương trình, ngành, khóa..."
-              className="w-full bg-transparent text-xs text-slate-900 outline-none placeholder:text-slate-400 sm:text-sm dark:text-neutral-100 dark:placeholder:text-neutral-500"
-            />
-            {picker.searchInput && (
-              <button
-                type="button"
-                aria-label="Xóa từ khóa tìm kiếm"
-                onClick={() => {
-                  picker.setSearchInput('');
-                  setHighlightedIndex(0);
-                }}
-                className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-neutral-700"
-              >
-                <X className="size-3" />
-              </button>
-            )}
-            <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-slate-500 tabular-nums dark:bg-neutral-900 dark:text-neutral-400">
-              {picker.total} CT
-            </span>
-          </div>
-
-          {picker.availableCohorts.length > 1 && (
-            <div
-              role="group"
-              aria-label="Lọc theo khóa"
-              className="mt-2 flex flex-wrap items-center gap-1"
+              className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-neutral-700"
             >
-              <button
-                type="button"
-                aria-pressed={picker.selectedCohort === ''}
-                onClick={() => {
-                  picker.setSelectedCohort('');
-                  setHighlightedIndex(0);
-                }}
-                className={cn(
-                  'cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors',
-                  picker.selectedCohort === ''
-                    ? 'bg-drive-blue-container text-drive-blue-on-container dark:bg-blue-950/70 dark:text-blue-200'
-                    : 'bg-drive-card text-slate-600 hover:bg-slate-200/70 dark:bg-neutral-800 dark:text-neutral-300',
-                )}
-              >
-                Tất cả
-              </button>
-              {picker.availableCohorts.map((cohort) => {
-                const active = picker.selectedCohort === cohort;
-                return (
-                  <button
-                    key={cohort}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      picker.setSelectedCohort(active ? '' : cohort);
-                      setHighlightedIndex(0);
-                    }}
-                    className={cn(
-                      'cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums transition-colors',
-                      active
-                        ? 'bg-drive-blue-container text-drive-blue-on-container dark:bg-blue-950/70 dark:text-blue-200'
-                        : 'bg-drive-card text-slate-600 hover:bg-slate-200/70 dark:bg-neutral-800 dark:text-neutral-300',
-                    )}
-                  >
-                    {cohort}
-                  </button>
-                );
-              })}
-            </div>
+              <X className="size-3" />
+            </button>
           )}
-
-          <div
-            role="listbox"
-            aria-label="Danh sách chương trình áp dụng"
-            className="mt-2 max-h-56 space-y-0.5 overflow-y-auto pr-0.5"
-          >
-            {listContent}
-          </div>
+          <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-slate-500 tabular-nums dark:bg-neutral-900 dark:text-neutral-400">
+            {picker.total} CT
+          </span>
         </div>
-      )}
+
+        {picker.availableCohorts.length > 1 && (
+          <div
+            role="group"
+            aria-label="Lọc theo khóa"
+            className="mt-2 flex shrink-0 flex-wrap items-center gap-1"
+          >
+            <button
+              type="button"
+              aria-pressed={picker.selectedCohort === ''}
+              onClick={() => {
+                picker.setSelectedCohort('');
+                setHighlightedIndex(0);
+              }}
+              className={cn(
+                'cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors',
+                picker.selectedCohort === ''
+                  ? 'bg-drive-blue-container text-drive-blue-on-container dark:bg-blue-950/70 dark:text-blue-200'
+                  : 'bg-drive-card text-slate-600 hover:bg-slate-200/70 dark:bg-neutral-800 dark:text-neutral-300',
+              )}
+            >
+              Tất cả
+            </button>
+            {picker.availableCohorts.map((cohort) => {
+              const active = picker.selectedCohort === cohort;
+              return (
+                <button
+                  key={cohort}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    picker.setSelectedCohort(active ? '' : cohort);
+                    setHighlightedIndex(0);
+                  }}
+                  className={cn(
+                    'cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums transition-colors',
+                    active
+                      ? 'bg-drive-blue-container text-drive-blue-on-container dark:bg-blue-950/70 dark:text-blue-200'
+                      : 'bg-drive-card text-slate-600 hover:bg-slate-200/70 dark:bg-neutral-800 dark:text-neutral-300',
+                  )}
+                >
+                  {cohort}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div
+          role="listbox"
+          aria-label="Danh sách chương trình áp dụng"
+          className="mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-0.5"
+        >
+          {listContent}
+        </div>
+      </AnchoredFloatingPortal>
     </div>
   );
 }

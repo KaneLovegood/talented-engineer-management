@@ -1,5 +1,13 @@
 'use client';
 
+import { Switch } from '@/components/ui/switch';
+
+import {
+  GoogleFormCard,
+  GoogleFormUnderlineInput,
+  GoogleFormUnderlineTextarea,
+} from './google-form-primitives';
+
 interface BuilderTitleCardProps {
   name: string;
   setName: (name: string) => void;
@@ -7,58 +15,68 @@ interface BuilderTitleCardProps {
   setDescription: (description: string) => void;
   isMandatory: boolean;
   setIsMandatory: (m: boolean) => void;
+  isActive?: boolean;
+  onSelect?: () => void;
 }
 
 export function BuilderTitleCard({
   description,
+  isActive = true,
   isMandatory,
   name,
+  onSelect,
   setDescription,
   setIsMandatory,
   setName,
 }: BuilderTitleCardProps) {
   return (
-    <div className="border-line rounded-xl border bg-white p-6 shadow-2xs">
-      <input
-        type="text"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="Nhập tên tiêu chí"
-        className="border-line text-accent focus:border-accent w-full border-b pb-2 text-xl font-bold tracking-tight transition outline-none placeholder:text-slate-400"
-      />
-      <textarea
-        rows={2}
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        placeholder="Mô tả tiêu chí hoặc hướng dẫn nộp minh chứng cho sinh viên..."
-        className="focus:border-accent mt-3 w-full resize-y rounded-md border border-transparent bg-transparent py-1 text-xs leading-relaxed text-slate-600 transition outline-none placeholder:text-slate-400 hover:border-slate-200 focus:bg-slate-50 focus:p-2 focus:text-slate-900"
-      />
-      <div className="border-line mt-4 flex items-center justify-between border-t pt-3">
-        <div className="flex flex-col">
-          <span className="text-xs font-semibold text-slate-800">Bắt buộc nộp tiêu chí này</span>
-          <span className="text-[11px] text-slate-500">
+    <GoogleFormCard
+      accentTopBand
+      accentTopThickness="title"
+      isActive={isActive}
+      onSelect={onSelect}
+      ariaLabel="Thông tin tiêu chí"
+      bodyClassName="px-6 py-6"
+    >
+      <div className="space-y-3">
+        <GoogleFormUnderlineInput
+          type="text"
+          value={name}
+          onFocus={onSelect}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Nhập tên tiêu chí"
+          aria-label="Tên tiêu chí"
+          className="text-2xl leading-tight font-normal tracking-[-0.015em] sm:text-[32px]"
+        />
+
+        <GoogleFormUnderlineTextarea
+          value={description}
+          onFocus={onSelect}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Mô tả tiêu chí hoặc hướng dẫn nộp minh chứng cho sinh viên..."
+          aria-label="Mô tả tiêu chí"
+          subtleRestingLine
+        />
+      </div>
+
+      <div className="border-line/60 mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-3.5">
+        <div className="min-w-0 flex-1">
+          <p className="text-fg text-[13px] font-medium">Bắt buộc nộp tiêu chí này</p>
+          <p className="text-fg-muted mt-0.5 text-xs">
             Sinh viên bắt buộc phải kê khai và hoàn thành tiêu chí này trong hồ sơ
-          </span>
+          </p>
         </div>
-        <label className="flex cursor-pointer items-center gap-2 select-none">
-          <span className="text-xs font-medium text-slate-600">Bắt buộc</span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={Boolean(isMandatory)}
-            onClick={() => setIsMandatory?.(!isMandatory)}
-            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-              isMandatory ? 'bg-accent' : 'bg-slate-300'
-            }`}
-          >
-            <span
-              className={`pointer-events-none mt-0.5 inline-block size-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                isMandatory ? 'translate-x-4.5' : 'translate-x-0.5'
-              }`}
-            />
-          </button>
+
+        <label className="flex shrink-0 cursor-pointer items-center gap-2.5 select-none">
+          <span className="text-fg-muted text-xs font-medium">Bắt buộc</span>
+          <Switch
+            checked={Boolean(isMandatory)}
+            onCheckedChange={(checked) => setIsMandatory(checked)}
+            aria-label="Bắt buộc nộp tiêu chí này"
+            className="h-5 w-9 [&>[data-slot=switch-thumb]]:size-4 [&>[data-slot=switch-thumb]]:data-[checked]:translate-x-4"
+          />
         </label>
       </div>
-    </div>
+    </GoogleFormCard>
   );
 }

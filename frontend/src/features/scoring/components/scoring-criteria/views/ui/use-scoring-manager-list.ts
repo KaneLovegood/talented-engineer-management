@@ -76,6 +76,7 @@ export function useScoringManagerList({ onManage, statusTab }: UseScoringManager
     ruleSet: ScoringRuleSet;
     versionId?: string;
   } | null>(null);
+  const [shareRuleSet, setShareRuleSet] = useState<ScoringRuleSet | null>(null);
 
   const queryClient = useQueryClient();
 
@@ -460,7 +461,9 @@ export function useScoringManagerList({ onManage, statusTab }: UseScoringManager
     setSearchQuery,
     setSelectedCohort,
     setSelectedKind,
+    setShareRuleSet,
     setViewMode,
+    shareRuleSet,
     sortDirection,
     sortField,
     sortedRuleSets,

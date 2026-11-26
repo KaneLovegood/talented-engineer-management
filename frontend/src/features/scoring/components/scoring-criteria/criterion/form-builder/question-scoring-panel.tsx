@@ -29,9 +29,9 @@ export function QuestionScoringPanel({
 
   if (!isScorable) {
     return (
-      <div className="border-line rounded-lg border bg-slate-50/70 p-3 text-xs text-slate-500">
-        Kiểu dữ liệu <span className="font-medium text-slate-900">{field.type}</span> chỉ dùng để
-        thu thập thông tin, không tham gia tính điểm tự động.
+      <div className="border-line/70 bg-surface-2/40 text-fg-muted rounded-lg border px-3.5 py-2.5 text-xs">
+        Kiểu dữ liệu <span className="text-fg font-medium">{field.type}</span> chỉ dùng để thu thập
+        thông tin, không tham gia tính điểm tự động.
       </div>
     );
   }
@@ -67,18 +67,18 @@ export function QuestionScoringPanel({
 
   if (!group) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-4">
-        <div className="flex items-center gap-2 text-xs text-slate-500">
-          <Settings2 className="size-4 text-slate-400" />
+      <div className="flex flex-wrap items-center justify-between gap-3 py-1">
+        <div className="text-fg-muted flex items-center gap-2 text-xs">
+          <Settings2 className="text-fg-subtle size-4" aria-hidden="true" />
           <span>Chưa thiết lập quy tắc tính điểm tự động.</span>
         </div>
         <button
           type="button"
           disabled={disabled}
           onClick={handleAddScoring}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:bg-slate-50 active:scale-98"
+          className="text-accent hover:bg-accent-soft/50 inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors active:scale-98 disabled:opacity-50"
         >
-          <Plus className="size-3.5" />
+          <Plus className="size-3.5" aria-hidden="true" />
           <span>Thiết lập quy tắc tính điểm</span>
         </button>
       </div>

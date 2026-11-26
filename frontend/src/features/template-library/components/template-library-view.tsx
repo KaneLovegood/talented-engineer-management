@@ -6,6 +6,8 @@ import { useEffect } from 'react';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { PinnedPaginationFooter } from '@/components/ui/pagination';
+import { cn } from '@/lib/utils';
 
 import { TemplateDialog } from './template-dialog';
 import {
@@ -37,15 +39,23 @@ export function TemplateLibraryView() {
     return <AccessDeniedView />;
   }
 
+  const showPagination =
+    !(vm.isLoading && vm.templates.length === 0) && vm.templates.length > 0 && vm.totalCount > 0;
+
   return (
-    <main className="bg-bg text-fg flex h-dvh max-h-dvh flex-col overflow-hidden pt-18 pb-4 transition-[padding-left] duration-200 sm:pt-20 sm:pb-6 lg:pb-6 lg:pl-(--sidebar-width)">
+    <main
+      className={cn(
+        'bg-bg text-fg flex h-dvh max-h-dvh flex-col overflow-hidden pt-18 transition-[padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width)',
+        showPagination ? 'pb-0' : 'pb-4 sm:pb-6 lg:pb-6',
+      )}
+    >
       <div className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-4 px-4 sm:px-6 lg:px-8">
         <div className="shrink-0">
           <TemplateLibraryFilterCard
             vm={vm}
             actions={
               <TemplateLibraryPageHeader
-                canCreateTemplate={vm.canManage}
+                canCreateTemplate={vm.canManageLibrary}
                 onCreate={vm.openCreate}
                 onViewModeChange={vm.setViewMode}
                 viewMode={vm.viewMode}
@@ -75,6 +85,20 @@ export function TemplateLibraryView() {
         <TemplateLibraryTable vm={vm} />
       </div>
 
+      {showPagination && (
+        <PinnedPaginationFooter
+          page={vm.page}
+          totalPages={vm.totalPages}
+          totalItems={vm.totalCount}
+          onPageChange={vm.setPage}
+          pageSize={vm.visiblePageSize}
+          pageSizeOptions={vm.totalCount > 5 ? [5, 10] : [5]}
+          onPageSizeChange={vm.handlePageSizeChange}
+          disabled={vm.isFetching}
+          itemLabel="mẫu"
+        />
+      )}
+
       {vm.showCreate && (
         <TemplateTypePicker
           selected={vm.selectedType}
@@ -91,8 +115,8 @@ export function TemplateLibraryView() {
         <TemplateLibraryDetailModal
           template={vm.detailing}
           canDelete={vm.canDeleteTemplate}
-          canManage={vm.canManage}
-          canCopy={vm.scopes.length > 0}
+          canManage={vm.canManageLibrary}
+          canCopy={vm.canCopyTemplate(vm.detailing)}
           onClose={() => vm.setDetailing(null)}
           onCopy={vm.openCopy}
           onArchive={vm.setArchiving}

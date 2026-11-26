@@ -2,7 +2,6 @@
 
 import React from 'react';
 
-import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 
 import type { AdmissionCyclesViewModel } from '../hooks/use-admission-cycles-view';
@@ -17,18 +16,7 @@ interface AdmissionCyclesTableProps {
 }
 
 export function AdmissionCyclesTable({ vm }: AdmissionCyclesTableProps) {
-  const {
-    cycles,
-    handlePageSizeChange,
-    isFetching,
-    isLoading,
-    page,
-    setPage,
-    totalCount,
-    totalPages,
-    viewMode,
-    visiblePageSize,
-  } = vm;
+  const { cycles, isFetching, isLoading, viewMode } = vm;
 
   if (isLoading && cycles.length === 0) {
     return (
@@ -60,23 +48,6 @@ export function AdmissionCyclesTable({ vm }: AdmissionCyclesTableProps) {
 
       {/* Chế độ danh sách chuẩn Google Drive */}
       {viewMode === 'list' && <AdmissionCyclesListMode vm={vm} />}
-
-      {totalCount > 0 && (
-        <div className="mt-2 shrink-0 pt-1">
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            totalItems={totalCount}
-            onPageChange={setPage}
-            pageSize={visiblePageSize}
-            pageSizeOptions={totalCount > 5 ? [5, 10] : [5]}
-            onPageSizeChange={handlePageSizeChange}
-            disabled={isFetching}
-            itemLabel="đợt xét duyệt"
-            variant="default"
-          />
-        </div>
-      )}
 
       {/* Các hộp thoại xác nhận (bắt đầu, kết thúc, xóa đợt) */}
       <AdmissionCyclesDialogs vm={vm} />

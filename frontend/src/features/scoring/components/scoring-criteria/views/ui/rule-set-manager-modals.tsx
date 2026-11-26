@@ -2,6 +2,7 @@
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { ScoringDeleteBlockedModal } from '@/features/scoring/components/scoring-criteria/dialogs/scoring-delete-blocked-modal';
+import { ScoringRuleSetShareModal } from '@/features/scoring/components/scoring-criteria/dialogs/scoring-rule-set-share-modal';
 import type {
   ScoringDeleteBlockedState,
   ScoringRuleSet,
@@ -54,6 +55,7 @@ interface RuleSetManagerModalsProps {
   onCloseDeleteBlocked: () => void;
   onCloseDeleteConfirm: () => void;
   onCloseDeleteVersion: () => void;
+  onCloseShare?: () => void;
   onCloseStatusChange: () => void;
   onConfirmClone: (ruleSetId: string, versionId?: string) => void;
   onConfirmDeleteRuleSet: () => Promise<void>;
@@ -61,6 +63,7 @@ interface RuleSetManagerModalsProps {
   onConfirmStatusChange: () => Promise<void>;
   onProceedDeleteFromBlocked?: () => void;
   pendingStatusChange: { ruleSet: ScoringRuleSet; nextStatus: RuleSetCardStatus } | null;
+  shareRuleSet?: ScoringRuleSet | null;
 }
 
 export function RuleSetManagerModals({
@@ -76,6 +79,7 @@ export function RuleSetManagerModals({
   onCloseDeleteBlocked,
   onCloseDeleteConfirm,
   onCloseDeleteVersion,
+  onCloseShare,
   onCloseStatusChange,
   onConfirmClone,
   onConfirmDeleteRuleSet,
@@ -83,6 +87,7 @@ export function RuleSetManagerModals({
   onConfirmStatusChange,
   onProceedDeleteFromBlocked,
   pendingStatusChange,
+  shareRuleSet,
 }: RuleSetManagerModalsProps) {
   const versionUsageKnownUnused = deleteVersionConfirm?.version.usage?.isInUse === false;
 
@@ -170,6 +175,17 @@ export function RuleSetManagerModals({
           }
         }}
       />
+
+      {shareRuleSet && onCloseShare ? (
+        <ScoringRuleSetShareModal
+          ruleSetId={shareRuleSet.id}
+          isOpen
+          onClose={onCloseShare}
+          canManageSharing={
+            shareRuleSet.accessScope === 'OWN' || shareRuleSet.accessScope === 'SYSTEM'
+          }
+        />
+      ) : null}
     </>
   );
 }

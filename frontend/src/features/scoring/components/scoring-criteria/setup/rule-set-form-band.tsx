@@ -13,8 +13,8 @@ interface RuleSetFormBandProps {
 
 /**
  * Google Workspace F-pattern horizontal band:
- * Left label rail (3 of 12 cols) + right content axis (9 of 12 cols),
- * separated by 1px horizontal hairlines to match `AdmissionCycleCreateView`.
+ * Fixed-width left label rail + fluid right content axis,
+ * separated by 1px horizontal hairlines with symmetric vertical rhythm.
  */
 export function RuleSetFormBand({
   caption,
@@ -27,11 +27,11 @@ export function RuleSetFormBand({
   return (
     <section
       className={cn(
-        'grid grid-cols-1 gap-3.5 border-t border-slate-200/80 py-5 first:border-t-0 first:pt-1 md:grid-cols-12 md:gap-6 dark:border-neutral-800',
+        'grid grid-cols-1 gap-3 border-t border-slate-200/80 py-5 first:border-t-0 md:grid-cols-[11.5rem_minmax(0,1fr)] md:gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-7 dark:border-neutral-800',
         className,
       )}
     >
-      <div className="space-y-1 md:col-span-3">
+      <div className="space-y-1">
         {labelFor ? (
           <label
             htmlFor={labelFor}
@@ -56,11 +56,13 @@ export function RuleSetFormBand({
         )}
 
         {caption && (
-          <p className="text-xs leading-relaxed text-slate-500 dark:text-neutral-400">{caption}</p>
+          <p className="text-xs leading-relaxed text-pretty text-slate-500 dark:text-neutral-400">
+            {caption}
+          </p>
         )}
       </div>
 
-      <div className="min-w-0 md:col-span-9">{children}</div>
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }

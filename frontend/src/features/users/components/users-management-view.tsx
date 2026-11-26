@@ -4,10 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { PinnedPaginationFooter } from '@/components/ui/pagination';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { rolesQueryOptions } from '@/features/roles/hooks/roles.queries';
+import { cn } from '@/lib/utils';
 
 import { userCreationOptionsQueryOptions, usersQueryOptions } from '../hooks/users.queries';
 import { isFacultyLevelRole, isUniversityLevelRole, ROLE_LABELS } from '../lib/profile-role-meta';
@@ -307,8 +309,15 @@ export function UsersManagementView() {
     return <AccessDeniedView />;
   }
 
+  const showPagination = Boolean(pagination && pagination.total > 0);
+
   return (
-    <main className="bg-bg text-fg flex h-dvh max-h-dvh flex-col overflow-hidden pt-18 pb-4 transition-[padding-left] duration-200 sm:pt-20 sm:pb-6 lg:pb-6 lg:pl-(--sidebar-width)">
+    <main
+      className={cn(
+        'bg-bg text-fg flex h-dvh max-h-dvh flex-col overflow-hidden pt-18 transition-[padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width)',
+        showPagination ? 'pb-0' : 'pb-4 sm:pb-6 lg:pb-6',
+      )}
+    >
       <div className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-4 px-4 sm:px-6 lg:px-8">
         <h1 className="sr-only">Tài khoản</h1>
         <div className="shrink-0">
@@ -374,14 +383,7 @@ export function UsersManagementView() {
           itemsCount={items.length}
           limit={limit}
           onEditUser={setEditingUser}
-          onLimitChange={(nextLimit) => {
-            setLimit(nextLimit);
-            setPage(1);
-          }}
-          onPageChange={setPage}
           onSort={handleSort}
-          page={page}
-          pagination={pagination}
           roleLabelMap={roleLabelMap}
           rolesList={rolesList}
           sortDirection={sortDirection}
@@ -389,6 +391,25 @@ export function UsersManagementView() {
           sortedItems={sortedItems}
         />
       </div>
+
+      {showPagination && pagination && (
+        <PinnedPaginationFooter
+          page={page}
+          totalPages={Math.max(1, pagination.totalPages)}
+          totalItems={pagination.total}
+          hasPreviousPage={pagination.hasPreviousPage}
+          hasNextPage={pagination.hasNextPage}
+          onPageChange={setPage}
+          pageSize={limit}
+          pageSizeOptions={[10, 20, 50]}
+          onPageSizeChange={(nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+          }}
+          disabled={usersQuery.isFetching}
+          itemLabel="tài khoản"
+        />
+      )}
 
       <CreateUserDialog isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} />
       <EditUserDialog

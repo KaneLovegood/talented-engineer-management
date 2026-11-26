@@ -25,7 +25,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { ViewMode } from '@/components/ui/view-mode-switch';
@@ -61,7 +60,6 @@ function renderTemplateSortIndicator(
 interface SystemTemplateListTableProps {
   canCreate: boolean;
   canManageSystemTemplates: boolean;
-  currentPage: number;
   effectivePageSize: number;
   isFilterActive: boolean;
   isLoading: boolean;
@@ -69,8 +67,6 @@ interface SystemTemplateListTableProps {
   onCreateSystemTemplate: () => void;
   onDeleteTemplate: (template: SystemScoringTemplate) => void;
   onManageTemplate: (templateId: string) => void;
-  onPageChange: (page: number) => void;
-  onPageSizeChange: (size: number) => void;
   onRequestStatusChange: (template: SystemScoringTemplate, nextActive: boolean) => void;
   onResetFilters: () => void;
   onSort: (field: TemplateSortField) => void;
@@ -79,14 +75,12 @@ interface SystemTemplateListTableProps {
   sortDirection: 'asc' | 'desc';
   sortField: TemplateSortField;
   totalFilteredCount: number;
-  totalPages: number;
   viewMode: ViewMode;
 }
 
 export function SystemTemplateListTable({
   canCreate,
   canManageSystemTemplates,
-  currentPage,
   effectivePageSize,
   isFilterActive,
   isLoading,
@@ -94,8 +88,6 @@ export function SystemTemplateListTable({
   onCreateSystemTemplate,
   onDeleteTemplate,
   onManageTemplate,
-  onPageChange,
-  onPageSizeChange,
   onRequestStatusChange,
   onResetFilters,
   onSort,
@@ -104,7 +96,6 @@ export function SystemTemplateListTable({
   sortDirection,
   sortField,
   totalFilteredCount,
-  totalPages,
   viewMode,
 }: SystemTemplateListTableProps) {
   const [hoveredRowId, setHoveredRowId] = React.useState<string | null>(null);
@@ -477,20 +468,6 @@ export function SystemTemplateListTable({
           </div>
         </div>
       )}
-
-      <div className="mt-2 shrink-0 pt-1">
-        <Pagination
-          page={currentPage}
-          totalPages={totalPages}
-          totalItems={totalFilteredCount}
-          pageSize={effectivePageSize}
-          pageSizeOptions={totalFilteredCount > 5 ? [5, 10] : [5]}
-          onPageChange={onPageChange}
-          onPageSizeChange={onPageSizeChange}
-          itemLabel="bộ tiêu chí"
-          variant="default"
-        />
-      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { Eye, Pencil, X } from 'lucide-react';
 import React from 'react';
+import { createPortal } from 'react-dom';
 
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 
@@ -28,8 +29,12 @@ export function ScoringCriterionDetailDrawer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(
+    <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true">
       <button
         type="button"
         aria-label="Đóng chi tiết tiêu chí"
@@ -140,6 +145,7 @@ export function ScoringCriterionDetailDrawer({
           </button>
         </footer>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }

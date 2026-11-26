@@ -1,6 +1,6 @@
 'use client';
 
-import { ClipboardList, Languages, PenTool, Plus, RotateCcw } from 'lucide-react';
+import { BookCopy, ClipboardList, Languages, PenTool, Plus } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
@@ -205,7 +205,7 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
               title="Dùng lại tiêu chí từ thư viện mẫu"
               className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
             >
-              <RotateCcw aria-hidden="true" className="size-4 shrink-0" />
+              <BookCopy aria-hidden="true" className="size-4 shrink-0" />
               <span>Dùng lại</span>
             </Button>
             <Button
@@ -254,7 +254,7 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
                 onClick={() => setShowReusePicker(true)}
                 className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
               >
-                <RotateCcw aria-hidden="true" className="size-4 shrink-0" />
+                <BookCopy aria-hidden="true" className="size-4 shrink-0" />
                 <span>Dùng lại</span>
               </Button>
               <Button
@@ -274,6 +274,7 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
           </div>
         ) : (
           <ScoringCriteriaTable
+            className="p-4 sm:p-5"
             criteria={criteria}
             isBusy={false}
             isEditable={true}

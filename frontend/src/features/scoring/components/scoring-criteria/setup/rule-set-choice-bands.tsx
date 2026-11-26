@@ -88,7 +88,7 @@ export function RuleSetChoiceBands({
           <div
             role="radiogroup"
             aria-label="Loại đánh giá"
-            className="bg-drive-card inline-grid w-full grid-cols-1 gap-1 rounded-2xl border border-slate-200/80 p-1 sm:w-auto sm:grid-cols-3 sm:rounded-full dark:border-neutral-700 dark:bg-neutral-800/80"
+            className="bg-drive-card grid w-full grid-cols-1 gap-1 rounded-2xl border border-slate-200/80 p-1 sm:grid-cols-3 sm:rounded-full dark:border-neutral-700 dark:bg-neutral-800/80"
           >
             {TEMPLATE_KIND_OPTIONS.map((item) => {
               const isSelected = templateKind === item.value;
@@ -101,7 +101,7 @@ export function RuleSetChoiceBands({
                   disabled={saving || isReadOnly}
                   onClick={() => onTemplateKindChange(item.value)}
                   className={cn(
-                    'flex min-h-9 items-center justify-center rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all sm:rounded-full sm:text-sm',
+                    'focus-visible:ring-drive-blue/35 flex min-h-8.5 w-full items-center justify-center rounded-xl px-2.5 py-1.5 text-center text-xs font-semibold whitespace-nowrap transition-all outline-none focus-visible:ring-2 sm:rounded-full lg:px-3.5 lg:text-sm',
                     isSelected
                       ? 'bg-drive-blue-container text-drive-blue-on-container shadow-2xs dark:bg-blue-950/90 dark:text-blue-200'
                       : isReadOnly
@@ -115,7 +115,9 @@ export function RuleSetChoiceBands({
               );
             })}
           </div>
-          <p className="text-xs text-slate-500 dark:text-neutral-400">{activeKindOption.caption}</p>
+          <p className="text-xs leading-relaxed text-slate-500 dark:text-neutral-400">
+            {activeKindOption.caption}
+          </p>
         </div>
       </RuleSetFormBand>
 
@@ -125,7 +127,11 @@ export function RuleSetChoiceBands({
         required
       >
         <div className="space-y-2">
-          <div role="radiogroup" aria-label="Phạm vi công bố" className="flex flex-wrap gap-2">
+          <div
+            role="radiogroup"
+            aria-label="Phạm vi công bố"
+            className="grid w-full grid-cols-1 gap-3 sm:grid-cols-3"
+          >
             {PUBLICATION_SCOPE_OPTIONS.map((item) => {
               const isSelected = publicationScope === item.value;
               return (
@@ -137,12 +143,12 @@ export function RuleSetChoiceBands({
                   disabled={saving || isReadOnly}
                   onClick={() => onPublicationScopeChange(item.value)}
                   className={cn(
-                    'inline-flex min-h-10 items-center gap-2 rounded-xl border px-3.5 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-500/25',
+                    'flex min-h-10.5 w-full items-center gap-2.5 rounded-xl border px-3.5 py-2 text-left text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-500/25 lg:text-sm',
                     isSelected
-                      ? 'border-drive-blue/45 bg-drive-blue-container/45 text-drive-blue font-semibold dark:border-blue-500/45 dark:bg-blue-950/55 dark:text-blue-200'
+                      ? 'border-drive-blue/50 bg-drive-blue-container/45 text-drive-blue font-semibold dark:border-blue-500/45 dark:bg-blue-950/55 dark:text-blue-200'
                       : isReadOnly
                         ? 'border-slate-200/70 bg-slate-50/70 text-slate-400 dark:border-neutral-800 dark:bg-neutral-900/40 dark:text-neutral-500'
-                        : 'cursor-pointer border-slate-200/90 bg-white font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800',
+                        : 'cursor-pointer border-slate-300 bg-white font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-neutral-600 dark:hover:bg-neutral-800',
                     (saving || isReadOnly) && 'cursor-default',
                   )}
                 >
@@ -159,12 +165,12 @@ export function RuleSetChoiceBands({
                       <span className="bg-drive-blue size-2 rounded-full dark:bg-blue-400" />
                     )}
                   </span>
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </button>
               );
             })}
           </div>
-          <p className="text-xs text-slate-500 dark:text-neutral-400">
+          <p className="text-xs leading-relaxed text-slate-500 dark:text-neutral-400">
             {activeScopeOption.caption}
           </p>
         </div>

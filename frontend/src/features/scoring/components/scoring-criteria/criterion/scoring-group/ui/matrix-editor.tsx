@@ -97,13 +97,13 @@ export function MatrixEditor({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="text-xs font-medium text-slate-600">Trường kết hợp (cột):</span>
+        <span className="text-fg-muted text-xs font-medium">Kết hợp thêm với quy tắc:</span>
         <select
           value={secondaryFieldKey ?? ''}
           onChange={(e) => onChange(e.target.value || null, matrix)}
-          className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none focus:border-slate-800"
+          className="border-line/80 bg-surface text-fg focus:border-accent h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium outline-none"
         >
-          <option value="">-- Chọn trường thứ 2 --</option>
+          <option value="">-- Chọn quy tắc kết hợp --</option>
           {availableSecondaryFields.map((f) => (
             <option key={f.key} value={f.key}>
               {f.label}
@@ -113,15 +113,18 @@ export function MatrixEditor({
       </div>
 
       {!secondaryField && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs text-amber-800">
-          <AlertCircle className="size-4 shrink-0" />
-          <span>Vui lòng chọn trường thứ hai để cấu hình bảng ma trận điểm.</span>
+        <div className="bg-warn-soft text-warn border-warn/25 flex items-center gap-2 rounded-lg border p-3 text-xs">
+          <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+          <span>
+            Chọn thêm một quy tắc khác (ví dụ: Vai trò, Hạng giải) để lập bảng tra điểm theo 2 điều
+            kiện.
+          </span>
         </div>
       )}
 
       {secondaryField && cols.length === 0 && (
-        <p className="text-xs text-amber-700 italic">
-          Trường thứ hai chưa có danh sách phương án (options) hoặc khoảng số.
+        <p className="text-warn text-xs italic">
+          Quy tắc kết hợp chưa có lựa chọn hoặc thang số nào. Hãy thêm đáp án ở quy tắc đó trước.
         </p>
       )}
 

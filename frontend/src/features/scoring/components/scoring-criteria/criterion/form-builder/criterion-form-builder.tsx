@@ -135,7 +135,7 @@ export function CriterionFormBuilder({
   };
 
   return (
-    <div className="bg-bg flex flex-1 flex-col">
+    <div className="dark:bg-bg flex min-h-0 flex-1 flex-col bg-[color-mix(in_srgb,var(--color-accent-soft)_34%,var(--color-surface-2))] lg:overflow-hidden">
       <CriterionFormHeader
         ruleSetName={ruleSetName}
         versionNumber={versionNumber}
@@ -157,10 +157,10 @@ export function CriterionFormBuilder({
         weight={weight}
         setWeight={setWeight}
       />
-      <div className="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        <div className="mx-auto flex max-w-5xl flex-col gap-6 lg:flex-row lg:items-start">
+      <div className="min-h-0 flex-1 px-4 pt-5 pb-20 sm:px-6 sm:pt-7 lg:overflow-y-auto lg:overscroll-contain lg:pb-7">
+        <div className="mx-auto flex w-full max-w-[834px] flex-col gap-3.5 lg:flex-row lg:items-start lg:gap-3.5">
           <div
-            className="flex-1 space-y-4"
+            className="min-w-0 flex-1 space-y-3"
             onDragOver={(e) => {
               if (dnd.draggedBlockIndex !== null) {
                 e.preventDefault();
@@ -188,6 +188,8 @@ export function CriterionFormBuilder({
                 setDescription={setDescription}
                 isMandatory={isMandatory}
                 setIsMandatory={setIsMandatory}
+                isActive={activeBlockId === null}
+                onSelect={() => setActiveBlockId(null)}
               />
             </div>
             <BuilderBlocksList
@@ -214,8 +216,11 @@ export function CriterionFormBuilder({
               onAddQuestion={questions.handleAddQuestion}
             />
           </div>
-          <div className="sticky top-1/2 z-30 flex -translate-y-1/2 justify-center lg:block">
-            <FormBuilderToolbar onAddQuestion={questions.handleAddQuestion} />
+          <div className="pointer-events-none sticky bottom-4 z-20 flex shrink-0 justify-end lg:pointer-events-auto lg:sticky lg:top-6 lg:bottom-auto lg:block">
+            <FormBuilderToolbar
+              className="pointer-events-auto"
+              onAddQuestion={questions.handleAddQuestion}
+            />
           </div>
         </div>
       </div>

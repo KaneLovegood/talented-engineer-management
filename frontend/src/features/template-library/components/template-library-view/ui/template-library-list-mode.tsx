@@ -32,12 +32,12 @@ export function TemplateLibraryListMode({ vm }: { vm: TemplateLibraryViewModel }
   const [suppressedRowId, setSuppressedRowId] = React.useState<string | null>(null);
 
   const {
+    canCopyTemplate,
     canDeleteTemplate,
-    canManage,
+    canManageLibrary,
     handleSort,
     openCopy,
     openDetail,
-    scopes,
     setArchiving,
     setDeleting,
     setRestoring,
@@ -250,15 +250,25 @@ export function TemplateLibraryListMode({ vm }: { vm: TemplateLibraryViewModel }
                         </button>
                       </SimpleTooltip>
 
-                      {canManage && scopes.length > 0 && (
-                        <SimpleTooltip content="Sao chép mẫu">
+                      {canCopyTemplate(template) && (
+                        <SimpleTooltip
+                          content={
+                            template.templateType === 'CRITERIA'
+                              ? 'Tạo bộ tiêu chí từ mẫu'
+                              : 'Sao chép mẫu'
+                          }
+                        >
                           <button
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation();
                               openCopy(template);
                             }}
-                            aria-label="Sao chép mẫu"
+                            aria-label={
+                              template.templateType === 'CRITERIA'
+                                ? 'Tạo bộ tiêu chí từ mẫu'
+                                : 'Sao chép mẫu'
+                            }
                             className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
                           >
                             <Copy className="size-4" />
@@ -266,7 +276,7 @@ export function TemplateLibraryListMode({ vm }: { vm: TemplateLibraryViewModel }
                         </SimpleTooltip>
                       )}
 
-                      {canManage &&
+                      {canManageLibrary &&
                         (template.isActive ? (
                           <SimpleTooltip content="Ẩn mẫu">
                             <button

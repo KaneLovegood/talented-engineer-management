@@ -5,7 +5,6 @@ import Link from 'next/link';
 import React from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Pagination } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 
 import type { ProgramsViewModel } from '../hooks/use-programs-view';
@@ -16,19 +15,13 @@ import { ProgramsListMode } from './programs-list-mode';
 export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
   const {
     canCreateProgram,
-    handlePageSizeChange,
     handleResetFilters,
     isFetching,
     isFilterActive,
     isLoading,
     programs,
-    page,
-    setPage,
     tab,
-    totalCount,
-    totalPages,
     viewMode,
-    visiblePageSize,
   } = vm;
 
   const emptyTitle = isFilterActive ? 'Không tìm thấy chương trình phù hợp' : emptyStateTitles[tab];
@@ -101,23 +94,6 @@ export function ProgramsTable({ vm }: { vm: ProgramsViewModel }) {
 
       {/* Chế độ danh sách kiểu Google Drive */}
       {viewMode === 'list' && <ProgramsListMode vm={vm} />}
-
-      {totalCount > 0 && (
-        <div className="mt-2 shrink-0 pt-1">
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            totalItems={totalCount}
-            onPageChange={setPage}
-            pageSize={visiblePageSize}
-            pageSizeOptions={totalCount > 5 ? [5, 10] : [5]}
-            onPageSizeChange={handlePageSizeChange}
-            disabled={isFetching}
-            itemLabel="chương trình"
-            variant="default"
-          />
-        </div>
-      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -51,9 +52,11 @@ import type {
   SystemScoringTemplateResponse,
   VersionUsageDetailsResponse,
 } from './scoring.types';
+import { parseLibraryCriterionId } from './services/scoring-library-reusable';
 import { ScoringSharingService } from './services/scoring-sharing.service';
 
 const UUID_V7_PIPE = new ParseUUIDPipe({ version: '7' });
+const UUID_V7_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 @ApiTags('Scoring Rules & Criteria')
 @ApiBearerAuth('bearer-auth')
@@ -104,8 +107,11 @@ export class ScoringController {
   @RequirePermission('CRITERIA_READ')
   getReusableCriterion(
     @CurrentUser() user: AuthUser,
-    @Param('criterionId', UUID_V7_PIPE) criterionId: string,
+    @Param('criterionId') criterionId: string,
   ): Promise<EvaluationCriterionResponse> {
+    if (!UUID_V7_REGEX.test(criterionId) && !parseLibraryCriterionId(criterionId)) {
+      throw new BadRequestException('Mã tiêu chí nguồn không hợp lệ.');
+    }
     return this.scoringService.getReusableCriterion(user, criterionId);
   }
 

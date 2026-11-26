@@ -29,17 +29,19 @@ export function TemplateLibraryActionMenu({
   vm,
 }: TemplateLibraryActionMenuProps) {
   const {
+    canCopyTemplate,
     canDeleteTemplate,
-    canManage,
+    canManageLibrary,
     openCopy,
     openDetail,
-    scopes,
     setArchiving,
     setDeleting,
     setRestoring,
   } = vm;
 
-  const canCopy = canManage && scopes.length > 0;
+  const canCopy = canCopyTemplate(template);
+  const copyLabel =
+    template.templateType === 'CRITERIA' ? 'Tạo bộ tiêu chí từ mẫu' : 'Sao chép mẫu';
 
   return (
     <DropdownMenu open={isOpen} onOpenChange={onOpenChange}>
@@ -84,13 +86,13 @@ export function TemplateLibraryActionMenu({
             }}
           >
             <Copy className="size-4 text-slate-500" aria-hidden="true" />
-            <span>Sao chép mẫu</span>
+            <span>{copyLabel}</span>
           </DropdownMenuItem>
         )}
 
-        {canManage && <DropdownMenuSeparator />}
+        {canManageLibrary && <DropdownMenuSeparator />}
 
-        {canManage &&
+        {canManageLibrary &&
           (template.isActive ? (
             <DropdownMenuItem
               onClick={(e) => {

@@ -27,7 +27,7 @@ export function SystemTemplateGridMode({
 }: SystemTemplateGridModeProps) {
   return (
     <div
-      className={`min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 ${
+      className={`min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 ${
         viewMode === 'list' ? 'sm:hidden' : ''
       }`}
     >

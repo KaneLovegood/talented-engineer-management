@@ -4,6 +4,10 @@ import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
+import { PageSizeSelect, type PageSizeSelectProps } from './page-size-select';
+
+export { PageSizeSelect, type PageSizeSelectProps };
+
 export interface PaginationProps {
   page: number;
   totalPages: number;
@@ -102,19 +106,13 @@ export function Pagination({
         {onPageSizeChange && (
           <div className="text-fg-subtle flex items-center gap-1.5 text-xs">
             <span className="whitespace-nowrap">Hiển thị:</span>
-            <select
+            <PageSizeSelect
               value={pageSize ?? pageSizeOptions[0]}
+              options={pageSizeOptions}
+              onChange={onPageSizeChange}
               disabled={disabled}
-              onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              aria-label="Số bản ghi trên mỗi trang"
-              className="border-line bg-surface text-fg focus:border-accent focus:ring-accent/20 h-8 cursor-pointer rounded-lg border px-2 text-xs font-medium shadow-2xs transition outline-none focus:ring-2 disabled:opacity-50"
-            >
-              {pageSizeOptions.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt} / trang
-                </option>
-              ))}
-            </select>
+              side="top"
+            />
           </div>
         )}
 
@@ -270,6 +268,48 @@ export function Pagination({
             />
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+export interface PinnedPaginationFooterProps extends PaginationProps {
+  containerClassName?: string;
+  /** Pin fixed to viewport bottom below `lg` when wrapped in a document-scrolling sheet. */
+  fixedBelowLg?: boolean;
+}
+
+/** Full-bleed bottom pagination dock pinned flush to the bottom edge of a list sheet. */
+export function PinnedPaginationFooter({
+  className,
+  containerClassName,
+  fixedBelowLg = false,
+  ...paginationProps
+}: PinnedPaginationFooterProps) {
+  if (paginationProps.totalPages <= 1 && paginationProps.totalItems === 0) {
+    return null;
+  }
+  if (paginationProps.totalItems !== undefined && paginationProps.totalItems <= 0) {
+    return null;
+  }
+
+  return (
+    <div
+      data-pinned-pagination-footer=""
+      className={cn(
+        'bg-drive-surface/95 lg:bg-drive-surface shrink-0 backdrop-blur-md lg:backdrop-blur-none',
+        fixedBelowLg &&
+          'fixed inset-x-0 bottom-0 z-20 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] lg:static lg:inset-auto lg:z-auto lg:shadow-none dark:shadow-[0_-4px_16px_rgba(0,0,0,0.28)] lg:dark:shadow-none',
+        className,
+      )}
+    >
+      <div
+        className={cn(
+          'mx-auto w-full max-w-[1440px] px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-2.5 lg:px-8',
+          containerClassName,
+        )}
+      >
+        <Pagination {...paginationProps} variant="compact" className="gap-2 py-0 sm:gap-3" />
       </div>
     </div>
   );

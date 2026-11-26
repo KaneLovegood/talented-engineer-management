@@ -2,6 +2,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -14,6 +15,7 @@ import {
   FacultyEntity,
   flattenFacultyMajors,
 } from '../programs/schemas/faculty.schema';
+import { type ProgramDocument, ProgramEntity } from '../programs/schemas/program.schema';
 import {
   CopyTemplateLibraryDto,
   CreateTemplateLibraryDto,
@@ -37,6 +39,9 @@ export class TemplateLibraryService {
     @InjectModel(TemplateLibraryEntity.name)
     private readonly templateModel: Model<TemplateLibraryDocument>,
     @InjectModel(FacultyEntity.name) private readonly facultyModel: Model<FacultyDocument>,
+    @Optional()
+    @InjectModel(ProgramEntity.name)
+    private readonly programModel?: Model<ProgramDocument>,
   ) {}
 
   async list(user: AuthUser, includeArchived = false) {
@@ -143,33 +148,50 @@ export class TemplateLibraryService {
     if (this.isSystemAdmin(user)) {
       return {};
     }
-    let childFacultyCodes: string[] = [];
-    if (user.majorCodes.length) {
-      const normalizedMajorCodes = new Set(
-        user.majorCodes.map((code) => code.trim().toUpperCase()),
-      );
+    const facultyCodes = new Set(
+      (user.facultyCodes ?? []).map((code) => code.trim().toUpperCase()).filter(Boolean),
+    );
+    const majorCodes = new Set(
+      (user.majorCodes ?? []).map((code) => code.trim().toUpperCase()).filter(Boolean),
+    );
+    if (user.programIds?.length && typeof this.programModel?.find === 'function') {
+      const assignedPrograms = await this.programModel
+        .find({ _id: { $in: user.programIds } })
+        .select({ facultyCode: 1, majorCode: 1 })
+        .lean()
+        .exec();
+      for (const program of assignedPrograms ?? []) {
+        if (program.facultyCode) {
+          facultyCodes.add(program.facultyCode.trim().toUpperCase());
+        }
+        if (program.majorCode) {
+          majorCodes.add(program.majorCode.trim().toUpperCase());
+        }
+      }
+    }
+    if (majorCodes.size) {
       const matchingFaculties = await this.facultyModel
-        .find({ 'majors.code': { $in: [...normalizedMajorCodes] } })
+        .find({ 'majors.code': { $in: [...majorCodes] } })
         .select({ code: 1, majors: 1 })
         .lean()
         .exec();
-      childFacultyCodes = [
-        ...new Set(
-          flattenFacultyMajors(matchingFaculties)
-            .filter((major) => normalizedMajorCodes.has(major.code))
-            .map((major) => major.facultyCode),
-        ),
-      ];
+      for (const major of flattenFacultyMajors(matchingFaculties ?? [])) {
+        if (majorCodes.has(major.code)) {
+          facultyCodes.add(major.facultyCode);
+        }
+      }
     }
-    const facultyCodes = [...new Set([...user.facultyCodes, ...childFacultyCodes])];
+    const facultyList = [...facultyCodes];
+    const majorList = [...majorCodes];
     return {
       $or: [
         { publicationScope: 'SCHOOL_WIDE' },
-        ...(facultyCodes.length
-          ? [{ publicationScope: 'DEPARTMENT' as const, facultyCode: { $in: facultyCodes } }]
+        { ownerId: user.id },
+        ...(facultyList.length
+          ? [{ publicationScope: 'DEPARTMENT' as const, facultyCode: { $in: facultyList } }]
           : []),
-        ...(user.majorCodes.length
-          ? [{ publicationScope: 'SECTOR' as const, majorCode: { $in: user.majorCodes } }]
+        ...(majorList.length
+          ? [{ publicationScope: 'SECTOR' as const, majorCode: { $in: majorList } }]
           : []),
       ],
     };
