@@ -1,4 +1,11 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
@@ -10,10 +17,23 @@ import { MailerService } from '../../notifications/mailer.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { type FacultyDocument, FacultyEntity } from '../../programs/schemas/faculty.schema';
 import { type ProgramDocument, ProgramEntity } from '../../programs/schemas/program.schema';
-import type { CreateScoringCommentDto, ListScoringCommentsQueryDto, ReplyScoringCommentDto, ToggleResolveCommentDto } from '../dto/scoring-comment.dto';
-import { type EmbeddedScoringComment, type ScoringCommentRecord, type ScoringRuleSetDocument, ScoringRuleSetEntity } from '../schemas/scoring-set.schema';
+import type {
+  CreateScoringCommentDto,
+  ListScoringCommentsQueryDto,
+  ReplyScoringCommentDto,
+  ToggleResolveCommentDto,
+} from '../dto/scoring-comment.dto';
+import {
+  type EmbeddedScoringComment,
+  type ScoringCommentRecord,
+  type ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
+} from '../schemas/scoring-set.schema';
 import { isCollaborativeScoringUser, ScoringAccess } from './scoring-access';
-import { isUserWithinPublicationScope, resolveUserOrganizationScope } from './scoring-publication-scope';
+import {
+  isUserWithinPublicationScope,
+  resolveUserOrganizationScope,
+} from './scoring-publication-scope';
 
 const MAX_COMMENTS_PER_RULE_SET = 200;
 
@@ -38,8 +58,12 @@ export class ScoringCommentsService {
     private readonly notificationsService: NotificationsService,
     private readonly mailerService: MailerService,
     private readonly access: ScoringAccess,
-    @Optional() @InjectModel(ProgramEntity.name) private readonly programModel?: Model<ProgramDocument>,
-    @Optional() @InjectModel(FacultyEntity.name) private readonly facultyModel?: Model<FacultyDocument>,
+    @Optional()
+    @InjectModel(ProgramEntity.name)
+    private readonly programModel?: Model<ProgramDocument>,
+    @Optional()
+    @InjectModel(FacultyEntity.name)
+    private readonly facultyModel?: Model<FacultyDocument>,
   ) {}
 
   private getEffectiveUserId(user: AuthUser): string {
@@ -81,9 +105,9 @@ export class ScoringCommentsService {
       const trimmed = typeof value === 'string' ? value.trim() : '';
       return Boolean(
         trimmed &&
-          ((userCode && trimmed === userCode) ||
-            (userId && trimmed === userId) ||
-            (user.id && trimmed === user.id)),
+        ((userCode && trimmed === userCode) ||
+          (userId && trimmed === userId) ||
+          (user.id && trimmed === user.id)),
       );
     };
 

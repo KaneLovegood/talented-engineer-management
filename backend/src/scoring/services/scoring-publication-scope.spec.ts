@@ -75,9 +75,9 @@ describe('scoring-publication-scope & scope-aware collaboration matrix', () => {
   describe('resolveUserOrganizationScope', () => {
     it('expands direct codes, programIds, major -> faculty lookup, and unique departmentNames', async () => {
       const programModel = {
-        find: jest.fn().mockReturnValue(
-          createQueryChain([{ facultyCode: ' fit ', majorCode: ' se ' }]),
-        ),
+        find: jest
+          .fn()
+          .mockReturnValue(createQueryChain([{ facultyCode: ' fit ', majorCode: ' se ' }])),
       } as unknown as Pick<Model<ProgramDocument>, 'find'>;
 
       const facultyFindMock = jest

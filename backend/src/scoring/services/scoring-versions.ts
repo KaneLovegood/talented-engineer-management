@@ -197,7 +197,8 @@ export class ScoringVersions {
             : [];
           const programById = new Map(programs.map((program) => [String(program._id), program]));
           const sortedCycles = [...blockingCycles].sort((a, b) => {
-            const rank = (status: string) => (status === 'IN_PROGRESS' ? 0 : status === 'DRAFT' ? 1 : 2);
+            const rank = (status: string) =>
+              status === 'IN_PROGRESS' ? 0 : status === 'DRAFT' ? 1 : 2;
             const diff = rank(a.status) - rank(b.status);
             return diff !== 0 ? diff : (a.name ?? '').localeCompare(b.name ?? '', 'vi');
           });

@@ -237,11 +237,7 @@ export class RuleSetsRead {
     existingScope?: UserOrganizationScope,
   ): Promise<{ canManage: boolean; canCollaborate: boolean }> {
     const userOrgScope = existingScope ?? (await this.accessScope.getUserOrganizationScope(user));
-    const canManage = await this.accessScope.isRuleSetManageableByUser(
-      user,
-      ruleSet,
-      userOrgScope,
-    );
+    const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet, userOrgScope);
     const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet, userOrgScope);
     return { canManage, canCollaborate };
   }

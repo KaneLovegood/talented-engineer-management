@@ -131,8 +131,18 @@ describe('ScoringSharingService', () => {
         institutionalCode: 'TN001',
       });
       authUserModel.find = mockLeanExec([
-        { _id: 'u2', institutionalCode: 'GV002', name: 'Thầy Biên Tập', institutionalEmail: 'gv002@iuh.edu.vn' },
-        { _id: 'u3', institutionalCode: 'GV003', name: 'Cô Bình Luận', institutionalEmail: 'gv003@iuh.edu.vn' },
+        {
+          _id: 'u2',
+          institutionalCode: 'GV002',
+          name: 'Thầy Biên Tập',
+          institutionalEmail: 'gv002@iuh.edu.vn',
+        },
+        {
+          _id: 'u3',
+          institutionalCode: 'GV003',
+          name: 'Cô Bình Luận',
+          institutionalEmail: 'gv003@iuh.edu.vn',
+        },
       ]);
 
       const user = createTestUser();

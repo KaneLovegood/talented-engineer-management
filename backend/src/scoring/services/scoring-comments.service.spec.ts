@@ -273,8 +273,18 @@ describe('ScoringCommentsService', () => {
         content: 'Bình luận gốc',
         author: { id: 'comment-author', name: 'Root' },
         replies: [
-          { _id: 'reply-1', author: { id: 'reply-author', name: 'Replier' }, content: 'Reply 1', createdAt: new Date() },
-          { _id: 'reply-2', author: { id: 'other', name: 'Other' }, content: 'Reply 2', createdAt: new Date() },
+          {
+            _id: 'reply-1',
+            author: { id: 'reply-author', name: 'Replier' },
+            content: 'Reply 1',
+            createdAt: new Date(),
+          },
+          {
+            _id: 'reply-2',
+            author: { id: 'other', name: 'Other' },
+            content: 'Reply 2',
+            createdAt: new Date(),
+          },
         ],
       });
       const ruleSet = createTestRuleSet({ comments: [embeddedComment] });
@@ -296,7 +306,9 @@ describe('ScoringCommentsService', () => {
         managingDepartment: 'FACULTY_A',
         commenterCodes: [],
         canAnyoneComment: true,
-        comments: [createEmbeddedComment({ _id: 'c-scope', author: { id: 'owner-id', name: 'Owner' } })],
+        comments: [
+          createEmbeddedComment({ _id: 'c-scope', author: { id: 'owner-id', name: 'Owner' } }),
+        ],
       });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
       const outUser = createTestUser({
@@ -369,7 +381,9 @@ describe('ScoringCommentsService', () => {
       const ruleSet = createTestRuleSet({
         publicationScope: PublicationScope.DEPARTMENT,
         managingDepartment: 'FACULTY_A',
-        comments: [createEmbeddedComment({ _id: 'c-1', author: { id: 'owner-id', name: 'Owner' } })],
+        comments: [
+          createEmbeddedComment({ _id: 'c-1', author: { id: 'owner-id', name: 'Owner' } }),
+        ],
       });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
       const schoolLeader = createTestUser({

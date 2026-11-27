@@ -105,7 +105,12 @@ export function evaluateRuleSetPermissions(
 
   const userId = (user as { userId?: string }).userId ?? user.id;
   if (Boolean(userId) && userId === ruleSet.ownerMajorHeadId) {
-    return buildPermissions({ isOwner: true, canEdit: true, canComment: true, canManageSharing: true });
+    return buildPermissions({
+      isOwner: true,
+      canEdit: true,
+      canComment: true,
+      canManageSharing: true,
+    });
   }
   if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
     return buildPermissions({ canEdit: true, canComment: true, canManageSharing: true });
@@ -115,12 +120,18 @@ export function evaluateRuleSetPermissions(
   }
 
   const userCode = (user.institutionalCode ?? '').trim();
-  const directRole = getDirectCoordinatorRole(ruleSet.allowedCoordinatorIds, user.id, userId, userCode);
+  const directRole = getDirectCoordinatorRole(
+    ruleSet.allowedCoordinatorIds,
+    user.id,
+    userId,
+    userCode,
+  );
   const directEdit = directRole >= 3 || hasCodeMatch(ruleSet.editorCodes, userCode);
   const directComment = directRole >= 2 || hasCodeMatch(ruleSet.commenterCodes, userCode);
   const inScope = Boolean(options?.isWithinPublicationScope);
   const scopeEdit = inScope && ruleSet.canAnyoneEdit === true;
-  const scopeComment = inScope && (ruleSet.canAnyoneComment === true || ruleSet.canAnyoneEdit === true);
+  const scopeComment =
+    inScope && (ruleSet.canAnyoneComment === true || ruleSet.canAnyoneEdit === true);
   const canEdit = directEdit || scopeEdit;
   const canComment = canEdit || directComment || scopeComment;
 

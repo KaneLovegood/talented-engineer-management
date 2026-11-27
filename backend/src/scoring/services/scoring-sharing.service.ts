@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
@@ -9,12 +15,33 @@ import { MailerService } from '../../notifications/mailer.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { type FacultyDocument, FacultyEntity } from '../../programs/schemas/faculty.schema';
 import { type ProgramDocument, ProgramEntity } from '../../programs/schemas/program.schema';
-import type { CreateRuleSetAccessRequestDto, ReviewRuleSetAccessRequestDto } from '../dto/rule-set-access-request.dto';
+import type {
+  CreateRuleSetAccessRequestDto,
+  ReviewRuleSetAccessRequestDto,
+} from '../dto/rule-set-access-request.dto';
 import type { UpdateRuleSetSharingDto } from '../dto/sharing-rule-set.dto';
-import { type EmbeddedAccessRequest, PublicationScope, type ScoringAccessRequestRecord, type ScoringRuleSetDocument, ScoringRuleSetEntity } from '../schemas/scoring-set.schema';
-import { COLLABORATIVE_SCORING_ROLES, isCollaborativeScoringUser, type RuleSetPermissions, ScoringAccess } from './scoring-access';
-import { isUserWithinPublicationScope, resolveUserOrganizationScope } from './scoring-publication-scope';
-import { dispatchAccessRequestNotification, dispatchAccessReviewNotification, dispatchShareNotifications } from './scoring-sharing-notifications';
+import {
+  type EmbeddedAccessRequest,
+  PublicationScope,
+  type ScoringAccessRequestRecord,
+  type ScoringRuleSetDocument,
+  ScoringRuleSetEntity,
+} from '../schemas/scoring-set.schema';
+import {
+  COLLABORATIVE_SCORING_ROLES,
+  isCollaborativeScoringUser,
+  type RuleSetPermissions,
+  ScoringAccess,
+} from './scoring-access';
+import {
+  isUserWithinPublicationScope,
+  resolveUserOrganizationScope,
+} from './scoring-publication-scope';
+import {
+  dispatchAccessRequestNotification,
+  dispatchAccessReviewNotification,
+  dispatchShareNotifications,
+} from './scoring-sharing-notifications';
 
 export interface RuleSetCollaborator {
   id: string;
@@ -53,7 +80,9 @@ function isAllowedCollaboratorRecord(user?: { role?: unknown; roleCodes?: unknow
   }
   const roles = [
     ...(typeof user.role === 'string' ? [user.role] : []),
-    ...(Array.isArray(user.roleCodes) ? user.roleCodes.filter((r): r is string => typeof r === 'string') : []),
+    ...(Array.isArray(user.roleCodes)
+      ? user.roleCodes.filter((r): r is string => typeof r === 'string')
+      : []),
   ];
   return (
     !roles.includes('STUDENT') &&
@@ -71,8 +100,12 @@ export class ScoringSharingService {
     private readonly notificationsService: NotificationsService,
     private readonly mailerService: MailerService,
     private readonly access: ScoringAccess,
-    @Optional() @InjectModel(ProgramEntity.name) private readonly programModel?: Model<ProgramDocument>,
-    @Optional() @InjectModel(FacultyEntity.name) private readonly facultyModel?: Model<FacultyDocument>,
+    @Optional()
+    @InjectModel(ProgramEntity.name)
+    private readonly programModel?: Model<ProgramDocument>,
+    @Optional()
+    @InjectModel(FacultyEntity.name)
+    private readonly facultyModel?: Model<FacultyDocument>,
   ) {}
 
   private getEffectiveUserId(user: AuthUser): string {
@@ -277,11 +310,11 @@ export class ScoringSharingService {
             'Chỉ có thể chia sẻ quyền Bình luận hoặc Chỉnh sửa cho Chủ nhiệm ngành và Người phụ trách chương trình.',
           );
         }
-        finalEditors = finalEditors.map(
-          (code) => userByLowerCode.get(code.toLowerCase())!.institutionalCode.trim(),
+        finalEditors = finalEditors.map((code) =>
+          userByLowerCode.get(code.toLowerCase())!.institutionalCode.trim(),
         );
-        finalCommenters = finalCommenters.map(
-          (code) => userByLowerCode.get(code.toLowerCase())!.institutionalCode.trim(),
+        finalCommenters = finalCommenters.map((code) =>
+          userByLowerCode.get(code.toLowerCase())!.institutionalCode.trim(),
         );
       }
 

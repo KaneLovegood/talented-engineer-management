@@ -236,7 +236,9 @@ describe('ScoringAccess & evaluateRuleSetPermissions', () => {
       ).toEqual(expectedPerms({ canEdit: true, canComment: true, canRequestAccess: false }));
 
       expect(
-        evaluateRuleSetPermissions(coordinator, commentRuleSet, { isWithinPublicationScope: false }),
+        evaluateRuleSetPermissions(coordinator, commentRuleSet, {
+          isWithinPublicationScope: false,
+        }),
       ).toEqual(expectedPerms({ canRequestAccess: true }));
       expect(
         evaluateRuleSetPermissions(coordinator, commentRuleSet, { isWithinPublicationScope: true }),
