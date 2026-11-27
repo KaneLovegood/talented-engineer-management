@@ -48,6 +48,11 @@ interface CycleApplicationsSectionProps {
   hasReadPermission: boolean;
   hasUpdatePermission: boolean;
   isFullViewport?: boolean;
+  program?: {
+    entryCohortCode?: string;
+    facultyName?: string;
+    majorName?: string;
+  } | null;
   requestedAppTab?: { seq: number; tab: AppListTab } | null;
   tableScrollRef?: RefObject<HTMLDivElement | null>;
 }
@@ -60,6 +65,7 @@ export function CycleApplicationsSection({
   hasReadPermission,
   hasUpdatePermission,
   isFullViewport = false,
+  program = null,
   requestedAppTab = null,
   tableScrollRef,
 }: CycleApplicationsSectionProps) {
@@ -462,6 +468,7 @@ export function CycleApplicationsSection({
         onScanUpload={paper.handleConfirmScanUpload}
         outcomeApp={outcome.outcomeApp}
         paperStudentCode={paper.paperStudentCode}
+        program={program}
         receiptApp={paper.confirmApp}
         viewingLetterApp={evaluation.viewingLetterApp}
         viewingPlanApp={evaluation.viewingPlanApp}

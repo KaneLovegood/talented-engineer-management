@@ -1,49 +1,72 @@
 'use client';
 
-import { GripVertical, Link2, X } from 'lucide-react';
 import type { DragEvent, ReactNode } from 'react';
 
-import type { CanvasDocumentBlock } from '@/features/admission-cycles/types/application-form-template.types';
+import {
+  MaterialAddIcon,
+  MaterialCloseIcon,
+  MaterialDragIndicatorIcon,
+  MaterialLinkIcon,
+} from '@/components/ui/material-icons';
+import type {
+  CanvasBlockType,
+  CanvasDocumentBlock,
+} from '@/features/admission-cycles/types/application-form-template.types';
+import { getBlockDisplayLabel } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-block-catalog';
+import { CanvasInlineInsertLine } from '@/features/scoring/components/scoring-criteria/canvas/ui/canvas-inline-inserter';
 
 interface CanvasBlockShellProps {
   block: CanvasDocumentBlock;
+  canInsertBelow?: boolean;
   children: ReactNode;
   index: number;
+  isDraft?: boolean;
   isOver: boolean;
   isSelected: boolean;
   onClick: () => void;
   onDragOver: (e: DragEvent) => void;
   onDragStart: (e: DragEvent) => void;
   onDrop: (e: DragEvent) => void;
+  onInsertBelow?: (type: CanvasBlockType) => void;
 }
 
-// Khung bọc 1 khối trên giấy (kéo-thả, chọn, tay cầm),
-// tách từ application-form-canvas.tsx (không đổi UI).
+// Khung bọc 1 mục trên giấy (chỉ hiện viền chọn, tay cầm kéo-thả & đường chèn khi đang chỉnh sửa).
 export function CanvasBlockShell({
   block,
+  canInsertBelow = false,
   children,
   index,
+  isDraft = true,
   isOver,
   isSelected,
   onClick,
   onDragOver,
   onDragStart,
   onDrop,
+  onInsertBelow,
 }: CanvasBlockShellProps) {
+  const showInteractiveChrome = isDraft;
+  const blockLabel = getBlockDisplayLabel(block.type);
+
   return (
     <div
       key={block.id}
       data-block-id={block.id}
-      draggable
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      onClick={onClick}
-      className={`group relative cursor-text rounded px-2 py-1 transition-all print:break-inside-auto print:rounded-none print:bg-transparent print:p-0 print:shadow-none print:ring-0 ${
-        isSelected
-          ? 'ring-accent bg-blue-50/15 shadow-2xs ring-2'
-          : 'hover:bg-slate-50/60 hover:ring-1 hover:ring-slate-300'
-      } ${isOver ? 'border-t-accent border-t-2' : ''}`}
+      data-block-type={block.type}
+      draggable={showInteractiveChrome}
+      onDragStart={showInteractiveChrome ? onDragStart : undefined}
+      onDragOver={showInteractiveChrome ? onDragOver : undefined}
+      onDrop={showInteractiveChrome ? onDrop : undefined}
+      onClick={showInteractiveChrome ? onClick : undefined}
+      className={`group relative rounded px-2 py-1 transition-all print:break-inside-auto print:rounded-none print:bg-transparent print:p-0 print:shadow-none print:ring-0 ${
+        showInteractiveChrome
+          ? `cursor-text ${
+              isSelected
+                ? 'ring-accent bg-blue-50/15 shadow-2xs ring-2'
+                : 'hover:bg-slate-50/60 hover:ring-1 hover:ring-slate-300'
+            } ${isOver ? 'border-t-accent border-t-2' : ''}`
+          : 'cursor-default'
+      }`}
       style={{
         marginTop: `${block.style.marginTop ?? 0}px`,
         marginBottom: `${block.style.marginBottom ?? 0}px`,
@@ -54,18 +77,30 @@ export function CanvasBlockShell({
         textDecoration: block.style.textDecoration,
       }}
     >
-      {/* Floating Drag Handle Badge */}
-      <div
-        className={`bg-accent absolute -top-3 left-1 z-20 flex cursor-grab items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold text-white shadow-xs transition-opacity print:hidden ${
-          isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-75'
-        }`}
-      >
-        <GripVertical className="size-2.5" />
-        <span>#{index + 1}</span>
-      </div>
+      {/* Floating Drag Handle Badge (edit mode only) */}
+      {showInteractiveChrome ? (
+        <div
+          className={`bg-accent absolute -top-3 left-1 z-20 flex max-w-[190px] cursor-grab items-center gap-0.5 rounded px-1.5 py-0.5 font-sans text-[9.5px] font-semibold text-white shadow-xs transition-opacity print:hidden ${
+            isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-85'
+          }`}
+        >
+          <MaterialDragIndicatorIcon className="size-3 shrink-0" />
+          <span className="truncate">{blockLabel}</span>
+        </div>
+      ) : null}
 
-      {/* NỘI DUNG BLOCK */}
+      {/* NỘI DUNG MỤC */}
       <div>{children}</div>
+
+      {/* Đường chèn 0-chiều-cao ngay mép dưới mục */}
+      {showInteractiveChrome && canInsertBelow && onInsertBelow ? (
+        <CanvasInlineInsertLine
+          insertIndex={index + 1}
+          onInsert={(type) => onInsertBelow(type)}
+          position="bottom"
+          visible={isSelected}
+        />
+      ) : null}
     </div>
   );
 }
@@ -75,20 +110,41 @@ interface AssignedChipsProps {
   codes: string[];
   criteriaByCode: ReadonlyMap<string, { name: string }>;
   isDraft: boolean;
+  onOpenCriteriaPicker?: (blockId: string) => void;
   onRemove: (blockId: string, code: string) => void;
 }
 
-// Chip tiêu chí đã gán (kèm nút gỡ), tách từ application-form-canvas.tsx.
+// Chip tiêu chí đã gắn (kèm nút gỡ) hoặc nút bấm trực tiếp "+ Chọn tiêu chí".
 export function AssignedChips({
   blockId,
   codes,
   criteriaByCode,
   isDraft,
+  onOpenCriteriaPicker,
   onRemove,
 }: AssignedChipsProps) {
   if (codes.length === 0) {
+    if (!isDraft) {
+      return null;
+    }
     return (
-      <span className="shrink-0 text-[11px] text-slate-400 italic">[kéo thả tiêu chí vào đây]</span>
+      <button
+        type="button"
+        draggable={false}
+        onDragStart={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpenCriteriaPicker?.(blockId);
+        }}
+        title="Bấm để mở danh sách tiêu chí và gắn vào dòng này"
+        className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border border-dashed border-emerald-400/90 bg-emerald-50/75 px-2 py-px font-sans text-[10.5px] font-semibold text-emerald-700 transition-colors hover:border-emerald-500 hover:bg-emerald-100/80 focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none print:hidden"
+      >
+        <MaterialAddIcon className="size-3 shrink-0" />
+        <span>Chọn tiêu chí</span>
+      </button>
     );
   }
   return (
@@ -109,7 +165,7 @@ export function AssignedChips({
                 : 'border-emerald-200 bg-emerald-50 text-emerald-800'
             }`}
           >
-            <Link2 className="size-2.5 shrink-0" />
+            <MaterialLinkIcon className="size-3 shrink-0" />
             <span className="max-w-[260px] truncate">{label}</span>
             {isDraft && (
               <button
@@ -126,7 +182,7 @@ export function AssignedChips({
                     : 'text-emerald-600 hover:bg-emerald-100 focus-visible:ring-emerald-500'
                 }`}
               >
-                <X className="size-3" />
+                <MaterialCloseIcon className="size-3" />
               </button>
             )}
           </span>

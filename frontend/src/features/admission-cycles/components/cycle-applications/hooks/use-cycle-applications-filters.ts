@@ -10,7 +10,8 @@ import {
 import type { CycleApplicationsReturnState } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
 
 // State lọc/sắp xếp + tab danh sách, tách từ admission-cycle-applications-view.tsx.
-export type CycleTableSortColumn = 'student' | 'submittedAt' | 'score' | `attr:${string}`;
+export type CycleTableSortColumn =
+  'student' | 'submittedAt' | 'score' | 'status' | `attr:${string}`;
 
 export function useCycleApplicationsFilters(initialState?: CycleApplicationsReturnState | null) {
   // Filters and search (tab đã chia theo trạng thái nên chỉ còn tìm kiếm + hình thức nộp)
@@ -64,6 +65,10 @@ export function useCycleApplicationsFilters(initialState?: CycleApplicationsRetu
   };
   const setAppListTab = (tab: AppListTab) => {
     setAppListTabRaw(tab);
+    if (tab === 'PENDING' && sortDimension === 'status') {
+      setSortDimension(null);
+      setSortDirection('asc');
+    }
     resetPage();
   };
   const setCriterionFilterCode = (code: string) => {
@@ -120,7 +125,13 @@ export function useCycleApplicationsFilters(initialState?: CycleApplicationsRetu
       return;
     }
     const dimension: Exclude<SortDimension, null> =
-      column === 'student' ? 'name' : column === 'score' ? 'score' : 'submittedAt';
+      column === 'student'
+        ? 'name'
+        : column === 'score'
+          ? 'score'
+          : column === 'status'
+            ? 'status'
+            : 'submittedAt';
     if (sortDimension !== dimension) {
       setSortDimension(dimension);
       setSortDirection('asc');
@@ -134,12 +145,17 @@ export function useCycleApplicationsFilters(initialState?: CycleApplicationsRetu
     resetPage();
   };
 
-  const tableColumnOf = (dimension: SortDimension): 'student' | 'submittedAt' | 'score' | null => {
+  const tableColumnOf = (
+    dimension: SortDimension,
+  ): 'student' | 'submittedAt' | 'score' | 'status' | null => {
     if (dimension === 'name') {
       return 'student';
     }
     if (dimension === 'score' || dimension === 'criterion') {
       return 'score';
+    }
+    if (dimension === 'status') {
+      return 'status';
     }
     // submittedAt map thẳng tên cột.
     return dimension === 'submittedAt' ? 'submittedAt' : null;

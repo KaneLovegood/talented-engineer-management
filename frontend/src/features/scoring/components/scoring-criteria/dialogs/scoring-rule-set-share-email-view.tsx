@@ -1,8 +1,9 @@
 'use client';
 
-import { ArrowLeft, Check, X } from 'lucide-react';
+import { ArrowLeft, Check, LoaderCircle, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
+import { Button } from '@/components/ui/button';
 import type { CollaboratorItem } from '@/features/scoring/types/scoring-sharing.types';
 import { notification } from '@/lib/notification';
 
@@ -28,7 +29,6 @@ export function ScoringRuleSetShareEmailView({
     [collaborators],
   );
 
-  // Initial recipient emails from all collaborators
   const allInitialEmails = useMemo(() => {
     const list: string[] = [];
     collaborators.forEach((c) => {
@@ -101,7 +101,6 @@ export function ScoringRuleSetShareEmailView({
 
     setIsSending(true);
     try {
-      // Simulate/trigger mail dispatch
       await new Promise((res) => setTimeout(res, 400));
       notification.success(`Đã gửi email tới ${effectiveRecipients.length} người nhận thành công.`);
       onBack();
@@ -114,44 +113,43 @@ export function ScoringRuleSetShareEmailView({
 
   return (
     <div className="animate-in fade-in-50 duration-150">
-      {/* Header */}
       <div className="flex items-start gap-2">
         <button
           type="button"
           onClick={onBack}
           title="Quay lại"
           aria-label="Quay lại"
-          className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full text-slate-700 transition-colors hover:bg-slate-100"
+          className="text-fg-muted hover:bg-surface-2 hover:text-fg mt-0.5 grid size-9 shrink-0 place-items-center rounded-full transition-colors"
         >
           <ArrowLeft className="size-5" />
         </button>
         <div className="min-w-0 flex-1 pt-0.5">
-          <h2 className="text-[20px] leading-snug font-normal break-words text-slate-900">
+          <h2 className="font-heading text-fg text-[20px] leading-snug font-normal break-words">
             Gửi email cho những người có tên trong tệp này
           </h2>
         </div>
       </div>
 
-      {/* Checkboxes Section */}
       <div className="mt-6 space-y-3">
         {editors.length > 0 && (
           <div className="flex items-center gap-3">
             <button
+              id="share-email-editors-checkbox"
               type="button"
               role="checkbox"
               aria-checked={includeEditors}
               onClick={() => toggleEditors(!includeEditors)}
               className={`grid size-4 shrink-0 place-items-center rounded-xs transition-colors ${
                 includeEditors
-                  ? 'bg-blue-600 text-white'
-                  : 'border-2 border-slate-500 bg-white hover:border-slate-700'
+                  ? 'bg-accent text-accent-on'
+                  : 'border-line-strong bg-surface hover:border-fg-muted border-2'
               }`}
             >
               {includeEditors && <Check className="size-3 stroke-[3]" />}
             </button>
             <label
-              onClick={() => toggleEditors(!includeEditors)}
-              className="cursor-pointer text-sm text-slate-800 select-none"
+              htmlFor="share-email-editors-checkbox"
+              className="text-fg cursor-pointer text-sm select-none"
             >
               Người chỉnh sửa ({editors.length})
             </label>
@@ -161,64 +159,67 @@ export function ScoringRuleSetShareEmailView({
         {commenters.length > 0 && (
           <div className="flex items-center gap-3">
             <button
+              id="share-email-commenters-checkbox"
               type="button"
               role="checkbox"
               aria-checked={includeCommenters}
               onClick={() => toggleCommenters(!includeCommenters)}
               className={`grid size-4 shrink-0 place-items-center rounded-xs transition-colors ${
                 includeCommenters
-                  ? 'bg-blue-600 text-white'
-                  : 'border-2 border-slate-500 bg-white hover:border-slate-700'
+                  ? 'bg-accent text-accent-on'
+                  : 'border-line-strong bg-surface hover:border-fg-muted border-2'
               }`}
             >
               {includeCommenters && <Check className="size-3 stroke-[3]" />}
             </button>
             <label
-              onClick={() => toggleCommenters(!includeCommenters)}
-              className="cursor-pointer text-sm text-slate-800 select-none"
+              htmlFor="share-email-commenters-checkbox"
+              className="text-fg cursor-pointer text-sm select-none"
             >
-              Người nhận xét ({commenters.length})
+              Người bình luận ({commenters.length})
             </label>
           </div>
         )}
 
         <div className="flex items-center gap-3">
           <button
+            id="share-email-copy-checkbox"
             type="button"
             role="checkbox"
             aria-checked={sendCopyBack}
             onClick={() => setSendCopyBack(!sendCopyBack)}
             className={`grid size-4 shrink-0 place-items-center rounded-xs transition-colors ${
               sendCopyBack
-                ? 'bg-blue-600 text-white'
-                : 'border-2 border-slate-500 bg-white hover:border-slate-700'
+                ? 'bg-accent text-accent-on'
+                : 'border-line-strong bg-surface hover:border-fg-muted border-2'
             }`}
           >
             {sendCopyBack && <Check className="size-3 stroke-[3]" />}
           </button>
           <label
-            onClick={() => setSendCopyBack(!sendCopyBack)}
-            className="cursor-pointer text-sm text-slate-800 select-none"
+            htmlFor="share-email-copy-checkbox"
+            className="text-fg cursor-pointer text-sm select-none"
           >
             Gửi bản sao cho chính bạn
           </label>
         </div>
       </div>
 
-      {/* Form Fields */}
       <div className="mt-6 space-y-5">
-        {/* Recipients Outlined Field */}
-        <div className="group relative rounded-lg border border-slate-300 p-2.5 transition-colors focus-within:border-2 focus-within:border-blue-600">
-          <label className="pointer-events-none absolute -top-2.5 left-3 bg-white px-1 text-xs font-medium text-slate-600 group-focus-within:text-blue-600">
+        <div className="group border-line-strong focus-within:border-accent relative rounded-lg border p-2.5 transition-colors focus-within:border-2">
+          <label
+            htmlFor="share-email-recipients-input"
+            className="bg-surface text-fg-muted group-focus-within:text-accent pointer-events-none absolute -top-2.5 left-3 px-1 text-xs font-medium transition-colors"
+          >
             Gửi email tới*
           </label>
           <div className="flex min-h-[30px] flex-wrap items-center gap-1.5">
             {recipients.map((email) => (
               <span
                 key={email}
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-50 py-0.5 pr-1.5 pl-1 text-xs text-slate-800 shadow-2xs"
+                className="border-line bg-surface-2 text-fg inline-flex items-center gap-1.5 rounded-full border py-0.5 pr-1.5 pl-1 text-xs shadow-2xs"
               >
-                <span className="grid size-5 place-items-center rounded-full bg-blue-600 text-[10px] font-semibold text-white">
+                <span className="bg-accent text-accent-on grid size-5 place-items-center rounded-full text-[10px] font-semibold">
                   {email.charAt(0).toUpperCase()}
                 </span>
                 <span className="max-w-[200px] truncate">{email}</span>
@@ -227,13 +228,14 @@ export function ScoringRuleSetShareEmailView({
                   onClick={() => removeRecipient(email)}
                   title="Xóa người nhận"
                   aria-label={`Xóa ${email}`}
-                  className="grid size-4 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-700"
+                  className="text-fg-subtle hover:bg-surface-3 hover:text-fg grid size-4 place-items-center rounded-full transition-colors"
                 >
                   <X className="size-3" />
                 </button>
               </span>
             ))}
             <input
+              id="share-email-recipients-input"
               type="email"
               value={customEmailInput}
               onChange={(e) => setCustomEmailInput(e.target.value)}
@@ -245,53 +247,60 @@ export function ScoringRuleSetShareEmailView({
               }}
               onBlur={handleAddCustomEmail}
               placeholder={recipients.length === 0 ? 'Nhập email người nhận...' : ''}
-              className="min-w-[120px] flex-1 bg-transparent text-xs text-slate-800 outline-none"
+              className="text-fg placeholder:text-fg-subtle min-w-[120px] flex-1 bg-transparent text-xs outline-none"
             />
           </div>
         </div>
 
-        {/* Subject Outlined Field */}
-        <div className="group relative rounded-lg border border-slate-300 px-3 py-2.5 transition-colors focus-within:border-2 focus-within:border-blue-600">
-          <label className="pointer-events-none absolute -top-2.5 left-3 bg-white px-1 text-xs font-medium text-slate-600 group-focus-within:text-blue-600">
+        <div className="group border-line-strong focus-within:border-accent relative rounded-lg border px-3 py-2.5 transition-colors focus-within:border-2">
+          <label
+            htmlFor="share-email-subject-input"
+            className="bg-surface text-fg-muted group-focus-within:text-accent pointer-events-none absolute -top-2.5 left-3 px-1 text-xs font-medium transition-colors"
+          >
             Tiêu đề*
           </label>
           <input
+            id="share-email-subject-input"
             type="text"
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
-            className="w-full bg-transparent text-sm text-slate-800 outline-none"
+            className="text-fg w-full bg-transparent text-sm outline-none"
           />
         </div>
 
-        {/* Message Outlined Field */}
-        <div className="group relative rounded-lg border border-slate-300 p-3 transition-colors focus-within:border-2 focus-within:border-blue-600">
+        <div className="group border-line-strong focus-within:border-accent relative rounded-lg border p-3 transition-colors focus-within:border-2">
           <textarea
             rows={4}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Lời nhắn"
-            className="w-full resize-none bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-500"
+            className="text-fg placeholder:text-fg-subtle w-full resize-none bg-transparent text-sm outline-none"
           />
         </div>
       </div>
 
-      {/* Footer */}
       <div className="mt-8 flex items-center justify-end gap-2">
-        <button
+        <Button
           type="button"
+          variant="drive-ghost"
+          shape="pill"
+          size="pill"
           onClick={onBack}
-          className="rounded-full px-5 py-2 text-sm font-semibold text-blue-600 transition-colors hover:bg-blue-50/60"
+          disabled={isSending}
         >
           Huỷ
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="drive-primary"
+          shape="pill"
+          size="pill"
           onClick={handleSend}
           disabled={isSending}
-          className="rounded-full bg-blue-600 px-7 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 disabled:opacity-50"
         >
+          {isSending ? <LoaderCircle className="size-4 animate-spin" /> : null}
           Gửi
-        </button>
+        </Button>
       </div>
     </div>
   );

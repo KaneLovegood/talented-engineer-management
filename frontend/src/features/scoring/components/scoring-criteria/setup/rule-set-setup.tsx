@@ -227,6 +227,15 @@ export function RuleSetSetup(props: RuleSetSetupProps) {
     );
   }
 
+  if (layout === 'plain') {
+    return (
+      <form id={effectiveFormId} onSubmit={handleSubmit} className="w-full">
+        {errorBanner}
+        {fieldsNode}
+      </form>
+    );
+  }
+
   return (
     <form id={effectiveFormId} onSubmit={handleSubmit} className="w-full">
       {errorBanner}

@@ -50,7 +50,7 @@ export function DriveFilterDropdown({
         type="button"
         title={isFiltered ? `${label}: ${triggerText}` : label}
         className={cn(
-          'inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium shadow-2xs transition-all outline-none select-none sm:text-sm',
+          'inline-flex h-8.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium whitespace-nowrap shadow-2xs transition-all outline-none select-none sm:text-sm',
           isFiltered
             ? 'bg-accent-soft text-accent border-accent/40 font-semibold'
             : 'border-slate-300/80 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700',

@@ -49,13 +49,14 @@ import {
 } from './scoring.types';
 import { ScoringValidatorService } from './scoring-validator.service';
 import { ScoringAccess } from './services/scoring-access';
-import { ScoringAccessScope } from './services/scoring-access-scope';
+import { type RuleSetPermissionTarget, ScoringAccessScope } from './services/scoring-access-scope';
 import { ScoringAudit } from './services/scoring-audit';
 import { createScoringCollaborators } from './services/scoring-composition';
 import { ScoringCoordinators } from './services/scoring-coordinators';
 import { CriteriaWrite } from './services/scoring-criteria-write';
 import { CriterionInput } from './services/scoring-criterion-input';
 import { CriterionSnapshot } from './services/scoring-criterion-snapshot';
+import type { UserOrganizationScope } from './services/scoring-publication-scope';
 import { ScoringReusable } from './services/scoring-reusable';
 import { ScoringReusableScope } from './services/scoring-reusable-scope';
 import { RuleSetsLifecycle } from './services/scoring-rule-sets-lifecycle';
@@ -387,13 +388,10 @@ export class ScoringService {
 
   private canManageRuleSet(
     user: AuthUser,
-    ruleSet: Pick<
-      ScoringRuleSetDocument,
-      '_id' | 'ownerMajorHeadId' | 'entryCohortCode' | 'majorCode' | 'allowedCoordinatorIds'
-    >,
-    programLinkedRuleSetIds?: Set<string>,
+    ruleSet: RuleSetPermissionTarget,
+    userOrgScope?: UserOrganizationScope,
   ): boolean {
-    return this.accessScope.canManageRuleSet(user, ruleSet, programLinkedRuleSetIds);
+    return this.accessScope.canManageRuleSet(user, ruleSet, userOrgScope);
   }
 
   private async requireOwnedRuleSet(user: AuthUser, id: string): Promise<ScoringRuleSetDocument> {

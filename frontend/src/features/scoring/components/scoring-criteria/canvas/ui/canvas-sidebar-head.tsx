@@ -1,8 +1,15 @@
 'use client';
 
-import { PenTool, RotateCcw, Save } from 'lucide-react';
-
 import { Button } from '@/components/ui/button';
+import {
+  MaterialAddIcon,
+  MaterialAutoAwesomeIcon,
+  MaterialEditIcon,
+  MaterialLinkIcon,
+  MaterialReplayIcon,
+  MaterialSaveIcon,
+  MaterialTuneIcon,
+} from '@/components/ui/material-icons';
 
 export type CanvasSidebarTab = 'BLOCKS' | 'VARIABLES' | 'STYLE';
 
@@ -16,22 +23,6 @@ interface CanvasSidebarHeadProps {
   onTabChange: (tab: CanvasSidebarTab) => void;
   readOnlyHint: string;
 }
-
-function MaterialIcon({ className, path }: { className?: string; path: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
-      <path d={path} />
-    </svg>
-  );
-}
-
-const MATERIAL_ADD_PATH = 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z';
-const MATERIAL_LINK_PATH =
-  'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z';
-const MATERIAL_AUTO_AWESOME_PATH =
-  'M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z';
-const MATERIAL_TUNE_PATH =
-  'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z';
 
 // Đầu thanh công cụ: nút lưu/khôi phục + Google Material 3 Segmented Button điều hướng
 export function CanvasSidebarHead({
@@ -57,7 +48,7 @@ export function CanvasSidebarHead({
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300">
-              <PenTool className="size-4" />
+              <MaterialEditIcon className="size-4" />
             </span>
             <div className="truncate">
               <h3 className="text-xs font-bold tracking-wide text-slate-900 uppercase dark:text-neutral-100">
@@ -69,25 +60,29 @@ export function CanvasSidebarHead({
           <div className="flex shrink-0 items-center gap-1.5">
             <Button
               type="button"
-              variant="outline"
-              size="sm"
+              variant="drive-outline"
+              shape="pill"
+              size="xs"
               onClick={onReset}
               disabled={isSaving || !isDraft}
-              className="h-7 cursor-pointer px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-8 gap-1 px-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
               title={!isDraft ? readOnlyHint : 'Khôi phục mẫu chuẩn Phụ lục 1'}
             >
-              <RotateCcw className="mr-1 size-3" /> Khôi phục
+              <MaterialReplayIcon className="size-3.5" />
+              <span>Khôi phục</span>
             </Button>
             <Button
               type="button"
-              size="sm"
+              variant="drive-primary"
+              shape="pill"
+              size="xs"
               onClick={onSave}
               disabled={isSaving || !isDraft}
-              className="h-7 cursor-pointer bg-blue-600 px-3 text-[11px] font-bold text-white shadow-xs hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-8 gap-1 px-3.5 text-xs font-semibold shadow-2xs disabled:cursor-not-allowed disabled:opacity-50"
               title={!isDraft ? readOnlyHint : undefined}
             >
-              <Save className="mr-1 size-3" />
-              {isSaving ? 'Đang lưu...' : 'Lưu'}
+              <MaterialSaveIcon className="size-3.5" />
+              <span>{isSaving ? 'Đang lưu...' : 'Lưu'}</span>
             </Button>
           </div>
         </div>
@@ -110,10 +105,7 @@ export function CanvasSidebarHead({
               : 'font-medium text-[#444746] hover:bg-[#E8F0FE]/50 dark:text-neutral-300 dark:hover:bg-neutral-800/70'
           }`}
         >
-          <MaterialIcon
-            path={MATERIAL_ADD_PATH}
-            className="size-4 shrink-0 text-[#4285F4] dark:text-[#8AB4F8]"
-          />
+          <MaterialAddIcon className="size-4 shrink-0 text-[#4285F4] dark:text-[#8AB4F8]" />
           <span>Thêm</span>
         </button>
 
@@ -128,10 +120,11 @@ export function CanvasSidebarHead({
               : 'font-medium text-[#444746] hover:bg-[#E6F4EA]/55 dark:text-neutral-300 dark:hover:bg-neutral-800/70'
           }`}
         >
-          <MaterialIcon
-            path={criteriaMode ? MATERIAL_LINK_PATH : MATERIAL_AUTO_AWESOME_PATH}
-            className="size-3.5 shrink-0 text-[#34A853] dark:text-[#81C995]"
-          />
+          {criteriaMode ? (
+            <MaterialLinkIcon className="size-3.5 shrink-0 text-[#34A853] dark:text-[#81C995]" />
+          ) : (
+            <MaterialAutoAwesomeIcon className="size-3.5 shrink-0 text-[#34A853] dark:text-[#81C995]" />
+          )}
           <span className="truncate">{criteriaMode ? 'Gán tiêu chí' : 'Biến tự động'}</span>
         </button>
 
@@ -146,10 +139,7 @@ export function CanvasSidebarHead({
               : 'font-medium text-[#444746] hover:bg-[#FEF7E0]/65 dark:text-neutral-300 dark:hover:bg-neutral-800/70'
           }`}
         >
-          <MaterialIcon
-            path={MATERIAL_TUNE_PATH}
-            className="size-3.5 shrink-0 text-[#FBBC04] dark:text-[#FDD663]"
-          />
+          <MaterialTuneIcon className="size-3.5 shrink-0 text-[#FBBC04] dark:text-[#FDD663]" />
           <span>Định dạng</span>
         </button>
       </div>

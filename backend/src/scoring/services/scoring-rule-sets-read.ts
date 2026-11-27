@@ -17,6 +17,7 @@ import type { ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
 import type { ScoringLibraryReusable } from './scoring-library-reusable';
 import { mapVersion } from './scoring-mappers';
+import type { UserOrganizationScope } from './scoring-publication-scope';
 import type { VersionUsage } from './scoring-version-usage';
 
 /** Đọc rule-set / template, tách từ scoring.service.ts. */
@@ -88,7 +89,6 @@ export class RuleSetsRead {
           allowedCoordinatorIds: 1,
           editorCodes: 1,
           commenterCodes: 1,
-          viewerCodes: 1,
           canAnyoneEdit: 1,
           canAnyoneComment: 1,
           isActive: 1,
@@ -103,7 +103,10 @@ export class RuleSetsRead {
         .exec(),
       this.ruleSetModel.countDocuments(filter).exec(),
     ]);
-    const programLinkedRuleSetIds = await this.accessScope.getProgramLinkedRuleSetIds(user);
+    const [programLinkedRuleSetIds, userOrgScope] = await Promise.all([
+      this.accessScope.getProgramLinkedRuleSetIds(user),
+      this.accessScope.getUserOrganizationScope(user),
+    ]);
     const ruleSetIds = ruleSets.map((item) => item._id);
     const versions = ruleSetIds.length
       ? await this.versionModel
@@ -132,8 +135,8 @@ export class RuleSetsRead {
         continue;
       }
       if (lifecycle === RuleSetLifecycle.ACTIVE) {
-        const canManage = this.accessScope.canManageRuleSet(user, ruleSet, programLinkedRuleSetIds);
-        const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
+        const canManage = this.accessScope.canManageRuleSet(user, ruleSet, userOrgScope);
+        const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet, userOrgScope);
         if (
           version.status === 'ARCHIVED' ||
           (!canManage && !canCollaborate && version.status !== 'PUBLISHED')
@@ -153,7 +156,7 @@ export class RuleSetsRead {
         const canManage = await this.accessScope.isRuleSetManageableByUser(
           user,
           ruleSet,
-          programLinkedRuleSetIds,
+          userOrgScope,
         );
         const accessScope = this.accessScope.resolveAccessScope(
           user,
@@ -228,15 +231,28 @@ export class RuleSetsRead {
     };
   }
 
+  private async resolveCollaborationFlags(
+    user: AuthUser,
+    ruleSet: ScoringRuleSetDocument,
+    existingScope?: UserOrganizationScope,
+  ): Promise<{ canManage: boolean; canCollaborate: boolean }> {
+    const userOrgScope = existingScope ?? (await this.accessScope.getUserOrganizationScope(user));
+    const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet, userOrgScope);
+    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet, userOrgScope);
+    return { canManage, canCollaborate };
+  }
+
   async getRuleSet(user: AuthUser, ruleSetId: string): Promise<ScoringRuleSetResponse> {
     const ruleSet = await this.accessScope.requireVisibleRuleSet(user, ruleSetId);
-    const programLinkedRuleSetIds = await this.accessScope.getProgramLinkedRuleSetIds(user);
-    const canManage = await this.accessScope.isRuleSetManageableByUser(
+    const [programLinkedRuleSetIds, userOrgScope] = await Promise.all([
+      this.accessScope.getProgramLinkedRuleSetIds(user),
+      this.accessScope.getUserOrganizationScope(user),
+    ]);
+    const { canManage, canCollaborate } = await this.resolveCollaborationFlags(
       user,
       ruleSet,
-      programLinkedRuleSetIds,
+      userOrgScope,
     );
-    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
     const accessScope = this.accessScope.resolveAccessScope(
       user,
       ruleSet,
@@ -315,8 +331,7 @@ export class RuleSetsRead {
       }
       throw error;
     }
-    const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet);
-    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
+    const { canManage, canCollaborate } = await this.resolveCollaborationFlags(user, ruleSet);
     const latestVersion = await this.versionModel
       .findOne({
         scoringRuleSetId: ruleSetId,
@@ -357,8 +372,7 @@ export class RuleSetsRead {
       throw new NotFoundException('Không tìm thấy phiên bản.');
     }
     const ruleSet = await this.accessScope.requireVisibleRuleSet(user, version.scoringRuleSetId);
-    const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet);
-    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
+    const { canManage, canCollaborate } = await this.resolveCollaborationFlags(user, ruleSet);
     if (!canManage && !canCollaborate && version.status !== 'PUBLISHED') {
       throw new NotFoundException('Không tìm thấy phiên bản trong phạm vi của bạn.');
     }

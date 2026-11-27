@@ -8,7 +8,11 @@ import {
   type CanvasBlockType,
   type CanvasDocumentBlock,
   DEFAULT_CANVAS_BLOCKS,
+  escapeHtml,
 } from '@/features/admission-cycles/types/application-form-template.types';
+import { findAchievementInsertIndex } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-block-catalog';
+import type { AssignableCriterionOption } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-types';
+import { criterionPlaceholder } from '@/features/scoring/components/scoring-criteria/canvas/lib/criterion-assign';
 import { notification } from '@/lib/notification';
 
 interface UseCanvasBlocksArgs {
@@ -17,9 +21,131 @@ interface UseCanvasBlocksArgs {
   onSaved?: (result: unknown) => void;
 }
 
-// State khối + CRUD/sắp xếp/kéo-thả/lưu, tách từ application-form-canvas.tsx.
+function createBlockByType(type: CanvasBlockType, id: string): CanvasDocumentBlock {
+  switch (type) {
+    case 'CUSTOM_LINE_1COL':
+      return {
+        id,
+        type: 'CUSTOM_LINE_1COL',
+        content: 'Thông tin bổ sung:',
+        style: {
+          align: 'left',
+          fontSize: 12,
+          fontWeight: 'normal',
+          fontStyle: 'normal',
+          textDecoration: 'none',
+          marginTop: 2,
+          marginBottom: 4,
+        },
+      };
+
+    case 'CUSTOM_LINE_2COL':
+      return {
+        id,
+        type: 'CUSTOM_LINE_2COL',
+        leftTitle: 'Thông tin 1:',
+        rightTitle: 'Thông tin 2:',
+        style: {
+          align: 'left',
+          fontSize: 12,
+          fontWeight: 'normal',
+          fontStyle: 'normal',
+          textDecoration: 'none',
+          marginTop: 2,
+          marginBottom: 4,
+        },
+      };
+
+    case 'ACHIEVEMENT_CUSTOM':
+      return {
+        id,
+        type: 'ACHIEVEMENT_CUSTOM',
+        content: 'Tiêu chí / Thành tích:',
+        style: {
+          align: 'left',
+          fontSize: 12,
+          fontWeight: 'normal',
+          fontStyle: 'normal',
+          textDecoration: 'none',
+          marginTop: 2,
+          marginBottom: 4,
+        },
+      };
+
+    case 'LOCATION_DATE':
+      return {
+        id,
+        type: 'LOCATION_DATE',
+        content: 'Thành phố Hồ Chí Minh, ngày ..... tháng ..... năm 20...',
+        style: {
+          align: 'right',
+          fontSize: 11,
+          fontWeight: 'normal',
+          fontStyle: 'italic',
+          textDecoration: 'none',
+          marginTop: 8,
+          marginBottom: 8,
+        },
+      };
+
+    case 'SIGNATURE':
+      return {
+        id,
+        type: 'SIGNATURE',
+        leftTitle: '<strong>Ý kiến của Ban Lãnh đạo Khoa/Viện</strong>',
+        leftSubtitle: '<em>(Ký và ghi rõ họ tên)</em>',
+        leftAlign: 'center',
+        rightTitle: '<strong>Kính đơn</strong>',
+        rightSubtitle: '<em>(Sinh viên ký và ghi rõ họ tên)</em>',
+        rightAlign: 'center',
+        style: {
+          align: 'center',
+          fontSize: 12,
+          fontWeight: 'normal',
+          fontStyle: 'normal',
+          textDecoration: 'none',
+          marginTop: 4,
+          marginBottom: 10,
+        },
+      };
+
+    case 'DIVIDER':
+      return {
+        id,
+        type: 'DIVIDER',
+        style: {
+          align: 'center',
+          fontSize: 11,
+          fontWeight: 'normal',
+          fontStyle: 'normal',
+          textDecoration: 'none',
+          marginTop: 8,
+          marginBottom: 8,
+        },
+      };
+
+    case 'CUSTOM_TEXT':
+    default:
+      return {
+        id,
+        type: 'CUSTOM_TEXT',
+        content: 'Đoạn văn bản ghi chú hoặc lời cam kết mới...',
+        style: {
+          align: 'left',
+          fontSize: 12,
+          fontWeight: 'normal',
+          fontStyle: 'normal',
+          textDecoration: 'none',
+          marginTop: 4,
+          marginBottom: 4,
+        },
+      };
+  }
+}
+
+// State mục + CRUD/chèn đúng vị trí/sắp xếp/kéo-thả/lưu.
 export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlocksArgs) {
-  // Khởi tạo danh sách blocks từ template hiện tại hoặc template mặc định đã chuẩn hóa
+  // Khởi tạo danh sách mục từ template hiện tại hoặc template mặc định đã chuẩn hóa
   const [blocks, setBlocks] = useState<CanvasDocumentBlock[]>(() => {
     const sourceBlocks = initialBlocks;
     if (sourceBlocks && sourceBlocks.length > 0) {
@@ -34,9 +160,7 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
     return DEFAULT_CANVAS_BLOCKS;
   });
 
-  const [activeBlockId, setActiveBlockId] = useState<string | null>(() => {
-    return DEFAULT_CANVAS_BLOCKS[0]?.id || null;
-  });
+  const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
 
   const activeBlock = blocks.find((b) => b.id === activeBlockId);
   const activeBlockIndex = blocks.findIndex((b) => b.id === activeBlockId);
@@ -154,22 +278,22 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
     setActiveBlockId(draggedItem.id);
   };
 
-  // Xóa khối
+  // Xóa mục
   const deleteBlock = (id: string) => {
     if (blocks.length <= 1) {
-      notification.warning('Tờ đơn cần giữ lại ít nhất một khối nội dung.');
+      notification.warning('Tờ đơn cần giữ lại ít nhất một mục nội dung.');
       return;
     }
     const newBlocks = blocks.filter((b) => b.id !== id);
     setBlocks(newBlocks);
     if (activeBlockId === id) {
-      setActiveBlockId(newBlocks[0]?.id || null);
+      setActiveBlockId(null);
     }
   };
 
-  // Nhân bản khối
+  // Nhân bản mục
   const duplicateBlock = (block: CanvasDocumentBlock, index: number) => {
-    const newId = `blk-${Date.now()}`;
+    const newId = `blk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const duplicated: CanvasDocumentBlock = {
       ...JSON.parse(JSON.stringify(block)),
       id: newId,
@@ -181,140 +305,60 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
     return newId;
   };
 
-  // Thêm khối mới đa dạng
-  const addNewBlock = (type: CanvasBlockType) => {
-    const newId = `blk-${Date.now()}`;
-    let newBlock: CanvasDocumentBlock;
+  // Chèn mục mới vào đúng vị trí chỉ định trên tờ đơn
+  const insertBlockAt = (type: CanvasBlockType, insertIndex: number) => {
+    const newId = `blk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const newBlock = createBlockByType(type, newId);
 
-    switch (type) {
-      case 'CUSTOM_LINE_1COL':
-        newBlock = {
-          id: newId,
-          type: 'CUSTOM_LINE_1COL',
-          content: 'Thông tin bổ sung:',
-          style: {
-            align: 'left',
-            fontSize: 12,
-            fontWeight: 'normal',
-            fontStyle: 'normal',
-            textDecoration: 'none',
-            marginTop: 2,
-            marginBottom: 4,
-          },
-        };
-        break;
-
-      case 'CUSTOM_LINE_2COL':
-        newBlock = {
-          id: newId,
-          type: 'CUSTOM_LINE_2COL',
-          leftTitle: 'Thông tin 1:',
-          rightTitle: 'Thông tin 2:',
-          style: {
-            align: 'left',
-            fontSize: 12,
-            fontWeight: 'normal',
-            fontStyle: 'normal',
-            textDecoration: 'none',
-            marginTop: 2,
-            marginBottom: 4,
-          },
-        };
-        break;
-
-      case 'ACHIEVEMENT_CUSTOM':
-        newBlock = {
-          id: newId,
-          type: 'ACHIEVEMENT_CUSTOM',
-          content: 'Tiêu chí / Thành tích bổ sung:',
-          style: {
-            align: 'left',
-            fontSize: 12,
-            fontWeight: 'normal',
-            fontStyle: 'normal',
-            textDecoration: 'none',
-            marginTop: 2,
-            marginBottom: 4,
-          },
-        };
-        break;
-
-      case 'LOCATION_DATE':
-        newBlock = {
-          id: newId,
-          type: 'LOCATION_DATE',
-          content: 'Thành phố Hồ Chí Minh, ngày ..... tháng ..... năm 20...',
-          style: {
-            align: 'right',
-            fontSize: 11,
-            fontWeight: 'normal',
-            fontStyle: 'italic',
-            textDecoration: 'none',
-            marginTop: 8,
-            marginBottom: 8,
-          },
-        };
-        break;
-
-      case 'SIGNATURE':
-        newBlock = {
-          id: newId,
-          type: 'SIGNATURE',
-          leftTitle: '<strong>Ý kiến của Ban Lãnh đạo Khoa/Viện</strong>',
-          leftSubtitle: '<em>(Ký và ghi rõ họ tên)</em>',
-          leftAlign: 'center',
-          rightTitle: '<strong>Kính đơn</strong>',
-          rightSubtitle: '<em>(Sinh viên ký và ghi rõ họ tên)</em>',
-          rightAlign: 'center',
-          style: {
-            align: 'center',
-            fontSize: 12,
-            fontWeight: 'normal',
-            fontStyle: 'normal',
-            textDecoration: 'none',
-            marginTop: 4,
-            marginBottom: 10,
-          },
-        };
-        break;
-
-      case 'DIVIDER':
-        newBlock = {
-          id: newId,
-          type: 'DIVIDER',
-          style: {
-            align: 'center',
-            fontSize: 11,
-            fontWeight: 'normal',
-            fontStyle: 'normal',
-            textDecoration: 'none',
-            marginTop: 8,
-            marginBottom: 8,
-          },
-        };
-        break;
-
-      case 'CUSTOM_TEXT':
-      default:
-        newBlock = {
-          id: newId,
-          type: 'CUSTOM_TEXT',
-          content: 'Khối văn bản ghi chú hoặc cam kết mới...',
-          style: {
-            align: 'left',
-            fontSize: 12,
-            fontWeight: 'normal',
-            fontStyle: 'normal',
-            textDecoration: 'none',
-            marginTop: 4,
-            marginBottom: 4,
-          },
-        };
-    }
-
-    setBlocks((prev) => [...prev, newBlock]);
+    setBlocks((prev) => {
+      const safeIndex = Math.max(0, Math.min(insertIndex, prev.length));
+      const next = [...prev];
+      next.splice(safeIndex, 0, newBlock);
+      return next;
+    });
     setActiveBlockId(newId);
     return newId;
+  };
+
+  // Thêm mục mới vào cuối đơn (giữ tương thích)
+  const addNewBlock = (type: CanvasBlockType) => {
+    return insertBlockAt(type, Number.MAX_SAFE_INTEGER);
+  };
+
+  // Tự động tạo các mục tiêu chí cho danh sách tiêu chí chưa gắn và chèn ngay sau vùng thành tích
+  const insertAchievementBlocksForCriteria = (
+    criteriaList: readonly AssignableCriterionOption[],
+  ): string | null => {
+    if (criteriaList.length === 0) {
+      return null;
+    }
+    const baseTs = Date.now();
+    const createdBlocks: CanvasDocumentBlock[] = criteriaList.map((item, idx) => ({
+      id: `blk-${baseTs}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      type: 'ACHIEVEMENT_CUSTOM',
+      content: `${escapeHtml(item.name)}: ${criterionPlaceholder(item.code)}`,
+      style: {
+        align: 'left',
+        fontSize: 12,
+        fontWeight: 'normal',
+        fontStyle: 'normal',
+        textDecoration: 'none',
+        marginTop: 2,
+        marginBottom: 4,
+      },
+    }));
+
+    setBlocks((prev) => {
+      const insertIndex = findAchievementInsertIndex(prev);
+      const next = [...prev];
+      next.splice(insertIndex, 0, ...createdBlocks);
+      return next;
+    });
+    const firstId = createdBlocks[0]?.id ?? null;
+    if (firstId) {
+      setActiveBlockId(firstId);
+    }
+    return firstId;
   };
 
   // Khôi phục mẫu chuẩn
@@ -324,7 +368,7 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
 
   const handleConfirmReset = () => {
     setBlocks(DEFAULT_CANVAS_BLOCKS);
-    setActiveBlockId(DEFAULT_CANVAS_BLOCKS[0]?.id || null);
+    setActiveBlockId(null);
     setIsResetModalOpen(false);
     notification.info('Đã khôi phục bố cục chuẩn Phụ lục 1.');
   };
@@ -344,6 +388,8 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
     handleDragStart,
     handleDrop,
     handleResetToDefault,
+    insertAchievementBlocksForCriteria,
+    insertBlockAt,
     isResetModalOpen,
     moveBlock,
     saveMutation,

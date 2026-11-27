@@ -297,6 +297,10 @@ export interface BlockingCycleInfo {
   name: string;
   status: string;
   canReplace: boolean;
+  programId?: string;
+  programName?: string;
+  programCode?: string;
+  academicYear?: string;
 }
 
 export interface VersionDeactivateBlockedResponse {

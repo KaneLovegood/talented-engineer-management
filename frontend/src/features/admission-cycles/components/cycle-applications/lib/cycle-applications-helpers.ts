@@ -51,6 +51,7 @@ const VALID_SORT_DIMENSIONS = new Set<Exclude<SortDimension, null>>([
   'name',
   'score',
   'submittedAt',
+  'status',
   'criterion',
   'criterionAttr',
 ]);
@@ -279,6 +280,66 @@ export const compareByName = (a: any, b: any) => {
     nameA.localeCompare(nameB, 'vi') ||
     String(a.id).localeCompare(String(b.id))
   );
+};
+
+const APPLICATION_STATUS_SORT_RANK: Record<string, number> = {
+  CLASS_ASSIGNED: 1,
+  COMPLETED: 2,
+  CONTINUED: 3,
+  APPROVED: 4,
+  PENDING: 5,
+  NEEDS_SUPPLEMENT: 6,
+  REJECTED: 7,
+  DRAFT: 8,
+};
+
+const CRITERION_STATUS_SORT_RANK: Record<string, number> = {
+  APPROVED: 1,
+  PENDING: 2,
+  NEEDS_SUPPLEMENT: 3,
+  REJECTED: 4,
+};
+
+function resolveApplicationStatusKey(app: any): string {
+  const isUnsubmitted =
+    app.status === 'DRAFT' || !app.submittedAt || (app.status === 'REJECTED' && !app.submittedAt);
+  const isClassAssigned = app.outcomeStatus === 'CLASS_ASSIGNED' || app.status === 'CLASS_ASSIGNED';
+  if (isClassAssigned) {
+    return 'CLASS_ASSIGNED';
+  }
+  if (isUnsubmitted) {
+    return 'DRAFT';
+  }
+  if (app.outcomeStatus && APPLICATION_STATUS_SORT_RANK[app.outcomeStatus] !== undefined) {
+    return app.outcomeStatus;
+  }
+  return String(app.status ?? '');
+}
+
+/** Sắp xếp gom nhóm theo trạng thái hiển thị trên cột Trạng thái. */
+export const compareByStatus = (
+  a: any,
+  b: any,
+  options?: {
+    criterionSubmissionByAppId?: Map<string, any>;
+    isCriterionMode?: boolean;
+  },
+) => {
+  if (options?.isCriterionMode) {
+    const subA = options.criterionSubmissionByAppId?.get(String(a.id));
+    const subB = options.criterionSubmissionByAppId?.get(String(b.id));
+    const statusA = String(subA?.reviewStatus ?? a.criterionStatus ?? 'PENDING');
+    const statusB = String(subB?.reviewStatus ?? b.criterionStatus ?? 'PENDING');
+    const rankA = CRITERION_STATUS_SORT_RANK[statusA] ?? 99;
+    const rankB = CRITERION_STATUS_SORT_RANK[statusB] ?? 99;
+    return rankA - rankB || statusA.localeCompare(statusB) || compareByName(a, b);
+  }
+
+  const statusA = resolveApplicationStatusKey(a);
+  const statusB = resolveApplicationStatusKey(b);
+  const rankA = APPLICATION_STATUS_SORT_RANK[statusA] ?? 99;
+  const rankB = APPLICATION_STATUS_SORT_RANK[statusB] ?? 99;
+  return rankA - rankB || statusA.localeCompare(statusB) || compareByName(a, b);
 };
 
 export const resolveCriterionAttributeText = (value: unknown): string => {

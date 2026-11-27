@@ -151,6 +151,29 @@ export function useCriterionAssign({
     };
   }
 
+  function findBlockIdByCriterionCode(code: string): string | null {
+    const normalized = code.toUpperCase();
+    for (const block of blocks) {
+      const assigned = assignedByBlock.get(block.id);
+      if (assigned && assigned.includes(normalized)) {
+        return block.id;
+      }
+    }
+    return null;
+  }
+
+  function findFirstOrphanBlockId(): string | null {
+    for (const block of blocks) {
+      const assigned = assignedByBlock.get(block.id) ?? [];
+      for (const code of assigned) {
+        if (!criteriaByCode.has(code.toUpperCase())) {
+          return block.id;
+        }
+      }
+    }
+    return null;
+  }
+
   return {
     assignCriterionToBlock,
     assignedByBlock,
@@ -160,6 +183,8 @@ export function useCriterionAssign({
     criterionDropProps,
     criterionOverBlockId,
     draggedCriterionCode,
+    findBlockIdByCriterionCode,
+    findFirstOrphanBlockId,
     removeCriterionFromBlock,
     setCriterionOverBlockId,
     setDraggedCriterionCode,

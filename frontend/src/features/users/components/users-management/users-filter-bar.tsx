@@ -6,10 +6,10 @@ import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { DriveFilterDropdown, type DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
 import {
+  DriveListToolbarLayout,
   DriveLockedFilterChip,
   type DrivePillTab,
   DrivePillTabs,
-  DriveResetFilterButton,
   DriveSearchInput,
 } from '@/components/ui/drive-toolbar';
 import type { RoleCode } from '@/features/auth/types/auth.types';
@@ -118,20 +118,20 @@ export function UsersFilterBar({
     : (majorFilterOptions.find((m) => m.code === currentMajor)?.name ?? currentMajor);
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Hàng 1: Status Filter Chips & Actions cùng hàng chuẩn Google Drive */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <DrivePillTabs
-            ariaLabel="Trạng thái tài khoản"
-            items={USER_STATUS_TABS}
-            value={selectedStatus}
-            onChange={onSelectStatus}
-          />
-          {isFilterActive && <DriveResetFilterButton onClick={onResetFilters} />}
-        </div>
-
-        {canCreateUser && (
+    <DriveListToolbarLayout
+      ariaLabel="Bộ lọc tài khoản"
+      isFilterActive={isFilterActive}
+      onResetFilters={onResetFilters}
+      tabs={
+        <DrivePillTabs
+          ariaLabel="Trạng thái tài khoản"
+          items={USER_STATUS_TABS}
+          value={selectedStatus}
+          onChange={onSelectStatus}
+        />
+      }
+      actions={
+        canCreateUser ? (
           <Button
             type="button"
             onClick={onOpenCreate}
@@ -140,24 +140,25 @@ export function UsersFilterBar({
             size="pill-sm"
             title="Thêm tài khoản mới"
             aria-label="Thêm tài khoản mới"
-            className="shadow-2xs"
+            className="px-3 shadow-2xs sm:px-4"
           >
             <Plus className="size-4" />
-            <span>Thêm tài khoản</span>
+            <span className="sm:hidden">Thêm</span>
+            <span className="hidden sm:inline">Thêm tài khoản</span>
           </Button>
-        )}
-      </div>
-
-      {/* Hàng 2: Thanh tìm kiếm pill & các dropdown bộ lọc chuẩn Google Drive */}
-      <div className="flex flex-wrap items-center gap-2.5">
+        ) : undefined
+      }
+      search={
         <DriveSearchInput
           value={search}
           onChange={onSearchChange}
           placeholder="Tìm theo tên, mã định danh hoặc email..."
           ariaLabel="Tìm kiếm tài khoản"
+          className="sm:max-w-none md:max-w-none"
         />
-
-        <div className="flex flex-wrap items-center gap-2">
+      }
+      filters={
+        <>
           <DriveFilterDropdown
             label="Vai trò"
             allLabel="Tất cả vai trò"
@@ -193,8 +194,8 @@ export function UsersFilterBar({
               onSelect={onSelectMajor}
             />
           )}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }

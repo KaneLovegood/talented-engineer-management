@@ -6,10 +6,11 @@ import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
 import type { MailerService } from '../../notifications/mailer.service';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { CreateScoringCommentDto, ReplyScoringCommentDto } from '../dto/scoring-comment.dto';
-import type {
-  EmbeddedScoringComment,
-  ScoringRuleSetDocument,
-  ScoringRuleSetEntity,
+import {
+  type EmbeddedScoringComment,
+  PublicationScope,
+  type ScoringRuleSetDocument,
+  type ScoringRuleSetEntity,
 } from '../schemas/scoring-set.schema';
 import { ScoringAccess } from './scoring-access';
 import { ScoringCommentsService } from './scoring-comments.service';
@@ -32,7 +33,7 @@ describe('ScoringCommentsService', () => {
     majorCodes: [],
     name: 'Giảng Viên Commenter',
     programIds: [],
-    roleCodes: ['FACULTY_ADMINISTRATOR'],
+    roleCodes: ['MAJOR_HEAD'],
     ...overrides,
   });
 
@@ -41,6 +42,20 @@ describe('ScoringCommentsService', () => {
       sort: () => ({ lean: () => ({ exec: jest.fn().mockResolvedValue(val) }) }),
       lean: () => ({ exec: jest.fn().mockResolvedValue(val) }),
     });
+
+  const createEmbeddedComment = (
+    overrides?: Partial<EmbeddedScoringComment>,
+  ): EmbeddedScoringComment => ({
+    _id: 'comment-123',
+    targetType: 'GENERAL',
+    content: 'Nội dung',
+    author: { id: 'user-002', name: 'GV' },
+    replies: [],
+    isResolved: false,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  });
 
   const createTestRuleSet = (overrides?: Partial<ScoringRuleSetEntity>): ScoringRuleSetDocument =>
     ({
@@ -177,16 +192,10 @@ describe('ScoringCommentsService', () => {
 
   describe('replyComment', () => {
     it('adds reply to embedded comment and notifies comment author', async () => {
-      const embeddedComment: EmbeddedScoringComment = {
-        _id: 'comment-123',
-        targetType: 'GENERAL',
+      const embeddedComment = createEmbeddedComment({
         content: 'Thắc mắc về điểm',
         author: { id: 'author-original', name: 'Tác Giả Gốc' },
-        replies: [],
-        isResolved: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
       const ruleSet = createTestRuleSet({ canAnyoneComment: true, comments: [embeddedComment] });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
 
@@ -206,16 +215,7 @@ describe('ScoringCommentsService', () => {
 
   describe('toggleResolveComment', () => {
     it('updates isResolved property of embedded comment', async () => {
-      const embeddedComment: EmbeddedScoringComment = {
-        _id: 'comment-123',
-        targetType: 'GENERAL',
-        content: 'Cần xem lại',
-        author: { id: 'user-002', name: 'GV' },
-        replies: [],
-        isResolved: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      const embeddedComment = createEmbeddedComment({ content: 'Cần xem lại' });
       const ruleSet = createTestRuleSet({
         commenterCodes: ['GV002'],
         comments: [embeddedComment],
@@ -237,16 +237,7 @@ describe('ScoringCommentsService', () => {
 
   describe('deleteComment', () => {
     it('allows author of comment to delete', async () => {
-      const embeddedComment: EmbeddedScoringComment = {
-        _id: 'comment-123',
-        targetType: 'GENERAL',
-        content: 'Xóa giúp tôi',
-        author: { id: 'user-002', name: 'GV' },
-        replies: [],
-        isResolved: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      const embeddedComment = createEmbeddedComment({ content: 'Xóa giúp tôi' });
       const ruleSet = createTestRuleSet({ comments: [embeddedComment] });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
 
@@ -259,16 +250,9 @@ describe('ScoringCommentsService', () => {
     });
 
     it('rejects non-author non-owner with ForbiddenException', async () => {
-      const embeddedComment: EmbeddedScoringComment = {
-        _id: 'comment-123',
-        targetType: 'GENERAL',
-        content: 'Nội dung',
+      const embeddedComment = createEmbeddedComment({
         author: { id: 'different-author', name: 'Other' },
-        replies: [],
-        isResolved: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
       const ruleSet = createTestRuleSet({
         ownerMajorHeadId: 'owner-id',
         comments: [embeddedComment],
@@ -285,9 +269,7 @@ describe('ScoringCommentsService', () => {
 
   describe('deleteReply', () => {
     it('allows reply author to delete their reply', async () => {
-      const embeddedComment: EmbeddedScoringComment = {
-        _id: 'comment-123',
-        targetType: 'GENERAL',
+      const embeddedComment = createEmbeddedComment({
         content: 'Bình luận gốc',
         author: { id: 'comment-author', name: 'Root' },
         replies: [
@@ -304,10 +286,7 @@ describe('ScoringCommentsService', () => {
             createdAt: new Date(),
           },
         ],
-        isResolved: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      });
       const ruleSet = createTestRuleSet({ comments: [embeddedComment] });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
 
@@ -317,6 +296,106 @@ describe('ScoringCommentsService', () => {
       expect(embeddedComment.replies).toHaveLength(1);
       expect(ruleSet.save).toHaveBeenCalled();
       expect(res.message).toBe('Đã xóa phản hồi thành công.');
+    });
+  });
+
+  describe('publication scope & collaborative role enforcement', () => {
+    it('blocks out-of-scope MAJOR_HEAD across list, create, reply, and resolve even when canAnyoneComment is true', async () => {
+      const ruleSet = createTestRuleSet({
+        publicationScope: PublicationScope.DEPARTMENT,
+        managingDepartment: 'FACULTY_A',
+        commenterCodes: [],
+        canAnyoneComment: true,
+        comments: [
+          createEmbeddedComment({ _id: 'c-scope', author: { id: 'owner-id', name: 'Owner' } }),
+        ],
+      });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
+      const outUser = createTestUser({
+        id: 'out-user',
+        institutionalCode: 'GV_OUT',
+        facultyCodes: ['FACULTY_B'],
+      });
+
+      await expect(service.listComments('rs-001', {}, outUser)).rejects.toThrow(NotFoundException);
+      await expect(
+        service.createComment('rs-001', { content: 'Ngoài phạm vi' }, outUser),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.replyComment('rs-001', 'c-scope', { content: 'Trả lời' }, outUser),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.toggleResolveComment('rs-001', 'c-scope', { isResolved: true }, outUser),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('allows in-scope MAJOR_HEAD to createComment when canAnyoneComment is true', async () => {
+      const ruleSet = createTestRuleSet({
+        publicationScope: PublicationScope.DEPARTMENT,
+        managingDepartment: 'FACULTY_A',
+        commenterCodes: [],
+        canAnyoneComment: true,
+      });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
+      const inUser = createTestUser({
+        id: 'in-user',
+        institutionalCode: 'GV_IN',
+        facultyCodes: ['FACULTY_A'],
+      });
+
+      const res = await service.createComment('rs-001', { content: 'Góp ý cùng khoa' }, inUser);
+      expect(res.content).toBe('Góp ý cùng khoa');
+      expect(ruleSet.save).toHaveBeenCalled();
+    });
+
+    it('rejects FACULTY_ADMINISTRATOR and SCHOOL_LEADERSHIP on createComment even in-scope with legacy commenterCodes', async () => {
+      const ruleSet = createTestRuleSet({
+        publicationScope: PublicationScope.DEPARTMENT,
+        managingDepartment: 'FACULTY_A',
+        commenterCodes: ['GV_RO'],
+        canAnyoneComment: true,
+      });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
+      const facultyAdmin = createTestUser({
+        id: 'fa-1',
+        institutionalCode: 'GV_RO',
+        facultyCodes: ['FACULTY_A'],
+        roleCodes: ['FACULTY_ADMINISTRATOR'],
+      });
+      const schoolLeader = createTestUser({
+        id: 'sl-1',
+        institutionalCode: 'GV_RO',
+        facultyCodes: ['FACULTY_A'],
+        roleCodes: ['SCHOOL_LEADERSHIP'],
+      });
+
+      await expect(
+        service.createComment('rs-001', { content: 'Thử bình luận' }, facultyAdmin),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.createComment('rs-001', { content: 'Thử bình luận' }, schoolLeader),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('allows SCHOOL_LEADERSHIP to listComments as oversight read-only viewer', async () => {
+      const ruleSet = createTestRuleSet({
+        publicationScope: PublicationScope.DEPARTMENT,
+        managingDepartment: 'FACULTY_A',
+        comments: [
+          createEmbeddedComment({ _id: 'c-1', author: { id: 'owner-id', name: 'Owner' } }),
+        ],
+      });
+      ruleSetModel.findOne!.mockReturnValue(ruleSet);
+      const schoolLeader = createTestUser({
+        id: 'sl-1',
+        institutionalCode: 'BGH_01',
+        facultyCodes: ['FACULTY_B'],
+        roleCodes: ['SCHOOL_LEADERSHIP'],
+      });
+
+      const res = await service.listComments('rs-001', {}, schoolLeader);
+      expect(res).toHaveLength(1);
+      expect(res[0]._id).toBe('c-1');
     });
   });
 });

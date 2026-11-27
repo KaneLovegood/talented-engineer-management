@@ -5,8 +5,10 @@ import type { ActiveCycleCriterion } from '@/features/achievements/types/achieve
 import {
   consumePendingCriterionSelections,
   CRITERION_PREVIEW_STORAGE_KEY,
+  openCriterionPreviewTab,
   openOfficialCriterionForm,
   pushPendingCriterionSelection,
+  subscribeCriterionPreviewModal,
 } from './criterion-preview';
 
 describe('pending criterion selection markers', () => {
@@ -60,5 +62,60 @@ describe('pending criterion selection markers', () => {
       expect.objectContaining({ criterionCode: 'ENG', achievementIds: ['replacement'] }),
     ]);
     expect(consumePendingCriterionSelections('cycle')).toEqual([]);
+  });
+
+  it('opens criterion preview in-app modal on mobile instead of opening a new tab', () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      setItem: (key: string, value: string) => storage.set(key, value),
+    });
+    const open = vi.fn();
+    vi.stubGlobal('window', {
+      innerWidth: 390,
+      matchMedia: (query: string) => ({ matches: query.includes('max-width: 1023px') }),
+      navigator: {},
+      open,
+    });
+
+    const listener = vi.fn();
+    const unsubscribe = subscribeCriterionPreviewModal(listener);
+    try {
+      openCriterionPreviewTab({
+        criterionName: 'Điểm GPA',
+        fields: [],
+      });
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledWith(expect.objectContaining({ criterionName: 'Điểm GPA' }));
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('keeps opening a new browser tab on desktop browser viewports', () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      setItem: (key: string, value: string) => storage.set(key, value),
+    });
+    const open = vi.fn();
+    vi.stubGlobal('window', {
+      innerWidth: 1440,
+      matchMedia: () => ({ matches: false }),
+      navigator: {},
+      open,
+    });
+
+    const listener = vi.fn();
+    const unsubscribe = subscribeCriterionPreviewModal(listener);
+    try {
+      openCriterionPreviewTab({
+        criterionName: 'Điểm GPA',
+        fields: [],
+      });
+      expect(listener).not.toHaveBeenCalled();
+      expect(open).toHaveBeenCalledWith('/preview/criterion', '_blank', 'noopener,noreferrer');
+    } finally {
+      unsubscribe();
+    }
   });
 });

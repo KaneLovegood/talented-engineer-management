@@ -29,10 +29,11 @@ export function AdmissionCyclesPageHeader({
           size="pill-sm"
           title="Tạo đợt xét tuyển mới"
           aria-label="Tạo đợt xét tuyển mới"
-          className="shadow-2xs"
+          className="px-3 shadow-2xs sm:px-4"
         >
           <Plus className="size-4" />
-          <span>Tạo đợt xét tuyển</span>
+          <span className="sm:hidden">Tạo đợt</span>
+          <span className="hidden sm:inline">Tạo đợt xét tuyển</span>
         </Button>
       )}
 

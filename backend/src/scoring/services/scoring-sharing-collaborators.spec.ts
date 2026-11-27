@@ -1,3 +1,4 @@
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { Model } from 'mongoose';
 
 import type { AuthUser } from '../../auth/auth.types';
@@ -5,10 +6,11 @@ import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
 import type { MailerService } from '../../notifications/mailer.service';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { UpdateRuleSetSharingDto } from '../dto/sharing-rule-set.dto';
-import type {
-  EmbeddedAccessRequest,
-  ScoringRuleSetDocument,
-  ScoringRuleSetEntity,
+import {
+  type EmbeddedAccessRequest,
+  PublicationScope,
+  type ScoringRuleSetDocument,
+  type ScoringRuleSetEntity,
 } from '../schemas/scoring-set.schema';
 import { ScoringAccess } from './scoring-access';
 import { ScoringSharingService } from './scoring-sharing.service';
@@ -69,18 +71,21 @@ describe('ScoringSharingService - Collaborators & allowedCoordinatorIds', () => 
           institutionalCode: 'GV_ED',
           name: 'Giảng viên Edit',
           institutionalEmail: 'ed@iuh.edu.vn',
+          role: 'MAJOR_HEAD',
         },
         {
           _id: 'u-cm',
           institutionalCode: 'GV_CM',
           name: 'Giảng viên Comment',
           institutionalEmail: 'cm@iuh.edu.vn',
+          role: 'KSTN_PROGRAM_COORDINATOR',
         },
         {
           _id: 'u-vw',
           institutionalCode: 'GV_VW',
           name: 'Giảng viên View',
           institutionalEmail: 'vw@iuh.edu.vn',
+          role: 'FACULTY_ADMINISTRATOR',
         },
       ]),
       findOne: mockLeanExec(),
@@ -98,7 +103,7 @@ describe('ScoringSharingService - Collaborators & allowedCoordinatorIds', () => 
     );
   });
 
-  it('updates sharing with dto.collaborators saving numeric roles to allowedCoordinatorIds', async () => {
+  it('updates sharing with dto.collaborators saving EDITOR and COMMENTER roles only', async () => {
     const ruleSet = createTestRuleSet();
     ruleSetModel.findOne!.mockReturnValue(ruleSet);
     const owner = createTestUser();
@@ -107,7 +112,6 @@ describe('ScoringSharingService - Collaborators & allowedCoordinatorIds', () => 
       collaborators: [
         { code: 'GV_ED', role: 3 },
         { code: 'GV_CM', role: 2 },
-        { code: 'GV_VW', role: 1 },
       ],
       canAnyoneComment: true,
     };
@@ -117,26 +121,28 @@ describe('ScoringSharingService - Collaborators & allowedCoordinatorIds', () => 
     expect(ruleSet.allowedCoordinatorIds).toEqual([
       { code: 'GV_ED', role: 3 },
       { code: 'GV_CM', role: 2 },
-      { code: 'GV_VW', role: 1 },
     ]);
     expect(ruleSet.editorCodes).toEqual(['GV_ED']);
     expect(ruleSet.commenterCodes).toEqual(['GV_CM']);
-    expect(ruleSet.viewerCodes).toEqual(['GV_VW']);
+    expect(ruleSet.viewerCodes).toEqual([]);
     expect(ruleSet.canAnyoneComment).toBe(true);
     expect(ruleSet.save).toHaveBeenCalled();
 
-    expect(res.collaborators).toHaveLength(3);
+    expect(res.collaborators).toHaveLength(2);
     expect(res.collaborators).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ institutionalCode: 'GV_ED', role: 'EDITOR' }),
         expect.objectContaining({ institutionalCode: 'GV_CM', role: 'COMMENTER' }),
-        expect.objectContaining({ institutionalCode: 'GV_VW', role: 'VIEWER' }),
       ]),
     );
   });
 
-  it('extracts collaborators from allowedCoordinatorIds during getSharing', async () => {
+  it('omits legacy VIEWER entries and returns scope metadata and permissions in getSharing', async () => {
     const ruleSet = createTestRuleSet({
+      publicationScope: PublicationScope.DEPARTMENT,
+      managingDepartment: 'FIT',
+      majorCode: 'KTPM',
+      majorName: 'Kỹ thuật phần mềm',
       allowedCoordinatorIds: [
         { code: 'GV_ED', role: 3 },
         { code: 'GV_CM', role: 2 },
@@ -144,20 +150,31 @@ describe('ScoringSharingService - Collaborators & allowedCoordinatorIds', () => 
       ],
       editorCodes: [],
       commenterCodes: [],
-      viewerCodes: [],
+      viewerCodes: ['GV_VW'],
     });
     ruleSetModel.findOne!.mockReturnValue(ruleSet);
-    const owner = createTestUser();
+    const owner = createTestUser({ facultyCodes: ['FIT'] });
 
     const res = await service.getSharing('rs-001', owner);
 
-    expect(res.editorCodes).toContain('GV_ED');
-    expect(res.commenterCodes).toContain('GV_CM');
-    expect(res.viewerCodes).toContain('GV_VW');
-    expect(res.collaborators).toHaveLength(3);
+    expect(res.editorCodes).toEqual(['GV_ED']);
+    expect(res.commenterCodes).toEqual(['GV_CM']);
+    expect(res.viewerCodes).toEqual([]);
+    expect(res.collaborators).toHaveLength(2);
+    expect(res.publicationScope).toBe(PublicationScope.DEPARTMENT);
+    expect(res.managingDepartment).toBe('FIT');
+    expect(res.majorCode).toBe('KTPM');
+    expect(res.majorName).toBe('Kỹ thuật phần mềm');
+    expect(res.currentUserPermissions).toEqual({
+      isOwner: true,
+      canEdit: true,
+      canComment: true,
+      canManageSharing: true,
+      canRequestAccess: false,
+    });
   });
 
-  it('updates allowedCoordinatorIds with role 3 when approving embedded EDIT request', async () => {
+  it('cleans legacy role 1 entries and clears viewerCodes when approving embedded EDIT request', async () => {
     const embeddedRequest: EmbeddedAccessRequest = {
       _id: 'req-01',
       status: 'PENDING',
@@ -175,6 +192,7 @@ describe('ScoringSharingService - Collaborators & allowedCoordinatorIds', () => 
     const ruleSet = createTestRuleSet({
       allowedCoordinatorIds: [{ code: 'GV_OLD', role: 1 }],
       editorCodes: [],
+      viewerCodes: ['GV_OLD'],
       accessRequests: [embeddedRequest],
     });
     ruleSetModel.findOne!.mockReturnValue(ruleSet);
@@ -182,12 +200,72 @@ describe('ScoringSharingService - Collaborators & allowedCoordinatorIds', () => 
 
     await service.reviewAccessRequest('rs-001', 'req-01', { action: 'APPROVE' }, owner);
 
-    expect(ruleSet.allowedCoordinatorIds).toEqual([
-      { code: 'GV_OLD', role: 1 },
-      { code: 'GV_NEW_ED', role: 3 },
-    ]);
+    expect(ruleSet.allowedCoordinatorIds).toEqual([{ code: 'GV_NEW_ED', role: 3 }]);
+    expect(ruleSet.viewerCodes).toEqual([]);
     expect(ruleSet.editorCodes).toContain('GV_NEW_ED');
     expect(embeddedRequest.status).toBe('APPROVED');
     expect(ruleSet.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects VIEWER role (role 1) and viewerCodes in updateSharing with BadRequestException', async () => {
+    const ruleSet = createTestRuleSet();
+    ruleSetModel.findOne!.mockReturnValue(ruleSet);
+    const owner = createTestUser();
+
+    await expect(
+      service.updateSharing('rs-001', { collaborators: [{ code: 'GV_VW', role: 1 }] }, owner),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.updateSharing('rs-001', { viewerCodes: ['GV_VW'] }, owner),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects non-collaborative read-only user in updateSharing with BadRequestException', async () => {
+    const ruleSet = createTestRuleSet();
+    ruleSetModel.findOne!.mockReturnValue(ruleSet);
+    const owner = createTestUser();
+
+    await expect(
+      service.updateSharing('rs-001', { collaborators: [{ code: 'GV_VW', role: 2 }] }, owner),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Chỉ có thể chia sẻ quyền Bình luận hoặc Chỉnh sửa cho Chủ nhiệm ngành và Người phụ trách chương trình.',
+      ),
+    );
+  });
+
+  it('strips owner code, prioritizes EDITOR over COMMENTER, and forces canAnyoneComment when canAnyoneEdit is true', async () => {
+    const ruleSet = createTestRuleSet();
+    ruleSetModel.findOne!.mockReturnValue(ruleSet);
+    const owner = createTestUser();
+
+    const dto: UpdateRuleSetSharingDto = {
+      editorCodes: ['GV_OWNER', 'GV_ED'],
+      commenterCodes: ['GV_OWNER', 'GV_ED', 'GV_CM'],
+      canAnyoneEdit: true,
+      canAnyoneComment: false,
+    };
+
+    const res = await service.updateSharing('rs-001', dto, owner);
+
+    expect(ruleSet.editorCodes).toEqual(['GV_ED']);
+    expect(ruleSet.commenterCodes).toEqual(['GV_CM']);
+    expect(ruleSet.canAnyoneEdit).toBe(true);
+    expect(ruleSet.canAnyoneComment).toBe(true);
+    expect(res.canAnyoneComment).toBe(true);
+  });
+
+  it('rejects FACULTY_ADMINISTRATOR and SCHOOL_LEADERSHIP in createAccessRequest', async () => {
+    const facultyAdmin = createTestUser({ id: 'fa-1', roleCodes: ['FACULTY_ADMINISTRATOR'] });
+    const schoolLeader = createTestUser({ id: 'sl-1', roleCodes: ['SCHOOL_LEADERSHIP'] });
+
+    await expect(
+      service.createAccessRequest('rs-001', { requestType: 'COMMENT' }, facultyAdmin),
+    ).rejects.toThrow(ForbiddenException);
+
+    await expect(
+      service.createAccessRequest('rs-001', { requestType: 'EDIT' }, schoolLeader),
+    ).rejects.toThrow(ForbiddenException);
   });
 });

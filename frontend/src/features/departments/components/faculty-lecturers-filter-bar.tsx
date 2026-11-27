@@ -4,8 +4,8 @@ import { useMemo } from 'react';
 
 import { DriveFilterDropdown, type DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
 import {
+  DriveListToolbarLayout,
   DriveLockedFilterChip,
-  DriveResetFilterButton,
   DriveSearchInput,
 } from '@/components/ui/drive-toolbar';
 
@@ -56,16 +56,21 @@ export function FacultyLecturersFilterBar({
     selectedFacultyCode;
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2.5">
+    <DriveListToolbarLayout
+      ariaLabel="Bộ lọc giảng viên"
+      isFilterActive={isFilterActive}
+      onResetFilters={onResetFilters}
+      search={
         <DriveSearchInput
           value={search}
           onChange={onSearchChange}
           placeholder="Tìm theo mã, tên hoặc email..."
           ariaLabel="Tìm kiếm tài khoản giảng viên"
+          className="sm:max-w-none md:max-w-none"
         />
-
-        <div className="flex flex-wrap items-center gap-2">
+      }
+      filters={
+        <>
           {isFacultyLocked ? (
             <DriveLockedFilterChip title="Phạm vi vai trò được cố định theo khoa của bạn">
               {lockedFacultyLabel}
@@ -94,10 +99,8 @@ export function FacultyLecturersFilterBar({
                 onSelect={onSelectMajor}
               />
             ))}
-
-          {isFilterActive && <DriveResetFilterButton onClick={onResetFilters} />}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }

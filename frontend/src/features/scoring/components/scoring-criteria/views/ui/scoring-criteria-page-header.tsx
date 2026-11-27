@@ -46,10 +46,11 @@ export function ScoringCriteriaPageHeader({
           onClick={onCreateSystemTemplate}
           title="Tạo mẫu hệ thống mới"
           aria-label="Tạo mẫu hệ thống mới"
-          className="shadow-2xs"
+          className="px-3 shadow-2xs sm:px-4"
         >
           <Plus className="size-4" />
-          <span>Tạo mẫu hệ thống</span>
+          <span className="sm:hidden">Tạo mẫu</span>
+          <span className="hidden sm:inline">Tạo mẫu hệ thống</span>
         </Button>
       );
     }
@@ -67,7 +68,7 @@ export function ScoringCriteriaPageHeader({
             aria-label="Tùy chọn tạo mới"
             className={cn(
               buttonVariants({ variant: 'drive-primary', shape: 'pill', size: 'pill-sm' }),
-              'shadow-2xs',
+              'px-3 shadow-2xs sm:px-4',
             )}
           >
             <Plus className="size-4" />
@@ -98,10 +99,11 @@ export function ScoringCriteriaPageHeader({
         onClick={() => onCreate?.()}
         title="Tạo bộ tiêu chí mới"
         aria-label="Tạo bộ tiêu chí mới"
-        className="shadow-2xs"
+        className="px-3 shadow-2xs sm:px-4"
       >
         <Plus className="size-4" />
-        <span>Thêm bộ tiêu chí</span>
+        <span className="sm:hidden">Tạo mới</span>
+        <span className="hidden sm:inline">Thêm bộ tiêu chí</span>
       </Button>
     );
   };

@@ -5,12 +5,80 @@ import type { ApplicationDocument } from '../../achievements/schemas/application
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
 import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
-import { type FacultyDocument, flattenFacultyMajors } from '../../programs/schemas/faculty.schema';
+import type { FacultyDocument } from '../../programs/schemas/faculty.schema';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
-import { PublicationScope, type ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
+import {
+  PublicationScope,
+  type ScoringRuleSetDocument,
+  type ScoringRuleSetEntity,
+} from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
-import type { ScoringAccess } from './scoring-access';
+import {
+  evaluateRuleSetPermissions,
+  isCollaborativeScoringUser,
+  type ScoringAccess,
+} from './scoring-access';
+import {
+  isUserWithinPublicationScope,
+  resolveUserOrganizationScope,
+  type UserOrganizationScope,
+} from './scoring-publication-scope';
 import type { VersionUsage } from './scoring-version-usage';
+
+export type RuleSetPermissionTarget = Partial<
+  Pick<
+    ScoringRuleSetEntity,
+    | '_id'
+    | 'ownerMajorHeadId'
+    | 'publicationScope'
+    | 'managingDepartment'
+    | 'majorCode'
+    | 'allowedCoordinatorIds'
+    | 'editorCodes'
+    | 'commenterCodes'
+    | 'canAnyoneEdit'
+    | 'canAnyoneComment'
+  >
+>;
+
+function toPermissionTarget(ruleSet: RuleSetPermissionTarget): ScoringRuleSetEntity {
+  return {
+    _id: ruleSet._id ?? '',
+    entryCohortCode: null,
+    ownerMajorHeadId: ruleSet.ownerMajorHeadId ?? '',
+    name: '',
+    description: '',
+    publicationScope: ruleSet.publicationScope ?? PublicationScope.DEPARTMENT,
+    managingDepartment: ruleSet.managingDepartment,
+    majorCode: ruleSet.majorCode,
+    isActive: true,
+    deletedAt: null,
+    isSystemTemplate: false,
+    templateCode: null,
+    templateKind: null,
+    allowedCoordinatorIds: ruleSet.allowedCoordinatorIds ?? [],
+    editorCodes: ruleSet.editorCodes ?? [],
+    commenterCodes: ruleSet.commenterCodes ?? [],
+    viewerCodes: [],
+    canAnyoneEdit: Boolean(ruleSet.canAnyoneEdit),
+    canAnyoneComment: Boolean(ruleSet.canAnyoneComment),
+    applicationFormTemplate: null,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+  };
+}
+
+function evaluateTargetPermissions(
+  user: AuthUser,
+  ruleSet: RuleSetPermissionTarget,
+  userOrgScope?: UserOrganizationScope,
+) {
+  const target = toPermissionTarget(ruleSet);
+  const withinScope = userOrgScope ? isUserWithinPublicationScope(userOrgScope, target) : false;
+  return evaluateRuleSetPermissions(user, target, {
+    isWithinPublicationScope: withinScope,
+  });
+}
 
 /** Phạm vi xem/quản lý rule-set + version, tách từ scoring.service.ts (không đổi logic). */
 export class ScoringAccessScope {
@@ -76,199 +144,61 @@ export class ScoringAccessScope {
 
   canManageRuleSet(
     user: AuthUser,
-    ruleSet: Pick<
-      ScoringRuleSetDocument,
-      '_id' | 'ownerMajorHeadId' | 'entryCohortCode' | 'majorCode' | 'allowedCoordinatorIds'
-    > & {
-      editorCodes?: string[];
-      canAnyoneEdit?: boolean;
-    },
-    programLinkedRuleSetIds?: Set<string>,
+    ruleSet: RuleSetPermissionTarget,
+    userOrgScope?: UserOrganizationScope,
   ): boolean {
-    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
-      return true;
-    }
-    const userCode = (user.institutionalCode || '').trim();
-    const hasDirectEdit =
-      Array.isArray(ruleSet.allowedCoordinatorIds) &&
-      ruleSet.allowedCoordinatorIds.some((item: any) =>
-        typeof item === 'object' && item !== null
-          ? item.code === userCode && Number(item.role) >= 3
-          : item === user.id,
-      );
-
-    if (
-      ruleSet.canAnyoneEdit === true ||
-      hasDirectEdit ||
-      (Boolean(userCode) &&
-        Array.isArray(ruleSet.editorCodes) &&
-        ruleSet.editorCodes.includes(userCode))
-    ) {
-      return true;
-    }
-    if (user.roleCodes.includes('MAJOR_HEAD')) {
-      if (ruleSet.ownerMajorHeadId === user.id) {
-        return true;
-      }
-      if (ruleSet.majorCode && user.majorCodes.includes(ruleSet.majorCode)) {
-        return true;
-      }
-      return false;
-    }
-    if (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
-      if (ruleSet.ownerMajorHeadId === user.id) {
-        return true;
-      }
-      if (
-        ruleSet.allowedCoordinatorIds &&
-        ruleSet.allowedCoordinatorIds.some((item: any) =>
-          typeof item === 'object' && item !== null
-            ? item.code === userCode && Number(item.role) >= 3
-            : item === user.id,
-        )
-      ) {
-        return true;
-      }
-      if (programLinkedRuleSetIds?.has(ruleSet._id)) {
-        return true;
-      }
-      if (ruleSet.majorCode && user.majorCodes?.includes(ruleSet.majorCode)) {
-        return true;
-      }
-      return false;
-    }
-    return false;
+    return evaluateTargetPermissions(user, ruleSet, userOrgScope).canEdit;
   }
 
   canCollaborateRuleSet(
     user: AuthUser,
-    ruleSet: {
-      editorCodes?: string[];
-      commenterCodes?: string[];
-      viewerCodes?: string[];
-      canAnyoneEdit?: boolean;
-      canAnyoneComment?: boolean;
-      allowedCoordinatorIds?: Array<{ code: string; role: 1 | 2 | 3 } | string>;
-    },
+    ruleSet: RuleSetPermissionTarget,
+    userOrgScope?: UserOrganizationScope,
   ): boolean {
-    if (user.roleCodes.includes('STUDENT')) {
-      return false;
-    }
-    const userCode = (user.institutionalCode || '').trim();
-    const hasDirectCollab =
-      Array.isArray(ruleSet.allowedCoordinatorIds) &&
-      ruleSet.allowedCoordinatorIds.some((item: any) =>
-        typeof item === 'object' && item !== null
-          ? item.code === userCode && Number(item.role) >= 1
-          : item === user.id,
-      );
-
-    return (
-      ruleSet.canAnyoneEdit === true ||
-      ruleSet.canAnyoneComment === true ||
-      hasDirectCollab ||
-      (Boolean(userCode) &&
-        ((Array.isArray(ruleSet.editorCodes) && ruleSet.editorCodes.includes(userCode)) ||
-          (Array.isArray(ruleSet.commenterCodes) && ruleSet.commenterCodes.includes(userCode)) ||
-          (Array.isArray(ruleSet.viewerCodes) && ruleSet.viewerCodes.includes(userCode))))
-    );
+    return evaluateTargetPermissions(user, ruleSet, userOrgScope).canComment;
   }
 
   async isRuleSetManageableByUser(
     user: AuthUser,
-    ruleSet: Pick<
-      ScoringRuleSetDocument,
-      '_id' | 'ownerMajorHeadId' | 'entryCohortCode' | 'majorCode' | 'allowedCoordinatorIds'
-    > & {
-      editorCodes?: string[];
-      canAnyoneEdit?: boolean;
-    },
-    programLinkedRuleSetIds?: Set<string>,
+    ruleSet: RuleSetPermissionTarget,
+    userOrgScope?: UserOrganizationScope,
   ): Promise<boolean> {
-    const directCheck = this.canManageRuleSet(user, ruleSet, programLinkedRuleSetIds);
-    if (directCheck) {
+    if (this.canManageRuleSet(user, ruleSet, userOrgScope)) {
       return true;
     }
-
-    if (user.roleCodes.includes('MAJOR_HEAD')) {
-      const owner = await this.authUserModel.findById(ruleSet.ownerMajorHeadId).exec();
-      if (
-        owner &&
-        owner.role === 'KSTN_PROGRAM_COORDINATOR' &&
-        (owner.majorCodes?.some((code) => user.majorCodes.includes(code)) ||
-          owner.facultyCodes?.some((code) => user.facultyCodes.includes(code)))
-      ) {
-        return true;
-      }
+    if (!userOrgScope && ruleSet.canAnyoneEdit === true && isCollaborativeScoringUser(user)) {
+      const resolvedScope = await this.getUserOrganizationScope(user);
+      return this.canManageRuleSet(user, ruleSet, resolvedScope);
     }
-
-    if (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && !programLinkedRuleSetIds) {
-      const linkedIds = await this.getProgramLinkedRuleSetIds(user);
-      if (linkedIds.has(ruleSet._id)) {
-        return true;
-      }
-    }
-
     return false;
   }
 
   resolveAccessScope(
     user: AuthUser,
-    ruleSet: Pick<
-      ScoringRuleSetDocument,
-      '_id' | 'ownerMajorHeadId' | 'entryCohortCode' | 'majorCode' | 'allowedCoordinatorIds'
-    > & {
-      editorCodes?: string[];
-      canAnyoneEdit?: boolean;
-    },
+    ruleSet: RuleSetPermissionTarget,
     canManage: boolean,
     programLinkedRuleSetIds?: Set<string>,
   ): 'OWN' | 'DELEGATED' | 'PROGRAM_ASSIGNED' | 'MAJOR_WIDE' | 'SYSTEM' | 'VIEW_ONLY' {
     if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
       return 'SYSTEM';
     }
-    if (ruleSet.ownerMajorHeadId === user.id) {
+    const userId = (user as { userId?: string }).userId ?? user.id;
+    if (Boolean(userId) && ruleSet.ownerMajorHeadId === userId) {
       return 'OWN';
     }
-    const userCode = (user.institutionalCode || '').trim();
-    const hasDirectEdit =
-      Array.isArray(ruleSet.allowedCoordinatorIds) &&
-      ruleSet.allowedCoordinatorIds.some((item: any) =>
-        typeof item === 'object' && item !== null
-          ? item.code === userCode && Number(item.role) >= 3
-          : item === user.id,
-      );
-    if (
-      ruleSet.canAnyoneEdit ||
-      hasDirectEdit ||
-      (userCode && Array.isArray(ruleSet.editorCodes) && ruleSet.editorCodes.includes(userCode))
-    ) {
+    if (canManage) {
       return 'DELEGATED';
     }
-    if (user.roleCodes.includes('MAJOR_HEAD')) {
-      if (ruleSet.majorCode && user.majorCodes.includes(ruleSet.majorCode)) {
-        return 'MAJOR_WIDE';
-      }
-      return canManage ? 'MAJOR_WIDE' : 'VIEW_ONLY';
+    if (ruleSet._id && programLinkedRuleSetIds?.has(ruleSet._id)) {
+      return 'PROGRAM_ASSIGNED';
     }
-    if (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
-      if (
-        ruleSet.allowedCoordinatorIds &&
-        ruleSet.allowedCoordinatorIds.some((item: any) =>
-          typeof item === 'object' && item !== null
-            ? item.code === userCode && Number(item.role) >= 3
-            : item === user.id,
-        )
-      ) {
-        return 'DELEGATED';
-      }
-      if (programLinkedRuleSetIds?.has(ruleSet._id)) {
-        return 'PROGRAM_ASSIGNED';
-      }
-      if (ruleSet.majorCode && user.majorCodes?.includes(ruleSet.majorCode)) {
-        return 'MAJOR_WIDE';
-      }
-      return 'VIEW_ONLY';
+    if (
+      (user.roleCodes.includes('MAJOR_HEAD') ||
+        user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) &&
+      ruleSet.majorCode &&
+      user.majorCodes?.includes(ruleSet.majorCode)
+    ) {
+      return 'MAJOR_WIDE';
     }
     return 'VIEW_ONLY';
   }
@@ -376,6 +306,7 @@ export class ScoringAccessScope {
     const departments = [...new Set([...scope.facultyCodes, ...scope.departmentNames])];
     const linkedRuleSetIds = await this.getProgramLinkedRuleSetIds(user);
     const userCode = (user.institutionalCode || '').trim();
+    const effectiveUserId = (user as { userId?: string }).userId ?? user.id;
 
     return {
       $or: [
@@ -390,66 +321,16 @@ export class ScoringAccessScope {
           majorCode: { $in: scope.majorCodes },
         },
         { majorCode: { $in: scope.majorCodes } },
-        { ownerMajorHeadId: user.id },
-        { allowedCoordinatorIds: user.id },
+        { ownerMajorHeadId: effectiveUserId },
+        { allowedCoordinatorIds: effectiveUserId },
         ...(userCode ? [{ 'allowedCoordinatorIds.code': userCode }] : []),
         { _id: { $in: [...linkedRuleSetIds] } },
-        ...(userCode
-          ? [{ editorCodes: userCode }, { commenterCodes: userCode }, { viewerCodes: userCode }]
-          : []),
-        { canAnyoneEdit: true },
-        { canAnyoneComment: true },
+        ...(userCode ? [{ editorCodes: userCode }, { commenterCodes: userCode }] : []),
       ],
     };
   }
 
-  async getUserOrganizationScope(
-    user: AuthUser,
-  ): Promise<{ departmentNames: string[]; facultyCodes: string[]; majorCodes: string[] }> {
-    const assignedPrograms = user.programIds.length
-      ? await this.programModel
-          .find({ _id: { $in: user.programIds } })
-          .select({ facultyCode: 1, majorCode: 1 })
-          .lean()
-          .exec()
-      : [];
-    const facultyCodes = new Set(user.facultyCodes.map((code) => code.trim().toUpperCase()));
-    const majorCodes = new Set(user.majorCodes.map((code) => code.trim().toUpperCase()));
-    for (const program of assignedPrograms) {
-      if (program.facultyCode) {
-        facultyCodes.add(program.facultyCode.trim().toUpperCase());
-      }
-      if (program.majorCode) {
-        majorCodes.add(program.majorCode.trim().toUpperCase());
-      }
-    }
-    if (majorCodes.size && typeof this.facultyModel?.find === 'function') {
-      const majorFaculties = await this.facultyModel
-        .find({ 'majors.code': { $in: Array.from(majorCodes) } })
-        .select({ code: 1, majors: 1 })
-        .lean()
-        .exec();
-      for (const major of flattenFacultyMajors(majorFaculties ?? [])) {
-        if (majorCodes.has(major.code)) {
-          facultyCodes.add(major.facultyCode);
-        }
-      }
-    }
-    const facultyDocs = facultyCodes.size
-      ? await this.facultyModel
-          .find({ code: { $in: Array.from(facultyCodes) } })
-          .select({ name: 1 })
-          .lean()
-          .exec()
-      : [];
-    const departmentNames = facultyDocs
-      .map((f) => f.name?.trim())
-      .filter((n): n is string => Boolean(n));
-
-    return {
-      departmentNames,
-      facultyCodes: Array.from(facultyCodes),
-      majorCodes: Array.from(majorCodes),
-    };
+  async getUserOrganizationScope(user: AuthUser): Promise<UserOrganizationScope> {
+    return resolveUserOrganizationScope(user, this.programModel, this.facultyModel);
   }
 }

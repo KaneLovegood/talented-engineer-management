@@ -20,13 +20,23 @@ export interface ApplicationFormCanvasHost {
    */
   criteria?: AssignableCriterionOption[];
   editable: boolean;
+  fullscreenTitle?: string;
+  importTemplateDisabled?: boolean;
   initialBlocks?: CanvasDocumentBlock[] | null;
   onBlocksChange?: (blocks: CanvasDocumentBlock[]) => void;
+  onOpenImportTemplate?: () => void;
   onSave: (blocks: CanvasDocumentBlock[]) => Promise<unknown>;
   onSaved?: (result: unknown) => void;
   readOnlyHint: string;
 }
 
-export type CanvasSidebarTab = 'BLOCKS' | 'VARIABLES' | 'STYLE';
+export type CanvasDrawerTab = 'VARIABLES' | 'STYLE';
+
+export type CanvasSidebarTab = 'BLOCKS' | CanvasDrawerTab;
+
+export interface CanvasActionRequest {
+  kind: 'OPEN_CRITERIA' | 'FOCUS_ORPHAN';
+  seq: number;
+}
 
 export type FormVariableCategory = 'ALL' | 'STUDENT' | 'ACHIEVEMENT' | 'SYSTEM';
