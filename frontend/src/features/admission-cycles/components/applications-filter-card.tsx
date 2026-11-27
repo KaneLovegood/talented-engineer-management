@@ -6,7 +6,8 @@ import React, { useMemo } from 'react';
 import { DriveFilterDropdown, type DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
 import { cn } from '@/lib/utils';
 
-export type SortDimension = 'name' | 'score' | 'submittedAt' | 'criterion' | 'criterionAttr' | null;
+export type SortDimension =
+  'name' | 'score' | 'submittedAt' | 'status' | 'criterion' | 'criterionAttr' | null;
 
 export interface CriterionFilterItem {
   code: string;
@@ -256,10 +257,23 @@ export function ApplicationsFilterCard({
     return actions ? <div className={cn('flex justify-end', className)}>{actions}</div> : null;
   }
 
+  const hasRightActions = Boolean(showRemindAll || actions);
+  const hasFiltersRow = showMethodFilter || showCriteriaDropdown || isFilterActive;
+
   return (
-    <div className={cn('flex flex-wrap items-center gap-2 sm:gap-2.5', className)}>
-      {/* Google Drive Tonal Search Pill (expands cleanly across available width) */}
-      <div className="relative min-w-[200px] flex-1 sm:max-w-md">
+    <div
+      className={cn(
+        'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5',
+        className,
+      )}
+    >
+      {/* Google Drive Tonal Search Pill (Mobile Row 1 Left | Desktop inline) */}
+      <div
+        className={cn(
+          'relative row-start-1 min-w-0 sm:max-w-md sm:min-w-[200px] sm:flex-1',
+          hasRightActions ? 'col-start-1' : 'col-span-2',
+        )}
+      >
         <Search
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-500 dark:text-neutral-400"
@@ -270,64 +284,74 @@ export function ApplicationsFilterCard({
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={searchPlaceholder}
           aria-label="Tìm kiếm hồ sơ sinh viên"
-          className="bg-drive-card/85 focus:border-accent focus:ring-accent/20 h-9 w-full rounded-full border border-transparent pr-4 pl-9.5 text-xs text-slate-900 transition-all outline-none placeholder:text-slate-500 focus:bg-white focus:shadow-xs focus:ring-2 sm:text-sm dark:bg-neutral-800/80 dark:text-neutral-100 dark:placeholder:text-neutral-400 dark:focus:bg-neutral-900"
+          className="bg-drive-card/85 focus:border-accent focus:ring-accent/20 h-9 w-full rounded-full border border-transparent pr-3.5 pl-9.5 text-xs text-slate-900 transition-all outline-none placeholder:text-slate-500 focus:bg-white focus:shadow-xs focus:ring-2 sm:pr-4 sm:text-sm dark:bg-neutral-800/80 dark:text-neutral-100 dark:placeholder:text-neutral-400 dark:focus:bg-neutral-900"
         />
       </div>
 
-      {/* Method Filter Chip Dropdown */}
-      {showMethodFilter && (
-        <DriveFilterDropdown
-          label="Hình thức nộp"
-          allLabel="Tất cả hình thức"
-          value={methodFilter}
-          options={METHOD_FILTER_OPTIONS}
-          onSelect={(val) => onMethodChange?.(val)}
-          className="h-9"
-        />
+      {/* Mobile Row 2 (single horizontal swipeable chips strip) | Desktop inline via sm:contents */}
+      {hasFiltersRow && (
+        <div className="no-scrollbar col-span-2 row-start-2 flex min-w-0 items-center gap-2 overflow-x-auto sm:contents">
+          {/* Method Filter Chip Dropdown */}
+          {showMethodFilter && (
+            <DriveFilterDropdown
+              label="Hình thức nộp"
+              allLabel="Tất cả hình thức"
+              value={methodFilter}
+              options={METHOD_FILTER_OPTIONS}
+              onSelect={(val) => onMethodChange?.(val)}
+              className="h-9"
+            />
+          )}
+
+          {/* Criterion Filter Chip Dropdown */}
+          {showCriteriaDropdown && (
+            <DriveFilterDropdown
+              label={isCriteriaLoading && criteria.length === 0 ? 'Tiêu chí...' : 'Tiêu chí'}
+              allLabel="Tất cả tiêu chí"
+              value={criterionFilterCode}
+              displayValue={selectedCriterionOption?.name}
+              options={criterionOptions}
+              onSelect={(val) => {
+                if (val === 'ALL') {
+                  onClearCriterionSelection?.();
+                  onSelectSortDimension(null);
+                  return;
+                }
+                onSelectSortDimension('criterion');
+                onCriterionFilterCodeChange?.(val);
+              }}
+              className="h-9"
+            />
+          )}
+
+          {isFilterActive && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="text-accent hover:bg-accent-soft/60 inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap transition-colors sm:px-3"
+            >
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              <span className="sm:hidden">Xóa lọc</span>
+              <span className="hidden sm:inline">Xóa bộ lọc</span>
+            </button>
+          )}
+        </div>
       )}
 
-      {/* Criterion Filter Chip Dropdown */}
-      {showCriteriaDropdown && (
-        <DriveFilterDropdown
-          label={isCriteriaLoading && criteria.length === 0 ? 'Tiêu chí...' : 'Tiêu chí'}
-          allLabel="Tất cả tiêu chí"
-          value={criterionFilterCode}
-          displayValue={selectedCriterionOption?.name}
-          options={criterionOptions}
-          onSelect={(val) => {
-            if (val === 'ALL') {
-              onClearCriterionSelection?.();
-              onSelectSortDimension(null);
-              return;
-            }
-            onSelectSortDimension('criterion');
-            onCriterionFilterCodeChange?.(val);
-          }}
-          className="h-9"
-        />
-      )}
-
-      {isFilterActive && (
-        <button
-          type="button"
-          onClick={onResetFilters}
-          className="text-accent hover:bg-accent-soft/60 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors"
-        >
-          <RotateCcw className="size-3.5" aria-hidden="true" />
-          <span>Xóa bộ lọc</span>
-        </button>
-      )}
-
-      {(showRemindAll || actions) && (
-        <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
+      {/* Mobile Row 1 Right | Desktop Right */}
+      {hasRightActions && (
+        <div className="col-start-2 row-start-1 flex shrink-0 items-center justify-end gap-1.5 sm:ml-auto sm:flex-wrap sm:gap-2">
           {showRemindAll && onOpenRemindAll && (
             <button
               type="button"
               onClick={onOpenRemindAll}
-              className="bg-drive-blue-container text-drive-blue inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-opacity hover:opacity-90"
+              title="Nhắc nhở tất cả"
+              aria-label="Nhắc nhở tất cả"
+              className="bg-drive-blue-container text-drive-blue inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-opacity hover:opacity-90 sm:px-3.5"
             >
-              <Mail className="size-3.5" aria-hidden="true" />
-              <span>Nhắc nhở tất cả</span>
+              <Mail className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="sm:hidden">Nhắc</span>
+              <span className="hidden sm:inline">Nhắc nhở tất cả</span>
             </button>
           )}
           {actions}

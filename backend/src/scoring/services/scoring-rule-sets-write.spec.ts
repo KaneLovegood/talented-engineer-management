@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 
 import type { AuthUser } from '../../auth/auth.types';
+import { PublicationScope } from '../schemas/scoring-set.schema';
 import { RuleSetsWrite } from './scoring-rule-sets-write';
 
 jest.mock('uuid', () => ({ v7: () => 'generated-uuid-v7' }));
@@ -59,10 +60,12 @@ function createFixture({
   };
   const connection = { startSession: jest.fn().mockResolvedValue(session) };
   const ruleSetModel = {
+    create: jest.fn().mockResolvedValue([]),
     updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
   };
   const versionFindQuery = chainQuery(() => versions);
   const versionModel = {
+    create: jest.fn().mockResolvedValue([]),
     find: jest.fn(() => versionFindQuery),
   };
   const access = {
@@ -70,6 +73,14 @@ function createFixture({
   };
   const accessScope = {
     requireOwnedRuleSet: jest.fn().mockResolvedValue(ruleSet),
+  };
+  const reusableScope = {
+    resolvePublicationMetadata: jest.fn().mockResolvedValue({
+      managingDepartment: 'Khoa CNTT',
+      majorCode: 'SE',
+      majorName: 'Kỹ thuật phần mềm',
+      publicationScope: PublicationScope.DEPARTMENT,
+    }),
   };
   const audit = {
     createAudit: jest.fn().mockResolvedValue(undefined),
@@ -79,6 +90,16 @@ function createFixture({
       entryCohortCode: ruleSet.entryCohortCode,
       id: ruleSet._id,
       templateKind: ruleSet.templateKind,
+    }),
+    listRuleSets: jest.fn().mockResolvedValue({
+      items: [
+        {
+          entryCohortCode: 'K21',
+          id: 'generated-uuid-v7',
+          name: 'Rule set 2026',
+          templateKind: 'ADMISSION',
+        },
+      ],
     }),
   };
   const requireOwnedRuleSet = jest.fn(async (actor: AuthUser, id: string) =>
@@ -91,7 +112,7 @@ function createFixture({
     versionModel as never,
     access as never,
     accessScope as never,
-    {} as never,
+    reusableScope as never,
     {} as never,
     {} as never,
     audit as never,
@@ -106,6 +127,7 @@ function createFixture({
     connection,
     read,
     requireOwnedRuleSet,
+    reusableScope,
     ruleSet,
     ruleSetModel,
     session,
@@ -227,5 +249,27 @@ describe('RuleSetsWrite.updateRuleSet', () => {
       expect(fixture.ruleSetModel.updateOne).not.toHaveBeenCalled();
       expect(fixture.audit.createAudit).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('RuleSetsWrite.createRuleSet', () => {
+  it('passes default collaboration flags canAnyoneComment: true and canAnyoneEdit: false', async () => {
+    const fixture = createFixture();
+
+    await fixture.writer.createRuleSet(user, {
+      entryCohortCode: 'K21',
+      name: 'Rule set 2026',
+      templateKind: 'ADMISSION',
+    });
+
+    expect(fixture.ruleSetModel.create).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          canAnyoneComment: true,
+          canAnyoneEdit: false,
+        }),
+      ],
+      { session: fixture.session },
+    );
   });
 });

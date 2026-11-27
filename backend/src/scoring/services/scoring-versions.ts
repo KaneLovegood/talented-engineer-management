@@ -46,10 +46,19 @@ export class ScoringVersions {
     private readonly removal: VersionRemoval,
   ) {}
 
-  async listVersions(user: AuthUser, ruleSetId: string): Promise<RuleSetVersionResponse[]> {
+  private async resolveVisibleRuleSetAccess(
+    user: AuthUser,
+    ruleSetId: string,
+  ): Promise<{ canManage: boolean; canCollaborate: boolean }> {
     const ruleSet = await this.accessScope.requireVisibleRuleSet(user, ruleSetId);
-    const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet);
-    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
+    const userOrgScope = await this.accessScope.getUserOrganizationScope(user);
+    const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet, userOrgScope);
+    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet, userOrgScope);
+    return { canManage, canCollaborate };
+  }
+
+  async listVersions(user: AuthUser, ruleSetId: string): Promise<RuleSetVersionResponse[]> {
+    const { canManage, canCollaborate } = await this.resolveVisibleRuleSetAccess(user, ruleSetId);
     const versions = await this.versionModel
       .find({
         scoringRuleSetId: ruleSetId,
@@ -164,47 +173,54 @@ export class ScoringVersions {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
-        const visiblePrograms = await this.programModel
-          .find(
-            user.roleCodes.includes('MAJOR_HEAD')
-              ? { majorCode: { $in: user.majorCodes } }
-              : { _id: { $in: user.programIds } },
-          )
-          .select({ _id: 1 })
+        const blockingCycles = await this.evaluationCycleModel
+          .find({
+            scoringRuleSetVersionId: versionId,
+            status: { $ne: 'ENDED' },
+            deletedAt: null,
+          })
+          .select({ _id: 1, name: 1, status: 1, programId: 1, academicYear: 1, roundNumber: 1 })
           .session(session)
           .lean()
           .exec();
-        const blockingCycleCount = await this.evaluationCycleModel
-          .countDocuments({
-            scoringRuleSetVersionId: versionId,
-            status: { $ne: 'ENDED' },
-          })
-          .session(session);
-        const visibleBlockingCycles = blockingCycleCount
-          ? await this.evaluationCycleModel
-              .find({
-                programId: { $in: visiblePrograms.map((program) => program._id) },
-                scoringRuleSetVersionId: versionId,
-                status: { $ne: 'ENDED' },
-              })
-              .select({ _id: 1, name: 1, status: 1 })
-              .session(session)
-              .lean()
-              .exec()
-          : [];
-        if (blockingCycleCount) {
+        if (blockingCycles.length > 0) {
+          const programIds = [
+            ...new Set(blockingCycles.map((cycle) => cycle.programId).filter(Boolean)),
+          ];
+          const programs = programIds.length
+            ? await this.programModel
+                .find({ _id: { $in: programIds } })
+                .select({ _id: 1, name: 1, code: 1 })
+                .session(session)
+                .lean()
+                .exec()
+            : [];
+          const programById = new Map(programs.map((program) => [String(program._id), program]));
+          const sortedCycles = [...blockingCycles].sort((a, b) => {
+            const rank = (status: string) =>
+              status === 'IN_PROGRESS' ? 0 : status === 'DRAFT' ? 1 : 2;
+            const diff = rank(a.status) - rank(b.status);
+            return diff !== 0 ? diff : (a.name ?? '').localeCompare(b.name ?? '', 'vi');
+          });
           throw new ConflictException({
             statusCode: 409,
             code: 'SCORING_RULE_SET_VERSION_DEACTIVATE_BLOCKED',
             message: 'Phiên bản còn được dùng bởi đợt xét tuyển chưa kết thúc.',
             blockers: {
-              blockingCycleCount,
-              cycles: visibleBlockingCycles.map((cycle) => ({
-                cycleId: cycle._id,
-                name: cycle.name,
-                status: cycle.status,
-                canReplace: cycle.status === 'DRAFT',
-              })),
+              blockingCycleCount: sortedCycles.length,
+              cycles: sortedCycles.map((cycle) => {
+                const program = programById.get(String(cycle.programId));
+                return {
+                  cycleId: cycle._id,
+                  name: cycle.name || `Đợt ${cycle.roundNumber ?? 1}`,
+                  status: cycle.status,
+                  canReplace: cycle.status === 'DRAFT',
+                  programId: cycle.programId,
+                  ...(program?.name ? { programName: program.name } : {}),
+                  ...(program?.code ? { programCode: program.code } : {}),
+                  ...(cycle.academicYear ? { academicYear: cycle.academicYear } : {}),
+                };
+              }),
             },
           });
         }
@@ -279,9 +295,10 @@ export class ScoringVersions {
     if (!version) {
       throw new NotFoundException('Không tìm thấy phiên bản.');
     }
-    const ruleSet = await this.accessScope.requireVisibleRuleSet(user, version.scoringRuleSetId);
-    const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet);
-    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
+    const { canManage, canCollaborate } = await this.resolveVisibleRuleSetAccess(
+      user,
+      version.scoringRuleSetId,
+    );
     if (!canManage && !canCollaborate && version.status !== 'PUBLISHED') {
       throw new NotFoundException('Không tìm thấy phiên bản trong phạm vi của bạn.');
     }
@@ -334,9 +351,10 @@ export class ScoringVersions {
     if (!version) {
       throw new NotFoundException('Không tìm thấy phiên bản.');
     }
-    const ruleSet = await this.accessScope.requireVisibleRuleSet(user, version.scoringRuleSetId);
-    const canManage = await this.accessScope.isRuleSetManageableByUser(user, ruleSet);
-    const canCollaborate = this.accessScope.canCollaborateRuleSet(user, ruleSet);
+    const { canManage, canCollaborate } = await this.resolveVisibleRuleSetAccess(
+      user,
+      version.scoringRuleSetId,
+    );
     if (!canManage && !canCollaborate && version.status !== 'PUBLISHED') {
       throw new NotFoundException('Không tìm thấy phiên bản trong phạm vi của bạn.');
     }

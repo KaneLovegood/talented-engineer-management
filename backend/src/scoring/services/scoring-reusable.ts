@@ -155,7 +155,11 @@ export class ScoringReusable {
         _id: 1,
         allowedCoordinatorIds: 1,
         applicationFormTemplate: 1,
+        canAnyoneComment: 1,
+        canAnyoneEdit: 1,
+        commenterCodes: 1,
         description: 1,
+        editorCodes: 1,
         isSystemTemplate: 1,
         majorCode: 1,
         majorName: 1,
@@ -179,7 +183,7 @@ export class ScoringReusable {
       return paginateReusableSources(librarySources, page, limit);
     }
 
-    const [versions, programLinkedRuleSetIds] = await Promise.all([
+    const [versions, userOrgScope] = await Promise.all([
       this.versionModel
         .find({
           scoringRuleSetId: { $in: sources.map((source) => source._id) },
@@ -188,7 +192,7 @@ export class ScoringReusable {
         .sort({ versionNumber: -1 })
         .lean()
         .exec(),
-      this.accessScope.getProgramLinkedRuleSetIds(user),
+      this.accessScope.getUserOrganizationScope(user),
     ]);
     const versionsBySource = new Map<string, Array<(typeof versions)[number]>>();
     for (const version of versions) {
@@ -202,7 +206,7 @@ export class ScoringReusable {
       const sourceVersions = versionsBySource.get(source._id) ?? [];
       const canManage = source.isSystemTemplate
         ? isSysAdmin
-        : await this.accessScope.isRuleSetManageableByUser(user, source, programLinkedRuleSetIds);
+        : await this.accessScope.isRuleSetManageableByUser(user, source, userOrgScope);
       const reusableVersions = source.isSystemTemplate
         ? sourceVersions
             .filter((version) =>

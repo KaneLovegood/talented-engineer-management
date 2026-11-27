@@ -6,6 +6,10 @@ import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import {
+  MobileDocumentControls,
+  type MobileDocumentLayoutMode,
+} from '@/components/ui/a4-mobile-viewport';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
 import {
@@ -18,6 +22,7 @@ import {
 } from '@/features/admission-cycles/types/application-form-template.types';
 import type { BlockRenderCtx } from '@/features/scoring/components/scoring-criteria/canvas/ui/block-render-ctx';
 import { CanvasPaper } from '@/features/scoring/components/scoring-criteria/canvas/ui/canvas-paper';
+import { A4_WIDTH_PX, useA4MobileZoom } from '@/hooks/use-a4-mobile-zoom';
 
 import type { TemplateLibraryItem } from '../types/template-library.types';
 import { formatTemplateScopeLabel } from './template-library-view/lib/template-library-constants';
@@ -96,6 +101,7 @@ export function TemplatePreviewLightbox({
 
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [isPreviewWithSample, setIsPreviewWithSample] = useState(true);
+  const [mobileLayoutMode, setMobileLayoutMode] = useState<MobileDocumentLayoutMode>('print');
   const [confirmingDefaultEditHref, setConfirmingDefaultEditHref] = useState<string | null>(null);
   const paperRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -104,6 +110,26 @@ export function TemplatePreviewLightbox({
   const currentTemplate = items[safeIndex] ?? null;
   const canNavigate = items.length > 1;
   const isConfirmModalOpen = Boolean(confirmingDefaultEditHref);
+  const isAdmissionForm = currentTemplate?.templateType === 'ADMISSION_FORM';
+
+  const zoom = useA4MobileZoom({
+    documentWidth: A4_WIDTH_PX,
+    enabled: !isAdmissionForm || mobileLayoutMode === 'print',
+    resetKey: currentTemplate?.id,
+    viewportRef: stageRef,
+  });
+
+  useEffect(() => {
+    if (!isAdmissionForm && mobileLayoutMode !== 'print') {
+      setMobileLayoutMode('print');
+    }
+  }, [isAdmissionForm, mobileLayoutMode]);
+
+  useEffect(() => {
+    if (!zoom.isCompact && zoom.availableWidth > 0 && mobileLayoutMode === 'mobile') {
+      setMobileLayoutMode('print');
+    }
+  }, [mobileLayoutMode, zoom.availableWidth, zoom.isCompact]);
 
   const goStep = useCallback(
     (delta: number) => {
@@ -186,9 +212,10 @@ export function TemplatePreviewLightbox({
 
   const scopeLabel = formatTemplateScopeLabel(currentTemplate);
   const isApplied = appliedTemplateId !== undefined && appliedTemplateId === currentTemplate.id;
-  const isAdmissionForm = currentTemplate.templateType === 'ADMISSION_FORM';
   const isCurrentDefault = isDefaultTemplate?.(currentTemplate) ?? false;
   const editHref = getEditHref?.(currentTemplate) ?? null;
+  const effectiveLayoutMode: MobileDocumentLayoutMode =
+    isAdmissionForm && zoom.isCompact ? mobileLayoutMode : 'print';
 
   const lightboxNode = (
     <div
@@ -250,7 +277,7 @@ export function TemplatePreviewLightbox({
         )}
 
         {/* Right: Sample/Variable Toggle + Edit + Apply CTA */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {isAdmissionForm && (
             <button
               type="button"
@@ -261,13 +288,16 @@ export function TemplatePreviewLightbox({
                   ? 'Ẩn dữ liệu sinh viên mẫu để xem biến trường gốc'
                   : 'Hiển thị dữ liệu sinh viên mẫu trên tờ đơn'
               }
-              className={`inline-flex h-8.5 cursor-pointer items-center rounded-full border px-3.5 text-xs leading-none transition-colors ${
+              className={`inline-flex h-8.5 cursor-pointer items-center rounded-full border px-2.5 text-xs leading-none whitespace-nowrap transition-colors sm:px-3.5 ${
                 isPreviewWithSample
                   ? 'border-white/15 bg-white/10 font-medium text-slate-100 hover:bg-white/18'
                   : 'border-[#7FCFFF]/30 bg-[#004A77] font-semibold text-[#C2E7FF] hover:bg-[#005A91]'
               }`}
             >
-              <span>{isPreviewWithSample ? 'Tắt dữ liệu mẫu' : 'Bật dữ liệu mẫu'}</span>
+              <span className="sm:hidden">{isPreviewWithSample ? 'Ẩn mẫu' : 'Hiện mẫu'}</span>
+              <span className="hidden sm:inline">
+                {isPreviewWithSample ? 'Tắt dữ liệu mẫu' : 'Bật dữ liệu mẫu'}
+              </span>
             </button>
           )}
 
@@ -277,7 +307,7 @@ export function TemplatePreviewLightbox({
                 type="button"
                 title="Tạo mẫu mới dựa theo mẫu mặc định"
                 onClick={() => setConfirmingDefaultEditHref(editHref)}
-                className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/15 hover:text-white"
+                className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/15 hover:text-white sm:px-3"
               >
                 <MaterialEditIcon className="size-3.5 shrink-0" />
                 <span className="hidden sm:inline">Chỉnh sửa</span>
@@ -290,7 +320,7 @@ export function TemplatePreviewLightbox({
                   onClose();
                   onOpenEditLink?.(editHref)(event);
                 }}
-                className="inline-flex h-8.5 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/15 hover:text-white"
+                className="inline-flex h-8.5 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/15 hover:text-white sm:px-3"
               >
                 <MaterialEditIcon className="size-3.5 shrink-0" />
                 <span className="hidden sm:inline">Chỉnh sửa</span>
@@ -299,9 +329,10 @@ export function TemplatePreviewLightbox({
 
           {onApply &&
             (isApplied ? (
-              <span className="inline-flex h-8.5 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3.5 text-xs font-semibold text-emerald-200">
+              <span className="inline-flex h-8.5 items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 text-xs font-semibold whitespace-nowrap text-emerald-200 sm:gap-1.5 sm:px-3.5">
                 <Check className="size-3.5 stroke-[2.5]" aria-hidden="true" />
-                <span>Đang áp dụng</span>
+                <span className="sm:hidden">Đã chọn</span>
+                <span className="hidden sm:inline">Đang áp dụng</span>
               </span>
             ) : (
               <button
@@ -310,9 +341,10 @@ export function TemplatePreviewLightbox({
                   onApply(currentTemplate.id);
                   onClose();
                 }}
-                className="bg-drive-blue hover:bg-drive-blue-hover inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-white shadow-xs transition-colors"
+                className="bg-drive-blue hover:bg-drive-blue-hover inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition-colors sm:px-4"
               >
-                <span>Áp dụng mẫu này</span>
+                <span className="sm:hidden">Áp dụng</span>
+                <span className="hidden sm:inline">Áp dụng mẫu này</span>
               </button>
             ))}
         </div>
@@ -343,7 +375,7 @@ export function TemplatePreviewLightbox({
         </div>
       )}
 
-      {/* Full-Height Document Stage (~92% viewport) */}
+      {/* Full-Height Document Stage (~92% viewport) with Google Docs Mobile scaling & zoom */}
       <div
         ref={stageRef}
         onMouseDown={(event) => {
@@ -351,18 +383,23 @@ export function TemplatePreviewLightbox({
             onClose();
           }
         }}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5 sm:px-6 sm:py-7"
+        className={`relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-4 sm:px-6 sm:pt-7 ${
+          zoom.isCompact ? 'pb-20' : 'pb-8'
+        } ${zoom.isHorizontallyZoomed ? 'overflow-x-auto' : 'overflow-x-hidden'}`}
       >
-        {isAdmissionForm ? (
-          <div className="mx-auto w-full max-w-[210mm]">
+        {isAdmissionForm && effectiveLayoutMode === 'mobile' ? (
+          <div className="mx-auto w-full max-w-2xl">
             <CanvasPaper
               activeBlockId={null}
               blocks={admissionBlocks}
               ctx={readOnlyCanvasCtx}
+              disableInternalScaling
               dragOverIndex={null}
               frameless
+              hideMobileControls
               hideModeToggle
               isPreviewWithSample={isPreviewWithSample}
+              mobileLayoutMode="mobile"
               onDragOver={() => undefined}
               onDragStart={() => undefined}
               onDrop={() => undefined}
@@ -373,17 +410,86 @@ export function TemplatePreviewLightbox({
             />
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-[210mm] rounded-xs border border-slate-300 bg-white p-6 text-slate-900 shadow-2xl sm:p-10">
-            <StudyPlanDocument
-              studyPlan={{
-                items: [],
-                templateConfig: studyPlanConfig,
-              }}
-              editable={false}
-            />
+          <div
+            className="kstn-a4-mobile-sizer relative mx-auto"
+            style={
+              zoom.shouldScale
+                ? {
+                    height: zoom.scaledHeight ? `${zoom.scaledHeight}px` : undefined,
+                    width: `${zoom.scaledWidth}px`,
+                  }
+                : { width: `${A4_WIDTH_PX}px`, maxWidth: '100%' }
+            }
+          >
+            <div
+              ref={zoom.contentRef}
+              className="kstn-a4-mobile-stage"
+              style={
+                zoom.shouldScale
+                  ? {
+                      transform: `scale(${zoom.effectiveScale})`,
+                      transformOrigin: 'top left',
+                      transition: zoom.isPinching ? 'none' : 'transform 160ms ease-out',
+                      width: `${A4_WIDTH_PX}px`,
+                    }
+                  : { width: `${A4_WIDTH_PX}px`, maxWidth: '100%' }
+              }
+            >
+              {isAdmissionForm ? (
+                <CanvasPaper
+                  activeBlockId={null}
+                  blocks={admissionBlocks}
+                  ctx={readOnlyCanvasCtx}
+                  disableInternalScaling
+                  dragOverIndex={null}
+                  frameless
+                  hideMobileControls
+                  hideModeToggle
+                  isPreviewWithSample={isPreviewWithSample}
+                  mobileLayoutMode="print"
+                  onDragOver={() => undefined}
+                  onDragStart={() => undefined}
+                  onDrop={() => undefined}
+                  onPreviewChange={setIsPreviewWithSample}
+                  onSelectBlock={() => undefined}
+                  pageGuideOffsets={[]}
+                  paperRef={paperRef}
+                />
+              ) : (
+                <div className="w-[794px] rounded-xs border border-slate-300 bg-white p-10 text-slate-900 shadow-2xl">
+                  <StudyPlanDocument
+                    studyPlan={{
+                      items: [],
+                      templateConfig: studyPlanConfig,
+                    }}
+                    editable={false}
+                  />
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
+
+      {/* Floating Google Docs Mobile Control Bar (Print Layout A4 ↔ Mobile Reflow + Zoom) */}
+      {zoom.isCompact && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-10 flex justify-center px-3 print:hidden">
+          <MobileDocumentControls
+            allowReflow={isAdmissionForm}
+            canZoomIn={zoom.canZoomIn}
+            canZoomOut={zoom.canZoomOut}
+            className="pointer-events-auto"
+            displayPercent={zoom.displayPercent}
+            isFitMode={zoom.isFitMode}
+            layoutMode={effectiveLayoutMode}
+            onLayoutModeChange={setMobileLayoutMode}
+            onResetToFit={zoom.resetToFit}
+            onZoomIn={zoom.zoomIn}
+            onZoomOut={zoom.zoomOut}
+            tone="dark"
+          />
+        </div>
+      )}
     </div>
   );
 

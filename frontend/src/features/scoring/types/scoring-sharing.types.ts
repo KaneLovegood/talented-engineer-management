@@ -1,9 +1,22 @@
+import type { PublicationScope } from './scoring.types';
+
+export type CollaboratorRole = 'EDITOR' | 'COMMENTER';
+export type ScopeGeneralAccessMode = 'RESTRICTED' | 'IN_SCOPE';
+
+export interface CurrentUserRuleSetPermissions {
+  isOwner: boolean;
+  canEdit: boolean;
+  canComment: boolean;
+  canManageSharing: boolean;
+  canRequestAccess: boolean;
+}
+
 export interface CollaboratorItem {
   id: string;
   institutionalCode: string;
   name: string;
   email: string;
-  role: 'EDITOR' | 'COMMENTER' | 'VIEWER';
+  role: CollaboratorRole;
 }
 
 export interface RuleSetSharingInfo {
@@ -17,23 +30,26 @@ export interface RuleSetSharingInfo {
   };
   editorCodes: string[];
   commenterCodes: string[];
-  viewerCodes?: string[];
   canAnyoneEdit: boolean;
   canAnyoneComment: boolean;
   collaborators: CollaboratorItem[];
   pendingRequestsCount: number;
+  publicationScope?: PublicationScope;
+  managingDepartment?: string;
+  majorCode?: string;
+  majorName?: string;
+  currentUserPermissions?: CurrentUserRuleSetPermissions;
 }
 
 export interface CollaboratorPermissionItem {
   code: string;
-  role: 1 | 2 | 3;
+  role: 2 | 3;
 }
 
 export interface UpdateRuleSetSharingInput {
   collaborators?: CollaboratorPermissionItem[];
   editorCodes?: string[];
   commenterCodes?: string[];
-  viewerCodes?: string[];
   canAnyoneEdit?: boolean;
   canAnyoneComment?: boolean;
   notify?: boolean;

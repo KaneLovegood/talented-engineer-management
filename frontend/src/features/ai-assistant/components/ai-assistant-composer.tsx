@@ -28,7 +28,7 @@ export function AiAssistantComposer({
         event.preventDefault();
         onSubmit();
       }}
-      className="border-line/70 bg-surface shrink-0 space-y-1.5 border-t p-3"
+      className="border-line/70 bg-surface shrink-0 border-t p-3"
     >
       <div className="border-line bg-surface-2/60 focus-within:border-drive-blue focus-within:bg-surface focus-within:ring-drive-blue/20 flex items-end gap-2 rounded-2xl border px-3 py-2 transition-all focus-within:ring-2">
         <textarea
@@ -65,9 +65,6 @@ export function AiAssistantComposer({
           <Send className="size-4" />
         </Button>
       </div>
-      <p className="text-fg-subtle px-1 text-[10px]">
-        Enter để gửi · Shift+Enter xuống dòng · Trợ lý chỉ đọc dữ liệu trong phạm vi quyền của bạn.
-      </p>
     </form>
   );
 }

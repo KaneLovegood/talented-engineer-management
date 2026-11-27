@@ -36,6 +36,11 @@ interface CycleApplicationsModalsProps {
   onScanUpload: (e: ChangeEvent<HTMLInputElement>) => void;
   outcomeApp: any;
   paperStudentCode: string;
+  program?: {
+    entryCohortCode?: string;
+    facultyName?: string;
+    majorName?: string;
+  } | null;
   receiptApp: any;
   viewingLetterApp: {
     studentName: string;
@@ -81,6 +86,7 @@ export function CycleApplicationsModals({
   onScanUpload,
   outcomeApp,
   paperStudentCode,
+  program = null,
   receiptApp,
   viewingLetterApp,
   viewingPlanApp,
@@ -115,6 +121,9 @@ export function CycleApplicationsModals({
       <PaperApplicationDialog
         cycleId={cycleId}
         cycleName={cycle.name}
+        defaultCohortCode={program?.entryCohortCode}
+        defaultFacultyName={program?.facultyName}
+        defaultMajorName={program?.majorName}
         isOpen={isPaperDialogOpen}
         initialStudentCode={paperStudentCode}
         onClose={onClosePaper}

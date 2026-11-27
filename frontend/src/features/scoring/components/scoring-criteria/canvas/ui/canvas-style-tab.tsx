@@ -17,6 +17,7 @@ import {
 
 import { Button } from '@/components/ui/button';
 import type { CanvasDocumentBlock } from '@/features/admission-cycles/types/application-form-template.types';
+import { getBlockDisplayLabel } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-block-catalog';
 import { CRITERION_ASSIGNABLE_BLOCK_TYPES } from '@/features/scoring/components/scoring-criteria/canvas/lib/criterion-assign';
 
 interface CanvasStyleTabProps {
@@ -40,7 +41,7 @@ interface CanvasStyleTabProps {
   onRichCommand: (command: string) => void;
 }
 
-// Tab định dạng khối đang chọn, tách từ application-form-canvas.tsx.
+/** Tab tùy chỉnh mục đang chọn (nhãn trường con tiêu chí, định dạng chữ, căn lề, khoảng cách, thứ tự). */
 export function CanvasStyleTab({
   activeBlock,
   activeBlockIndex,
@@ -60,19 +61,26 @@ export function CanvasStyleTab({
 }: CanvasStyleTabProps) {
   if (!activeBlock) {
     return (
-      <div className="py-8 text-center text-xs text-slate-400">
-        Nhấp vào một khối bất kỳ trên tờ đơn để bắt đầu chỉnh sửa định dạng.
+      <div className="text-fg-muted py-8 text-center text-xs leading-relaxed">
+        Nhấp vào một mục bất kỳ trên tờ đơn để tùy chỉnh lề, căn chỉnh và định dạng.
       </div>
     );
   }
 
+  const blockLabel = getBlockDisplayLabel(activeBlock.type);
+
   return (
     <div className="space-y-4">
+      <div className="border-line/70 bg-surface-1 flex items-center justify-between rounded-xl border px-3 py-2">
+        <span className="text-fg-muted text-[11px] font-medium">Mục đang chọn</span>
+        <span className="text-fg max-w-[180px] truncate text-xs font-semibold">{blockLabel}</span>
+      </div>
+
       {criteriaMode && CRITERION_ASSIGNABLE_BLOCK_TYPES.includes(activeBlock.type) && (
-        <div className="border-b border-slate-200 pb-4">
-          <h3 className="text-xs font-bold text-slate-800">Nhãn trường thành tích</h3>
-          <p className="mt-1 text-[11px] text-slate-500">
-            Bỏ chọn để chỉ hiện giá trị trên lá đơn.
+        <div className="border-line border-b pb-4">
+          <h3 className="text-fg text-xs font-bold">Nhãn trường thành tích</h3>
+          <p className="text-fg-muted mt-1 text-[11px]">
+            Bỏ chọn để chỉ hiển thị giá trị trên lá đơn in.
           </p>
           <div className="mt-2 space-y-2">
             {(assignedByBlock.get(activeBlock.id) ?? []).map((code) => {
@@ -82,14 +90,14 @@ export function CanvasStyleTab({
                 return null;
               }
               return (
-                <div key={code} className="rounded-lg border border-slate-200 p-2">
-                  <p className="mb-1 text-[11px] font-semibold text-slate-800">
+                <div key={code} className="border-line bg-surface-1 rounded-xl border p-2.5">
+                  <p className="text-fg mb-1 text-[11px] font-semibold">
                     {criterion?.name ?? code}
                   </p>
                   {fields.map((field) => (
                     <label
                       key={field.key}
-                      className="flex cursor-pointer items-center gap-2 py-1 text-xs text-slate-700"
+                      className="text-fg-muted hover:text-fg flex cursor-pointer items-center gap-2 py-1 text-xs"
                     >
                       <input
                         type="checkbox"
@@ -106,18 +114,21 @@ export function CanvasStyleTab({
               );
             })}
             {(assignedByBlock.get(activeBlock.id) ?? []).length === 0 && (
-              <p className="text-[11px] text-slate-500">Gán tiêu chí vào khối để tùy chỉnh nhãn.</p>
+              <p className="text-fg-muted text-[11px]">
+                Gắn tiêu chí vào mục này để tùy chỉnh hiển thị nhãn trường con.
+              </p>
             )}
           </div>
         </div>
       )}
+
       {/* Định dạng chữ nhanh */}
       <div>
-        <label className="mb-1.5 block text-[11px] font-bold text-slate-700 uppercase">
+        <label className="text-fg-muted mb-1.5 block text-[11px] font-bold uppercase">
           Định dạng chữ
         </label>
         <div className="flex items-center gap-1.5">
-          <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+          <div className="border-line bg-surface-1 flex rounded-lg border p-0.5">
             <button
               type="button"
               title="In đậm (Ctrl+B)"
@@ -125,7 +136,7 @@ export function CanvasStyleTab({
                 e.preventDefault();
                 onRichCommand('bold');
               }}
-              className="hover:text-accent cursor-pointer rounded px-2 py-1 text-slate-700 hover:bg-white hover:shadow-xs"
+              className="text-fg-muted hover:bg-drive-surface hover:text-accent cursor-pointer rounded px-2 py-1 hover:shadow-xs"
             >
               <Bold className="size-3.5" />
             </button>
@@ -136,7 +147,7 @@ export function CanvasStyleTab({
                 e.preventDefault();
                 onRichCommand('italic');
               }}
-              className="hover:text-accent cursor-pointer rounded px-2 py-1 text-slate-700 hover:bg-white hover:shadow-xs"
+              className="text-fg-muted hover:bg-drive-surface hover:text-accent cursor-pointer rounded px-2 py-1 hover:shadow-xs"
             >
               <Italic className="size-3.5" />
             </button>
@@ -147,7 +158,7 @@ export function CanvasStyleTab({
                 e.preventDefault();
                 onRichCommand('underline');
               }}
-              className="hover:text-accent cursor-pointer rounded px-2 py-1 text-slate-700 hover:bg-white hover:shadow-xs"
+              className="text-fg-muted hover:bg-drive-surface hover:text-accent cursor-pointer rounded px-2 py-1 hover:shadow-xs"
             >
               <Underline className="size-3.5" />
             </button>
@@ -158,17 +169,17 @@ export function CanvasStyleTab({
                 e.preventDefault();
                 onRichCommand('removeFormat');
               }}
-              className="cursor-pointer rounded px-2 py-1 text-slate-700 hover:bg-white hover:text-red-600 hover:shadow-xs"
+              className="text-fg-muted hover:bg-drive-surface cursor-pointer rounded px-2 py-1 hover:text-rose-600 hover:shadow-xs"
             >
               <RemoveFormatting className="size-3.5" />
             </button>
           </div>
 
-          {/* Dropdown cỡ chữ */}
           <select
+            aria-label="Cỡ chữ mục đang chọn"
             value={activeBlock.style.fontSize}
             onChange={(e) => onFontSizeChange(Number(e.target.value))}
-            className="h-8 flex-1 cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-semibold text-slate-700 outline-none"
+            className="border-line bg-surface-1 text-fg h-8 flex-1 cursor-pointer rounded-lg border px-2 text-xs font-semibold outline-none"
           >
             <option value={10}>10 pt</option>
             <option value={11}>11 pt</option>
@@ -182,98 +193,73 @@ export function CanvasStyleTab({
         </div>
       </div>
 
-      {/* Căn lề khối */}
+      {/* Căn lề mục */}
       <div>
-        <label className="mb-1.5 block text-[11px] font-bold text-slate-700 uppercase">
-          Căn lề khối
+        <label className="text-fg-muted mb-1.5 block text-[11px] font-bold uppercase">
+          Căn lề mục
         </label>
-        <div className="grid grid-cols-4 gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
-          <button
-            type="button"
-            title="Căn lề trái"
-            onClick={() => onAlign('left')}
-            className={`flex cursor-pointer items-center justify-center rounded py-1.5 transition-all ${
-              activeBlock.style.align === 'left'
-                ? 'text-accent bg-white font-bold shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <AlignLeft className="size-4" />
-          </button>
-          <button
-            type="button"
-            title="Căn lề giữa"
-            onClick={() => onAlign('center')}
-            className={`flex cursor-pointer items-center justify-center rounded py-1.5 transition-all ${
-              activeBlock.style.align === 'center'
-                ? 'text-accent bg-white font-bold shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <AlignCenter className="size-4" />
-          </button>
-          <button
-            type="button"
-            title="Căn lề phải"
-            onClick={() => onAlign('right')}
-            className={`flex cursor-pointer items-center justify-center rounded py-1.5 transition-all ${
-              activeBlock.style.align === 'right'
-                ? 'text-accent bg-white font-bold shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <AlignRight className="size-4" />
-          </button>
-          <button
-            type="button"
-            title="Căn đều hai bên"
-            onClick={() => onAlign('justify')}
-            className={`flex cursor-pointer items-center justify-center rounded py-1.5 transition-all ${
-              activeBlock.style.align === 'justify'
-                ? 'text-accent bg-white font-bold shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <AlignJustify className="size-4" />
-          </button>
+        <div className="border-line bg-surface-1 grid grid-cols-4 gap-1 rounded-lg border p-1">
+          {(
+            [
+              { icon: AlignLeft, key: 'left' as const, label: 'Căn lề trái' },
+              { icon: AlignCenter, key: 'center' as const, label: 'Căn lề giữa' },
+              { icon: AlignRight, key: 'right' as const, label: 'Căn lề phải' },
+              { icon: AlignJustify, key: 'justify' as const, label: 'Căn đều hai bên' },
+            ] as const
+          ).map(({ icon: Icon, key, label }) => (
+            <button
+              key={key}
+              type="button"
+              title={label}
+              aria-label={label}
+              onClick={() => onAlign(key)}
+              className={`flex cursor-pointer items-center justify-center rounded py-1.5 transition-all ${
+                activeBlock.style.align === key
+                  ? 'bg-drive-surface text-accent font-bold shadow-xs'
+                  : 'text-fg-muted hover:text-fg'
+              }`}
+            >
+              <Icon className="size-4" />
+            </button>
+          ))}
         </div>
       </div>
 
       {/* Khoảng cách lề (px) */}
       <div>
-        <label className="mb-1.5 block text-[11px] font-bold text-slate-700 uppercase">
+        <label className="text-fg-muted mb-1.5 block text-[11px] font-bold uppercase">
           Khoảng cách lề (px)
         </label>
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
-            <span className="text-[11px] text-slate-500">Trên:</span>
+          <div className="border-line bg-surface-1 flex items-center justify-between rounded-lg border px-2.5 py-1.5">
+            <span className="text-fg-muted text-[11px]">Trên:</span>
             <input
               type="number"
               min={0}
               max={40}
               value={activeBlock.style.marginTop ?? 0}
               onChange={(e) => onMarginChange('marginTop', Number(e.target.value))}
-              className="w-12 bg-transparent text-right font-bold text-slate-800 outline-none"
+              className="text-fg w-12 bg-transparent text-right font-bold outline-none"
             />
           </div>
-          <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
-            <span className="text-[11px] text-slate-500">Dưới:</span>
+          <div className="border-line bg-surface-1 flex items-center justify-between rounded-lg border px-2.5 py-1.5">
+            <span className="text-fg-muted text-[11px]">Dưới:</span>
             <input
               type="number"
               min={0}
               max={40}
               value={activeBlock.style.marginBottom ?? 0}
               onChange={(e) => onMarginChange('marginBottom', Number(e.target.value))}
-              className="w-12 bg-transparent text-right font-bold text-slate-800 outline-none"
+              className="text-fg w-12 bg-transparent text-right font-bold outline-none"
             />
           </div>
         </div>
       </div>
 
-      {/* Thứ tự & Thao tác khối */}
-      <div className="border-t border-slate-100 pt-3">
-        <label className="mb-1.5 block text-[11px] font-bold text-slate-700 uppercase">
-          Thứ tự & Thao tác khối
+      {/* Thứ tự & Thao tác mục */}
+      <div className="border-line/70 border-t pt-3">
+        <label className="text-fg-muted mb-1.5 block text-[11px] font-bold uppercase">
+          Thứ tự & Thao tác mục
         </label>
         <div className="grid grid-cols-4 gap-1.5">
           <Button
@@ -282,8 +268,8 @@ export function CanvasStyleTab({
             size="sm"
             disabled={activeBlockIndex <= 0}
             onClick={() => onMoveBlock('UP')}
-            className="h-8 cursor-pointer text-slate-700"
-            title="Di chuyển lên trên"
+            className="h-8 cursor-pointer"
+            title="Di chuyển mục lên trên"
           >
             <ArrowUp className="size-3.5" />
           </Button>
@@ -293,8 +279,8 @@ export function CanvasStyleTab({
             size="sm"
             disabled={activeBlockIndex >= blocksLength - 1}
             onClick={() => onMoveBlock('DOWN')}
-            className="h-8 cursor-pointer text-slate-700"
-            title="Di chuyển xuống dưới"
+            className="h-8 cursor-pointer"
+            title="Di chuyển mục xuống dưới"
           >
             <ArrowDown className="size-3.5" />
           </Button>
@@ -303,8 +289,8 @@ export function CanvasStyleTab({
             variant="outline"
             size="sm"
             onClick={onDuplicateBlock}
-            className="h-8 cursor-pointer text-slate-700"
-            title="Nhân bản khối này"
+            className="h-8 cursor-pointer"
+            title="Nhân bản mục này"
           >
             <Copy className="size-3.5" />
           </Button>
@@ -313,8 +299,8 @@ export function CanvasStyleTab({
             variant="outline"
             size="sm"
             onClick={onDeleteBlock}
-            className="h-8 cursor-pointer text-red-600 hover:border-red-300 hover:bg-red-50"
-            title="Xóa khối này"
+            className="h-8 cursor-pointer text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+            title="Xóa mục này"
           >
             <Trash2 className="size-3.5" />
           </Button>

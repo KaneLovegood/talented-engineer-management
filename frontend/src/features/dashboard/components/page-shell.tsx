@@ -18,6 +18,7 @@ import { DashboardRouteBoundary } from '@/features/auth/components/dashboard-rou
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { CompanionPanel } from '@/features/companion-panel/components/companion-panel';
+import { CriterionPreviewModalHost } from '@/features/scoring/components/scoring-criteria/criterion/criterion-preview-modal';
 import { WorkspaceStackedSheetPeek } from '@/features/workspace-tabs/components/workspace-stacked-sheet-peek';
 import { WorkspaceTabsController } from '@/features/workspace-tabs/components/workspace-tabs-controller';
 import { resolveStackedBackTab } from '@/features/workspace-tabs/lib/stacked-tab';
@@ -89,6 +90,7 @@ function DashboardShellContent({
       <CompanionPanel />
       <AiAssistantDrawer />
       <AiSpotlightTour />
+      <CriterionPreviewModalHost />
       {isStudent && <StudentBottomNav permissions={user.permissions} roleCodes={user.roleCodes} />}
       <WorkspaceStackedSheetPeek />
       <DashboardRouteBoundary permissions={user.permissions} roleCodes={user.roleCodes}>

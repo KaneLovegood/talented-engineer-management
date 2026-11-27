@@ -219,10 +219,12 @@ export class ScoringRuleSetEntity {
   @Prop({ default: [], index: true, type: [String] })
   viewerCodes!: string[];
 
+  /** Applies only to `MAJOR_HEAD` and `KSTN_PROGRAM_COORDINATOR` within the configured `publicationScope`. */
   @Prop({ default: false, type: Boolean })
   canAnyoneEdit!: boolean;
 
-  @Prop({ default: false, type: Boolean })
+  /** Applies only to `MAJOR_HEAD` and `KSTN_PROGRAM_COORDINATOR` within the configured `publicationScope`. */
+  @Prop({ default: true, type: Boolean })
   canAnyoneComment!: boolean;
 
   @Prop({ default: null, type: Object })

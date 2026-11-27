@@ -212,8 +212,8 @@ export function PermissionMatrixView() {
         <h1 className="sr-only">Cấu hình vai trò</h1>
 
         {/* Top Scope Filter Chips & Create Action chuẩn Google Drive */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-initial sm:flex-wrap">
             <DrivePillTabs
               ariaLabel="Phạm vi vai trò"
               items={scopeTabs}
@@ -221,7 +221,10 @@ export function PermissionMatrixView() {
               onChange={setScopeFilter}
             />
             {scopeFilter !== 'ALL_ROLES' && (
-              <DriveResetFilterButton onClick={() => setScopeFilter('ALL_ROLES')} />
+              <DriveResetFilterButton
+                onClick={() => setScopeFilter('ALL_ROLES')}
+                className="hidden sm:inline-flex"
+              />
             )}
           </div>
 
@@ -234,10 +237,11 @@ export function PermissionMatrixView() {
               size="pill-sm"
               title="Tạo vai trò mới"
               aria-label="Tạo vai trò mới"
-              className="shadow-2xs"
+              className="shrink-0 px-3 shadow-2xs sm:px-4"
             >
               <Plus className="size-4" />
-              <span>Tạo vai trò mới</span>
+              <span className="sm:hidden">Tạo</span>
+              <span className="hidden sm:inline">Tạo vai trò mới</span>
             </Button>
           )}
         </div>

@@ -16,6 +16,7 @@ import { updateVersionFormTemplate } from '@/features/scoring/api/scoring.api';
 import {
   ApplicationFormCanvas,
   type ApplicationFormCanvasHost,
+  type CanvasActionRequest,
 } from '@/features/scoring/components/scoring-criteria/application-form-canvas';
 import type { AssignableCriterionOption } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-types';
 import { TemplateFormImportModal } from '@/features/scoring/components/scoring-criteria/dialogs/template-form-import-modal';
@@ -55,6 +56,7 @@ export function RuleSetTemplateDesignerView({
   const [canvasRevision, setCanvasRevision] = useState(0);
   const [liveBlocks, setLiveBlocks] = useState<CanvasDocumentBlock[] | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [canvasActionRequest, setCanvasActionRequest] = useState<CanvasActionRequest | null>(null);
 
   const savedTemplate = templateQuery.data?.applicationFormTemplate ?? null;
   const assignableCriteria = useMemo<AssignableCriterionOption[]>(
@@ -86,6 +88,7 @@ export function RuleSetTemplateDesignerView({
     editable: canSave,
     initialBlocks,
     onBlocksChange: setLiveBlocks,
+    onOpenImportTemplate: canSave ? () => setShowImportModal(true) : undefined,
     onSave: (blocks) => {
       const cleanedBlocks = pruneStaleHiddenFieldLabels(blocks, assignableCriteria);
       return updateVersionFormTemplate(versionId, {
@@ -134,7 +137,23 @@ export function RuleSetTemplateDesignerView({
         }
       />
 
-      {canSave && syncStatus.severity !== 'ok' && <FormTemplateSyncBanner status={syncStatus} />}
+      {canSave && syncStatus.severity !== 'ok' && (
+        <FormTemplateSyncBanner
+          actionLabel={
+            syncStatus.orphanedCodes.length > 0 ? 'Kiểm tra vị trí lỗi' : 'Gắn tiêu chí ngay'
+          }
+          onOpenDesigner={
+            syncStatus.orphanedCodes.length > 0 || syncStatus.unassignedCriteria.length > 0
+              ? () => {
+                  const kind =
+                    syncStatus.orphanedCodes.length > 0 ? 'FOCUS_ORPHAN' : 'OPEN_CRITERIA';
+                  setCanvasActionRequest((prev) => ({ kind, seq: (prev?.seq ?? 0) + 1 }));
+                }
+              : undefined
+          }
+          status={syncStatus}
+        />
+      )}
 
       {templateQuery.isPending ? (
         <DetailSkeleton label="Đang tải mẫu đơn xét tuyển" />
@@ -146,13 +165,18 @@ export function RuleSetTemplateDesignerView({
           Không thể tải mẫu đơn của phiên bản bộ tiêu chí này. Vui lòng thử lại sau.
         </div>
       ) : (
-        <ApplicationFormCanvas key={`${versionId}-${canvasRevision}`} host={host} />
+        <ApplicationFormCanvas
+          key={`${versionId}-${canvasRevision}`}
+          actionRequest={canvasActionRequest}
+          host={host}
+        />
       )}
 
       <TemplateFormImportModal
         isOpen={showImportModal}
         onClose={() => setShowImportModal(false)}
         onApplyBlocks={(blocks, sourceName) => {
+          setCanvasActionRequest(null);
           setImportedBlocks(blocks);
           setLiveBlocks(blocks);
           setCanvasRevision((prev) => prev + 1);
