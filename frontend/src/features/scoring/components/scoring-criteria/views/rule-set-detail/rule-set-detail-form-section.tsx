@@ -1,6 +1,6 @@
 'use client';
 
-import { type UseQueryResult, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient,type UseQueryResult } from '@tanstack/react-query';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
