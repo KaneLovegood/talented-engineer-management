@@ -10,7 +10,8 @@ import {
 import type { CycleApplicationsReturnState } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
 
 // State lọc/sắp xếp + tab danh sách, tách từ admission-cycle-applications-view.tsx.
-export type CycleTableSortColumn = 'student' | 'submittedAt' | 'score' | 'status' | `attr:${string}`;
+export type CycleTableSortColumn =
+  'student' | 'submittedAt' | 'score' | 'status' | `attr:${string}`;
 
 export function useCycleApplicationsFilters(initialState?: CycleApplicationsReturnState | null) {
   // Filters and search (tab đã chia theo trạng thái nên chỉ còn tìm kiếm + hình thức nộp)

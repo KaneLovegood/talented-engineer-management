@@ -323,7 +323,7 @@ export function CanvasMobileFabBar({
       <button
         type="button"
         onClick={onOpenVariables}
-        className="border-line bg-drive-surface text-fg hover:bg-surface-2 focus-visible:ring-accent/40 inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold shadow-lg transition-transform outline-none active:scale-95 focus-visible:ring-2"
+        className="border-line bg-drive-surface text-fg hover:bg-surface-2 focus-visible:ring-accent/40 inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold shadow-lg transition-transform outline-none focus-visible:ring-2 active:scale-95"
       >
         {criteriaMode ? (
           <MaterialLinkIcon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -343,7 +343,7 @@ export function CanvasMobileFabBar({
         aria-expanded={isInsertOpen}
         aria-haspopup="menu"
         onClick={() => setIsInsertOpen((prev) => !prev)}
-        className="bg-drive-blue hover:bg-drive-blue-hover focus-visible:ring-accent/40 inline-flex h-10 cursor-pointer items-center gap-1 rounded-full px-3.5 text-xs font-semibold text-white shadow-[0_8px_24px_rgba(11,87,208,0.35)] transition-transform outline-none active:scale-95 focus-visible:ring-2"
+        className="bg-drive-blue hover:bg-drive-blue-hover focus-visible:ring-accent/40 inline-flex h-10 cursor-pointer items-center gap-1 rounded-full px-3.5 text-xs font-semibold text-white shadow-[0_8px_24px_rgba(11,87,208,0.35)] transition-transform outline-none focus-visible:ring-2 active:scale-95"
       >
         <MaterialAddIcon className="size-4 shrink-0" />
         <span>Chèn mục</span>

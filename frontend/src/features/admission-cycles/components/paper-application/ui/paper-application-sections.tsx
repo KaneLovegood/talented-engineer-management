@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  CheckCircle2,
-  FileText,
-  LoaderCircle,
-  RefreshCw,
-  Trash2,
-  UploadCloud,
-} from 'lucide-react';
+import { CheckCircle2, FileText, LoaderCircle, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import { useId } from 'react';
 
 import { DateInput } from '@/components/ui/date-input';
@@ -380,10 +373,7 @@ export function PaperApplicationSections({ vm }: PaperApplicationSectionsProps) 
         </h3>
 
         <div className="space-y-4">
-          <FormField
-            label="Tệp scan đơn giấy"
-            helper="Định dạng hỗ trợ: PDF, PNG, JPG (tùy chọn)."
-          >
+          <FormField label="Tệp scan đơn giấy" helper="Định dạng hỗ trợ: PDF, PNG, JPG (tùy chọn).">
             {scanFile ? (
               <div className="border-line/80 bg-drive-surface flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5">
                 <div className="flex min-w-0 items-center gap-3">
@@ -457,7 +447,9 @@ export function PaperApplicationSections({ vm }: PaperApplicationSectionsProps) 
                   <p className="text-fg text-sm font-medium">
                     Chọn tệp scan đơn xin xét tuyển đã ký
                   </p>
-                  <p className="text-fg-muted mt-0.5 text-xs">Nhấn để tải tệp PDF hoặc ảnh chụp đơn</p>
+                  <p className="text-fg-muted mt-0.5 text-xs">
+                    Nhấn để tải tệp PDF hoặc ảnh chụp đơn
+                  </p>
                 </div>
                 <input
                   type="file"

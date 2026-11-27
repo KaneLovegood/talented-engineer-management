@@ -104,8 +104,9 @@ export function RuleSetDetailInfoSection({
     ? (TEMPLATE_KIND_OPTIONS.find((item) => item.value === ruleSet.templateKind) ?? null)
     : null;
   const activeScopeOption =
-    PUBLICATION_SCOPE_OPTIONS.find((item) => item.value === (ruleSet.publicationScope ?? 'DEPARTMENT')) ??
-    PUBLICATION_SCOPE_OPTIONS[0];
+    PUBLICATION_SCOPE_OPTIONS.find(
+      (item) => item.value === (ruleSet.publicationScope ?? 'DEPARTMENT'),
+    ) ?? PUBLICATION_SCOPE_OPTIONS[0];
   const cohortDisplay = formatCohortCode(ruleSet.entryCohortCode);
   const authorParts = [ruleSet.authorName?.trim(), ruleSet.authorRole?.trim()].filter(Boolean);
 
@@ -190,10 +191,7 @@ export function RuleSetDetailInfoSection({
           </RuleSetFormBand>
         ) : null}
 
-        <RuleSetFormBand
-          title="Loại đánh giá"
-          caption="Giai đoạn xét duyệt áp dụng bộ tiêu chí"
-        >
+        <RuleSetFormBand title="Loại đánh giá" caption="Giai đoạn xét duyệt áp dụng bộ tiêu chí">
           <div className="space-y-2">
             <div>
               {activeKindOption ? (

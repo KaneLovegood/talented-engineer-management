@@ -143,12 +143,14 @@ export function MobileDocumentControls({
               type="button"
               onClick={onResetToFit}
               title="Đặt lại vừa bề rộng màn hình"
-              aria-label={isFitMode ? `Đang vừa màn hình (${displayPercent}%)` : `Thu phóng ${displayPercent}%, bấm để vừa màn hình`}
+              aria-label={
+                isFitMode
+                  ? `Đang vừa màn hình (${displayPercent}%)`
+                  : `Thu phóng ${displayPercent}%, bấm để vừa màn hình`
+              }
               className={cn(
                 'min-w-[44px] cursor-pointer rounded-full px-2 py-1 text-center font-mono text-[11px] font-semibold tabular-nums transition-colors',
-                isDark
-                  ? 'text-slate-100 hover:bg-white/15'
-                  : 'text-fg hover:bg-surface-2',
+                isDark ? 'text-slate-100 hover:bg-white/15' : 'text-fg hover:bg-surface-2',
               )}
             >
               {isFitMode ? 'Vừa' : `${displayPercent}%`}

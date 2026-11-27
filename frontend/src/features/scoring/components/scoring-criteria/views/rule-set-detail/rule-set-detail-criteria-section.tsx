@@ -150,7 +150,10 @@ export function RuleSetDetailCriteriaSection({
 
       {isPublishedAndEditable ? (
         <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/75 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-100">
-          <Info className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          <Info
+            className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+            aria-hidden="true"
+          />
           <p className="leading-relaxed">
             Bộ tiêu chí chưa được gắn cho chương trình hay đợt xét tuyển nào, nên mọi thay đổi có
             hiệu lực ngay mà không cần tạo phiên bản mới.

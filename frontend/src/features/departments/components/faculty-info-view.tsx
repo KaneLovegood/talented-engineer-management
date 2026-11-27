@@ -9,10 +9,7 @@ import { toast } from 'sonner';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import {
-  DriveListToolbarLayout,
-  DriveSearchInput,
-} from '@/components/ui/drive-toolbar';
+import { DriveListToolbarLayout, DriveSearchInput } from '@/components/ui/drive-toolbar';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 
 import { deleteFaculty } from '../api/departments.api';

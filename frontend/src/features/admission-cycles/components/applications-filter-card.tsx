@@ -7,13 +7,7 @@ import { DriveFilterDropdown, type DriveFilterOption } from '@/components/ui/dri
 import { cn } from '@/lib/utils';
 
 export type SortDimension =
-  | 'name'
-  | 'score'
-  | 'submittedAt'
-  | 'status'
-  | 'criterion'
-  | 'criterionAttr'
-  | null;
+  'name' | 'score' | 'submittedAt' | 'status' | 'criterion' | 'criterionAttr' | null;
 
 export interface CriterionFilterItem {
   code: string;

@@ -217,10 +217,7 @@ export function DriveListToolbarLayout({
           <div className="min-w-0 flex-1 sm:flex-initial">{tabs}</div>
 
           {isFilterActive && onResetFilters ? (
-            <DriveResetFilterButton
-              onClick={onResetFilters}
-              className="hidden sm:inline-flex"
-            />
+            <DriveResetFilterButton onClick={onResetFilters} className="hidden sm:inline-flex" />
           ) : null}
         </div>
       ) : null}

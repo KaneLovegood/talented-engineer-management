@@ -114,16 +114,30 @@ export function ShareCollaboratorsList({
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-fg text-sm font-medium">Những người có quyền tương tác</h3>
         <div className="text-fg-muted flex items-center gap-1">
-          <button type="button" onClick={onCopyLink} title="Sao chép đường liên kết" aria-label="Sao chép đường liên kết" className={iconBtnCls}>
+          <button
+            type="button"
+            onClick={onCopyLink}
+            title="Sao chép đường liên kết"
+            aria-label="Sao chép đường liên kết"
+            className={iconBtnCls}
+          >
             <Copy className="size-4" />
           </button>
-          <button type="button" onClick={onOpenEmailView} title="Gửi email cho những người có tên trong tệp này" aria-label="Gửi email" className={iconBtnCls}>
+          <button
+            type="button"
+            onClick={onOpenEmailView}
+            title="Gửi email cho những người có tên trong tệp này"
+            aria-label="Gửi email"
+            className={iconBtnCls}
+          >
             <Mail className="size-4" />
           </button>
         </div>
       </div>
 
-      <div className={`mt-3 space-y-2.5 ${isScrollable ? 'max-h-[188px] overflow-y-auto pr-1.5' : ''}`}>
+      <div
+        className={`mt-3 space-y-2.5 ${isScrollable ? 'max-h-[188px] overflow-y-auto pr-1.5' : ''}`}
+      >
         {owner ? (
           <div className="flex items-center justify-between gap-3 py-0.5">
             <div className="flex min-w-0 items-center gap-3">
@@ -135,7 +149,9 @@ export function ShareCollaboratorsList({
                   {owner.name} <span className="text-fg-muted font-normal">(Chủ sở hữu)</span>
                 </div>
                 <div className="text-fg-muted truncate text-xs">
-                  {owner.email && owner.institutionalCode ? `${owner.email} (${owner.institutionalCode})` : owner.email || owner.institutionalCode}
+                  {owner.email && owner.institutionalCode
+                    ? `${owner.email} (${owner.institutionalCode})`
+                    : owner.email || owner.institutionalCode}
                 </div>
               </div>
             </div>
@@ -152,7 +168,9 @@ export function ShareCollaboratorsList({
               <div className="min-w-0 flex-1">
                 <div className="text-fg truncate text-sm font-medium">{c.name}</div>
                 <div className="text-fg-muted truncate text-xs">
-                  {c.email && c.institutionalCode ? `${c.email} (${c.institutionalCode})` : c.email || c.institutionalCode}
+                  {c.email && c.institutionalCode
+                    ? `${c.email} (${c.institutionalCode})`
+                    : c.email || c.institutionalCode}
                 </div>
               </div>
             </div>
@@ -280,17 +298,24 @@ export function SharePendingRequestsList({
         )}
       </div>
 
-      <div className={`mt-3 space-y-3 ${isScrollable ? 'max-h-[200px] overflow-y-auto pr-1.5' : ''}`}>
+      <div
+        className={`mt-3 space-y-3 ${isScrollable ? 'max-h-[200px] overflow-y-auto pr-1.5' : ''}`}
+      >
         {requests.map((req) => (
           <div key={req._id} className="py-0.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5 sm:flex-nowrap">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="bg-accent text-accent-on grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold">
-                  {req.requesterName?.charAt(0)?.toUpperCase() || req.requesterEmail?.charAt(0)?.toUpperCase() || 'U'}
+                  {req.requesterName?.charAt(0)?.toUpperCase() ||
+                    req.requesterEmail?.charAt(0)?.toUpperCase() ||
+                    'U'}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-fg truncate text-sm font-medium" title={req.requesterName}>
+                    <span
+                      className="text-fg truncate text-sm font-medium"
+                      title={req.requesterName}
+                    >
                       {req.requesterName}
                     </span>
                     <span className="bg-accent-soft text-accent shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium">
@@ -308,10 +333,24 @@ export function SharePendingRequestsList({
 
               {canManageSharing && (
                 <div className="flex shrink-0 items-center gap-1.5 pl-12 sm:pl-0">
-                  <Button type="button" variant="drive-ghost" shape="pill" size="pill-sm" onClick={() => onReview(req._id, 'REJECT')} disabled={isReviewing}>
+                  <Button
+                    type="button"
+                    variant="drive-ghost"
+                    shape="pill"
+                    size="pill-sm"
+                    onClick={() => onReview(req._id, 'REJECT')}
+                    disabled={isReviewing}
+                  >
                     Từ chối
                   </Button>
-                  <Button type="button" variant="drive-primary" shape="pill" size="pill-sm" onClick={() => onReview(req._id, 'APPROVE')} disabled={isReviewing}>
+                  <Button
+                    type="button"
+                    variant="drive-primary"
+                    shape="pill"
+                    size="pill-sm"
+                    onClick={() => onReview(req._id, 'APPROVE')}
+                    disabled={isReviewing}
+                  >
                     Chấp thuận
                   </Button>
                 </div>

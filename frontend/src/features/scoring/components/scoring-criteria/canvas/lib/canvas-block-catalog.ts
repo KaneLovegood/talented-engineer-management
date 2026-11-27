@@ -7,13 +7,7 @@ import { CRITERION_ASSIGNABLE_BLOCK_TYPES } from '@/features/scoring/components/
 export type InsertableBlockGroup = 'INFO_CRITERIA' | 'TEXT_FOOTER';
 
 export type InsertableBlockIconKey =
-  | 'award'
-  | 'line-1col'
-  | 'line-2col'
-  | 'text'
-  | 'calendar'
-  | 'signature'
-  | 'divider';
+  'award' | 'line-1col' | 'line-2col' | 'text' | 'calendar' | 'signature' | 'divider';
 
 export interface InsertableBlockCatalogItem {
   description: string;

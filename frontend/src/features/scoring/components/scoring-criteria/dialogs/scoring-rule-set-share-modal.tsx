@@ -58,7 +58,9 @@ export function ScoringRuleSetShareModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="share-modal-title"
-        onMouseDown={(event) => event.target === event.currentTarget && !modal.isSaving && onClose()}
+        onMouseDown={(event) =>
+          event.target === event.currentTarget && !modal.isSaving && onClose()
+        }
         className="backdrop-blur-2xs bg-overlay fixed inset-0 z-[120] grid place-items-center overflow-y-auto p-3 sm:p-4"
       >
         <section className="bg-surface text-fg border-line my-4 w-full max-w-[520px] rounded-3xl border p-5 shadow-2xl transition-all sm:my-8 sm:p-6">

@@ -242,8 +242,7 @@ export function useRuleSetDetail({
   );
 
   const isOwner = serverPerms ? serverPerms.isOwner : fallbackIsOwner;
-  const canEditRuleSet =
-    isSystemTemplate || (serverPerms ? serverPerms.canEdit : fallbackCanEdit);
+  const canEditRuleSet = isSystemTemplate || (serverPerms ? serverPerms.canEdit : fallbackCanEdit);
   const canCommentRuleSet =
     isSystemTemplate || (serverPerms ? serverPerms.canComment : fallbackCanComment);
   const canManageSharing =

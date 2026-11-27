@@ -131,7 +131,9 @@ export function CanvasVariablesTab({
                 draggable={isDraft}
                 onDragStart={(e) => onCriterionDragStart(criterion.code, e)}
                 onDragEnd={onCriterionDragEnd}
-                title={isDraft ? 'Kéo thả vào dòng tương ứng hoặc dùng nút bấm nhanh' : criterion.name}
+                title={
+                  isDraft ? 'Kéo thả vào dòng tương ứng hoặc dùng nút bấm nhanh' : criterion.name
+                }
                 className={cn(
                   'rounded-xl border p-2.5 text-xs transition-all',
                   isDraft && 'cursor-grab active:cursor-grabbing',
@@ -269,9 +271,7 @@ export function CanvasVariablesTab({
                   <Tag className="text-fg-muted size-3 shrink-0 opacity-70" />
                   <span className="text-fg truncate font-semibold">{v.label}</span>
                 </div>
-                <div className="text-fg-muted mt-0.5 truncate font-mono text-[10.5px]">
-                  {v.key}
-                </div>
+                <div className="text-fg-muted mt-0.5 truncate font-mono text-[10.5px]">{v.key}</div>
               </div>
               <span className="bg-drive-surface text-fg group-hover:bg-drive-blue-container group-hover:text-drive-blue-on-container shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold shadow-2xs transition-colors">
                 + Chèn

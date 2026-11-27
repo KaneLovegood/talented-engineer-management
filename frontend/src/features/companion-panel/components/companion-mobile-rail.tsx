@@ -62,7 +62,7 @@ export function CompanionMobileRail({
           aria-label={triggerAriaLabel}
           aria-expanded={false}
           title="Mở tiện ích (Lịch, Ghi chú, Nhiệm vụ, Tin nhắn)"
-          className="border-line/85 bg-drive-surface/95 text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-surface-tint/40 fixed top-1/2 right-0 z-30 flex h-12 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-l-full border border-r-0 pr-0.5 pl-1 shadow-md backdrop-blur-sm transition-all outline-none active:scale-95 focus-visible:ring-2"
+          className="border-line/85 bg-drive-surface/95 text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-surface-tint/40 fixed top-1/2 right-0 z-30 flex h-12 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-l-full border border-r-0 pr-0.5 pl-1 shadow-md backdrop-blur-sm transition-all outline-none focus-visible:ring-2 active:scale-95"
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
           {unreadMessagesCount > 0 && (
@@ -99,7 +99,7 @@ export function CompanionMobileRail({
                   }}
                   aria-label={accessibleLabel}
                   title={accessibleLabel}
-                  className="hover:bg-surface-2 focus-visible:ring-surface-tint/40 relative flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors outline-none active:scale-95 focus-visible:ring-2"
+                  className="hover:bg-surface-2 focus-visible:ring-surface-tint/40 relative flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 active:scale-95"
                 >
                   <Icon className={`size-5 ${tool.iconColor}`} aria-hidden="true" />
                   {badgeCount > 0 && (

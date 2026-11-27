@@ -134,7 +134,7 @@ export function CanvasInspectorDrawer({
         </button>
       </div>
 
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+      <div className="min-h-0 flex-1 scrollbar-thin overflow-y-auto overscroll-contain p-4">
         {children}
       </div>
     </div>
@@ -145,7 +145,7 @@ export function CanvasInspectorDrawer({
       {/* Desktop docked floating card beside A4 canvas */}
       <aside
         aria-label="Bảng công cụ mẫu đơn"
-        className="border-line/85 bg-drive-surface hidden w-[336px] shrink-0 overflow-hidden rounded-2xl border shadow-[0_8px_28px_rgba(15,23,42,0.08)] lg:sticky lg:top-3 lg:flex lg:max-h-[calc(var(--drive-sheet-scroll-h,calc(100dvh_-_6rem))_-_1.75rem)] lg:flex-col print:hidden dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]"
+        className="border-line/85 bg-drive-surface hidden w-[336px] shrink-0 overflow-hidden rounded-2xl border shadow-[0_8px_28px_rgba(15,23,42,0.08)] lg:sticky lg:top-3 lg:flex lg:max-h-[calc(var(--drive-sheet-scroll-h,calc(100dvh_-_6rem))_-_1.75rem)] lg:flex-col dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)] print:hidden"
       >
         {drawerInner}
       </aside>

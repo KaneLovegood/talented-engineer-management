@@ -46,7 +46,10 @@ export function ScoringRuleSetShareHelpModal({
               <ShieldCheck className="size-5" />
             </div>
             <div>
-              <h3 id="share-help-modal-title" className="font-heading text-fg text-base font-semibold">
+              <h3
+                id="share-help-modal-title"
+                className="font-heading text-fg text-base font-semibold"
+              >
                 Tìm hiểu về quyền chia sẻ
               </h3>
               <p className="text-fg-muted text-xs">
@@ -100,8 +103,8 @@ export function ScoringRuleSetShareHelpModal({
             <p className="mt-1.5">
               Mặc định khi tạo mới, mọi Chủ nhiệm ngành và Người phụ trách trong phạm vi được phép{' '}
               <strong className="text-fg">Bình luận</strong>. Các vai trò chỉ xem như Ban Giám hiệu,
-              Phòng Đào tạo và Lãnh đạo/Giáo vụ Khoa luôn chỉ xem và không bị ảnh hưởng bởi tùy
-              chọn này.
+              Phòng Đào tạo và Lãnh đạo/Giáo vụ Khoa luôn chỉ xem và không bị ảnh hưởng bởi tùy chọn
+              này.
             </p>
           </div>
         </div>

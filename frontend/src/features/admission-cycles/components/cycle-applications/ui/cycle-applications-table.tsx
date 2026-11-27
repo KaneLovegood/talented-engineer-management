@@ -52,7 +52,9 @@ interface CycleApplicationsTableProps {
   sortDimension: SortDimension;
   sortDirection: 'asc' | 'desc';
   statusBar?: ReactNode;
-  tableColumnOf: (dimension: SortDimension) => 'student' | 'submittedAt' | 'score' | 'status' | null;
+  tableColumnOf: (
+    dimension: SortDimension,
+  ) => 'student' | 'submittedAt' | 'score' | 'status' | null;
   tabTotal: number;
   tableScrollRef?: RefObject<HTMLDivElement | null>;
   visibleApps: any[];

@@ -211,7 +211,10 @@ export function RuleSetDetailModals({ isSystemTemplate, vm }: RuleSetDetailModal
         note={
           deactivateConfirmIntent === 'delete' ? (
             <div className="flex items-center gap-2">
-              <Info className="size-4 shrink-0 text-slate-500 dark:text-neutral-400" aria-hidden="true" />
+              <Info
+                className="size-4 shrink-0 text-slate-500 dark:text-neutral-400"
+                aria-hidden="true"
+              />
               <span>Bạn sẽ được yêu cầu xác nhận xóa ở bước tiếp theo.</span>
             </div>
           ) : undefined
@@ -335,8 +338,8 @@ export function RuleSetDetailModals({ isSystemTemplate, vm }: RuleSetDetailModal
               </ul>
             ) : (
               <div className="bg-drive-card rounded-2xl px-4 py-3 text-xs leading-relaxed text-slate-600 dark:bg-neutral-800/60 dark:text-neutral-300">
-                Không thể hiển thị danh sách chi tiết các đợt xét tuyển liên quan. Vui lòng kiểm
-                tra tại mục Đợt xét tuyển.
+                Không thể hiển thị danh sách chi tiết các đợt xét tuyển liên quan. Vui lòng kiểm tra
+                tại mục Đợt xét tuyển.
               </div>
             )}
             <p className="text-xs leading-relaxed text-slate-500 dark:text-neutral-400">

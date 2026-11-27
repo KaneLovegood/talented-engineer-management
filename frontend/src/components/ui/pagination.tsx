@@ -95,7 +95,8 @@ export function Pagination({
       data-slot="pagination"
       className={cn(
         'flex flex-row items-center justify-between gap-2 sm:gap-3',
-        variant === 'bordered' && 'border-line bg-surface-2/50 border-t px-4 py-2.5 sm:px-6 sm:py-3.5',
+        variant === 'bordered' &&
+          'border-line bg-surface-2/50 border-t px-4 py-2.5 sm:px-6 sm:py-3.5',
         variant === 'default' && 'py-2.5 sm:py-3',
         variant === 'compact' && 'py-0.5 sm:py-1',
         className,

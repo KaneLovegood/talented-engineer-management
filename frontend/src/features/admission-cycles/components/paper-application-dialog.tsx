@@ -102,7 +102,7 @@ export function PaperApplicationDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="border-line/80 bg-drive-surface animate-in zoom-in-95 flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border shadow-[0_18px_50px_rgba(15,23,42,0.16)] outline-none duration-150 sm:rounded-[28px]"
+        className="border-line/80 bg-drive-surface animate-in zoom-in-95 flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border shadow-[0_18px_50px_rgba(15,23,42,0.16)] duration-150 outline-none sm:rounded-[28px]"
       >
         {/* Fixed Drive M3 Header */}
         <header className="border-line/70 bg-drive-surface flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4 sm:px-6 sm:py-4.5">

@@ -172,24 +172,36 @@ vi.mock('@/features/programs/hooks/programs.queries', () => ({
 vi.mock('@/features/scoring/components/scoring-criteria/application-form-canvas', () => ({
   ApplicationFormCanvas: () => <div data-testid="application-form-canvas" />,
 }));
-vi.mock('@/features/scoring/components/scoring-criteria/dialogs/template-form-import-modal', () => ({
-  TemplateFormImportModal: () => null,
-}));
-vi.mock('@/features/scoring/components/scoring-criteria/criterion/criterion-error-boundary', () => ({
-  CriterionErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
-}));
+vi.mock(
+  '@/features/scoring/components/scoring-criteria/dialogs/template-form-import-modal',
+  () => ({
+    TemplateFormImportModal: () => null,
+  }),
+);
+vi.mock(
+  '@/features/scoring/components/scoring-criteria/criterion/criterion-error-boundary',
+  () => ({
+    CriterionErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
+  }),
+);
 vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criteria-table', () => ({
   ScoringCriteriaTable: () => <div data-testid="scoring-criteria-table" />,
 }));
 vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-form', () => ({
   ScoringCriterionForm: () => null,
 }));
-vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-score-example', () => ({
-  ScoringCriterionScoreExampleDialog: () => null,
-}));
-vi.mock('@/features/scoring/components/scoring-criteria/dialogs/scoring-rule-set-share-modal', () => ({
-  ScoringRuleSetShareModal: () => null,
-}));
+vi.mock(
+  '@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-score-example',
+  () => ({
+    ScoringCriterionScoreExampleDialog: () => null,
+  }),
+);
+vi.mock(
+  '@/features/scoring/components/scoring-criteria/dialogs/scoring-rule-set-share-modal',
+  () => ({
+    ScoringRuleSetShareModal: () => null,
+  }),
+);
 vi.mock('@/features/scoring/components/scoring-criteria/dialogs/request-access-dialog', () => ({
   RequestAccessDialog: () => null,
 }));

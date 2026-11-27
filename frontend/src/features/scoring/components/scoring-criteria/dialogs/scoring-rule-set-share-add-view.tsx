@@ -81,7 +81,12 @@ export function ScoringRuleSetShareAddView({
     onDropdownOpenChange?.(search.isDropdownOpen);
   }, [search.isDropdownOpen, onDropdownOpenChange]);
 
-  useEffect(() => () => { onDropdownOpenChange?.(false); }, [onDropdownOpenChange]);
+  useEffect(
+    () => () => {
+      onDropdownOpenChange?.(false);
+    },
+    [onDropdownOpenChange],
+  );
 
   const handleSelectUser = (user: ShareUserSearchItem) => {
     setSelectedUsers((prev) => [...prev, user]);
@@ -116,9 +121,7 @@ export function ScoringRuleSetShareAddView({
             <ArrowLeft className="size-5" />
           </button>
           <div className="min-w-0 flex-1 pt-0.5">
-            <h2 className="font-heading text-fg text-[22px] leading-tight font-normal">
-              Chia sẻ
-            </h2>
+            <h2 className="font-heading text-fg text-[22px] leading-tight font-normal">Chia sẻ</h2>
             <p className="text-fg-muted mt-1 text-sm leading-snug font-normal break-words">
               &quot;{ruleSetName}&quot;
             </p>
@@ -183,9 +186,7 @@ export function ScoringRuleSetShareAddView({
                 value={search.searchQuery}
                 onChange={(e) => search.setSearchQuery(e.target.value)}
                 placeholder={
-                  selectedUsers.length === 0
-                    ? 'Thêm Chủ nhiệm ngành / Người phụ trách...'
-                    : ''
+                  selectedUsers.length === 0 ? 'Thêm Chủ nhiệm ngành / Người phụ trách...' : ''
                 }
                 className="text-fg placeholder:text-fg-subtle min-w-[120px] flex-1 bg-transparent text-xs outline-none"
               />

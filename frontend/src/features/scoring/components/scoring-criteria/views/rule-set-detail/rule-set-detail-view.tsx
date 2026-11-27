@@ -139,7 +139,10 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
           </div>
         ) : null}
 
-        {!isSystemTemplate && Boolean(vm.sharingInfo) && !vm.canEditRuleSet && vm.selectedRuleSet ? (
+        {!isSystemTemplate &&
+        Boolean(vm.sharingInfo) &&
+        !vm.canEditRuleSet &&
+        vm.selectedRuleSet ? (
           <div
             className={`mx-auto mb-5 flex max-w-[1040px] items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs sm:text-sm ${
               isAmberBanner
@@ -191,11 +194,7 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
         ) : (
           <>
             {vm.activeSection === 'info' ? (
-              <section
-                id="rule-set-panel-info"
-                role="tabpanel"
-                aria-labelledby="rule-set-tab-info"
-              >
+              <section id="rule-set-panel-info" role="tabpanel" aria-labelledby="rule-set-tab-info">
                 <RuleSetDetailInfoSection
                   isBusy={vm.isBusy}
                   isEditable={vm.isEditable}
@@ -259,11 +258,7 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
             ) : null}
 
             {vm.activeSection === 'form' ? (
-              <section
-                id="rule-set-panel-form"
-                role="tabpanel"
-                aria-labelledby="rule-set-tab-form"
-              >
+              <section id="rule-set-panel-form" role="tabpanel" aria-labelledby="rule-set-tab-form">
                 <RuleSetDetailFormSection
                   key={vm.selectedVersionId || 'no-version'}
                   criteria={vm.criteria}

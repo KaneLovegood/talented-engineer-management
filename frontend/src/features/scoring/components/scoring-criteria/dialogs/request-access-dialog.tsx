@@ -87,7 +87,7 @@ export function RequestAccessDialog({
           onClose();
         }
       }}
-      className="bg-overlay fixed inset-0 z-[120] grid place-items-center overflow-y-auto p-3 backdrop-blur-2xs sm:p-4"
+      className="bg-overlay backdrop-blur-2xs fixed inset-0 z-[120] grid place-items-center overflow-y-auto p-3 sm:p-4"
     >
       <section className="border-line bg-surface text-fg my-4 w-full max-w-lg rounded-2xl border p-5 shadow-2xl transition-all sm:my-8 sm:p-6">
         <div className="border-line flex items-start justify-between gap-3 border-b pb-4">
@@ -118,7 +118,10 @@ export function RequestAccessDialog({
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {error ? (
-            <div role="alert" className="border-danger/30 bg-danger-soft text-danger rounded-xl border p-3 text-xs">
+            <div
+              role="alert"
+              className="border-danger/30 bg-danger-soft text-danger rounded-xl border p-3 text-xs"
+            >
               {error}
             </div>
           ) : null}
@@ -134,7 +137,13 @@ export function RequestAccessDialog({
             <label className="text-fg block text-xs font-semibold">
               Vai trò mong muốn <span className="text-danger">*</span>
             </label>
-            <div className={alreadyCanComment ? 'mt-2 grid grid-cols-1 gap-3' : 'mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2'}>
+            <div
+              className={
+                alreadyCanComment
+                  ? 'mt-2 grid grid-cols-1 gap-3'
+                  : 'mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2'
+              }
+            >
               <label
                 className={`flex cursor-pointer flex-col rounded-xl border p-3 transition ${
                   requestType === 'EDIT'
@@ -144,7 +153,14 @@ export function RequestAccessDialog({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-fg text-xs font-bold">Người chỉnh sửa</span>
-                  <input type="radio" name="requestType" value="EDIT" checked={requestType === 'EDIT'} onChange={() => setRequestType('EDIT')} className="accent-accent" />
+                  <input
+                    type="radio"
+                    name="requestType"
+                    value="EDIT"
+                    checked={requestType === 'EDIT'}
+                    onChange={() => setRequestType('EDIT')}
+                    className="accent-accent"
+                  />
                 </div>
                 <span className="text-fg-muted mt-1 text-[11px]">
                   Thêm, sửa cấu hình các tiêu chí và nhóm tiêu chí.
@@ -161,7 +177,14 @@ export function RequestAccessDialog({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-fg text-xs font-bold">Người bình luận</span>
-                    <input type="radio" name="requestType" value="COMMENT" checked={requestType === 'COMMENT'} onChange={() => setRequestType('COMMENT')} className="accent-accent" />
+                    <input
+                      type="radio"
+                      name="requestType"
+                      value="COMMENT"
+                      checked={requestType === 'COMMENT'}
+                      onChange={() => setRequestType('COMMENT')}
+                      className="accent-accent"
+                    />
                   </div>
                   <span className="text-fg-muted mt-1 text-[11px]">
                     Xem và ghi nhận ý kiến, đóng góp cho tác giả.
@@ -189,10 +212,23 @@ export function RequestAccessDialog({
           </div>
 
           <div className="border-line mt-6 flex items-center justify-end gap-2 border-t pt-4">
-            <Button type="button" variant="drive-outline" shape="pill" size="pill-sm" onClick={onClose} disabled={createRequestMutation.isPending}>
+            <Button
+              type="button"
+              variant="drive-outline"
+              shape="pill"
+              size="pill-sm"
+              onClick={onClose}
+              disabled={createRequestMutation.isPending}
+            >
               Hủy
             </Button>
-            <Button type="submit" variant="drive-primary" shape="pill" size="pill-sm" disabled={createRequestMutation.isPending}>
+            <Button
+              type="submit"
+              variant="drive-primary"
+              shape="pill"
+              size="pill-sm"
+              disabled={createRequestMutation.isPending}
+            >
               {createRequestMutation.isPending ? (
                 <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
               ) : (

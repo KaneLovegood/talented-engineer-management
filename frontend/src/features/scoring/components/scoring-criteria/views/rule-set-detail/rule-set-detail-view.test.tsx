@@ -161,7 +161,13 @@ vi.mock('@tanstack/react-query', () => ({
           isPending: false,
         };
       default:
-        return { data: undefined, error: null, isError: false, isFetching: false, isPending: false };
+        return {
+          data: undefined,
+          error: null,
+          isError: false,
+          isFetching: false,
+          isPending: false,
+        };
     }
   },
   useQueryClient: () => ({
