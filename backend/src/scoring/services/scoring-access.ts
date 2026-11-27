@@ -14,74 +14,117 @@ export const DEFAULT_ROLE_LABELS: Record<string, string> = {
   SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
 };
 
+export const COLLABORATIVE_SCORING_ROLES = ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR'] as const;
+export const READ_ONLY_SCORING_ROLES = [
+  'SCHOOL_LEADERSHIP',
+  'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+  'FACULTY_LEADERSHIP_REPRESENTATIVE',
+  'FACULTY_ADMINISTRATOR',
+] as const;
+
+export function isCollaborativeScoringUser(user: Pick<AuthUser, 'roleCodes'>): boolean {
+  if (user.roleCodes.includes('STUDENT')) {
+    return false;
+  }
+  return user.roleCodes.some((roleCode) =>
+    (COLLABORATIVE_SCORING_ROLES as readonly string[]).includes(roleCode),
+  );
+}
+
 export interface RuleSetPermissions {
+  isOwner: boolean;
   canEdit: boolean;
   canComment: boolean;
-  isOwner: boolean;
+  canManageSharing: boolean;
+  canRequestAccess: boolean;
+}
+
+export interface EvaluateRuleSetPermissionOptions {
+  isWithinPublicationScope?: boolean;
+}
+
+function getDirectCoordinatorRole(
+  allowedCoordinatorIds: ScoringRuleSetEntity['allowedCoordinatorIds'] | undefined,
+  primaryUserId: string,
+  effectiveUserId: string,
+  userCode: string,
+): number {
+  if (!Array.isArray(allowedCoordinatorIds)) {
+    return 0;
+  }
+  let directRole = 0;
+  for (const item of allowedCoordinatorIds) {
+    if (typeof item === 'object' && item !== null) {
+      const entry = item as { code?: unknown; role?: unknown };
+      if (userCode && typeof entry.code === 'string' && entry.code.trim() === userCode) {
+        directRole = Math.max(directRole, Number(entry.role) || 0);
+      }
+    } else if (
+      typeof item === 'string' &&
+      ((Boolean(primaryUserId) && item === primaryUserId) ||
+        (Boolean(effectiveUserId) && item === effectiveUserId) ||
+        (Boolean(userCode) && item.trim() === userCode))
+    ) {
+      // Tương thích ngược: phần tử chuỗi cũ mặc định xem như role 3 (Editor/Coordinator)
+      directRole = Math.max(directRole, 3);
+    }
+  }
+  return directRole;
+}
+
+function hasCodeMatch(codes: string[] | undefined, userCode: string): boolean {
+  return (
+    Boolean(userCode) &&
+    Array.isArray(codes) &&
+    codes.some((code) => typeof code === 'string' && code.trim() === userCode)
+  );
+}
+
+function buildPermissions(overrides?: Partial<RuleSetPermissions>): RuleSetPermissions {
+  return {
+    isOwner: false,
+    canEdit: false,
+    canComment: false,
+    canManageSharing: false,
+    canRequestAccess: false,
+    ...overrides,
+  };
 }
 
 /**
- * Đánh giá quyền tương tác chi tiết với bộ tiêu chí theo mô hình chia sẻ.
+ * Đánh giá quyền tương tác chi tiết với bộ tiêu chí theo vai trò và mô hình chia sẻ theo phạm vi.
  */
 export function evaluateRuleSetPermissions(
   user: AuthUser,
   ruleSet: ScoringRuleSetEntity,
+  options?: EvaluateRuleSetPermissionOptions,
 ): RuleSetPermissions {
-  // Chặn sinh viên tuyệt đối
   if (user.roleCodes.includes('STUDENT')) {
-    return { canEdit: false, canComment: false, isOwner: false };
+    return buildPermissions();
   }
 
-  // Chủ sở hữu
   const userId = (user as { userId?: string }).userId ?? user.id;
-  const isOwner = Boolean(userId) && userId === ruleSet.ownerMajorHeadId;
-  if (isOwner) {
-    return { canEdit: true, canComment: true, isOwner: true };
+  if (Boolean(userId) && userId === ruleSet.ownerMajorHeadId) {
+    return buildPermissions({ isOwner: true, canEdit: true, canComment: true, canManageSharing: true });
   }
-
-  // Quản trị viên hệ thống
   if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
-    return { canEdit: true, canComment: true, isOwner: false };
+    return buildPermissions({ canEdit: true, canComment: true, canManageSharing: true });
+  }
+  if (!isCollaborativeScoringUser(user)) {
+    return buildPermissions();
   }
 
-  const userCode = (user.institutionalCode || '').trim();
+  const userCode = (user.institutionalCode ?? '').trim();
+  const directRole = getDirectCoordinatorRole(ruleSet.allowedCoordinatorIds, user.id, userId, userCode);
+  const directEdit = directRole >= 3 || hasCodeMatch(ruleSet.editorCodes, userCode);
+  const directComment = directRole >= 2 || hasCodeMatch(ruleSet.commenterCodes, userCode);
+  const inScope = Boolean(options?.isWithinPublicationScope);
+  const scopeEdit = inScope && ruleSet.canAnyoneEdit === true;
+  const scopeComment = inScope && (ruleSet.canAnyoneComment === true || ruleSet.canAnyoneEdit === true);
+  const canEdit = directEdit || scopeEdit;
+  const canComment = canEdit || directComment || scopeComment;
 
-  // Đọc quyền trực tiếp từ allowedCoordinatorIds: mảng [{ code: string, role: 1 | 2 | 3 }]
-  let directRole = 0;
-  if (Array.isArray(ruleSet.allowedCoordinatorIds)) {
-    for (const item of ruleSet.allowedCoordinatorIds) {
-      if (typeof item === 'object' && item !== null) {
-        if (userCode && (item as any).code === userCode) {
-          directRole = Math.max(directRole, Number((item as any).role) || 0);
-        }
-      } else if (
-        typeof item === 'string' &&
-        (item === user.id || item === userId || (userCode && item === userCode))
-      ) {
-        // Tương thích ngược: nếu phần tử cũ là ID/code chuỗi, mặc định xem như role 3 (Editor/Coordinator)
-        directRole = Math.max(directRole, 3);
-      }
-    }
-  }
-
-  // Quyền Chỉnh sửa (Editor: directRole >= 3)
-  const canEdit =
-    ruleSet.canAnyoneEdit === true ||
-    directRole >= 3 ||
-    (Boolean(userCode) &&
-      Array.isArray(ruleSet.editorCodes) &&
-      ruleSet.editorCodes.includes(userCode));
-
-  // Quyền Bình luận (Commenter: directRole >= 2)
-  const canComment =
-    canEdit ||
-    ruleSet.canAnyoneComment === true ||
-    directRole >= 2 ||
-    (Boolean(userCode) &&
-      Array.isArray(ruleSet.commenterCodes) &&
-      ruleSet.commenterCodes.includes(userCode));
-
-  return { canEdit, canComment, isOwner: false };
+  return buildPermissions({ canEdit, canComment, canRequestAccess: !canEdit });
 }
 
 /** Chặn quyền theo vai trò, tách từ scoring.service.ts (không đổi logic). */
@@ -126,34 +169,40 @@ export class ScoringAccess {
     }
 
     const canView = user.roleCodes.some((roleCode) =>
-      [
-        'SCHOOL_LEADERSHIP',
-        'ACADEMIC_AFFAIRS_REPRESENTATIVE',
-        'KSTN_PROGRAM_COORDINATOR',
-        'MAJOR_HEAD',
-        'FACULTY_LEADERSHIP_REPRESENTATIVE',
-        'FACULTY_ADMINISTRATOR',
-        'SYSTEM_ADMINISTRATOR',
-      ].includes(roleCode),
+      [...COLLABORATIVE_SCORING_ROLES, ...READ_ONLY_SCORING_ROLES, 'SYSTEM_ADMINISTRATOR'].includes(
+        roleCode,
+      ),
     );
     if (!canView) {
       throw new ForbiddenException('Bạn không có quyền xem bộ tiêu chí đánh giá.');
     }
   }
 
-  evaluateRuleSetPermissions(user: AuthUser, ruleSet: ScoringRuleSetEntity): RuleSetPermissions {
-    return evaluateRuleSetPermissions(user, ruleSet);
+  evaluateRuleSetPermissions(
+    user: AuthUser,
+    ruleSet: ScoringRuleSetEntity,
+    options?: EvaluateRuleSetPermissionOptions,
+  ): RuleSetPermissions {
+    return evaluateRuleSetPermissions(user, ruleSet, options);
   }
 
-  assertRuleSetEditor(user: AuthUser, ruleSet: ScoringRuleSetEntity): void {
-    const { canEdit } = evaluateRuleSetPermissions(user, ruleSet);
+  assertRuleSetEditor(
+    user: AuthUser,
+    ruleSet: ScoringRuleSetEntity,
+    options?: EvaluateRuleSetPermissionOptions,
+  ): void {
+    const { canEdit } = evaluateRuleSetPermissions(user, ruleSet, options);
     if (!canEdit) {
       throw new ForbiddenException('Bạn không có quyền chỉnh sửa bộ tiêu chí này.');
     }
   }
 
-  assertRuleSetCommenter(user: AuthUser, ruleSet: ScoringRuleSetEntity): void {
-    const { canComment } = evaluateRuleSetPermissions(user, ruleSet);
+  assertRuleSetCommenter(
+    user: AuthUser,
+    ruleSet: ScoringRuleSetEntity,
+    options?: EvaluateRuleSetPermissionOptions,
+  ): void {
+    const { canComment } = evaluateRuleSetPermissions(user, ruleSet, options);
     if (!canComment) {
       throw new ForbiddenException('Bạn không có quyền bình luận bộ tiêu chí này.');
     }

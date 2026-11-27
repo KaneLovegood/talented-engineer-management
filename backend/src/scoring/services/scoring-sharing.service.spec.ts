@@ -124,36 +124,16 @@ describe('ScoringSharingService', () => {
         ],
       });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      authUserModel.findById!.mockReturnValue({
-        lean: () => ({
-          exec: jest.fn().mockResolvedValue({
-            _id: 'owner-id',
-            name: 'Trưởng Ngành X',
-            institutionalEmail: 'owner@iuh.edu.vn',
-            institutionalCode: 'TN001',
-          }),
-        }),
+      authUserModel.findById = mockLeanExec({
+        _id: 'owner-id',
+        name: 'Trưởng Ngành X',
+        institutionalEmail: 'owner@iuh.edu.vn',
+        institutionalCode: 'TN001',
       });
-
-      authUserModel.find!.mockReturnValue({
-        lean: () => ({
-          exec: jest.fn().mockResolvedValue([
-            {
-              _id: 'u2',
-              institutionalCode: 'GV002',
-              name: 'Thầy Biên Tập',
-              institutionalEmail: 'gv002@iuh.edu.vn',
-            },
-            {
-              _id: 'u3',
-              institutionalCode: 'GV003',
-              name: 'Cô Bình Luận',
-              institutionalEmail: 'gv003@iuh.edu.vn',
-            },
-          ]),
-        }),
-      });
+      authUserModel.find = mockLeanExec([
+        { _id: 'u2', institutionalCode: 'GV002', name: 'Thầy Biên Tập', institutionalEmail: 'gv002@iuh.edu.vn' },
+        { _id: 'u3', institutionalCode: 'GV003', name: 'Cô Bình Luận', institutionalEmail: 'gv003@iuh.edu.vn' },
+      ]);
 
       const user = createTestUser();
       const result = await service.getSharing(ruleSet._id, user);
@@ -197,13 +177,11 @@ describe('ScoringSharingService', () => {
     it('allows owner to update sharing settings and returns updated sharing info', async () => {
       const ruleSet = createTestRuleSet({ ownerMajorHeadId: 'owner-id' });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
-
-      authUserModel.findById!.mockReturnValue({
-        lean: () => ({ exec: jest.fn().mockResolvedValue(null) }),
-      });
-      authUserModel.find!.mockReturnValue({
-        lean: () => ({ exec: jest.fn().mockResolvedValue([]) }),
-      });
+      authUserModel.findById = mockLeanExec(null);
+      authUserModel.find = mockLeanExec([
+        { _id: 'u10', institutionalCode: 'GV010', name: 'GV 10', role: 'MAJOR_HEAD' },
+        { _id: 'u20', institutionalCode: 'GV020', name: 'GV 20', role: 'KSTN_PROGRAM_COORDINATOR' },
+      ]);
 
       const owner = createTestUser({ id: 'owner-id' });
       const dto: UpdateRuleSetSharingDto = {
@@ -212,7 +190,6 @@ describe('ScoringSharingService', () => {
         canAnyoneEdit: true,
         canAnyoneComment: true,
       };
-
       const result = await service.updateSharing(ruleSet._id, dto, owner);
 
       expect(ruleSet.editorCodes).toEqual(['GV010']);
@@ -226,16 +203,10 @@ describe('ScoringSharingService', () => {
     it('allows SYSTEM_ADMINISTRATOR to update sharing settings and dispatches notification', async () => {
       const ruleSet = createTestRuleSet({ ownerMajorHeadId: 'owner-id', editorCodes: ['GV010'] });
       ruleSetModel.findOne!.mockReturnValue(ruleSet);
-      authUserModel.findById!.mockReturnValue({
-        lean: () => ({ exec: jest.fn().mockResolvedValue(null) }),
-      });
-      authUserModel.find!.mockReturnValue({
-        lean: () => ({
-          exec: jest
-            .fn()
-            .mockResolvedValue([{ _id: 'u-10', institutionalCode: 'GV010', name: 'GV 10' }]),
-        }),
-      });
+      authUserModel.findById = mockLeanExec(null);
+      authUserModel.find = mockLeanExec([
+        { _id: 'u-10', institutionalCode: 'GV010', name: 'GV 10', role: 'MAJOR_HEAD' },
+      ]);
       const admin = createTestUser({ id: 'admin-id', roleCodes: ['SYSTEM_ADMINISTRATOR'] });
       const dto: UpdateRuleSetSharingDto = {
         editorCodes: ['GV010'],

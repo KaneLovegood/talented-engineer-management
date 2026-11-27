@@ -27,7 +27,7 @@ export const TEMPLATE_KIND_OPTIONS: Array<{
   },
 ];
 
-const PUBLICATION_SCOPE_OPTIONS: Array<{
+export const PUBLICATION_SCOPE_OPTIONS: Array<{
   caption: string;
   label: string;
   value: PublicationScope;

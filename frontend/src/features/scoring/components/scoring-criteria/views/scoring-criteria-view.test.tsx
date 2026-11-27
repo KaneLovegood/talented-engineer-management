@@ -53,8 +53,19 @@ vi.mock('@tanstack/react-query', () => ({
       return { data: undefined, error: null, isError: false, isFetching: false, isPending: false };
     }
     if (options.queryKey[0] === 'scoring-sharing') {
+      const sharingData =
+        mocks.isSharingPending || mocks.isSharingError
+          ? undefined
+          : {
+              canAnyoneComment: false,
+              canAnyoneEdit: false,
+              commenterCodes: [],
+              editorCodes: [],
+              owner: { id: 'admin-1', institutionalCode: 'admin' },
+              pendingRequestsCount: 0,
+            };
       return {
-        data: undefined,
+        data: sharingData,
         error: mocks.isSharingError ? new Error('Sharing error') : null,
         isError: mocks.isSharingError,
         isFetching: false,
@@ -155,45 +166,30 @@ vi.mock('@/features/scoring/hooks/scoring.queries', () => ({
   versionsQueryOptions: () => ({ queryKey: ['versions'] }),
 }));
 
-vi.mock(
-  '@/features/scoring/components/scoring-criteria/criterion/criterion-error-boundary',
-  () => ({
-    CriterionErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
-  }),
-);
-vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-card', () => ({
-  ScoringCriterionCard: () => null,
+vi.mock('@/features/programs/hooks/programs.queries', () => ({
+  programCreationOptionsQueryOptions: () => ({ queryKey: ['organization-options'] }),
+}));
+vi.mock('@/features/scoring/components/scoring-criteria/application-form-canvas', () => ({
+  ApplicationFormCanvas: () => <div data-testid="application-form-canvas" />,
+}));
+vi.mock('@/features/scoring/components/scoring-criteria/dialogs/template-form-import-modal', () => ({
+  TemplateFormImportModal: () => null,
+}));
+vi.mock('@/features/scoring/components/scoring-criteria/criterion/criterion-error-boundary', () => ({
+  CriterionErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criteria-table', () => ({
-  ScoringCriteriaTable: () => null,
+  ScoringCriteriaTable: () => <div data-testid="scoring-criteria-table" />,
 }));
 vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-form', () => ({
   ScoringCriterionForm: () => null,
 }));
-vi.mock(
-  '@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-score-example',
-  () => ({
-    ScoringCriterionScoreExampleDialog: () => null,
-  }),
-);
-vi.mock(
-  '@/features/scoring/components/scoring-criteria/definitions/scoring-definitions-library-view',
-  () => ({
-    ScoringDefinitionsLibraryView: () => null,
-  }),
-);
-vi.mock('@/features/scoring/components/scoring-criteria/dialogs/copy-criteria-dialog', () => ({
-  CopyCriteriaDialog: () => null,
+vi.mock('@/features/scoring/components/scoring-criteria/criterion/scoring-criterion-score-example', () => ({
+  ScoringCriterionScoreExampleDialog: () => null,
 }));
-vi.mock('@/features/scoring/components/scoring-criteria/dialogs/edit-rule-set-dialog', () => ({
-  EditRuleSetDialog: () => null,
+vi.mock('@/features/scoring/components/scoring-criteria/dialogs/scoring-rule-set-share-modal', () => ({
+  ScoringRuleSetShareModal: () => null,
 }));
-vi.mock(
-  '@/features/scoring/components/scoring-criteria/dialogs/scoring-rule-set-share-modal',
-  () => ({
-    ScoringRuleSetShareModal: () => null,
-  }),
-);
 vi.mock('@/features/scoring/components/scoring-criteria/dialogs/request-access-dialog', () => ({
   RequestAccessDialog: () => null,
 }));

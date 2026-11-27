@@ -447,7 +447,7 @@ describe('UsersService Program assignments', () => {
       expect(result).toEqual({ items: [] });
     });
 
-    it('searches users excluding students and returns sanitized list', async () => {
+    it('searches only MAJOR_HEAD and KSTN_PROGRAM_COORDINATOR users and returns sanitized list', async () => {
       const { authUserModel, service } = createService(0);
       const mockUsers = [
         {
@@ -479,7 +479,7 @@ describe('UsersService Program assignments', () => {
       });
       expect(authUserModel.find).toHaveBeenCalledWith(
         expect.objectContaining({
-          role: { $ne: 'STUDENT' },
+          role: { $in: ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR'] },
         }),
       );
     });

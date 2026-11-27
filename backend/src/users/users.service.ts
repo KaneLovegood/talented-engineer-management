@@ -1352,7 +1352,7 @@ export class UsersService {
 
     const users = await this.authUserModel
       .find({
-        role: { $ne: 'STUDENT' },
+        role: { $in: ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR'] },
         $or: [{ name: regex }, { institutionalCode: regex }, { institutionalEmail: regex }],
       })
       .select({

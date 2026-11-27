@@ -29,7 +29,7 @@ export function TemplateLibraryPageHeader({
           size="pill-sm"
           title="Tạo mẫu mới"
           aria-label="Tạo mẫu mới"
-          className="shadow-2xs"
+          className="px-3 shadow-2xs sm:px-4"
         >
           <Plus className="size-4" />
           <span>Tạo mẫu</span>

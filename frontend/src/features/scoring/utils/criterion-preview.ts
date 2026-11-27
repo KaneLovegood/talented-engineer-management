@@ -63,7 +63,39 @@ export interface CriterionPreviewDraftData {
   official?: CriterionOfficialSubmission;
 }
 
-function storeCriterionPreviewDraft(data: CriterionPreviewDraftData) {
+type CriterionPreviewModalListener = (draft: CriterionPreviewDraftData) => void;
+
+const previewModalListeners = new Set<CriterionPreviewModalListener>();
+
+export function subscribeCriterionPreviewModal(
+  listener: CriterionPreviewModalListener,
+): () => void {
+  previewModalListeners.add(listener);
+  return () => {
+    previewModalListeners.delete(listener);
+  };
+}
+
+/**
+ * Trên mobile (< 1024px) hoặc chế độ PWA standalone (không có thanh tab trình duyệt),
+ * mở xem thử ngay trong modal toàn màn hình thay vì mở tab mới.
+ */
+export function shouldOpenCriterionPreviewInApp(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  const hasMatchMedia = typeof window.matchMedia === 'function';
+  const isMobileViewport = hasMatchMedia
+    ? window.matchMedia('(max-width: 1023px)').matches
+    : window.innerWidth < 1024;
+  const isStandaloneDisplay =
+    (hasMatchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    Boolean((window.navigator as (Navigator & { standalone?: boolean }) | undefined)?.standalone);
+
+  return isMobileViewport || isStandaloneDisplay;
+}
+
+function storeCriterionPreviewDraft(data: CriterionPreviewDraftData): CriterionPreviewDraftData {
   const fields = data.fields ?? [];
   const normalizedLayout = normalizeFormLayout(data.layout, fields);
 
@@ -79,10 +111,18 @@ function storeCriterionPreviewDraft(data: CriterionPreviewDraftData) {
   } catch (err) {
     console.error('Failed to save preview draft to localStorage:', err);
   }
+
+  return payload;
 }
 
 export function openCriterionPreviewTab(data: CriterionPreviewDraftData) {
-  storeCriterionPreviewDraft(data);
+  const payload = storeCriterionPreviewDraft(data);
+  if (shouldOpenCriterionPreviewInApp() && previewModalListeners.size > 0) {
+    for (const listener of previewModalListeners) {
+      listener(payload);
+    }
+    return;
+  }
   window.open('/preview/criterion', '_blank', 'noopener,noreferrer');
 }
 

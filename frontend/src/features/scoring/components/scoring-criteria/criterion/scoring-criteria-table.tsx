@@ -163,11 +163,11 @@ export function ScoringCriteriaTable({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm theo tên hoặc mô tả tiêu chí..."
               aria-label="Tìm kiếm tiêu chí"
-              className="focus:border-accent focus:ring-accent/20 h-8.5 w-full rounded-full border border-slate-300/80 bg-white pr-4 pl-9.5 text-xs text-slate-900 shadow-2xs transition-colors outline-none placeholder:text-slate-400 focus:ring-2 sm:text-sm dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
+              className="focus:border-accent focus:ring-accent/20 h-9 w-full rounded-full border border-slate-300/80 bg-white pr-4 pl-9.5 text-xs text-slate-900 shadow-2xs transition-colors outline-none placeholder:text-slate-400 focus:ring-2 sm:h-8.5 sm:text-sm dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible">
             <DriveFilterDropdown
               label="Tính chất"
               allLabel="Tất cả bắt buộc"
@@ -191,7 +191,7 @@ export function ScoringCriteriaTable({
                 onClick={resetFilters}
                 aria-label="Xóa bộ lọc"
                 title="Xóa bộ lọc"
-                className="text-accent hover:text-accent-strong hover:bg-accent-soft/40 inline-flex h-8.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors sm:px-3"
+                className="text-accent hover:text-accent-strong hover:bg-accent-soft/40 inline-flex h-8.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap transition-colors sm:px-3"
               >
                 <RotateCcw className="size-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Xóa bộ lọc</span>
@@ -199,7 +199,7 @@ export function ScoringCriteriaTable({
             ) : null}
 
             {hasActiveFilters ? (
-              <span className="ml-auto text-xs font-medium text-slate-500 tabular-nums sm:hidden dark:text-neutral-400">
+              <span className="ml-auto shrink-0 text-xs font-medium whitespace-nowrap text-slate-500 tabular-nums sm:hidden dark:text-neutral-400">
                 {filteredCriteria.length}/{criteria.length}
               </span>
             ) : null}

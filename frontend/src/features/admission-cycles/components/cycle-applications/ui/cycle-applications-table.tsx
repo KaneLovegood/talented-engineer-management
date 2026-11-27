@@ -52,7 +52,7 @@ interface CycleApplicationsTableProps {
   sortDimension: SortDimension;
   sortDirection: 'asc' | 'desc';
   statusBar?: ReactNode;
-  tableColumnOf: (dimension: SortDimension) => 'student' | 'submittedAt' | 'score' | null;
+  tableColumnOf: (dimension: SortDimension) => 'student' | 'submittedAt' | 'score' | 'status' | null;
   tabTotal: number;
   tableScrollRef?: RefObject<HTMLDivElement | null>;
   visibleApps: any[];
@@ -361,8 +361,19 @@ export function CycleApplicationsTable({
                       </button>
                     </th>
                     {appListTab !== 'PENDING' && (
-                      <th scope="col" className="w-40 px-4 py-2.5 text-left whitespace-nowrap">
-                        Trạng thái
+                      <th
+                        scope="col"
+                        className="w-40 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onSort('status')}
+                          className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
+                          title="Sắp xếp theo trạng thái"
+                        >
+                          <span className="whitespace-nowrap">Trạng thái</span>
+                          {renderTableSortIcon('status')}
+                        </button>
                       </th>
                     )}
                     <th

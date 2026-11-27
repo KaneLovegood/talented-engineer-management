@@ -1,7 +1,7 @@
 'use client';
 
 import type { UseQueryResult } from '@tanstack/react-query';
-import { AlertCircle, BookOpen, CheckCircle2, Info, RefreshCw } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { scoringErrorMessage } from '@/features/scoring/api/scoring.api';
 import {
   ApplicationFormCanvas,
   type ApplicationFormCanvasHost,
+  type CanvasActionRequest,
 } from '@/features/scoring/components/scoring-criteria/application-form-canvas';
 import type { AssignableCriterionOption } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-types';
 import { TemplateFormImportModal } from '@/features/scoring/components/scoring-criteria/dialogs/template-form-import-modal';
@@ -72,6 +73,7 @@ export function WizardFormStep({
   } | null>(null);
   const [canvasRevision, setCanvasRevision] = useState(0);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [canvasActionRequest, setCanvasActionRequest] = useState<CanvasActionRequest | null>(null);
 
   const importedBlocks = importedState?.resetNonce === formResetNonce ? importedState.blocks : null;
   const savedTemplate = formTemplateQuery.data?.applicationFormTemplate ?? null;
@@ -104,8 +106,11 @@ export function WizardFormStep({
   const host: ApplicationFormCanvasHost = {
     criteria: assignableCriteria,
     editable: true,
+    fullscreenTitle: 'Xem trước mẫu đơn đi kèm',
+    importTemplateDisabled: hasLoadError || !versionId || !isFormHydrated,
     initialBlocks,
     onBlocksChange: handleCanvasBlocksChange,
+    onOpenImportTemplate: () => setShowImportModal(true),
     onSave: (blocks) => onSaveBlocksNow(pruneStaleHiddenFieldLabels(blocks, assignableCriteria)),
     onSaved: () => {
       setImportedState(null);
@@ -173,35 +178,22 @@ export function WizardFormStep({
       return <DetailSkeleton label="Đang tải mẫu đơn xét tuyển" />;
     }
     return (
-      <ApplicationFormCanvas key={`${versionId}-${formResetNonce}-${canvasRevision}`} host={host} />
+      <ApplicationFormCanvas
+        key={`${versionId}-${formResetNonce}-${canvasRevision}`}
+        actionRequest={canvasActionRequest}
+        host={host}
+      />
     );
   };
 
-  return (
-    <div className="mx-auto w-full max-w-[1360px] space-y-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-neutral-100">
-            Mẫu đơn đi kèm
-          </h1>
-          <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
-            Kéo-thả tiêu chí vào các khối trên tờ đơn giấy và tùy chỉnh bố cục trình bày.
-          </p>
-        </div>
+  const triggerSyncAction = () => {
+    const kind = formSync.orphanedCodes.length > 0 ? 'FOCUS_ORPHAN' : 'OPEN_CRITERIA';
+    setCanvasActionRequest((prev) => ({ kind, seq: (prev?.seq ?? 0) + 1 }));
+  };
 
-        <Button
-          type="button"
-          variant="drive-outline"
-          shape="pill"
-          size="pill-sm"
-          disabled={hasLoadError || !versionId || !isFormHydrated}
-          onClick={() => setShowImportModal(true)}
-          className="self-start sm:self-auto"
-        >
-          <BookOpen className="size-4" aria-hidden="true" />
-          <span>Lấy phôi từ Thư viện mẫu</span>
-        </Button>
-      </header>
+  return (
+    <div className="mx-auto w-full max-w-[1360px] space-y-3">
+      <h1 className="sr-only">Mẫu đơn đi kèm</h1>
 
       {isOptionalFormKind ? (
         <div className="flex flex-col gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/75 px-4 py-3.5 text-xs text-slate-700 sm:flex-row sm:items-center sm:justify-between sm:text-sm dark:border-sky-800/70 dark:bg-sky-950/35 dark:text-sky-100">
@@ -231,7 +223,17 @@ export function WizardFormStep({
       ) : null}
 
       {!hasLoadError && formSync.severity !== 'ok' ? (
-        <FormTemplateSyncBanner status={formSync} />
+        <FormTemplateSyncBanner
+          actionLabel={
+            formSync.orphanedCodes.length > 0 ? 'Kiểm tra vị trí lỗi' : 'Gắn tiêu chí ngay'
+          }
+          onOpenDesigner={
+            formSync.orphanedCodes.length > 0 || formSync.unassignedCriteria.length > 0
+              ? triggerSyncAction
+              : undefined
+          }
+          status={formSync}
+        />
       ) : null}
 
       {renderCanvasContent()}
@@ -240,6 +242,7 @@ export function WizardFormStep({
         isOpen={showImportModal}
         onClose={() => setShowImportModal(false)}
         onApplyBlocks={(blocks, sourceName) => {
+          setCanvasActionRequest(null);
           setImportedState({ blocks, resetNonce: formResetNonce });
           onBlocksChange(blocks);
           setCanvasRevision((prev) => prev + 1);

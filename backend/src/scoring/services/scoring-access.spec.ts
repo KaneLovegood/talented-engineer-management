@@ -2,13 +2,29 @@ import { ForbiddenException } from '@nestjs/common';
 
 import type { AuthUser, RoleCode } from '../../auth/auth.types';
 import { PublicationScope, type ScoringRuleSetEntity } from '../schemas/scoring-set.schema';
-import { evaluateRuleSetPermissions, ScoringAccess } from './scoring-access';
+import {
+  COLLABORATIVE_SCORING_ROLES,
+  evaluateRuleSetPermissions,
+  isCollaborativeScoringUser,
+  READ_ONLY_SCORING_ROLES,
+  type RuleSetPermissions,
+  ScoringAccess,
+} from './scoring-access';
 
 describe('ScoringAccess & evaluateRuleSetPermissions', () => {
   let scoringAccess: ScoringAccess;
 
   beforeEach(() => {
     scoringAccess = new ScoringAccess();
+  });
+
+  const expectedPerms = (overrides?: Partial<RuleSetPermissions>): RuleSetPermissions => ({
+    isOwner: false,
+    canEdit: false,
+    canComment: false,
+    canManageSharing: false,
+    canRequestAccess: false,
+    ...overrides,
   });
 
   const createTestUser = (overrides?: Partial<AuthUser> & { userId?: string }): AuthUser => ({
@@ -48,13 +64,27 @@ describe('ScoringAccess & evaluateRuleSetPermissions', () => {
     ...overrides,
   });
 
+  describe('isCollaborativeScoringUser', () => {
+    it('returns true for collaborative roles without STUDENT', () => {
+      for (const role of COLLABORATIVE_SCORING_ROLES) {
+        expect(isCollaborativeScoringUser({ roleCodes: [role] })).toBe(true);
+      }
+    });
+
+    it('returns false for STUDENT even when paired with collaborative role', () => {
+      expect(isCollaborativeScoringUser({ roleCodes: ['STUDENT', 'MAJOR_HEAD'] })).toBe(false);
+    });
+
+    it('returns false for all read-only roles and SYSTEM_ADMINISTRATOR', () => {
+      for (const role of [...READ_ONLY_SCORING_ROLES, 'SYSTEM_ADMINISTRATOR'] as RoleCode[]) {
+        expect(isCollaborativeScoringUser({ roleCodes: [role] })).toBe(false);
+      }
+    });
+  });
+
   describe('assertRuleSetViewer', () => {
     it('rejects STUDENT with ForbiddenException and exact error message', () => {
-      const studentUser = createTestUser({
-        id: 'student-001',
-        roleCodes: ['STUDENT'],
-      });
-
+      const studentUser = createTestUser({ id: 'student-001', roleCodes: ['STUDENT'] });
       expect(() => scoringAccess.assertRuleSetViewer(studentUser)).toThrow(
         new ForbiddenException('Sinh viên không được phép truy cập hệ thống quản lý bộ tiêu chí.'),
       );
@@ -65,7 +95,6 @@ describe('ScoringAccess & evaluateRuleSetPermissions', () => {
         id: 'student-and-staff',
         roleCodes: ['STUDENT', 'FACULTY_ADMINISTRATOR'],
       });
-
       expect(() => scoringAccess.assertRuleSetViewer(multiRoleUser)).toThrow(
         new ForbiddenException('Sinh viên không được phép truy cập hệ thống quản lý bộ tiêu chí.'),
       );
@@ -81,29 +110,27 @@ describe('ScoringAccess & evaluateRuleSetPermissions', () => {
         'FACULTY_ADMINISTRATOR',
         'SYSTEM_ADMINISTRATOR',
       ];
-
       for (const role of allowedRoles) {
-        const authorizedUser = createTestUser({ roleCodes: [role] });
-        expect(() => scoringAccess.assertRuleSetViewer(authorizedUser)).not.toThrow();
+        expect(() =>
+          scoringAccess.assertRuleSetViewer(createTestUser({ roleCodes: [role] })),
+        ).not.toThrow();
       }
     });
 
     it('rejects user with unknown or empty roles with general forbidden message', () => {
-      const userWithoutRoles = createTestUser({ roleCodes: [] });
-      expect(() => scoringAccess.assertRuleSetViewer(userWithoutRoles)).toThrow(
+      expect(() => scoringAccess.assertRuleSetViewer(createTestUser({ roleCodes: [] }))).toThrow(
         new ForbiddenException('Bạn không có quyền xem bộ tiêu chí đánh giá.'),
       );
     });
   });
 
   describe('evaluateRuleSetPermissions', () => {
-    it('always returns all false for STUDENT regardless of ownership, editor/commenter codes, or anyone flags', () => {
+    it('always returns all false for STUDENT regardless of ownership, codes, or flags', () => {
       const student = createTestUser({
         id: 'owner-major-head-id',
         institutionalCode: 'SV001',
         roleCodes: ['STUDENT'],
       });
-
       const ruleSet = createTestRuleSet({
         ownerMajorHeadId: 'owner-major-head-id',
         editorCodes: ['SV001'],
@@ -112,210 +139,130 @@ describe('ScoringAccess & evaluateRuleSetPermissions', () => {
         canAnyoneComment: true,
       });
 
-      const perms = evaluateRuleSetPermissions(student, ruleSet);
-      expect(perms).toEqual({
-        canEdit: false,
-        canComment: false,
-        isOwner: false,
-      });
+      expect(
+        evaluateRuleSetPermissions(student, ruleSet, { isWithinPublicationScope: true }),
+      ).toEqual(expectedPerms());
     });
 
-    it('grants full ownership permissions to ruleSet owner (matched via user.id)', () => {
-      const ownerUser = createTestUser({
-        id: 'owner-major-head-id',
-        roleCodes: ['MAJOR_HEAD'],
-      });
-      const ruleSet = createTestRuleSet({
-        ownerMajorHeadId: 'owner-major-head-id',
-      });
-
-      const perms = evaluateRuleSetPermissions(ownerUser, ruleSet);
-      expect(perms).toEqual({
-        canEdit: true,
-        canComment: true,
-        isOwner: true,
-      });
-    });
-
-    it('grants full ownership permissions to ruleSet owner when matched via user.userId', () => {
-      const ownerUser = createTestUser({
+    it('grants full ownership + sharing permissions to ruleSet owner (via user.id or user.userId)', () => {
+      const ruleSet = createTestRuleSet({ ownerMajorHeadId: 'owner-major-head-id' });
+      const byId = createTestUser({ id: 'owner-major-head-id', roleCodes: ['MAJOR_HEAD'] });
+      const byUserId = createTestUser({
         id: 'different-id',
         userId: 'owner-major-head-id',
-        roleCodes: ['MAJOR_HEAD'],
-      });
-      const ruleSet = createTestRuleSet({
-        ownerMajorHeadId: 'owner-major-head-id',
+        roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
       });
 
-      const perms = evaluateRuleSetPermissions(ownerUser, ruleSet);
-      expect(perms).toEqual({
-        canEdit: true,
-        canComment: true,
+      const ownerResult = expectedPerms({
         isOwner: true,
-      });
-    });
-
-    it('grants edit and comment permissions to SYSTEM_ADMINISTRATOR without isOwner flag', () => {
-      const admin = createTestUser({
-        id: 'admin-user-id',
-        roleCodes: ['SYSTEM_ADMINISTRATOR'],
-      });
-      const ruleSet = createTestRuleSet({
-        ownerMajorHeadId: 'owner-major-head-id',
-      });
-
-      const perms = evaluateRuleSetPermissions(admin, ruleSet);
-      expect(perms).toEqual({
         canEdit: true,
         canComment: true,
-        isOwner: false,
+        canManageSharing: true,
       });
+      expect(evaluateRuleSetPermissions(byId, ruleSet)).toEqual(ownerResult);
+      expect(evaluateRuleSetPermissions(byUserId, ruleSet)).toEqual(ownerResult);
     });
 
-    it('grants canEdit and canComment when institutionalCode is in editorCodes', () => {
+    it('grants edit, comment, and manageSharing to SYSTEM_ADMINISTRATOR without isOwner', () => {
+      const admin = createTestUser({ id: 'admin-id', roleCodes: ['SYSTEM_ADMINISTRATOR'] });
+      const ruleSet = createTestRuleSet({ ownerMajorHeadId: 'owner-major-head-id' });
+
+      expect(evaluateRuleSetPermissions(admin, ruleSet)).toEqual(
+        expectedPerms({ canEdit: true, canComment: true, canManageSharing: true }),
+      );
+    });
+
+    it('blocks all read-only roles even with anyone flags, legacy codes, or coordinator entries', () => {
+      for (const role of READ_ONLY_SCORING_ROLES) {
+        const readOnlyUser = createTestUser({
+          id: 'ro-user-id',
+          institutionalCode: 'RO001',
+          roleCodes: [role],
+        });
+        const ruleSet = createTestRuleSet({
+          editorCodes: ['RO001'],
+          commenterCodes: ['RO001'],
+          allowedCoordinatorIds: ['ro-user-id', { code: 'RO001', role: 3 }],
+          canAnyoneEdit: true,
+          canAnyoneComment: true,
+        });
+
+        expect(
+          evaluateRuleSetPermissions(readOnlyUser, ruleSet, { isWithinPublicationScope: true }),
+        ).toEqual(expectedPerms());
+      }
+    });
+
+    it('grants edit and comment when collaborative user matches editorCodes (with trimming)', () => {
       const editorUser = createTestUser({
         id: 'lecturer-002',
-        institutionalCode: 'GV002',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
-      });
-      const ruleSet = createTestRuleSet({
-        editorCodes: ['GV002', 'GV003'],
-        commenterCodes: [],
-      });
-
-      const perms = evaluateRuleSetPermissions(editorUser, ruleSet);
-      expect(perms).toEqual({
-        canEdit: true,
-        canComment: true,
-        isOwner: false,
-      });
-    });
-
-    it('handles whitespace around institutionalCode when matching editorCodes', () => {
-      const editorUser = createTestUser({
         institutionalCode: '  GV002  ',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
+        roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
       });
-      const ruleSet = createTestRuleSet({
-        editorCodes: ['GV002'],
-      });
+      const ruleSet = createTestRuleSet({ editorCodes: [' GV002 ', 'GV003'] });
 
-      const perms = evaluateRuleSetPermissions(editorUser, ruleSet);
-      expect(perms).toEqual({
-        canEdit: true,
-        canComment: true,
-        isOwner: false,
-      });
+      expect(
+        evaluateRuleSetPermissions(editorUser, ruleSet, { isWithinPublicationScope: false }),
+      ).toEqual(expectedPerms({ canEdit: true, canComment: true, canRequestAccess: false }));
     });
 
-    it('grants only canComment when institutionalCode is in commenterCodes', () => {
+    it('grants comment + canRequestAccess when collaborative user matches commenterCodes (with trimming)', () => {
       const commenterUser = createTestUser({
         id: 'lecturer-003',
         institutionalCode: 'GV003',
-        roleCodes: ['ACADEMIC_AFFAIRS_REPRESENTATIVE'],
+        roleCodes: ['MAJOR_HEAD'],
       });
-      const ruleSet = createTestRuleSet({
-        editorCodes: ['GV002'],
-        commenterCodes: ['GV003'],
-      });
+      const ruleSet = createTestRuleSet({ editorCodes: ['GV002'], commenterCodes: [' GV003 '] });
 
-      const perms = evaluateRuleSetPermissions(commenterUser, ruleSet);
-      expect(perms).toEqual({
-        canEdit: false,
-        canComment: true,
-        isOwner: false,
-      });
+      expect(
+        evaluateRuleSetPermissions(commenterUser, ruleSet, { isWithinPublicationScope: false }),
+      ).toEqual(expectedPerms({ canComment: true, canRequestAccess: true }));
     });
 
-    it('grants canEdit and canComment when canAnyoneEdit is true for non-students', () => {
-      const strangerUser = createTestUser({
-        id: 'stranger-001',
+    it('applies canAnyoneEdit and canAnyoneComment only when isWithinPublicationScope is true', () => {
+      const coordinator = createTestUser({
+        id: 'coord-001',
         institutionalCode: 'GV999',
-        roleCodes: ['SCHOOL_LEADERSHIP'],
+        roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
       });
-      const ruleSet = createTestRuleSet({
-        canAnyoneEdit: true,
-        canAnyoneComment: false,
-      });
+      const editRuleSet = createTestRuleSet({ canAnyoneEdit: true, canAnyoneComment: false });
+      const commentRuleSet = createTestRuleSet({ canAnyoneEdit: false, canAnyoneComment: true });
 
-      const perms = evaluateRuleSetPermissions(strangerUser, ruleSet);
-      expect(perms).toEqual({
-        canEdit: true,
-        canComment: true,
-        isOwner: false,
-      });
+      expect(evaluateRuleSetPermissions(coordinator, editRuleSet)).toEqual(
+        expectedPerms({ canRequestAccess: true }),
+      );
+      expect(
+        evaluateRuleSetPermissions(coordinator, editRuleSet, { isWithinPublicationScope: true }),
+      ).toEqual(expectedPerms({ canEdit: true, canComment: true, canRequestAccess: false }));
+
+      expect(
+        evaluateRuleSetPermissions(coordinator, commentRuleSet, { isWithinPublicationScope: false }),
+      ).toEqual(expectedPerms({ canRequestAccess: true }));
+      expect(
+        evaluateRuleSetPermissions(coordinator, commentRuleSet, { isWithinPublicationScope: true }),
+      ).toEqual(expectedPerms({ canComment: true, canRequestAccess: true }));
     });
 
-    it('grants only canComment when canAnyoneComment is true for non-students', () => {
-      const strangerUser = createTestUser({
-        id: 'stranger-002',
-        institutionalCode: 'GV999',
-        roleCodes: ['SCHOOL_LEADERSHIP'],
-      });
-      const ruleSet = createTestRuleSet({
-        canAnyoneEdit: false,
-        canAnyoneComment: true,
-      });
+    it('returns canRequestAccess true only when collaborative user has no edit grant', () => {
+      const user = createTestUser({ institutionalCode: '', roleCodes: ['MAJOR_HEAD'] });
+      const ruleSet = createTestRuleSet({ editorCodes: ['GV001'] });
 
-      const perms = evaluateRuleSetPermissions(strangerUser, ruleSet);
-      expect(perms).toEqual({
-        canEdit: false,
-        canComment: true,
-        isOwner: false,
-      });
+      expect(evaluateRuleSetPermissions(user, ruleSet)).toEqual(
+        expectedPerms({ canRequestAccess: true }),
+      );
     });
 
-    it('returns all false when non-student has no match in editorCodes, commenterCodes, and flags are false', () => {
-      const unauthorizedLecturer = createTestUser({
-        id: 'unauthorized-001',
-        institutionalCode: 'GV404',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
-      });
-      const ruleSet = createTestRuleSet({
-        ownerMajorHeadId: 'other-owner-id',
-        editorCodes: ['GV001', 'GV002'],
-        commenterCodes: ['GV003'],
-        canAnyoneEdit: false,
-        canAnyoneComment: false,
-      });
-
-      const perms = evaluateRuleSetPermissions(unauthorizedLecturer, ruleSet);
-      expect(perms).toEqual({
-        canEdit: false,
-        canComment: false,
-        isOwner: false,
-      });
-    });
-
-    it('handles empty institutionalCode gracefully', () => {
-      const userWithoutCode = createTestUser({
-        institutionalCode: '',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
-      });
-      const ruleSet = createTestRuleSet({
-        editorCodes: ['GV001'],
-      });
-
-      const perms = evaluateRuleSetPermissions(userWithoutCode, ruleSet);
-      expect(perms).toEqual({
-        canEdit: false,
-        canComment: false,
-        isOwner: false,
-      });
-    });
-
-    it('evaluates permissions from allowedCoordinatorIds with roles 1, 2, and 3', () => {
-      const editor = createTestUser({
-        institutionalCode: 'GV_ED',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
-      });
+    it('evaluates allowedCoordinatorIds roles 3, 2, 1 and legacy strings for collaborative roles', () => {
+      const editor = createTestUser({ institutionalCode: 'GV_ED', roleCodes: ['MAJOR_HEAD'] });
       const commenter = createTestUser({
         institutionalCode: 'GV_CM',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
+        roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
       });
-      const viewer = createTestUser({
-        institutionalCode: 'GV_VW',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
+      const viewer = createTestUser({ institutionalCode: 'GV_VW', roleCodes: ['MAJOR_HEAD'] });
+      const legacyCoord = createTestUser({
+        id: 'coord-legacy',
+        institutionalCode: '',
+        roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
       });
 
       const ruleSet = createTestRuleSet({
@@ -323,133 +270,120 @@ describe('ScoringAccess & evaluateRuleSetPermissions', () => {
           { code: 'GV_ED', role: 3 },
           { code: 'GV_CM', role: 2 },
           { code: 'GV_VW', role: 1 },
+          'coord-legacy',
         ],
       });
 
-      expect(evaluateRuleSetPermissions(editor, ruleSet)).toEqual({
-        canEdit: true,
-        canComment: true,
-        isOwner: false,
-      });
-      expect(evaluateRuleSetPermissions(commenter, ruleSet)).toEqual({
-        canEdit: false,
-        canComment: true,
-        isOwner: false,
-      });
-      expect(evaluateRuleSetPermissions(viewer, ruleSet)).toEqual({
-        canEdit: false,
-        canComment: false,
-        isOwner: false,
-      });
+      expect(evaluateRuleSetPermissions(editor, ruleSet)).toEqual(
+        expectedPerms({ canEdit: true, canComment: true }),
+      );
+      expect(evaluateRuleSetPermissions(commenter, ruleSet)).toEqual(
+        expectedPerms({ canComment: true, canRequestAccess: true }),
+      );
+      expect(evaluateRuleSetPermissions(viewer, ruleSet)).toEqual(
+        expectedPerms({ canRequestAccess: true }),
+      );
+      expect(evaluateRuleSetPermissions(legacyCoord, ruleSet)).toEqual(
+        expectedPerms({ canEdit: true, canComment: true }),
+      );
     });
 
-    it('supports legacy string IDs in allowedCoordinatorIds granting edit permission', () => {
-      const coord = createTestUser({ id: 'coord-legacy', roleCodes: ['KSTN_PROGRAM_COORDINATOR'] });
-      const ruleSet = createTestRuleSet({
-        allowedCoordinatorIds: ['coord-legacy'],
-      });
-      expect(evaluateRuleSetPermissions(coord, ruleSet)).toEqual({
-        canEdit: true,
-        canComment: true,
-        isOwner: false,
-      });
-    });
+    it('delegates identically via scoringAccess.evaluateRuleSetPermissions with options', () => {
+      const user = createTestUser({ institutionalCode: 'GV999', roleCodes: ['MAJOR_HEAD'] });
+      const ruleSet = createTestRuleSet({ canAnyoneComment: true });
+      const options = { isWithinPublicationScope: true };
 
-    it('works identically via scoringAccess.evaluateRuleSetPermissions method', () => {
-      const user = createTestUser({
-        institutionalCode: 'GV002',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
-      });
-      const ruleSet = createTestRuleSet({
-        editorCodes: ['GV002'],
-      });
-
-      expect(scoringAccess.evaluateRuleSetPermissions(user, ruleSet)).toEqual(
-        evaluateRuleSetPermissions(user, ruleSet),
+      expect(scoringAccess.evaluateRuleSetPermissions(user, ruleSet, options)).toEqual(
+        evaluateRuleSetPermissions(user, ruleSet, options),
       );
     });
   });
 
   describe('assertRuleSetEditor', () => {
-    it('throws ForbiddenException when user lacks edit permissions', () => {
-      const unauthorizedUser = createTestUser({
+    it('throws ForbiddenException when lacking edit permissions or out of scope', () => {
+      const user = createTestUser({
         id: 'no-edit-user',
         institutionalCode: 'GV_NO_EDIT',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
-      });
-      const ruleSet = createTestRuleSet({
-        editorCodes: ['GV001'],
-      });
-
-      expect(() => scoringAccess.assertRuleSetEditor(unauthorizedUser, ruleSet)).toThrow(
-        new ForbiddenException('Bạn không có quyền chỉnh sửa bộ tiêu chí này.'),
-      );
-    });
-
-    it('does not throw when user has edit permissions via editorCodes', () => {
-      const editor = createTestUser({
-        institutionalCode: 'GV001',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
-      });
-      const ruleSet = createTestRuleSet({
-        editorCodes: ['GV001'],
-      });
-
-      expect(() => scoringAccess.assertRuleSetEditor(editor, ruleSet)).not.toThrow();
-    });
-
-    it('does not throw when user is the owner', () => {
-      const owner = createTestUser({
-        id: 'owner-id',
         roleCodes: ['MAJOR_HEAD'],
       });
-      const ruleSet = createTestRuleSet({
-        ownerMajorHeadId: 'owner-id',
-      });
+      const privateRuleSet = createTestRuleSet({ editorCodes: ['GV001'] });
+      const scopedRuleSet = createTestRuleSet({ canAnyoneEdit: true });
 
-      expect(() => scoringAccess.assertRuleSetEditor(owner, ruleSet)).not.toThrow();
+      expect(() => scoringAccess.assertRuleSetEditor(user, privateRuleSet)).toThrow(
+        new ForbiddenException('Bạn không có quyền chỉnh sửa bộ tiêu chí này.'),
+      );
+      expect(() =>
+        scoringAccess.assertRuleSetEditor(user, scopedRuleSet, {
+          isWithinPublicationScope: false,
+        }),
+      ).toThrow(ForbiddenException);
+    });
+
+    it('does not throw for owner, direct editor, or in-scope canAnyoneEdit', () => {
+      const owner = createTestUser({ id: 'owner-id', roleCodes: ['MAJOR_HEAD'] });
+      const editor = createTestUser({
+        institutionalCode: 'GV001',
+        roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
+      });
+      expect(() =>
+        scoringAccess.assertRuleSetEditor(
+          owner,
+          createTestRuleSet({ ownerMajorHeadId: 'owner-id' }),
+        ),
+      ).not.toThrow();
+      expect(() =>
+        scoringAccess.assertRuleSetEditor(editor, createTestRuleSet({ editorCodes: ['GV001'] })),
+      ).not.toThrow();
+      expect(() =>
+        scoringAccess.assertRuleSetEditor(editor, createTestRuleSet({ canAnyoneEdit: true }), {
+          isWithinPublicationScope: true,
+        }),
+      ).not.toThrow();
     });
   });
 
   describe('assertRuleSetCommenter', () => {
-    it('throws ForbiddenException when user lacks comment permissions', () => {
-      const unauthorizedUser = createTestUser({
+    it('throws ForbiddenException when lacking comment permissions or out of scope', () => {
+      const user = createTestUser({
         id: 'no-comment-user',
         institutionalCode: 'GV_NO_COMMENT',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
+        roleCodes: ['MAJOR_HEAD'],
       });
-      const ruleSet = createTestRuleSet({
-        commenterCodes: ['GV001'],
-      });
+      const privateRuleSet = createTestRuleSet({ commenterCodes: ['GV001'] });
+      const scopedRuleSet = createTestRuleSet({ canAnyoneComment: true });
 
-      expect(() => scoringAccess.assertRuleSetCommenter(unauthorizedUser, ruleSet)).toThrow(
+      expect(() => scoringAccess.assertRuleSetCommenter(user, privateRuleSet)).toThrow(
         new ForbiddenException('Bạn không có quyền bình luận bộ tiêu chí này.'),
       );
+      expect(() =>
+        scoringAccess.assertRuleSetCommenter(user, scopedRuleSet, {
+          isWithinPublicationScope: false,
+        }),
+      ).toThrow(ForbiddenException);
     });
 
-    it('does not throw when user has comment permissions via commenterCodes', () => {
-      const commenter = createTestUser({
-        institutionalCode: 'GV002',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
-      });
-      const ruleSet = createTestRuleSet({
-        commenterCodes: ['GV002'],
-      });
-
-      expect(() => scoringAccess.assertRuleSetCommenter(commenter, ruleSet)).not.toThrow();
-    });
-
-    it('does not throw when user is an editor (editor includes commenter rights)', () => {
+    it('does not throw for commenterCodes, editorCodes, or in-scope canAnyoneComment', () => {
+      const commenter = createTestUser({ institutionalCode: 'GV002', roleCodes: ['MAJOR_HEAD'] });
       const editor = createTestUser({
         institutionalCode: 'GV001',
-        roleCodes: ['FACULTY_ADMINISTRATOR'],
+        roleCodes: ['KSTN_PROGRAM_COORDINATOR'],
       });
-      const ruleSet = createTestRuleSet({
-        editorCodes: ['GV001'],
-        commenterCodes: [],
-      });
-
-      expect(() => scoringAccess.assertRuleSetCommenter(editor, ruleSet)).not.toThrow();
+      expect(() =>
+        scoringAccess.assertRuleSetCommenter(
+          commenter,
+          createTestRuleSet({ commenterCodes: ['GV002'] }),
+        ),
+      ).not.toThrow();
+      expect(() =>
+        scoringAccess.assertRuleSetCommenter(editor, createTestRuleSet({ editorCodes: ['GV001'] })),
+      ).not.toThrow();
+      expect(() =>
+        scoringAccess.assertRuleSetCommenter(
+          commenter,
+          createTestRuleSet({ canAnyoneComment: true }),
+          { isWithinPublicationScope: true },
+        ),
+      ).not.toThrow();
     });
   });
 

@@ -165,6 +165,7 @@ export function AdmissionCycleDetailView({
                 hasReadPermission={vm.hasReadPermission}
                 hasUpdatePermission={vm.hasUpdatePermission}
                 isFullViewport={false}
+                program={vm.program}
                 requestedAppTab={requestedAppTab}
                 tableScrollRef={tableScrollRef}
               />

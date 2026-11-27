@@ -1,7 +1,7 @@
 'use client';
 
-import { KeyRound, LoaderCircle, Send, X } from 'lucide-react';
-import React, { useState } from 'react';
+import { Info, KeyRound, LoaderCircle, Send, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ export interface RequestAccessDialogProps {
   ruleSetName: string;
   isOpen: boolean;
   onClose: () => void;
+  alreadyCanComment?: boolean;
 }
 
 export function RequestAccessDialog({
@@ -22,12 +23,36 @@ export function RequestAccessDialog({
   ruleSetName,
   isOpen,
   onClose,
+  alreadyCanComment = false,
 }: RequestAccessDialogProps) {
   const createRequestMutation = useCreateAccessRequest(ruleSetId);
 
   const [requestType, setRequestType] = useState<'EDIT' | 'COMMENT'>('EDIT');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setRequestType('EDIT');
+      setNote('');
+      setError(null);
+    }
+  }, [isOpen, alreadyCanComment]);
+
+  useEffect(() => {
+    if (!isOpen || createRequestMutation.isPending || typeof window === 'undefined') {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, createRequestMutation.isPending, onClose]);
 
   if (!isOpen || typeof document === 'undefined') {
     return null;
@@ -36,11 +61,12 @@ export function RequestAccessDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const trimmedNote = note.trim();
 
     try {
       await createRequestMutation.mutateAsync({
-        requestType,
-        note: note.trim() || undefined,
+        requestType: alreadyCanComment ? 'EDIT' : requestType,
+        note: trimmedNote.length > 0 ? trimmedNote : undefined,
       });
       notification.success(
         'Đã gửi yêu cầu quyền truy cập thành công. Vui lòng chờ tác giả xét duyệt.',
@@ -56,100 +82,97 @@ export function RequestAccessDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="request-access-title"
-      onMouseDown={(event) =>
-        event.target === event.currentTarget && !createRequestMutation.isPending && onClose()
-      }
-      className="bg-fg/45 fixed inset-0 z-[120] grid place-items-center overflow-y-auto p-4 backdrop-blur-[1px]"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !createRequestMutation.isPending) {
+          onClose();
+        }
+      }}
+      className="bg-overlay fixed inset-0 z-[120] grid place-items-center overflow-y-auto p-3 backdrop-blur-2xs sm:p-4"
     >
-      <section className="my-8 w-full max-w-lg rounded-2xl bg-white p-6 shadow-[0_16px_40px_rgba(0,0,0,0.2)]">
-        {/* Header */}
-        <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+      <section className="border-line bg-surface text-fg my-4 w-full max-w-lg rounded-2xl border p-5 shadow-2xl transition-all sm:my-8 sm:p-6">
+        <div className="border-line flex items-start justify-between gap-3 border-b pb-4">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-600">
-              <KeyRound className="size-5" />
+            <div className="bg-warn-soft text-warn grid size-10 shrink-0 place-items-center rounded-xl">
+              <KeyRound className="size-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 id="request-access-title" className="text-base font-bold text-slate-900">
-                Yêu cầu quyền truy cập
+              <h2 id="request-access-title" className="font-heading text-fg text-base font-bold">
+                {alreadyCanComment ? 'Yêu cầu quyền chỉnh sửa' : 'Yêu cầu quyền truy cập'}
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Bộ tiêu chí: <strong className="text-slate-700">{ruleSetName}</strong>
+              <p className="text-fg-muted mt-0.5 text-xs">
+                Bộ tiêu chí: <strong className="text-fg">{ruleSetName}</strong>
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            disabled={createRequestMutation.isPending}
+            className="text-fg-subtle hover:bg-surface-2 hover:text-fg grid size-8 shrink-0 place-items-center rounded-full transition-colors disabled:opacity-50"
             aria-label="Đóng"
+            title="Đóng"
           >
-            <X className="size-5" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Form Body */}
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600">
+          {error ? (
+            <div role="alert" className="border-danger/30 bg-danger-soft text-danger rounded-xl border p-3 text-xs">
               {error}
             </div>
-          )}
+          ) : null}
+
+          {alreadyCanComment ? (
+            <div className="border-accent/30 bg-accent-soft text-accent flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium">
+              <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>Bạn đã có quyền bình luận trên bộ tiêu chí này.</span>
+            </div>
+          ) : null}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Vai trò mong muốn <span className="text-red-500">*</span>
+            <label className="text-fg block text-xs font-semibold">
+              Vai trò mong muốn <span className="text-danger">*</span>
             </label>
-            <div className="mt-2 grid grid-cols-2 gap-3">
+            <div className={alreadyCanComment ? 'mt-2 grid grid-cols-1 gap-3' : 'mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2'}>
               <label
                 className={`flex cursor-pointer flex-col rounded-xl border p-3 transition ${
                   requestType === 'EDIT'
-                    ? 'border-accent bg-accent/5 ring-accent ring-1'
-                    : 'border-slate-200 hover:border-slate-300'
+                    ? 'border-accent bg-accent-soft/45 ring-accent ring-1'
+                    : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900">Người chỉnh sửa</span>
-                  <input
-                    type="radio"
-                    name="requestType"
-                    value="EDIT"
-                    checked={requestType === 'EDIT'}
-                    onChange={() => setRequestType('EDIT')}
-                    className="accent-accent"
-                  />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-fg text-xs font-bold">Người chỉnh sửa</span>
+                  <input type="radio" name="requestType" value="EDIT" checked={requestType === 'EDIT'} onChange={() => setRequestType('EDIT')} className="accent-accent" />
                 </div>
-                <span className="mt-1 text-[11px] text-slate-500">
+                <span className="text-fg-muted mt-1 text-[11px]">
                   Thêm, sửa cấu hình các tiêu chí và nhóm tiêu chí.
                 </span>
               </label>
 
-              <label
-                className={`flex cursor-pointer flex-col rounded-xl border p-3 transition ${
-                  requestType === 'COMMENT'
-                    ? 'border-accent bg-accent/5 ring-accent ring-1'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900">Người bình luận</span>
-                  <input
-                    type="radio"
-                    name="requestType"
-                    value="COMMENT"
-                    checked={requestType === 'COMMENT'}
-                    onChange={() => setRequestType('COMMENT')}
-                    className="accent-accent"
-                  />
-                </div>
-                <span className="mt-1 text-[11px] text-slate-500">
-                  Xem và ghi nhận ý kiến, đóng góp cho tác giả.
-                </span>
-              </label>
+              {!alreadyCanComment ? (
+                <label
+                  className={`flex cursor-pointer flex-col rounded-xl border p-3 transition ${
+                    requestType === 'COMMENT'
+                      ? 'border-accent bg-accent-soft/45 ring-accent ring-1'
+                      : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-fg text-xs font-bold">Người bình luận</span>
+                    <input type="radio" name="requestType" value="COMMENT" checked={requestType === 'COMMENT'} onChange={() => setRequestType('COMMENT')} className="accent-accent" />
+                  </div>
+                  <span className="text-fg-muted mt-1 text-[11px]">
+                    Xem và ghi nhận ý kiến, đóng góp cho tác giả.
+                  </span>
+                </label>
+              ) : null}
             </div>
           </div>
 
           <div>
-            <label htmlFor="access-note" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="access-note" className="text-fg block text-xs font-semibold">
               Lời nhắn giải thích lý do (tùy chọn)
             </label>
             <Textarea
@@ -160,33 +183,20 @@ export function RequestAccessDialog({
               className="mt-1.5 min-h-[90px] text-xs"
               maxLength={500}
             />
-            <div className="mt-1 text-right text-[10px] text-slate-400">
+            <div className="text-fg-subtle mt-1 text-right text-[10px]">
               {note.length}/500 ký tự
             </div>
           </div>
 
-          {/* Footer Actions */}
-          <div className="mt-6 flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onClose}
-              disabled={createRequestMutation.isPending}
-              className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50"
-            >
+          <div className="border-line mt-6 flex items-center justify-end gap-2 border-t pt-4">
+            <Button type="button" variant="drive-outline" shape="pill" size="pill-sm" onClick={onClose} disabled={createRequestMutation.isPending}>
               Hủy
             </Button>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={createRequestMutation.isPending}
-              className="bg-accent hover:bg-accent-strong flex items-center gap-1.5 rounded-xl px-4 text-white"
-            >
+            <Button type="submit" variant="drive-primary" shape="pill" size="pill-sm" disabled={createRequestMutation.isPending}>
               {createRequestMutation.isPending ? (
-                <LoaderCircle className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Send className="size-3.5" />
+                <Send className="size-3.5" aria-hidden="true" />
               )}
               <span>Gửi yêu cầu</span>
             </Button>

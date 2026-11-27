@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
@@ -14,19 +8,12 @@ import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-u
 import { NotificationTemplates } from '../../notifications/lib/notification-templates';
 import { MailerService } from '../../notifications/mailer.service';
 import { NotificationsService } from '../../notifications/notifications.service';
-import type {
-  CreateScoringCommentDto,
-  ListScoringCommentsQueryDto,
-  ReplyScoringCommentDto,
-  ToggleResolveCommentDto,
-} from '../dto/scoring-comment.dto';
-import {
-  type EmbeddedScoringComment,
-  type ScoringCommentRecord,
-  type ScoringRuleSetDocument,
-  ScoringRuleSetEntity,
-} from '../schemas/scoring-set.schema';
-import { ScoringAccess } from './scoring-access';
+import { type FacultyDocument, FacultyEntity } from '../../programs/schemas/faculty.schema';
+import { type ProgramDocument, ProgramEntity } from '../../programs/schemas/program.schema';
+import type { CreateScoringCommentDto, ListScoringCommentsQueryDto, ReplyScoringCommentDto, ToggleResolveCommentDto } from '../dto/scoring-comment.dto';
+import { type EmbeddedScoringComment, type ScoringCommentRecord, type ScoringRuleSetDocument, ScoringRuleSetEntity } from '../schemas/scoring-set.schema';
+import { isCollaborativeScoringUser, ScoringAccess } from './scoring-access';
+import { isUserWithinPublicationScope, resolveUserOrganizationScope } from './scoring-publication-scope';
 
 const MAX_COMMENTS_PER_RULE_SET = 200;
 
@@ -51,6 +38,8 @@ export class ScoringCommentsService {
     private readonly notificationsService: NotificationsService,
     private readonly mailerService: MailerService,
     private readonly access: ScoringAccess,
+    @Optional() @InjectModel(ProgramEntity.name) private readonly programModel?: Model<ProgramDocument>,
+    @Optional() @InjectModel(FacultyEntity.name) private readonly facultyModel?: Model<FacultyDocument>,
   ) {}
 
   private getEffectiveUserId(user: AuthUser): string {
@@ -65,13 +54,72 @@ export class ScoringCommentsService {
     return ruleSet;
   }
 
+  private async isWithinRuleSetScope(
+    user: AuthUser,
+    ruleSet: ScoringRuleSetDocument,
+  ): Promise<boolean> {
+    const orgScope = await resolveUserOrganizationScope(user, this.programModel, this.facultyModel);
+    return isUserWithinPublicationScope(orgScope, ruleSet);
+  }
+
+  private async assertCanViewComments(
+    user: AuthUser,
+    ruleSet: ScoringRuleSetDocument,
+  ): Promise<void> {
+    this.access.assertRuleSetViewer(user);
+    const userId = this.getEffectiveUserId(user);
+    if (
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+      userId === ruleSet.ownerMajorHeadId
+    ) {
+      return;
+    }
+
+    const userCode = (user.institutionalCode ?? '').trim();
+    const matchesUser = (value: unknown): boolean => {
+      const trimmed = typeof value === 'string' ? value.trim() : '';
+      return Boolean(
+        trimmed &&
+          ((userCode && trimmed === userCode) ||
+            (userId && trimmed === userId) ||
+            (user.id && trimmed === user.id)),
+      );
+    };
+
+    const isExplicitCollaborator =
+      isCollaborativeScoringUser(user) &&
+      ((ruleSet.editorCodes ?? []).some(matchesUser) ||
+        (ruleSet.commenterCodes ?? []).some(matchesUser) ||
+        (ruleSet.allowedCoordinatorIds ?? []).some((item) =>
+          typeof item === 'object' && item !== null
+            ? Number((item as { role?: unknown }).role) >= 2 &&
+              matchesUser((item as { code?: unknown }).code)
+            : matchesUser(item),
+        ));
+
+    if (isExplicitCollaborator || (await this.isWithinRuleSetScope(user, ruleSet))) {
+      return;
+    }
+
+    throw new NotFoundException('Bộ tiêu chí không tồn tại trong phạm vi của bạn.');
+  }
+
+  private async assertCanCommentInScope(
+    user: AuthUser,
+    ruleSet: ScoringRuleSetDocument,
+  ): Promise<void> {
+    const isWithinPublicationScope = await this.isWithinRuleSetScope(user, ruleSet);
+    this.access.assertRuleSetCommenter(user, ruleSet, { isWithinPublicationScope });
+  }
+
   async listComments(
     ruleSetId: string,
     query: ListScoringCommentsQueryDto,
     user: AuthUser,
   ): Promise<ScoringCommentRecord[]> {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
-    this.access.assertRuleSetViewer(user);
+    await this.assertCanViewComments(user, ruleSet);
 
     return [...(ruleSet.comments ?? [])]
       .filter((comment) => {
@@ -96,7 +144,7 @@ export class ScoringCommentsService {
     user: AuthUser,
   ): Promise<ScoringCommentRecord> {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
-    this.access.assertRuleSetCommenter(user, ruleSet);
+    await this.assertCanCommentInScope(user, ruleSet);
 
     const existingComments = ruleSet.comments ?? [];
     if (existingComments.length >= MAX_COMMENTS_PER_RULE_SET) {
@@ -154,7 +202,7 @@ export class ScoringCommentsService {
     user: AuthUser,
   ): Promise<ScoringCommentRecord> {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
-    this.access.assertRuleSetCommenter(user, ruleSet);
+    await this.assertCanCommentInScope(user, ruleSet);
 
     const comment = (ruleSet.comments ?? []).find((item) => item._id === commentId);
     if (!comment) {
@@ -204,7 +252,7 @@ export class ScoringCommentsService {
     user: AuthUser,
   ): Promise<ScoringCommentRecord> {
     const ruleSet = await this.findRuleSetOrThrow(ruleSetId);
-    this.access.assertRuleSetCommenter(user, ruleSet);
+    await this.assertCanCommentInScope(user, ruleSet);
 
     const comment = (ruleSet.comments ?? []).find((item) => item._id === commentId);
     if (!comment) {

@@ -28,10 +28,11 @@ export function ProgramsPageHeader({
           size="pill-sm"
           title="Thêm chương trình mới"
           aria-label="Thêm chương trình mới"
-          className="shadow-2xs"
+          className="px-3 shadow-2xs sm:px-4"
         >
           <Plus className="size-4" />
-          <span>Thêm chương trình</span>
+          <span className="sm:hidden">Thêm</span>
+          <span className="hidden sm:inline">Thêm chương trình</span>
         </Button>
       )}
 

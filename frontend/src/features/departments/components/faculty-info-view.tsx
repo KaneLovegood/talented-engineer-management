@@ -9,7 +9,10 @@ import { toast } from 'sonner';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import { DriveResetFilterButton, DriveSearchInput } from '@/components/ui/drive-toolbar';
+import {
+  DriveListToolbarLayout,
+  DriveSearchInput,
+} from '@/components/ui/drive-toolbar';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 
 import { deleteFaculty } from '../api/departments.api';
@@ -130,63 +133,51 @@ export function FacultyInfoView({
         setEditingFaculty(null);
         setIsFacultyModalOpen(true);
       }}
-      className="shadow-2xs"
+      className="px-3 shadow-2xs sm:px-4"
     >
       <Plus className="size-4" />
-      <span>Thêm khoa mới</span>
+      <span className="sm:hidden">Thêm</span>
+      <span className="hidden sm:inline">Thêm khoa mới</span>
     </Button>
   ) : null;
 
   return (
     <div className="space-y-4">
       {/* Header & Thanh tìm kiếm chuẩn Google Drive */}
-      <div className="flex flex-col gap-3">
-        {quickLinks.length > 0 ? (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <nav
-                aria-label="Điều hướng nhanh đào tạo KSTN"
-                className="flex flex-wrap items-center gap-1.5"
-              >
-                {quickLinks.map(({ href, icon: Icon, label }) => (
-                  <Link
-                    key={href}
-                    href={href}
-                    className="hover:text-accent focus-visible:ring-accent/40 inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition-colors outline-none hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-2 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
-                  >
-                    <Icon aria-hidden="true" className="text-accent size-3.5 shrink-0" />
-                    <span>{label}</span>
-                  </Link>
-                ))}
-              </nav>
-              {addButton}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <DriveSearchInput
-                value={search}
-                onChange={setSearch}
-                placeholder="Tìm theo mã hoặc tên khoa..."
-                ariaLabel="Tìm kiếm khoa"
-              />
-              {isFilterActive && <DriveResetFilterButton onClick={() => setSearch('')} />}
-            </div>
-          </>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-1 flex-wrap items-center gap-2.5">
-              <DriveSearchInput
-                value={search}
-                onChange={setSearch}
-                placeholder="Tìm theo mã hoặc tên khoa..."
-                ariaLabel="Tìm kiếm khoa"
-              />
-              {isFilterActive && <DriveResetFilterButton onClick={() => setSearch('')} />}
-            </div>
-            {addButton}
-          </div>
-        )}
-      </div>
+      <DriveListToolbarLayout
+        ariaLabel="Bộ lọc danh sách khoa"
+        actions={addButton}
+        isFilterActive={isFilterActive}
+        onResetFilters={() => setSearch('')}
+        tabs={
+          quickLinks.length > 0 ? (
+            <nav
+              aria-label="Điều hướng nhanh đào tạo KSTN"
+              className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible"
+            >
+              {quickLinks.map(({ href, icon: Icon, label }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className="hover:text-accent focus-visible:ring-accent/40 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium whitespace-nowrap text-slate-700 shadow-2xs transition-colors outline-none hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-2 sm:gap-2 sm:px-3.5 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                >
+                  <Icon aria-hidden="true" className="text-accent size-3.5 shrink-0" />
+                  <span>{label}</span>
+                </Link>
+              ))}
+            </nav>
+          ) : undefined
+        }
+        search={
+          <DriveSearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Tìm theo mã hoặc tên khoa..."
+            ariaLabel="Tìm kiếm khoa"
+            className="sm:max-w-none md:max-w-none"
+          />
+        }
+      />
 
       {/* Faculties Table */}
       <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-neutral-800 dark:bg-neutral-900">

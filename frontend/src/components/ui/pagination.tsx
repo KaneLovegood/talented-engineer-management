@@ -94,50 +94,58 @@ export function Pagination({
     <div
       data-slot="pagination"
       className={cn(
-        'flex flex-col items-center justify-between gap-3',
-        variant === 'bordered' && 'border-line bg-surface-2/50 border-t px-6 py-3.5',
-        variant === 'default' && 'py-3',
-        variant === 'compact' && 'py-1',
-        'sm:flex-row',
+        'flex flex-row items-center justify-between gap-2 sm:gap-3',
+        variant === 'bordered' && 'border-line bg-surface-2/50 border-t px-4 py-2.5 sm:px-6 sm:py-3.5',
+        variant === 'default' && 'py-2.5 sm:py-3',
+        variant === 'compact' && 'py-0.5 sm:py-1',
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-3">
-        {onPageSizeChange && (
-          <div className="text-fg-subtle flex items-center gap-1.5 text-xs">
-            <span className="whitespace-nowrap">Hiển thị:</span>
-            <PageSizeSelect
-              value={pageSize ?? pageSizeOptions[0]}
-              options={pageSizeOptions}
-              onChange={onPageSizeChange}
-              disabled={disabled}
-              side="top"
-            />
-          </div>
-        )}
+      {(onPageSizeChange || totalItems !== undefined) && (
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          {onPageSizeChange && (
+            <div className="text-fg-subtle flex items-center gap-1.5 text-xs">
+              <span className="hidden whitespace-nowrap sm:inline">Hiển thị:</span>
+              <PageSizeSelect
+                value={pageSize ?? pageSizeOptions[0]}
+                options={pageSizeOptions}
+                onChange={onPageSizeChange}
+                disabled={disabled}
+                side="top"
+              />
+            </div>
+          )}
 
-        {totalItems !== undefined && (
-          <div className="text-fg-subtle text-xs">
-            {onPageSizeChange ? (
-              <span>
-                Tổng <span className="text-fg font-medium">{totalItems}</span> {itemLabel}
-              </span>
-            ) : (
-              <span>
-                Hiển thị{' '}
-                <span className="text-fg font-medium">
-                  {currentCount ?? Math.min(totalItems, pageSize ?? 20)}
-                </span>{' '}
-                trên tổng số <span className="text-fg font-medium">{totalItems}</span> {itemLabel}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+          {totalItems !== undefined && (
+            <div className="text-fg-subtle truncate text-xs tabular-nums">
+              {onPageSizeChange ? (
+                <span>
+                  Tổng <span className="text-fg font-semibold sm:font-medium">{totalItems}</span>
+                  <span className="hidden sm:inline"> {itemLabel}</span>
+                </span>
+              ) : (
+                <>
+                  <span className="sm:hidden">
+                    Tổng <span className="text-fg font-semibold">{totalItems}</span>
+                  </span>
+                  <span className="hidden sm:inline">
+                    Hiển thị{' '}
+                    <span className="text-fg font-medium">
+                      {currentCount ?? Math.min(totalItems, pageSize ?? 20)}
+                    </span>{' '}
+                    trên tổng số <span className="text-fg font-medium">{totalItems}</span>{' '}
+                    {itemLabel}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <div
         className={cn(
-          'flex flex-wrap items-center gap-2',
+          'flex shrink-0 items-center gap-1.5 sm:gap-2',
           totalItems === undefined &&
             !onPageSizeChange &&
             'w-full justify-between sm:justify-end sm:gap-3',
@@ -153,7 +161,7 @@ export function Pagination({
               onClick={() => onPageChange(1)}
               aria-label="Trang đầu"
               title="Trang đầu"
-              className="border-line text-fg hover:bg-surface-2 h-8 w-8 rounded-lg p-0 text-xs"
+              className="border-line text-fg hover:bg-surface-2 hidden h-8 w-8 rounded-lg p-0 text-xs sm:inline-flex"
             >
               <ChevronsLeft className="size-3.5" />
             </Button>
@@ -167,52 +175,65 @@ export function Pagination({
             onClick={() => onPageChange(Math.max(1, page - 1))}
             aria-label="Trang trước"
             title="Trang trước"
-            className="border-line text-fg hover:bg-surface-2 h-8 gap-1 rounded-lg px-2.5 text-xs"
+            className="border-line text-fg hover:bg-surface-2 h-8 w-8 gap-1 rounded-lg p-0 text-xs sm:w-auto sm:px-2.5"
           >
             <ChevronLeft className="size-3.5" />
             <span className="hidden sm:inline">Trước</span>
           </Button>
 
           {showPageNumbers ? (
-            <div className="flex items-center gap-1">
-              {pageNumbers.map((p, idx) => {
-                if (p === '...') {
+            <>
+              <span
+                aria-current="page"
+                className="text-fg min-w-[2.75rem] px-1 text-center text-xs font-semibold whitespace-nowrap tabular-nums sm:hidden"
+              >
+                {page} / {Math.max(1, totalPages)}
+              </span>
+              <div className="hidden items-center gap-1 sm:flex">
+                {pageNumbers.map((p, idx) => {
+                  if (p === '...') {
+                    return (
+                      <span
+                        key={`ellipsis-${idx}`}
+                        className="text-fg-subtle px-1 text-xs select-none"
+                        aria-hidden="true"
+                      >
+                        …
+                      </span>
+                    );
+                  }
+                  const isActive = p === page;
                   return (
-                    <span
-                      key={`ellipsis-${idx}`}
-                      className="text-fg-subtle px-1 text-xs select-none"
-                      aria-hidden="true"
+                    <Button
+                      key={p}
+                      type="button"
+                      variant={isActive ? 'default' : 'outline'}
+                      size={btnSize}
+                      disabled={disabled}
+                      onClick={() => onPageChange(p)}
+                      aria-label={`Trang ${p}`}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={cn(
+                        'h-8 min-w-8 rounded-lg px-2 text-xs font-medium',
+                        isActive
+                          ? 'bg-accent hover:bg-accent-strong text-accent-on border-transparent'
+                          : 'border-line text-fg hover:bg-surface-2',
+                      )}
                     >
-                      …
-                    </span>
+                      {p}
+                    </Button>
                   );
-                }
-                const isActive = p === page;
-                return (
-                  <Button
-                    key={p}
-                    type="button"
-                    variant={isActive ? 'default' : 'outline'}
-                    size={btnSize}
-                    disabled={disabled}
-                    onClick={() => onPageChange(p)}
-                    aria-label={`Trang ${p}`}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={cn(
-                      'h-8 min-w-8 rounded-lg px-2 text-xs font-medium',
-                      isActive
-                        ? 'bg-accent hover:bg-accent-strong text-accent-on border-transparent'
-                        : 'border-line text-fg hover:bg-surface-2',
-                    )}
-                  >
-                    {p}
-                  </Button>
-                );
-              })}
-            </div>
+                })}
+              </div>
+            </>
           ) : (
-            <span className="text-fg px-2 text-xs font-semibold">
-              Trang {page} / {Math.max(1, totalPages)}
+            <span className="text-fg px-1.5 text-xs font-semibold whitespace-nowrap tabular-nums sm:px-2">
+              <span className="sm:hidden">
+                {page} / {Math.max(1, totalPages)}
+              </span>
+              <span className="hidden sm:inline">
+                Trang {page} / {Math.max(1, totalPages)}
+              </span>
             </span>
           )}
 
@@ -224,7 +245,7 @@ export function Pagination({
             onClick={() => onPageChange(Math.min(totalPages, page + 1))}
             aria-label="Trang sau"
             title="Trang sau"
-            className="border-line text-fg hover:bg-surface-2 h-8 gap-1 rounded-lg px-2.5 text-xs"
+            className="border-line text-fg hover:bg-surface-2 h-8 w-8 gap-1 rounded-lg p-0 text-xs sm:w-auto sm:px-2.5"
           >
             <span className="hidden sm:inline">Sau</span>
             <ChevronRight className="size-3.5" />
@@ -239,7 +260,7 @@ export function Pagination({
               onClick={() => onPageChange(totalPages)}
               aria-label="Trang cuối"
               title="Trang cuối"
-              className="border-line text-fg hover:bg-surface-2 h-8 w-8 rounded-lg p-0 text-xs"
+              className="border-line text-fg hover:bg-surface-2 hidden h-8 w-8 rounded-lg p-0 text-xs sm:inline-flex"
             >
               <ChevronsRight className="size-3.5" />
             </Button>
@@ -247,7 +268,7 @@ export function Pagination({
         </div>
 
         {showJumpInput && totalPages > 1 && (
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
+          <div className="hidden items-center gap-1.5 text-xs text-slate-500 sm:flex">
             <span className="whitespace-nowrap">Đến trang:</span>
             <input
               type="number"

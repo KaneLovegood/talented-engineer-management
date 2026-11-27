@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import type { FormTemplateSyncStatus } from '@/features/scoring/utils/form-template-sync';
 
 interface FormTemplateSyncBannerProps {
+  actionLabel?: string;
   onOpenDesigner?: () => void;
   status: FormTemplateSyncStatus;
 }
@@ -13,9 +14,13 @@ interface FormTemplateSyncBannerProps {
 /**
  * Thông báo trạng thái đồng bộ giữa danh sách tiêu chí và mẫu đơn xét tuyển đi kèm:
  * - Error (đỏ): có {{criterion:CODE}} trên đơn trỏ tới tiêu chí đã xóa -> phải cập nhật trước khi công bố.
- * - Warning (vàng): có tiêu chí chưa gán lên đơn hoặc trường con cũ -> khuyến nghị kiểm tra/gán thêm.
+ * - Warning (vàng): có tiêu chí chưa gắn lên đơn hoặc trường con cũ -> khuyến nghị kiểm tra/gắn thêm.
  */
-export function FormTemplateSyncBanner({ onOpenDesigner, status }: FormTemplateSyncBannerProps) {
+export function FormTemplateSyncBanner({
+  actionLabel = 'Cập nhật mẫu đơn',
+  onOpenDesigner,
+  status,
+}: FormTemplateSyncBannerProps) {
   if (status.severity === 'ok') {
     return null;
   }
@@ -32,15 +37,21 @@ export function FormTemplateSyncBanner({ onOpenDesigner, status }: FormTemplateS
       role={isError ? 'alert' : 'status'}
       className={`flex flex-col gap-3 rounded-xl border px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between ${
         isError
-          ? 'border-rose-200 bg-rose-50/90 text-rose-900'
-          : 'border-amber-200 bg-amber-50/90 text-amber-900'
+          ? 'border-rose-200 bg-rose-50/90 text-rose-900 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-100'
+          : 'border-amber-200 bg-amber-50/90 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-100'
       }`}
     >
       <div className="flex items-start gap-2.5">
         {isError ? (
-          <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600" aria-hidden="true" />
+          <AlertCircle
+            className="mt-0.5 size-4 shrink-0 text-rose-600 dark:text-rose-400"
+            aria-hidden="true"
+          />
         ) : (
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+          <AlertTriangle
+            className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+            aria-hidden="true"
+          />
         )}
         <div className="space-y-1">
           <p className="font-semibold">
@@ -58,7 +69,7 @@ export function FormTemplateSyncBanner({ onOpenDesigner, status }: FormTemplateS
             )}
             {unassignedCount > 0 && (
               <li>
-                Có <strong>{unassignedCount}</strong> tiêu chí chưa được gán lên mẫu đơn giấy
+                Có <strong>{unassignedCount}</strong> tiêu chí chưa được gắn lên mẫu đơn giấy
                 {unassignedPreview
                   ? `: ${unassignedPreview}${unassignedCount > 3 ? `, ...` : ''}`
                   : ''}
@@ -81,13 +92,13 @@ export function FormTemplateSyncBanner({ onOpenDesigner, status }: FormTemplateS
           variant="outline"
           size="sm"
           onClick={onOpenDesigner}
-          className={`shrink-0 gap-1.5 rounded-lg bg-white text-xs font-semibold shadow-2xs ${
+          className={`bg-drive-surface shrink-0 gap-1.5 rounded-full text-xs font-semibold shadow-2xs ${
             isError
-              ? 'border-rose-300 text-rose-700 hover:bg-rose-100/70'
-              : 'border-amber-300 text-amber-800 hover:bg-amber-100/70'
+              ? 'border-rose-300 text-rose-700 hover:bg-rose-100/70 dark:border-rose-700 dark:text-rose-200 dark:hover:bg-rose-950/70'
+              : 'border-amber-300 text-amber-800 hover:bg-amber-100/70 dark:border-amber-700 dark:text-amber-200 dark:hover:bg-amber-950/70'
           }`}
         >
-          <span>Cập nhật mẫu đơn</span>
+          <span>{actionLabel}</span>
           <ArrowRight className="size-3.5" aria-hidden="true" />
         </Button>
       )}

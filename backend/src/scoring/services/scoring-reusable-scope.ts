@@ -51,7 +51,7 @@ export class ScoringReusableScope {
     }
     const visibleRuleSet = await this.accessScope.requireVisibleRuleSet(user, ruleSet._id);
     if (
-      !this.accessScope.canManageRuleSet(user, visibleRuleSet) &&
+      !(await this.accessScope.isRuleSetManageableByUser(user, visibleRuleSet)) &&
       version.status !== 'PUBLISHED'
     ) {
       throw new NotFoundException('Không tìm thấy phiên bản tiêu chí nguồn trong phạm vi của bạn.');

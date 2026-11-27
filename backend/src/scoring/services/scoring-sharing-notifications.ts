@@ -37,12 +37,7 @@ export async function dispatchShareNotifications(
 
     for (const recipient of recipientUsers) {
       const userCode = recipient.institutionalCode || '';
-      let roleLabel = 'chỉnh sửa';
-      if (ruleSet.commenterCodes?.includes(userCode)) {
-        roleLabel = 'bình luận';
-      } else if (ruleSet.viewerCodes?.includes(userCode)) {
-        roleLabel = 'xem';
-      }
+      const roleLabel = ruleSet.commenterCodes?.includes(userCode) ? 'bình luận' : 'chỉnh sửa';
 
       const template = NotificationTemplates.ruleSetShared(
         ruleSet.name,

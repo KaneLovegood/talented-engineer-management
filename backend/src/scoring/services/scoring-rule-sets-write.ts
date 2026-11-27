@@ -149,6 +149,8 @@ export class RuleSetsWrite {
               majorName: publication.majorName,
               majorCode: publication.majorCode,
               allowedCoordinatorIds: dto.allowedCoordinatorIds ?? [],
+              canAnyoneComment: true,
+              canAnyoneEdit: false,
               applicationFormTemplate: copiedFormTemplate
                 ? (structuredClone(copiedFormTemplate) as Record<string, unknown>)
                 : null,

@@ -17,6 +17,7 @@ import {
 import {
   buildCriteriaSummaryByAppId,
   compareByName,
+  compareByStatus,
   sortByReadyForClass,
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
@@ -85,7 +86,9 @@ export function useCycleApplicationsList({
           ? 'name'
           : sortDimension === 'score'
             ? 'totalScore'
-            : 'submittedAt';
+            : sortDimension === 'status'
+              ? 'status'
+              : 'submittedAt';
   // Chưa chọn chiều nào thì giữ thứ tự mặc định (mới nhất trước).
   const serverOrder = sortDimension ? sortDirection : 'desc';
   const reviewerListFilter = {
@@ -406,6 +409,14 @@ export function useCycleApplicationsList({
           const scoreB = Number(rawB);
           return (scoreA - scoreB) * dir;
         }
+        if (sortDimension === 'status') {
+          return (
+            compareByStatus(a, b, {
+              criterionSubmissionByAppId,
+              isCriterionMode,
+            }) * dir
+          );
+        }
         return 0;
       });
     }
@@ -417,6 +428,7 @@ export function useCycleApplicationsList({
     criterionFilterCode,
     criterionSubmissionByAppId,
     effectivePageSize,
+    isCriterionMode,
     page,
     readyForClassIds,
     sortDimension,

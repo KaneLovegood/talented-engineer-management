@@ -6,6 +6,7 @@ import { closeAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
 import { ChatPanel } from '@/features/chat/components/chat-panel';
 import { useChatRealtime, useConversations } from '@/features/chat/use-chat';
 import { CompanionDrawer } from '@/features/companion-panel/components/companion-drawer';
+import { CompanionMobileRail } from '@/features/companion-panel/components/companion-mobile-rail';
 import { CompanionRail } from '@/features/companion-panel/components/companion-rail';
 import { CompanionRevealButton } from '@/features/companion-panel/components/companion-reveal-button';
 import { getCompanionWidth } from '@/features/companion-panel/lib/companion-width';
@@ -32,6 +33,7 @@ export function CompanionPanel() {
   const activeTool = useCompanionPanelStore((state) => state.activeTool);
   const isRailHidden = useCompanionPanelStore((state) => state.isRailHidden);
   const openTool = useCompanionPanelStore((state) => state.openTool);
+  const activateTool = useCompanionPanelStore((state) => state.activateTool);
   const closeDrawer = useCompanionPanelStore((state) => state.closeDrawer);
   const toggleRail = useCompanionPanelStore((state) => state.toggleRail);
 
@@ -79,8 +81,26 @@ export function CompanionPanel() {
         )}
       </div>
 
+      <CompanionMobileRail
+        activeTool={isRailHidden ? null : activeTool}
+        onSelect={(tool) => {
+          closeAiAssistant();
+          activateTool(tool);
+        }}
+        unreadMessagesCount={unreadMessagesCount}
+      />
+
       {activeTool && !isRailHidden && (
-        <CompanionDrawer title={TOOL_TITLES[activeTool]} onClose={closeDrawer}>
+        <CompanionDrawer
+          activeTool={activeTool}
+          title={TOOL_TITLES[activeTool]}
+          onClose={closeDrawer}
+          onSelectTool={(tool) => {
+            closeAiAssistant();
+            activateTool(tool);
+          }}
+          unreadMessagesCount={unreadMessagesCount}
+        >
           {activeTool === 'calendar' && <CalendarPanel />}
           {activeTool === 'notes' && <NotesPanel />}
           {activeTool === 'tasks' && <TasksPanel />}

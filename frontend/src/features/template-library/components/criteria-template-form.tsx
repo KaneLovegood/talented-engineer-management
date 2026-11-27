@@ -10,6 +10,7 @@ import type { CanvasDocumentBlock } from '@/features/admission-cycles/types/appl
 import {
   ApplicationFormCanvas,
   type AssignableCriterionOption,
+  type CanvasActionRequest,
 } from '@/features/scoring/components/scoring-criteria/application-form-canvas';
 import { CriterionTemplatePicker } from '@/features/scoring/components/scoring-criteria/criterion/criterion-template-picker';
 import { ScoringCriteriaTable } from '@/features/scoring/components/scoring-criteria/criterion/scoring-criteria-table';
@@ -63,6 +64,7 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
   const [showEnglishBenchmark, setShowEnglishBenchmark] = useState(false);
   const [showReusePicker, setShowReusePicker] = useState(false);
   const [showTemplateDesigner, setShowTemplateDesigner] = useState(false);
+  const [canvasActionRequest, setCanvasActionRequest] = useState<CanvasActionRequest | null>(null);
   const [previewingCriterion, setPreviewingCriterion] = useState<EvaluationCriterion | null>(null);
   const [detailingCriterion, setDetailingCriterion] = useState<EvaluationCriterion | null>(null);
 
@@ -352,7 +354,10 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
             <PageHeader
               backButton={
                 <BackButton
-                  onClick={() => setShowTemplateDesigner(false)}
+                  onClick={() => {
+                    setCanvasActionRequest(null);
+                    setShowTemplateDesigner(false);
+                  }}
                   title="Quay lại bộ mẫu"
                 />
               }
@@ -360,8 +365,25 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
               title="Thiết kế Mẫu đơn đi kèm bộ mẫu"
               subtitle={`${name || 'Bộ mẫu tiêu chí'} · Bố cục mẫu đơn sẽ được sao chép trọn bộ cùng danh sách tiêu chí`}
             />
-            {formSync.severity !== 'ok' && <FormTemplateSyncBanner status={formSync} />}
+            {formSync.severity !== 'ok' && (
+              <FormTemplateSyncBanner
+                actionLabel={
+                  formSync.orphanedCodes.length > 0 ? 'Kiểm tra vị trí lỗi' : 'Gắn tiêu chí ngay'
+                }
+                onOpenDesigner={
+                  formSync.orphanedCodes.length > 0 || formSync.unassignedCriteria.length > 0
+                    ? () => {
+                        const kind =
+                          formSync.orphanedCodes.length > 0 ? 'FOCUS_ORPHAN' : 'OPEN_CRITERIA';
+                        setCanvasActionRequest((prev) => ({ kind, seq: (prev?.seq ?? 0) + 1 }));
+                      }
+                    : undefined
+                }
+                status={formSync}
+              />
+            )}
             <ApplicationFormCanvas
+              actionRequest={canvasActionRequest}
               host={{
                 criteria: assignableCriteria,
                 editable: true,
