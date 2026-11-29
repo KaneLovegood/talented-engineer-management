@@ -7,9 +7,11 @@ import {
   type CanvasBlockStyle,
   type CanvasBlockType,
   type CanvasDocumentBlock,
+  type CriterionFieldSeparator,
   DEFAULT_CANVAS_BLOCKS,
   escapeHtml,
 } from '@/features/admission-cycles/types/application-form-template.types';
+import { useCanvasHistory } from '@/features/scoring/components/scoring-criteria/canvas/hooks/use-canvas-history';
 import { findAchievementInsertIndex } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-block-catalog';
 import type { AssignableCriterionOption } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-types';
 import { criterionPlaceholder } from '@/features/scoring/components/scoring-criteria/canvas/lib/criterion-assign';
@@ -143,22 +145,24 @@ function createBlockByType(type: CanvasBlockType, id: string): CanvasDocumentBlo
   }
 }
 
-// State mục + CRUD/chèn đúng vị trí/sắp xếp/kéo-thả/lưu.
+// State mục + lịch sử Undo/Redo + CRUD/chèn đúng vị trí/sắp xếp/kéo-thả/lưu.
 export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlocksArgs) {
   // Khởi tạo danh sách mục từ template hiện tại hoặc template mặc định đã chuẩn hóa
-  const [blocks, setBlocks] = useState<CanvasDocumentBlock[]>(() => {
-    const sourceBlocks = initialBlocks;
-    if (sourceBlocks && sourceBlocks.length > 0) {
-      const hasOldGroupedBlock = sourceBlocks.some(
-        (b) => b.type === 'STUDENT_INFO' || b.type === 'ACHIEVEMENT_LIST',
-      );
-      if (hasOldGroupedBlock) {
-        return DEFAULT_CANVAS_BLOCKS;
+  const { blocks, canRedo, canUndo, redo, setBlocks, setBlocksCoalesced, undo } = useCanvasHistory(
+    () => {
+      const sourceBlocks = initialBlocks;
+      if (sourceBlocks && sourceBlocks.length > 0) {
+        const hasOldGroupedBlock = sourceBlocks.some(
+          (b) => b.type === 'STUDENT_INFO' || b.type === 'ACHIEVEMENT_LIST',
+        );
+        if (hasOldGroupedBlock) {
+          return DEFAULT_CANVAS_BLOCKS;
+        }
+        return sourceBlocks;
       }
-      return sourceBlocks;
-    }
-    return DEFAULT_CANVAS_BLOCKS;
-  });
+      return DEFAULT_CANVAS_BLOCKS;
+    },
+  );
 
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
 
@@ -204,9 +208,12 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
     );
   };
 
-  // Cập nhật nội dung cho block
+  // Cập nhật nội dung cho block (gom nhóm gõ chữ liên tiếp trong 600ms thành 1 bước Undo)
   const updateBlockContent = (id: string, partial: Partial<CanvasDocumentBlock>) => {
-    setBlocks((prev) => prev.map((blk) => (blk.id === id ? { ...blk, ...partial } : blk)));
+    setBlocksCoalesced(
+      (prev) => prev.map((blk) => (blk.id === id ? { ...blk, ...partial } : blk)),
+      `text:${id}`,
+    );
   };
 
   const setFieldLabelVisible = (
@@ -228,6 +235,42 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
         return {
           ...block,
           hiddenFieldLabels: { ...block.hiddenFieldLabels, [normalizedCode]: nextHidden },
+        };
+      }),
+    );
+  };
+
+  const updateCriterionDisplay = (
+    blockId: string,
+    code: string,
+    config: { hiddenFieldKeys: string[]; separator: CriterionFieldSeparator },
+  ) => {
+    setBlocks((prev) =>
+      prev.map((block) => {
+        if (block.id !== blockId) {
+          return block;
+        }
+        const normalizedCode = code.toUpperCase();
+        const nextHiddenMap: Record<string, string[]> = { ...(block.hiddenFieldLabels ?? {}) };
+        if (config.hiddenFieldKeys.length > 0) {
+          nextHiddenMap[normalizedCode] = Array.from(new Set(config.hiddenFieldKeys));
+        } else {
+          delete nextHiddenMap[normalizedCode];
+        }
+
+        const nextSeparatorMap: Record<string, CriterionFieldSeparator> = {
+          ...(block.fieldSeparators ?? {}),
+        };
+        if (config.separator !== 'comma') {
+          nextSeparatorMap[normalizedCode] = config.separator;
+        } else {
+          delete nextSeparatorMap[normalizedCode];
+        }
+
+        return {
+          ...block,
+          fieldSeparators: Object.keys(nextSeparatorMap).length > 0 ? nextSeparatorMap : undefined,
+          hiddenFieldLabels: Object.keys(nextHiddenMap).length > 0 ? nextHiddenMap : undefined,
         };
       }),
     );
@@ -361,7 +404,23 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
     return firstId;
   };
 
-  // Khôi phục mẫu chuẩn
+  const handleUndo = () => {
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (activeEl && activeEl.isContentEditable) {
+      activeEl.blur();
+    }
+    undo();
+  };
+
+  const handleRedo = () => {
+    const activeEl = document.activeElement as HTMLElement | null;
+    if (activeEl && activeEl.isContentEditable) {
+      activeEl.blur();
+    }
+    redo();
+  };
+
+  // Khôi phục mặc định về mẫu chuẩn Phụ lục 1 (có lưu lịch sử để Hoàn tác nếu bấm nhầm)
   const handleResetToDefault = () => {
     setIsResetModalOpen(true);
   };
@@ -370,7 +429,9 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
     setBlocks(DEFAULT_CANVAS_BLOCKS);
     setActiveBlockId(null);
     setIsResetModalOpen(false);
-    notification.info('Đã khôi phục bố cục chuẩn Phụ lục 1.');
+    notification.info(
+      'Đã khôi phục mặc định về bố cục chuẩn Phụ lục 1. Bạn vẫn có thể bấm Hoàn tác.',
+    );
   };
 
   return {
@@ -379,6 +440,8 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
     activeBlockIndex,
     addNewBlock,
     blocks,
+    canRedo,
+    canUndo,
     deleteBlock,
     dragOverIndex,
     draggedIndex,
@@ -387,7 +450,9 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
     handleDragOver,
     handleDragStart,
     handleDrop,
+    handleRedo,
     handleResetToDefault,
+    handleUndo,
     insertAchievementBlocksForCriteria,
     insertBlockAt,
     isResetModalOpen,
@@ -401,6 +466,7 @@ export function useCanvasBlocks({ initialBlocks, onSave, onSaved }: UseCanvasBlo
     setIsResetModalOpen,
     updateActiveBlockStyle,
     updateBlockContent,
+    updateCriterionDisplay,
   };
 }
 

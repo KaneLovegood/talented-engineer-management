@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 
@@ -9,6 +9,19 @@ import { FacultyLecturersView } from './faculty-lecturers-view';
 
 export function MajorsView() {
   const { user, isSystemAdmin } = useRbac();
+
+  useEffect(() => {
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, []);
+
   const { isAllScope, isFacultyScope, isMajorScope } = useMemo(
     () => evaluateUserDepartmentScope(user, isSystemAdmin),
     [isSystemAdmin, user],

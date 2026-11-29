@@ -83,7 +83,9 @@ export function MatrixEditor({
     const hasMin = axis.min !== undefined && Number.isFinite(axis.min);
     const hasMax = axis.max !== undefined && Number.isFinite(axis.max);
     if (hasMin && hasMax) {
-      return `${axis.minInclusive !== false ? '≥' : '>'}${axis.min} đến ${axis.maxInclusive ? '≤' : '<'}${axis.max}`;
+      const left = axis.minInclusive !== false ? '[' : '(';
+      const right = axis.maxInclusive ? ']' : ')';
+      return `${left}${axis.min}, ${axis.max}${right}`;
     }
     if (hasMin && !hasMax) {
       return axis.minInclusive === false ? `> ${axis.min}` : `≥ ${axis.min}`;

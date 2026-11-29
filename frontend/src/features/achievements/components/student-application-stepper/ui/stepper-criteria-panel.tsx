@@ -5,6 +5,10 @@ import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
 import { CriterionScoringRulesView } from '@/features/achievements/components/criterion-scoring-rules-view';
+import {
+  buildStudentProfileUpdateHref,
+  type RequiredStudentContactField,
+} from '@/features/users/lib/student-profile-highlight';
 
 interface StepperCriteriaPanelProps {
   criteria: any[];
@@ -33,6 +37,13 @@ export function StepperCriteriaPanel({
   profileBlocked,
   profileIsLoading,
 }: StepperCriteriaPanelProps) {
+  const missingFields: RequiredStudentContactField[] = [
+    !hasClass && 'className',
+    !hasPhone && 'phone',
+    !hasDob && 'dateOfBirth',
+  ].filter((field): field is RequiredStudentContactField => Boolean(field));
+  const profileUpdateHref = buildStudentProfileUpdateHref(missingFields);
+
   return (
     <div className="space-y-6">
       {!profileIsLoading && profileBlocked && (
@@ -59,7 +70,7 @@ export function StepperCriteriaPanel({
                 sách các tiêu chí đánh giá của đợt xét tuyển.
               </p>
               <div className="pt-1">
-                <Link href="/dashboard/profile">
+                <Link href={profileUpdateHref}>
                   <Button
                     size="sm"
                     className="cursor-pointer bg-amber-600 font-semibold text-white shadow-xs hover:bg-amber-700"

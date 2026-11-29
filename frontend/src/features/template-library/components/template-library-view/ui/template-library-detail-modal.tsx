@@ -8,6 +8,7 @@ import {
   Globe,
   Layers,
   RotateCcw,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import {
   DEFAULT_STUDY_PLAN_TEMPLATE,
   type StudyPlanTemplateConfig,
 } from '@/features/achievements/types/study-plan-template.types';
+import { getStudyPlanPreviewProps } from '@/features/achievements/utils/study-plan-sample';
 import {
   type CanvasDocumentBlock,
   DEFAULT_CANVAS_BLOCKS,
@@ -346,16 +348,26 @@ export function TemplateLibraryDetailModal({
           {/* 3. STUDENT DECLARATION / STUDY PLAN TEMPLATE CONTENT */}
           {template.templateType === 'STUDENT_DECLARATION' && (
             <section className="space-y-3">
-              <h3 className="text-sm font-bold text-slate-900 sm:text-base dark:text-neutral-100">
-                Nội dung mẫu kế hoạch học tập
-              </h3>
-              <div className="flex justify-center overflow-x-auto rounded-2xl border border-slate-300/80 bg-slate-200/70 p-4 sm:p-6">
-                <div className="w-full max-w-[850px] rounded-sm border border-slate-300 bg-white p-6 text-slate-900 shadow-lg sm:p-10">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-slate-900 sm:text-base dark:text-neutral-100">
+                  Nội dung mẫu kế hoạch học tập
+                </h3>
+                <Button
+                  type="button"
+                  variant={isPreviewWithSample ? 'drive-tonal' : 'drive-outline'}
+                  shape="pill"
+                  size="pill-sm"
+                  aria-pressed={isPreviewWithSample}
+                  onClick={() => setIsPreviewWithSample((prev) => !prev)}
+                >
+                  <Sparkles className="size-3.5" aria-hidden="true" />
+                  <span>{isPreviewWithSample ? 'Tắt dữ liệu mẫu' : 'Điền dữ liệu mẫu'}</span>
+                </Button>
+              </div>
+              <div className="flex justify-center overflow-x-auto rounded-2xl border border-slate-300/80 bg-slate-200/70 p-4 sm:p-6 dark:border-neutral-700 dark:bg-neutral-950/60">
+                <div className="kstn-paper-light w-full max-w-[850px] rounded-sm border border-slate-300 bg-white p-6 text-slate-900 shadow-lg sm:p-10">
                   <StudyPlanDocument
-                    studyPlan={{
-                      items: [],
-                      templateConfig: studyPlanConfig,
-                    }}
+                    {...getStudyPlanPreviewProps(studyPlanConfig, isPreviewWithSample)}
                     editable={false}
                   />
                 </div>

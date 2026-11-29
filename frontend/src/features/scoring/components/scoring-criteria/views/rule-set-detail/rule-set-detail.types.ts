@@ -20,6 +20,9 @@ export function versionStatusLabel(version: RuleSetVersion): string {
   if (version.status === 'DRAFT') {
     return 'Bản nháp';
   }
+  if (version.editingForActiveCycles === true) {
+    return 'Đang tạm khóa để sửa';
+  }
   if (version.isActive === false) {
     return 'Dừng hoạt động';
   }
@@ -37,7 +40,7 @@ export function versionStatusTone(version: RuleSetVersion): {
       dotClass: 'bg-slate-400',
     };
   }
-  if (version.status === 'DRAFT') {
+  if (version.status === 'DRAFT' || version.editingForActiveCycles === true) {
     return {
       badgeClass:
         'border-amber-200/90 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200',

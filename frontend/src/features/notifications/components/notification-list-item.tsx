@@ -79,8 +79,10 @@ export function NotificationListItem({
 
           {/* Supplementary Items if requested */}
           {notif.type === 'APPLICATION_NEEDS_SUPPLEMENT' && supplementItems.length > 0 && (
-            <div className="mt-2 space-y-1 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
-              <p className="font-semibold text-amber-950">Các tiêu chí cần bổ sung:</p>
+            <div className="mt-2 space-y-1 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100">
+              <p className="font-semibold text-amber-950 dark:text-amber-50">
+                Các tiêu chí cần bổ sung:
+              </p>
               <ul className="list-disc space-y-0.5 pl-4 text-xs">
                 {supplementItems.map((item, idx) => (
                   <li key={idx}>{item}</li>

@@ -5,9 +5,12 @@ import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
 import { PinnedPaginationFooter } from '@/components/ui/pagination';
+import { useRuleSetActiveEdit } from '@/features/scoring/hooks/use-rule-set-active-edit';
 import type { CreateRuleSetInput, ScoringRuleSet } from '@/features/scoring/types/scoring.types';
 import { cn } from '@/lib/utils';
 
+import { ActiveEditCompleteModal } from '../dialogs/active-edit-complete-modal';
+import { ActiveEditUnlockModal } from '../dialogs/active-edit-unlock-modal';
 import { RuleSetCreateWizard } from '../setup/wizard/rule-set-create-wizard';
 import type { WizardStep } from '../setup/wizard/wizard.types';
 import { RuleSetManagerModals } from './ui/rule-set-manager-modals';
@@ -142,6 +145,10 @@ export function ScoringCriteriaManagerList({
   statusTab?: RuleSetCardStatus | 'ALL';
 }) {
   const vm = useScoringManagerList({ onManage, statusTab });
+  const activeEdit = useRuleSetActiveEdit({
+    onFallbackClone: (ruleSet, versionId) => vm.setCloneConfirm({ ruleSet, versionId }),
+    onUnlocked: (ruleSetId, versionId) => onManage(ruleSetId, versionId),
+  });
 
   const filterDropdowns: ScoringFilterDropdownConfig[] = [
     {
@@ -264,6 +271,7 @@ export function ScoringCriteriaManagerList({
         onResetFilters={vm.handleResetFilters}
         onShare={vm.setShareRuleSet}
         onSort={vm.handleSort}
+        onUnlockActiveEdit={activeEdit.openUnlockModal}
         rawTotalCount={vm.rawRuleSets.length}
         ruleSets={vm.sortedRuleSets}
         sortDirection={vm.sortDirection}
@@ -293,6 +301,28 @@ export function ScoringCriteriaManagerList({
         onProceedDeleteFromBlocked={vm.handleProceedDeleteFromBlocked}
         pendingStatusChange={vm.pendingStatusChange}
         shareRuleSet={vm.shareRuleSet}
+      />
+
+      <ActiveEditUnlockModal
+        errorMessage={activeEdit.impactErrorMessage}
+        impact={activeEdit.impact}
+        isLoading={activeEdit.isImpactLoading}
+        isOpen={Boolean(activeEdit.unlockTarget)}
+        isUnlocking={activeEdit.isUnlocking}
+        onClose={activeEdit.closeUnlockModal}
+        onConfirmUnlock={activeEdit.confirmUnlock}
+        onFallbackClone={activeEdit.fallbackClone}
+        ruleSetName={activeEdit.unlockTarget?.ruleSet.name ?? ''}
+        versionNumber={activeEdit.unlockTarget?.version.versionNumber ?? 1}
+      />
+
+      <ActiveEditCompleteModal
+        isOpen={Boolean(activeEdit.reopenModalState)}
+        isReopening={activeEdit.isReopening}
+        onClose={activeEdit.closeReopenModal}
+        onConfirmReopen={activeEdit.confirmReopen}
+        pausedCycles={activeEdit.reopenModalState?.pausedCycles ?? []}
+        ruleSetName={activeEdit.reopenModalState?.ruleSetName ?? ''}
       />
     </Page>
   );

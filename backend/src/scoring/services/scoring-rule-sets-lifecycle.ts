@@ -6,9 +6,11 @@ import type { AuthUser } from '../../auth/auth.types';
 import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
 import { RuleSetLifecycle, type ScoringRuleSetResponse } from '../scoring.types';
+import { backfillEndedCyclesSnapshotForVersions } from './cycle-snapshot.util';
 import type { ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
 import type { ScoringAudit } from './scoring-audit';
+import type { CriterionSnapshot } from './scoring-criterion-snapshot';
 import type { RuleSetsRead } from './scoring-rule-sets-read';
 import type { VersionUsage } from './scoring-version-usage';
 
@@ -24,6 +26,7 @@ export class RuleSetsLifecycle {
     private readonly audit: ScoringAudit,
     private readonly read: RuleSetsRead,
     private readonly usage: VersionUsage,
+    private readonly snapshot?: CriterionSnapshot,
   ) {}
 
   async deactivateRuleSet(user: AuthUser, ruleSetId: string): Promise<ScoringRuleSetResponse> {
@@ -176,6 +179,22 @@ export class RuleSetsLifecycle {
           });
         }
 
+        await backfillEndedCyclesSnapshotForVersions(
+          targetVersionIds,
+          {
+            cycleModel: this.evaluationCycleModel,
+            ruleSetModel: this.ruleSetModel,
+            ruleSetVersionModel: this.versionModel,
+          },
+          session,
+        );
+        if (
+          targetCriterionIds.length > 0 &&
+          this.snapshot &&
+          typeof this.versionModel.updateMany === 'function'
+        ) {
+          await this.snapshot.deleteCriteriaWithOwnershipTransfer(targetCriterionIds, session);
+        }
         await this.versionModel.deleteMany({ scoringRuleSetId: ruleSet._id }, { session });
         await this.ruleSetModel.deleteOne({ _id: ruleSet._id }, { session });
         await this.audit.createAudit(

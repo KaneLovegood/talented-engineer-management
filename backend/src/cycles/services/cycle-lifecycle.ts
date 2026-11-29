@@ -1,6 +1,5 @@
 import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import type { ClientSession, Connection, Model } from 'mongoose';
-import { v7 as uuidv7 } from 'uuid';
 
 import type { ApplicationDocument } from '../../achievements/schemas/application.schema';
 import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
@@ -9,6 +8,9 @@ import type { AuthUserDocument } from '../../auth/schemas/auth-user.schema';
 import type { ProgramEnrollmentDocument } from '../../enrollments/schemas/program-enrollment.schema';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
+import type { ScoringRuleSetDocument } from '../../scoring/schemas/scoring-set.schema';
+import type { ScoringRuleSetVersionDocument } from '../../scoring/schemas/scoring-set-version.schema';
+import { ensureCycleSnapshotForOpen } from '../../scoring/services/cycle-snapshot.util';
 import { canTransition, type CycleStatus, cycleTransitionErrorMessage } from '../cycle-status';
 import {
   EARLY_END_DECISION_REASON,
@@ -25,6 +27,7 @@ import {
   promoteApprovedRosterApplications,
   retainUnapprovedRosterApplications,
 } from './cycle-roster-progression';
+import { seedMandatoryRosterForCycle } from './cycle-roster-seeding.util';
 
 /** Statuses where a PROMOTION/COMPLETION cycle owns its program's roster lock. */
 const ROSTER_LOCK_STATUSES: readonly CycleStatus[] = ['IN_PROGRESS'];
@@ -43,6 +46,8 @@ export class CycleLifecycle {
     private readonly access: CycleAccess,
     private readonly audit: CycleAudit,
     private readonly notificationsService?: NotificationsService,
+    private readonly ruleSetModel?: Model<ScoringRuleSetDocument>,
+    private readonly ruleSetVersionModel?: Model<ScoringRuleSetVersionDocument>,
   ) {}
 
   async endExpiredCycles(): Promise<void> {
@@ -51,6 +56,14 @@ export class CycleLifecycle {
 
   async updateIntakePaused(user: AuthUser, cycleId: string, intakePaused: boolean) {
     const cycle = await this.access.requireManagedCycle(user, cycleId);
+    if (!intakePaused && cycle.pausedForRuleSetEditVersionId) {
+      throw new ConflictException({
+        code: 'CYCLE_PAUSED_FOR_RULE_SET_EDIT',
+        message:
+          'Đợt đang tạm dừng để chỉnh sửa bộ tiêu chí. Hãy hoàn tất chỉnh sửa bộ tiêu chí trước khi mở lại.',
+        versionId: cycle.pausedForRuleSetEditVersionId,
+      });
+    }
     const session = await this.connection.startSession();
     try {
       return await session.withTransaction(async () => {
@@ -60,6 +73,7 @@ export class CycleLifecycle {
             status: 'IN_PROGRESS',
             applicationEndAt: { $gt: new Date() },
             intakePaused: cycle.intakePaused ?? false,
+            ...(intakePaused ? {} : { pausedForRuleSetEditVersionId: null }),
           },
           { $set: { intakePaused } },
           { returnDocument: 'after', session },
@@ -187,6 +201,18 @@ export class CycleLifecycle {
     if (!canTransition(currentCycle.status, status)) {
       throw new BadRequestException(cycleTransitionErrorMessage(currentCycle.status, status));
     }
+    if (
+      currentCycle.status === 'DRAFT' &&
+      status === 'IN_PROGRESS' &&
+      currentCycle.pausedForRuleSetEditVersionId
+    ) {
+      throw new ConflictException({
+        code: 'CYCLE_PAUSED_FOR_RULE_SET_EDIT',
+        message:
+          'Đợt đang tạm khóa do bộ tiêu chí đang được chỉnh sửa. Hãy hoàn tất chỉnh sửa bộ tiêu chí trước khi mở đợt.',
+        versionId: currentCycle.pausedForRuleSetEditVersionId,
+      });
+    }
     if (status === 'IN_PROGRESS') {
       await this.assertProgramHasAssignedStaff(currentCycle.programId, session);
     }
@@ -198,6 +224,17 @@ export class CycleLifecycle {
     if (status === 'IN_PROGRESS' && isRosterCycleType(currentCycle.type)) {
       await this.ensureMandatoryRoster(currentCycle, session);
     }
+    const ensuredSnapshot =
+      status === 'IN_PROGRESS'
+        ? await ensureCycleSnapshotForOpen(
+            currentCycle,
+            {
+              ruleSetModel: this.ruleSetModel,
+              ruleSetVersionModel: this.ruleSetVersionModel,
+            },
+            session,
+          )
+        : null;
     let closedRejectedNotifications: Array<{
       applicationId: string;
       reason: string | null;
@@ -219,6 +256,9 @@ export class CycleLifecycle {
       status,
       sourceKstnYear: currentCycle.sourceKstnYear,
       targetKstnYear: currentCycle.targetKstnYear,
+      ...(ensuredSnapshot && !currentCycle.scoringRuleSetSnapshot
+        ? { scoringRuleSetSnapshot: ensuredSnapshot }
+        : {}),
     };
     const queryFilter: Record<string, unknown> = {
       _id: currentCycle._id,
@@ -226,6 +266,9 @@ export class CycleLifecycle {
     };
     if (status === 'IN_PROGRESS') {
       queryFilter.applicationEndAt = { $gt: new Date() };
+      if (currentCycle.status === 'DRAFT') {
+        queryFilter.pausedForRuleSetEditVersionId = null;
+      }
     }
 
     const updated = await this.cycleModel.findOneAndUpdate(
@@ -259,103 +302,16 @@ export class CycleLifecycle {
    * that was captured, so students enrolled afterwards are not added.
    */
   async ensureMandatoryRoster(cycle: EvaluationCycleDocument, session: ClientSession) {
-    const existingCount = await this.applicationModel
-      .countDocuments({ evaluationCycleId: cycle._id })
-      .session(session)
-      .exec();
-    if (existingCount > 0) {
-      return existingCount;
-    }
-    const program = await this.programModel.findById(cycle.programId).session(session).exec();
-    if (!program) {
-      throw new NotFoundException('Program not found');
-    }
-    const selectedIds = cycle.rosterEnrollmentIds ?? [];
-    if (cycle.sourceCycleId) {
-      const source = await this.cycleModel.findById(cycle.sourceCycleId).session(session).exec();
-      if (
-        !source ||
-        source.status !== 'ENDED' ||
-        source.type !== cycle.type ||
-        source.programId !== cycle.programId ||
-        !selectedIds.length
-      ) {
-        throw new ConflictException({ code: 'INVALID_SUPPLEMENTARY_ROSTER' });
-      }
-      const eligible = await this.applicationModel
-        .find({
-          evaluationCycleId: source._id,
-          status: 'REJECTED',
-          enrollmentId: { $in: selectedIds },
-        })
-        .session(session)
-        .exec();
-      if (new Set(eligible.map((app) => app.enrollmentId)).size !== selectedIds.length) {
-        throw new ConflictException({ code: 'INVALID_SUPPLEMENTARY_ROSTER' });
-      }
-      cycle.sourceKstnYear = source.sourceKstnYear;
-      cycle.targetKstnYear = source.targetKstnYear;
-      if (cycle.type === 'PROMOTION' && !cycle.targetKstnYear) {
-        throw new ConflictException({ code: 'SOURCE_CYCLE_YEAR_MISSING' });
-      }
-    } else {
-      if (selectedIds.length) {
-        throw new ConflictException({ code: 'SOURCE_CYCLE_REQUIRED' });
-      }
-      cycle.sourceKstnYear = program.talentedEngineerYear || 1;
-      cycle.targetKstnYear = cycle.type === 'PROMOTION' ? cycle.sourceKstnYear + 1 : null;
-    }
-    const yearFilter = cycle.sourceKstnYear
-      ? selectedIds.length
-        ? {
-            $or: [
-              { currentKstnYear: cycle.sourceKstnYear },
-              ...(cycle.sourceKstnYear === 1
-                ? [{ currentKstnYear: null }, { currentKstnYear: { $exists: false } }]
-                : []),
-            ],
-          }
-        : {
-            $or: [
-              { currentKstnYear: { $lte: cycle.sourceKstnYear } },
-              { currentKstnYear: null },
-              { currentKstnYear: { $exists: false } },
-            ],
-          }
-      : {};
-    const enrollments = await this.enrollmentModel
-      .find({
-        programId: cycle.programId,
-        status: 'ACTIVE',
-        ...(selectedIds.length ? { _id: { $in: selectedIds } } : {}),
-        ...yearFilter,
-      })
-      .session(session)
-      .lean()
-      .exec();
-    if (selectedIds.length && enrollments.length !== selectedIds.length) {
-      throw new ConflictException({ code: 'ENROLLMENT_YEAR_CONFLICT' });
-    }
-    if (!enrollments.length) {
-      throw new ConflictException({
-        code: 'CYCLE_ROSTER_EMPTY',
-        message: 'Chương trình chưa có sinh viên đang học để lập danh sách xét duyệt bắt buộc.',
-      });
-    }
-    await this.applicationModel.insertMany(
-      enrollments.map((enrollment) => ({
-        _id: uuidv7(),
-        enrollmentId: enrollment._id,
-        evaluationCycleId: cycle._id,
-        scoringRuleSetVersionId: cycle.scoringRuleSetVersionId,
-        status: 'DRAFT',
-        studentId: enrollment.studentId,
-        submissionMethod: 'ONLINE',
-        attachedAchievements: [],
-      })),
-      { ordered: true, session },
+    return seedMandatoryRosterForCycle(
+      cycle,
+      {
+        applicationModel: this.applicationModel,
+        cycleModel: this.cycleModel,
+        enrollmentModel: this.enrollmentModel,
+        programModel: this.programModel,
+      },
+      session,
     );
-    return enrollments.length;
   }
 
   async finalizeCycleOutcomes(

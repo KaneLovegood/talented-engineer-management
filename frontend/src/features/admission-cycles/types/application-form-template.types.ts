@@ -2,6 +2,7 @@ export type {
   CanvasBlockStyle,
   CanvasBlockType,
   CanvasDocumentBlock,
+  CriterionFieldSeparator,
 } from './application-form-template/canvas-block.types';
 export type { FormVariableItem } from './application-form-template/form-variables.types';
 export {

@@ -5,6 +5,10 @@ import Link from 'next/link';
 import React from 'react';
 
 import type { ApplicationFormPrefillResponse } from '@/features/achievements/types/achievement.types';
+import {
+  buildStudentProfileUpdateHref,
+  type RequiredStudentContactField,
+} from '@/features/users/lib/student-profile-highlight';
 
 export interface ApplicationFormData {
   academicAchievements?: string;
@@ -135,6 +139,12 @@ export function ApplicationFormFields({
 
   const hasMissingProfile = showValidationErrors && missingProfileFields.length > 0;
   const hasMissingCommitment = showValidationErrors && !formData.commitmentAccepted;
+  const editableMissingFields: RequiredStudentContactField[] = [
+    !formData.className?.trim() && 'className',
+    !formData.phone?.trim() && 'phone',
+    !formData.dateOfBirth?.trim() && 'dateOfBirth',
+  ].filter((field): field is RequiredStudentContactField => Boolean(field));
+  const profileUpdateHref = buildStudentProfileUpdateHref(editableMissingFields);
 
   const profileFields: ProfileField[] = [
     {
@@ -224,7 +234,7 @@ export function ApplicationFormFields({
                 Hồ sơ sinh viên chưa đầy đủ các mục bắt buộc ({missingProfileFields.join(', ')}).
                 Vui lòng cập nhật tại{' '}
                 <Link
-                  href="/dashboard/profile"
+                  href={profileUpdateHref}
                   className="font-semibold text-rose-900 underline underline-offset-2"
                 >
                   Cài đặt hồ sơ cá nhân
@@ -251,7 +261,7 @@ export function ApplicationFormFields({
         * Thông tin trên được đồng bộ trực tiếp từ hồ sơ sinh viên tại trường và không thể sửa trên
         đơn này. Nếu thông tin chưa chính xác, vui lòng cập nhật tại{' '}
         <Link
-          href="/dashboard/profile"
+          href={profileUpdateHref}
           className="text-accent hover:text-accent-strong font-semibold underline underline-offset-2"
         >
           Cài đặt hồ sơ cá nhân

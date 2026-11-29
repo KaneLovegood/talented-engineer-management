@@ -107,7 +107,7 @@ export function AdmissionCyclesActionMenu({
             {isDraft && (
               <>
                 <DropdownMenuItem
-                  disabled={isBusy}
+                  disabled={isBusy || Boolean(cycle.pausedForRuleSetEditVersionId)}
                   onClick={(e) => {
                     e.stopPropagation();
                     setTargetCycle(cycle);
@@ -116,7 +116,9 @@ export function AdmissionCyclesActionMenu({
                 >
                   <Play className="size-4 text-emerald-600" aria-hidden="true" />
                   <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                    Bắt đầu đợt (Đang diễn ra)
+                    {cycle.pausedForRuleSetEditVersionId
+                      ? 'Bắt đầu đợt (Đang sửa tiêu chí)'
+                      : 'Bắt đầu đợt (Đang diễn ra)'}
                   </span>
                 </DropdownMenuItem>
                 {canEditCycle && (
@@ -151,7 +153,10 @@ export function AdmissionCyclesActionMenu({
             {isInProgress && (
               <>
                 <DropdownMenuItem
-                  disabled={isBusy}
+                  disabled={
+                    isBusy ||
+                    (Boolean(cycle.intakePaused) && Boolean(cycle.pausedForRuleSetEditVersionId))
+                  }
                   onClick={(e) => {
                     e.stopPropagation();
                     intakePausedMutation.mutate({
@@ -164,7 +169,9 @@ export function AdmissionCyclesActionMenu({
                     <>
                       <Play className="size-4 text-blue-600" aria-hidden="true" />
                       <span className="font-medium text-blue-700 dark:text-blue-400">
-                        Tiếp tục nhận hồ sơ
+                        {cycle.pausedForRuleSetEditVersionId
+                          ? 'Tiếp tục nhận hồ sơ (Đang sửa tiêu chí)'
+                          : 'Tiếp tục nhận hồ sơ'}
                       </span>
                     </>
                   ) : (

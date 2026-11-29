@@ -1,14 +1,17 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { Button } from '@/components/ui/button';
 import { PinnedPaginationFooter } from '@/components/ui/pagination';
+import { usePersistentViewMode, ViewModeSwitch } from '@/components/ui/view-mode-switch';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { rolesQueryOptions } from '@/features/roles/hooks/roles.queries';
 import { CoordinatorAssignmentDialog } from '@/features/users/components/coordinator-assignment-dialog';
 import { coordinatorsQueryOptions } from '@/features/users/hooks/users.queries';
 import type { CoordinatorDelegation } from '@/features/users/types/users.types';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 
 import {
@@ -19,7 +22,8 @@ import {
 import type { Lecturer } from '../types/departments.types';
 import { AccountPermissionsDialog } from './account-permissions-dialog';
 import { FacultyLecturersFilterBar } from './faculty-lecturers-filter-bar';
-import { FacultyLecturersTable, type LecturerSortField } from './faculty-lecturers-table';
+import { FacultyLecturersTable } from './faculty-lecturers-table';
+import { DEFAULT_ROLE_LABELS, type LecturerSortField } from './lecturers-management';
 
 interface FacultyLecturersViewProps {
   groupByMajor?: boolean;
@@ -29,16 +33,6 @@ interface FacultyLecturersViewProps {
   userFacultyCodes?: readonly string[];
   userMajorCodes?: readonly string[];
 }
-
-const DEFAULT_ROLE_LABELS: Record<string, string> = {
-  ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Phòng Đào tạo',
-  FACULTY_ADMINISTRATOR: 'Giáo vụ Khoa',
-  FACULTY_LEADERSHIP_REPRESENTATIVE: 'Lãnh đạo Khoa',
-  KSTN_PROGRAM_COORDINATOR: 'Người phụ trách chương trình',
-  MAJOR_HEAD: 'Trưởng Ngành',
-  SCHOOL_LEADERSHIP: 'Ban giám hiệu',
-  SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
-};
 
 export function FacultyLecturersView({
   groupByMajor = false,
@@ -125,6 +119,7 @@ export function FacultyLecturersView({
   const [pageSize, setPageSize] = useState(10);
   const [sortField, setSortField] = useState<LecturerSortField>('code');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [viewMode, setViewMode] = usePersistentViewMode('kstn_view_mode_majors_lecturers', 'list');
   const [roleEditingLecturer, setRoleEditingLecturer] = useState<Lecturer | null>(null);
 
   const effectiveFacultyCode = useMemo(() => {
@@ -146,16 +141,41 @@ export function FacultyLecturersView({
     return majors.filter((major) => userMajorCodes.includes(major.code));
   }, [isAllScope, isFacultyScope, majorsQuery.data, userMajorCodes]);
 
+  const facultyNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const faculty of faculties) {
+      map.set(faculty.code, faculty.name);
+    }
+    for (const faculty of availableFaculties) {
+      if (!map.has(faculty.code)) {
+        map.set(faculty.code, faculty.name);
+      }
+    }
+    return map;
+  }, [availableFaculties, faculties]);
+
+  const majorNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const major of majorsQuery.data ?? []) {
+      map.set(major.code, major.name);
+    }
+    for (const major of availableMajors) {
+      if (!map.has(major.code)) {
+        map.set(major.code, major.name);
+      }
+    }
+    return map;
+  }, [availableMajors, majorsQuery.data]);
+
   const defaultMajorCode = !isAllScope && userMajorCodes.length === 1 ? userMajorCodes[0] : 'ALL';
   const [selectedMajorCode, setSelectedMajorCode] = useState<string>(defaultMajorCode);
 
-  const effectiveSelectedMajorCode = availableMajors.some(
-    (major) => major.code === selectedMajorCode,
-  )
-    ? selectedMajorCode
-    : !isAllScope && availableMajors.length === 1
-      ? availableMajors[0].code
-      : 'ALL';
+  let effectiveSelectedMajorCode = 'ALL';
+  if (availableMajors.some((major) => major.code === selectedMajorCode)) {
+    effectiveSelectedMajorCode = selectedMajorCode;
+  } else if (!isAllScope && availableMajors.length === 1) {
+    effectiveSelectedMajorCode = availableMajors[0].code;
+  }
 
   const effectiveMajorCode = useMemo(() => {
     if (groupByMajor && effectiveSelectedMajorCode !== 'ALL') {
@@ -180,6 +200,7 @@ export function FacultyLecturersView({
   const lecturersData = lecturersQuery.data;
   const lecturers = useMemo(() => lecturersData?.items ?? [], [lecturersData?.items]);
   const pagination = lecturersData?.pagination;
+  const error = lecturersQuery.error ? getApiErrorMessage(lecturersQuery.error) : null;
 
   const handleSort = (field: LecturerSortField) => {
     if (sortField === field) {
@@ -228,18 +249,29 @@ export function FacultyLecturersView({
     setPage(1);
   };
 
-  const showPagination = Boolean(pagination && pagination.total > 0);
+  const showPagination =
+    !(lecturersQuery.isLoading && lecturers.length === 0) &&
+    lecturers.length > 0 &&
+    Boolean(pagination && pagination.total > 0);
 
   return (
     <>
       <div
         className={cn(
           'mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-4 px-4 sm:px-6 lg:px-8',
-          !showPagination && 'pb-4 sm:pb-6 lg:pb-0',
+          !showPagination && 'pb-4 sm:pb-6 lg:pb-6',
         )}
       >
         <div className="shrink-0 space-y-3">
           <FacultyLecturersFilterBar
+            actions={
+              <ViewModeSwitch
+                label="Chế độ hiển thị giảng viên"
+                value={viewMode}
+                onChange={setViewMode}
+                className="hidden sm:flex"
+              />
+            }
             availableFaculties={availableFaculties}
             availableMajors={availableMajors}
             effectiveSelectedMajorCode={effectiveSelectedMajorCode}
@@ -272,22 +304,44 @@ export function FacultyLecturersView({
           )}
         </div>
 
+        {error && (
+          <div
+            role="alert"
+            className="border-danger/30 bg-danger/10 text-danger flex shrink-0 items-center justify-between rounded-2xl border p-4 text-sm"
+          >
+            <span>{error}</span>
+            <Button
+              type="button"
+              variant="drive-outline"
+              shape="pill"
+              size="pill-sm"
+              onClick={() => void lecturersQuery.refetch()}
+            >
+              Thử lại
+            </Button>
+          </div>
+        )}
+
         <FacultyLecturersTable
           canUpdateAccountPermissions={canUpdateAccountPermissions}
           canUpdateCoordinator={canUpdateCoordinator}
           coordinatorsById={coordinatorsById}
+          facultyNameMap={facultyNameMap}
           getRoleLabel={getRoleLabel}
           hasActionColumn={hasActionColumn}
           isFetching={lecturersQuery.isFetching}
+          isFilterActive={isFilterActive}
           isLoading={lecturersQuery.isLoading}
+          majorNameMap={majorNameMap}
           onAssignCoordinator={setAssigningCoordinator}
           onEditRole={setRoleEditingLecturer}
+          onResetFilters={handleResetFilters}
           onSort={handleSort}
-          page={page}
           pageSize={pageSize}
           sortDirection={sortDirection}
           sortField={sortField}
           sortedLecturers={sortedLecturers}
+          viewMode={viewMode}
         />
       </div>
 

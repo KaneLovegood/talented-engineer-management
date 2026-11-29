@@ -2,6 +2,18 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { type HydratedDocument, SchemaTypes, type Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+export interface CycleScoringRuleSetSnapshot {
+  versionId: string;
+  versionNumber: number;
+  scoringRuleSetId: string;
+  ruleSetName: string;
+  entryCohortCode: string | null;
+  scoringPolicy: 'LEGACY' | 'SUBMITTED_ONLY';
+  criteria: Array<Record<string, unknown>>;
+  applicationFormTemplate: Record<string, unknown> | null;
+  capturedAt: Date;
+}
+
 @Schema({ collection: 'program_cycles', timestamps: true, versionKey: false })
 export class EvaluationCycleEntity {
   @Prop({ default: uuidv7, type: String })
@@ -169,6 +181,12 @@ export class EvaluationCycleEntity {
     publishedAt?: Date | null;
     publishedByUserId?: string | null;
   };
+
+  @Prop({ default: null, type: Object })
+  scoringRuleSetSnapshot!: CycleScoringRuleSetSnapshot | null;
+
+  @Prop({ default: null, index: true, type: String })
+  pausedForRuleSetEditVersionId!: string | null;
 
   @Prop({ default: null, index: true, type: Date })
   deletedAt!: Date | null;

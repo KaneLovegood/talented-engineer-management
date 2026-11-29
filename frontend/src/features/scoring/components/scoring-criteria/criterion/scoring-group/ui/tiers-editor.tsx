@@ -234,13 +234,13 @@ export function TiersEditor({ field, onChange, tiers }: TiersEditorProps) {
                       onChange={(e) => handleModeChange(idx, e.target.value as TierMode)}
                       className="border-line/80 bg-surface text-fg focus:border-accent h-8 min-w-0 flex-1 cursor-pointer rounded-md border px-2 text-xs font-medium transition outline-none sm:flex-initial"
                     >
-                      <option value="gte">Từ mốc trở lên (≥)</option>
-                      <option value="range">Trong khoảng (từ A đến dưới B)</option>
-                      <option value="range_inc">Trong khoảng (từ A đến đúng B)</option>
-                      <option value="lt">Nhỏ hơn mốc (&lt;)</option>
-                      <option value="lte">Từ mốc trở xuống (≤)</option>
-                      <option value="gt">Lớn hơn mốc (&gt;)</option>
-                      <option value="all">Mọi giá trị (không giới hạn)</option>
+                      <option value="gte">Lớn hơn hoặc bằng (≥)</option>
+                      <option value="range">Từ A đến dưới B [A, B)</option>
+                      <option value="range_inc">Từ A đến B [A, B]</option>
+                      <option value="gt">Lớn hơn (&gt;)</option>
+                      <option value="lt">Nhỏ hơn (&lt;)</option>
+                      <option value="lte">Nhỏ hơn hoặc bằng (≤)</option>
+                      <option value="all">Mọi giá trị</option>
                     </select>
 
                     <button

@@ -23,6 +23,7 @@ export const NOTIFICATION_TYPES = [
   'RULE_SET_ACCESS_REQUESTED',
   'RULE_SET_ACCESS_REVIEWED',
   'RULE_SET_SHARED',
+  'CYCLE_RESET_FOR_RULE_SET_EDIT',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

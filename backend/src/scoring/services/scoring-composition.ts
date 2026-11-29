@@ -146,6 +146,7 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     accessScope,
     scoringAudit,
     versionUsage,
+    snapshot,
   );
   const ruleSetsWrite = new RuleSetsWrite(
     connection,
@@ -159,6 +160,7 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     scoringAudit,
     ruleSetsRead,
     requireOwnedRuleSet,
+    evaluationCycleModel,
   );
   const ruleSetsLifecycle = new RuleSetsLifecycle(
     connection,
@@ -170,6 +172,7 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     scoringAudit,
     ruleSetsRead,
     versionUsage,
+    snapshot,
   );
   const coordinators = new ScoringCoordinators(
     connection,
@@ -208,6 +211,7 @@ export function createScoringCollaborators(deps: ScoringCollaboratorsInput): Sco
     versions,
     ruleSetModel,
     libraryReusable,
+    evaluationCycleModel,
   );
   const templates = new ScoringTemplates(
     connection,

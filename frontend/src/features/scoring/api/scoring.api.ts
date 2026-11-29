@@ -376,4 +376,5 @@ export function scoringErrorMessage(error: unknown): string {
     ? body.message
     : getApiErrorMessage(error);
 }
+export * from './scoring-active-edit.api';
 export * from './scoring-sharing.api';

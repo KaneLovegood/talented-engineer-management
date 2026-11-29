@@ -90,7 +90,7 @@ export function StudentRegistrationForm({ turnstileSiteKey }: StudentRegistratio
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [isVerifyingCaptcha, setIsVerifyingCaptcha] = useState(false);
   const {
     clearErrors,
     formState: { errors, isSubmitting },
@@ -151,18 +151,32 @@ export function StudentRegistrationForm({ turnstileSiteKey }: StudentRegistratio
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
 
-    if (!captchaToken) {
-      setServerError('Vui lòng hoàn thành kiểm tra bảo mật Turnstile trước khi đăng ký.');
+    const sanitizedName = sanitizeFullName(values.fullName);
+    const generatedEmail = generateStudentEmail(values.studentCode, sanitizedName);
+    if (!generatedEmail) {
+      setServerError('Không thể tạo email sinh viên từ MSSV và họ tên đã nhập.');
       return;
     }
 
+    let captchaToken: string;
+    setIsVerifyingCaptcha(true);
     try {
-      const sanitizedName = sanitizeFullName(values.fullName);
-      const generatedEmail = generateStudentEmail(values.studentCode, sanitizedName);
-      if (!generatedEmail) {
-        setServerError('Không thể tạo email sinh viên từ MSSV và họ tên đã nhập.');
-        return;
+      if (!captchaRef.current) {
+        throw new Error('Không thể khởi tạo xác thực bảo mật Cloudflare Turnstile.');
       }
+      captchaToken = await captchaRef.current.execute();
+    } catch (error) {
+      setServerError(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Vui lòng hoàn thành kiểm tra bảo mật Turnstile trước khi đăng ký.',
+      );
+      return;
+    } finally {
+      setIsVerifyingCaptcha(false);
+    }
+
+    try {
       const rawCohort = values.cohort.trim().toUpperCase();
       const formattedCohort = rawCohort.startsWith('K') ? rawCohort : `K${rawCohort}`;
       const pending = await registerStudent({
@@ -178,7 +192,6 @@ export function StudentRegistrationForm({ turnstileSiteKey }: StudentRegistratio
       window.sessionStorage.setItem('student-registration', JSON.stringify(pending));
       router.push('/register/student/verify');
     } catch (error) {
-      setCaptchaToken(null);
       captchaRef.current?.reset();
       const apiMessage = getApiErrorMessage(error, {
         fallback: 'Không thể gửi mã OTP. Vui lòng thử lại.',
@@ -360,26 +373,18 @@ export function StudentRegistrationForm({ turnstileSiteKey }: StudentRegistratio
         </p>
       ) : null}
 
-      <TurnstileCaptcha
-        ref={captchaRef}
-        siteKey={turnstileSiteKey}
-        onVerify={setCaptchaToken}
-        onExpire={() => setCaptchaToken(null)}
-        onError={() => setCaptchaToken(null)}
-      />
+      <TurnstileCaptcha ref={captchaRef} action="student_register" siteKey={turnstileSiteKey} />
 
       <Button
         type="submit"
-        disabled={isSubmitting || loadingMajors || !captchaToken}
+        disabled={isSubmitting || loadingMajors}
         className="bg-accent-strong hover:bg-accent h-10 w-full cursor-pointer rounded text-sm font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isSubmitting ? (
           <>
-            <LoaderCircle aria-hidden="true" className="mr-1.5 size-4 animate-spin" /> Đang gửi
-            OTP...
+            <LoaderCircle aria-hidden="true" className="mr-1.5 size-4 animate-spin" />
+            {isVerifyingCaptcha ? 'Đang xác thực bảo mật...' : 'Đang gửi OTP...'}
           </>
-        ) : !captchaToken ? (
-          'Đang chờ xác thực CAPTCHA...'
         ) : (
           'Đăng ký'
         )}

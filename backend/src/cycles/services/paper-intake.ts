@@ -18,6 +18,7 @@ import {
   getVersionCriteria,
   type ScoringRuleSetVersionDocument,
 } from '../../scoring/schemas/scoring-set-version.schema';
+import { resolveCycleScoringContext } from '../../scoring/services/cycle-snapshot.util';
 import { isRosterCycleType } from '../cycle-type';
 import type {
   ConfirmPaperApplicationDto,
@@ -322,13 +323,17 @@ export class PaperIntake {
     selections: Array<{ criterionCode: string; achievementIds: string[] }>,
     session: ClientSession,
   ) {
-    const version = await this.ruleSetVersionModel
-      .findById(cycle.scoringRuleSetVersionId)
-      .select({ 'criteria.code': 1 })
-      .session(session)
-      .lean()
-      .exec();
-    const criterionCodes = new Set(getVersionCriteria(version).map((criterion) => criterion.code));
+    const resolved = await resolveCycleScoringContext(
+      cycle,
+      { ruleSetVersionModel: this.ruleSetVersionModel },
+      { includeRuleSet: false, session },
+    );
+    const criterionCodes = new Set(
+      (resolved.criteria.length
+        ? resolved.criteria
+        : getVersionCriteria(resolved.version as any)
+      ).map((criterion) => criterion.code),
+    );
     const achievementIds = [
       ...new Set(selections.flatMap((selection) => selection.achievementIds)),
     ];

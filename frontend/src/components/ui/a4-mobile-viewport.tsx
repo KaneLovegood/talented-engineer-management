@@ -8,7 +8,7 @@ import {
   MaterialZoomInIcon,
   MaterialZoomOutIcon,
 } from '@/components/ui/material-icons';
-import { A4_WIDTH_PX, useA4MobileZoom } from '@/hooks/use-a4-mobile-zoom';
+import { A4_WIDTH_PX, type A4MobileZoomVM, useA4MobileZoom } from '@/hooks/use-a4-mobile-zoom';
 import { cn } from '@/lib/utils';
 
 export type MobileDocumentLayoutMode = 'print' | 'mobile';
@@ -184,6 +184,7 @@ export interface A4MobileViewportProps {
   className?: string;
   documentWidth?: number;
   enabled?: boolean;
+  externalZoom?: A4MobileZoomVM;
   hideControls?: boolean;
   layoutMode?: MobileDocumentLayoutMode;
   onLayoutModeChange?: (mode: MobileDocumentLayoutMode) => void;
@@ -203,6 +204,7 @@ export function A4MobileViewport({
   className,
   documentWidth = A4_WIDTH_PX,
   enabled = true,
+  externalZoom,
   hideControls = false,
   layoutMode = 'print',
   onLayoutModeChange,
@@ -210,11 +212,12 @@ export function A4MobileViewport({
   stageFrameClassName,
   tone = 'light',
 }: A4MobileViewportProps) {
-  const zoom = useA4MobileZoom({
+  const internalZoom = useA4MobileZoom({
     documentWidth,
-    enabled: enabled && layoutMode === 'print',
+    enabled: !externalZoom && enabled && layoutMode === 'print',
     resetKey,
   });
+  const zoom = externalZoom ?? internalZoom;
 
   useEffect(() => {
     if (!zoom.isCompact && zoom.availableWidth > 0 && layoutMode === 'mobile') {

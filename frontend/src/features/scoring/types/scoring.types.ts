@@ -258,6 +258,9 @@ export interface EvaluationCriterion {
 
 export interface RuleSetVersionUsage {
   evaluationCycleCount: number;
+  activeCycleCount?: number;
+  endedCycleCount?: number;
+  pausedForEditCycleCount?: number;
   applicationCount: number;
   externalRuleSourceReferenceCount: number;
   isInUse: boolean;
@@ -273,23 +276,28 @@ export interface RuleSetVersion {
   publishedAt: string | null;
   archivedAt: string | null;
   isActive: boolean;
+  editingForActiveCycles?: boolean;
   scoringPolicy?: 'LEGACY' | 'SUBMITTED_ONLY';
   /** Present when the API reports whether the version is bound to a program or a cycle. */
   usage?: RuleSetVersionUsage;
 }
 
 /**
- * A published version stays editable in place until it is attached to a training
- * program or an evaluation cycle; after that a new version is required.
+ * A published version stays editable in place while it is DRAFT, unlocked for active-cycle
+ * editing, or not referenced by any active (non-ENDED) cycle.
  */
 export function isVersionEditableInPlace(version: RuleSetVersion | null): boolean {
   if (!version) {
     return false;
   }
-  if (version.status === 'DRAFT') {
+  if (version.status === 'DRAFT' || version.editingForActiveCycles === true) {
     return true;
   }
-  return version.status === 'PUBLISHED' && version.usage?.isInUse === false;
+  if (version.status !== 'PUBLISHED' || version.isActive === false) {
+    return false;
+  }
+  const activeCount = version.usage?.activeCycleCount ?? (version.usage?.isInUse ? 1 : 0);
+  return activeCount === 0 && (version.usage?.applicationCount ?? 0) === 0;
 }
 
 export interface BlockingCycleInfo {

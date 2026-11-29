@@ -10,6 +10,7 @@ import { useStepperData } from '@/features/achievements/components/student-appli
 import { useStepperEffects } from '@/features/achievements/components/student-application-stepper/hooks/use-stepper-effects';
 import { useStepperMutations } from '@/features/achievements/components/student-application-stepper/hooks/use-stepper-mutations';
 import { useStepperSubmit } from '@/features/achievements/components/student-application-stepper/hooks/use-stepper-submit';
+import { scrollToStepperTop } from '@/features/achievements/components/student-application-stepper/lib/stepper-constants';
 import { clearDraftEditState } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
 import {
   applicationScreenReducer,
@@ -247,7 +248,7 @@ export function StudentApplicationStepper({
   };
 
   return (
-    <div className="space-y-6">
+    <div data-application-stepper="" className="space-y-6">
       <StepperPageHead
         actions={
           <StepperTopActions
@@ -300,7 +301,13 @@ export function StudentApplicationStepper({
             />
           ) : (
             /* Application Stepper Form (3 Steps) */
-            <div className="space-y-6">
+            <div
+              className={`space-y-6 ${
+                !(data.isViewingSubmitted && !editingSubmitted) && !(readOnly && step >= 4)
+                  ? 'pb-20 lg:pb-0'
+                  : ''
+              }`}
+            >
               <StepperForm
                 application={application}
                 applicationCriteria={data.applicationCriteria}
@@ -322,7 +329,7 @@ export function StudentApplicationStepper({
                 onEditSubmitted={() => {
                   setEditingSubmitted(true);
                   dispatch({ step: 2, type: 'step' });
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  scrollToStepperTop();
                 }}
                 onExpandAllCriteria={() => {
                   const all: Record<string, boolean> = {};
@@ -379,12 +386,12 @@ export function StudentApplicationStepper({
                     setExplicitResubmitIds([]);
                     clearDraftEditState(data.draftCacheKey);
                     dispatch({ step: 4, type: 'step' });
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    scrollToStepperTop();
                   }}
                   onEditSubmitted={() => {
                     setEditingSubmitted(true);
                     dispatch({ step: 2, type: 'step' });
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    scrollToStepperTop();
                   }}
                   onExportPdf={(doc) => void submit.handleExportPdf(doc ?? previewDoc)}
                   onPreviewDocChange={setPreviewDoc}

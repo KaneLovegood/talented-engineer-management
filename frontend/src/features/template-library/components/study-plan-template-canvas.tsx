@@ -1,7 +1,7 @@
 'use client';
 
-import { PenTool, Plus, RotateCcw } from 'lucide-react';
-import React, { useRef } from 'react';
+import { PenTool, Plus, RotateCcw, Sparkles } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
@@ -9,6 +9,7 @@ import {
   resolveStudyPlanColumns,
   type StudyPlanTemplateConfig,
 } from '@/features/achievements/types/study-plan-template.types';
+import { getStudyPlanPreviewProps } from '@/features/achievements/utils/study-plan-sample';
 
 interface StudyPlanTemplateCanvasProps {
   config: StudyPlanTemplateConfig;
@@ -22,6 +23,12 @@ export function StudyPlanTemplateCanvas({
   onReset,
 }: StudyPlanTemplateCanvasProps) {
   const paperContainerRef = useRef<HTMLDivElement>(null);
+  const [isPreviewWithSample, setIsPreviewWithSample] = useState(false);
+
+  const studyPlanPreviewProps = useMemo(
+    () => getStudyPlanPreviewProps(config, isPreviewWithSample),
+    [config, isPreviewWithSample],
+  );
 
   const handleAddColumn = () => {
     const columns = resolveStudyPlanColumns(config);
@@ -59,12 +66,9 @@ export function StudyPlanTemplateCanvas({
         ref={paperContainerRef}
         className="flex min-w-0 flex-1 justify-center overflow-x-auto rounded-2xl bg-slate-200/60 p-4 sm:p-8 dark:bg-neutral-900/60"
       >
-        <div className="min-h-[1050px] w-full max-w-[850px] rounded-sm border border-slate-300 bg-white p-6 shadow-xl sm:p-12">
+        <div className="kstn-paper-light min-h-[1050px] w-full max-w-[850px] rounded-sm border border-slate-300 bg-white p-6 shadow-xl sm:p-12">
           <StudyPlanDocument
-            studyPlan={{
-              templateConfig: config,
-              items: [],
-            }}
+            {...studyPlanPreviewProps}
             editable
             onTemplateConfigChange={onChangeConfig}
           />
@@ -100,16 +104,31 @@ export function StudyPlanTemplateCanvas({
             </p>
           </div>
 
-          <Button
-            type="button"
-            variant="drive-outline"
-            shape="pill"
-            size="sm"
-            className="h-9 w-full justify-center text-xs font-semibold"
-            onClick={handleAddColumn}
-          >
-            <Plus className="mr-1 size-3.5" /> Thêm cột bảng kế hoạch
-          </Button>
+          <div className="space-y-2">
+            <Button
+              type="button"
+              variant={isPreviewWithSample ? 'drive-tonal' : 'drive-outline'}
+              shape="pill"
+              size="sm"
+              aria-pressed={isPreviewWithSample}
+              className="h-9 w-full justify-center text-xs font-semibold"
+              onClick={() => setIsPreviewWithSample((prev) => !prev)}
+            >
+              <Sparkles className="mr-1 size-3.5" aria-hidden="true" />
+              {isPreviewWithSample ? 'Tắt dữ liệu mẫu' : 'Điền dữ liệu mẫu'}
+            </Button>
+
+            <Button
+              type="button"
+              variant="drive-outline"
+              shape="pill"
+              size="sm"
+              className="h-9 w-full justify-center text-xs font-semibold"
+              onClick={handleAddColumn}
+            >
+              <Plus className="mr-1 size-3.5" /> Thêm cột bảng kế hoạch
+            </Button>
+          </div>
         </div>
       </aside>
     </div>

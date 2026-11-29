@@ -19,6 +19,7 @@ interface UseCriterionAssignArgs {
   blocks: CanvasDocumentBlock[];
   criteria?: AssignableCriterionOption[];
   isDraft: boolean;
+  onCriterionAssigned?: (blockId: string, code: string) => void;
   setBlocks: Dispatch<SetStateAction<CanvasDocumentBlock[]>>;
   setDragOverIndex: (value: number | null) => void;
   setDraggedIndex: (value: number | null) => void;
@@ -29,6 +30,7 @@ export function useCriterionAssign({
   blocks,
   criteria,
   isDraft,
+  onCriterionAssigned,
   setBlocks,
   setDragOverIndex,
   setDraggedIndex,
@@ -64,8 +66,14 @@ export function useCriterionAssign({
     return buildCriterionPreviewItems(codes, criteriaByCode);
   };
 
-  function assignCriterionToBlock(blockId: string, code: string) {
+  function assignCriterionToBlock(blockId: string, code: string): boolean {
     const normalized = code.toUpperCase();
+    const existingOnBlock = assignedByBlock.get(blockId) ?? [];
+    if (existingOnBlock.includes(normalized)) {
+      notification.warning(`Tiêu chí ${code} đã được gán vào mục này.`);
+      return false;
+    }
+
     setBlocks((prev) =>
       prev.map((blk) => {
         if (blk.id !== blockId) {
@@ -73,7 +81,6 @@ export function useCriterionAssign({
         }
         const existing = extractCriterionCodes(blk.content ?? '');
         if (existing.includes(normalized)) {
-          notification.warning(`Tiêu chí ${code} đã được gán vào mục này.`);
           return blk;
         }
         // Lần gán đầu tiên: bỏ biến legacy {{academicResult}}... để mục chỉ còn
@@ -95,16 +102,34 @@ export function useCriterionAssign({
         return { ...blk, content: `${base}${spacer}${criterionPlaceholder(code)}` };
       }),
     );
+    onCriterionAssigned?.(blockId, normalized);
+    return true;
   }
 
   function removeCriterionFromBlock(blockId: string, code: string) {
+    const normalized = code.toUpperCase();
     setBlocks((prev) =>
       prev.map((blk) => {
         if (blk.id !== blockId) {
           return blk;
         }
         const pattern = new RegExp(`\\s*\\{\\{\\s*criterion\\s*:\\s*${code}\\s*\\}\\}`, 'gi');
-        return { ...blk, content: (blk.content ?? '').replace(pattern, '').trim() };
+        const nextHidden = blk.hiddenFieldLabels ? { ...blk.hiddenFieldLabels } : undefined;
+        if (nextHidden) {
+          delete nextHidden[normalized];
+        }
+        const nextSeparators = blk.fieldSeparators ? { ...blk.fieldSeparators } : undefined;
+        if (nextSeparators) {
+          delete nextSeparators[normalized];
+        }
+        return {
+          ...blk,
+          content: (blk.content ?? '').replace(pattern, '').trim(),
+          fieldSeparators:
+            nextSeparators && Object.keys(nextSeparators).length > 0 ? nextSeparators : undefined,
+          hiddenFieldLabels:
+            nextHidden && Object.keys(nextHidden).length > 0 ? nextHidden : undefined,
+        };
       }),
     );
   }

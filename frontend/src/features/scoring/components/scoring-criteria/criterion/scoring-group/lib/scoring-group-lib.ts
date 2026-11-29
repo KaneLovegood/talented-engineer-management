@@ -81,19 +81,19 @@ export function formatTierDescription(tier: TierRule, fieldLabel: string): strin
 
   switch (mode) {
     case 'gte':
-      return `Khi "${fieldLabel}" từ ${minVal} trở lên`;
+      return `${fieldLabel} ≥ ${minVal}`;
     case 'gt':
-      return `Khi "${fieldLabel}" lớn hơn ${minVal}`;
+      return `${fieldLabel} > ${minVal}`;
     case 'range':
-      return `Khi "${fieldLabel}" từ ${minVal} đến dưới ${maxVal}`;
+      return `${minVal} ≤ ${fieldLabel} < ${maxVal}`;
     case 'range_inc':
-      return `Khi "${fieldLabel}" từ ${minVal} đến đúng ${maxVal}`;
+      return `${minVal} ≤ ${fieldLabel} ≤ ${maxVal}`;
     case 'lt':
-      return `Khi "${fieldLabel}" nhỏ hơn ${maxVal}`;
+      return `${fieldLabel} < ${maxVal}`;
     case 'lte':
-      return `Khi "${fieldLabel}" từ ${maxVal} trở xuống`;
+      return `${fieldLabel} ≤ ${maxVal}`;
     case 'all':
-      return `Áp dụng cho mọi giá trị của "${fieldLabel}"`;
+      return `Mọi giá trị ${fieldLabel}`;
   }
 }
 

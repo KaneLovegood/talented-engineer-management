@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import type { ClientSession, Model } from 'mongoose';
+import type { ClientSession, Connection, Model } from 'mongoose';
 
+import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
 import type { CopyCriteriaOptions } from '../dto/copy-criteria.dto';
 import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
@@ -10,8 +11,12 @@ import {
   type ScoringRuleSetVersionDocument,
   type VersionCriterionRecord,
 } from '../schemas/scoring-set-version.schema';
+import type { EvaluationCriterionResponse } from '../scoring.types';
+import { backfillEndedCyclesSnapshotForVersions } from './cycle-snapshot.util';
 import type { ScoringAudit } from './scoring-audit';
+import type { ScoringLibraryReusable } from './scoring-library-reusable';
 import type { ScoringReusableScope } from './scoring-reusable-scope';
+import type { ScoringVersions } from './scoring-versions';
 
 export async function applyCopiedFormTemplate(params: {
   audit: ScoringAudit;
@@ -171,5 +176,92 @@ export function assertCopyCriteriaNoDuplicates(
         criterion.criterionTypeCode && targetTypeCodeSet.has(criterion.criterionTypeCode),
     ),
     'loại tiêu chí',
+  );
+}
+
+export async function copyCriteriaFromLibraryHelper(params: {
+  audit: ScoringAudit;
+  connection: Connection;
+  criterionIds: string[];
+  evaluationCycleModel?: Model<EvaluationCycleDocument>;
+  libraryReusable: ScoringLibraryReusable;
+  options: CopyCriteriaOptions;
+  ruleSetModel: Model<ScoringRuleSetDocument>;
+  targetVersion: ScoringRuleSetVersionDocument;
+  user: AuthUser;
+  versionModel: Model<ScoringRuleSetVersionDocument>;
+  versions: ScoringVersions;
+}): Promise<EvaluationCriterionResponse[]> {
+  const {
+    audit,
+    connection,
+    criterionIds,
+    evaluationCycleModel,
+    libraryReusable,
+    options,
+    ruleSetModel,
+    targetVersion,
+    user,
+    versionModel,
+    versions,
+  } = params;
+  const copiedCriterionIds: string[] = [];
+  const session = await connection.startSession();
+  try {
+    await session.withTransaction(async () => {
+      if (targetVersion.status === 'PUBLISHED' && !targetVersion.editingForActiveCycles) {
+        await backfillEndedCyclesSnapshotForVersions(
+          [targetVersion._id],
+          { cycleModel: evaluationCycleModel, ruleSetModel, ruleSetVersionModel: versionModel },
+          session,
+        );
+      }
+      const bundle = await libraryReusable.prepareCopyBundle(user, criterionIds, options, session);
+      if (!bundle) {
+        throw new BadRequestException('Không tìm thấy nguồn sao chép trong thư viện mẫu.');
+      }
+      assertCopyCriteriaNoDuplicates(targetVersion.criteria ?? [], bundle.builtCriteria);
+      await versionModel.updateOne(
+        { _id: targetVersion._id },
+        { $push: { criteria: { $each: bundle.builtCriteria } } },
+        { session },
+      );
+      copiedCriterionIds.push(...bundle.builtCriteria.map((item) => item._id));
+      if (bundle.formTemplate) {
+        await applyCopiedFormTemplate({
+          audit,
+          formTemplate: bundle.formTemplate,
+          ruleSetModel,
+          session,
+          sourceVersionId: options.sourceVersionId,
+          targetVersion,
+          user,
+          versionModel,
+        });
+      }
+      await versions.touchVersion(targetVersion._id, session);
+      await audit.createAudit(
+        user,
+        'COPY',
+        'ScoringRuleSetVersion',
+        targetVersion._id,
+        {
+          sourceCriterionIds: bundle.sourceCriterionIds,
+          copiedCriterionIds,
+          copyFormTemplate: options.copyFormTemplate ?? false,
+        },
+        session,
+      );
+    });
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) {
+      throw new ConflictException('Một hoặc nhiều tiêu chí đã tồn tại trong bộ tiêu chí đích.');
+    }
+    throw error;
+  } finally {
+    await session.endSession();
+  }
+  return (await versions.listCriteria(user, targetVersion._id)).filter((c) =>
+    copiedCriterionIds.includes(c.id),
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -12,20 +12,19 @@ import {
 } from '@/components/ui/a4-mobile-viewport';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
-import {
-  DEFAULT_STUDY_PLAN_TEMPLATE,
-  type StudyPlanTemplateConfig,
-} from '@/features/achievements/types/study-plan-template.types';
-import {
-  type CanvasDocumentBlock,
-  DEFAULT_CANVAS_BLOCKS,
-} from '@/features/admission-cycles/types/application-form-template.types';
+import { DEFAULT_STUDY_PLAN_TEMPLATE } from '@/features/achievements/types/study-plan-template.types';
+import { getStudyPlanPreviewProps } from '@/features/achievements/utils/study-plan-sample';
 import type { BlockRenderCtx } from '@/features/scoring/components/scoring-criteria/canvas/ui/block-render-ctx';
 import { CanvasPaper } from '@/features/scoring/components/scoring-criteria/canvas/ui/canvas-paper';
 import { A4_WIDTH_PX, useA4MobileZoom } from '@/hooks/use-a4-mobile-zoom';
 
 import type { TemplateLibraryItem } from '../types/template-library.types';
 import { formatTemplateScopeLabel } from './template-library-view/lib/template-library-constants';
+import {
+  extractAdmissionBlocks,
+  extractStudyPlanConfig,
+  getSampleToggleTooltip,
+} from './template-preview-lightbox-helpers';
 
 export interface TemplatePreviewLightboxProps {
   /** Currently selected template id on the caller (`id` matching one of `items`). */
@@ -53,28 +52,6 @@ function MaterialEditIcon({ className }: { className?: string }) {
       <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
     </svg>
   );
-}
-
-function extractAdmissionBlocks(content: Record<string, unknown>): CanvasDocumentBlock[] {
-  const rawBlocks = Array.isArray(content.blocks) ? (content.blocks as CanvasDocumentBlock[]) : [];
-  if (rawBlocks.length === 0) {
-    return DEFAULT_CANVAS_BLOCKS;
-  }
-  const hasLegacyGroupedBlock = rawBlocks.some(
-    (block) => block.type === 'STUDENT_INFO' || block.type === 'ACHIEVEMENT_LIST',
-  );
-  return hasLegacyGroupedBlock ? DEFAULT_CANVAS_BLOCKS : rawBlocks;
-}
-
-function extractStudyPlanConfig(content: Record<string, unknown>): StudyPlanTemplateConfig {
-  const rawConfig = content.templateConfig ?? content.studyPlanTemplate;
-  if (rawConfig && typeof rawConfig === 'object') {
-    return {
-      ...DEFAULT_STUDY_PLAN_TEMPLATE,
-      ...(rawConfig as Partial<StudyPlanTemplateConfig>),
-    };
-  }
-  return DEFAULT_STUDY_PLAN_TEMPLATE;
 }
 
 /**
@@ -222,7 +199,7 @@ export function TemplatePreviewLightbox({
       role="dialog"
       aria-modal="true"
       aria-label={`Xem trước ${currentTemplate.name}`}
-      className="fixed inset-0 z-[120] flex flex-col bg-slate-950/85 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[155] flex flex-col bg-slate-950/85 backdrop-blur-[2px]"
     >
       {/* Slim Google Drive Top Bar (56px) */}
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-slate-950/75 px-3 text-white sm:px-5">
@@ -278,28 +255,23 @@ export function TemplatePreviewLightbox({
 
         {/* Right: Sample/Variable Toggle + Edit + Apply CTA */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {isAdmissionForm && (
-            <button
-              type="button"
-              aria-pressed={isPreviewWithSample}
-              onClick={() => setIsPreviewWithSample((prev) => !prev)}
-              title={
-                isPreviewWithSample
-                  ? 'Ẩn dữ liệu sinh viên mẫu để xem biến trường gốc'
-                  : 'Hiển thị dữ liệu sinh viên mẫu trên tờ đơn'
-              }
-              className={`inline-flex h-8.5 cursor-pointer items-center rounded-full border px-2.5 text-xs leading-none whitespace-nowrap transition-colors sm:px-3.5 ${
-                isPreviewWithSample
-                  ? 'border-white/15 bg-white/10 font-medium text-slate-100 hover:bg-white/18'
-                  : 'border-[#7FCFFF]/30 bg-[#004A77] font-semibold text-[#C2E7FF] hover:bg-[#005A91]'
-              }`}
-            >
-              <span className="sm:hidden">{isPreviewWithSample ? 'Ẩn mẫu' : 'Hiện mẫu'}</span>
-              <span className="hidden sm:inline">
-                {isPreviewWithSample ? 'Tắt dữ liệu mẫu' : 'Bật dữ liệu mẫu'}
-              </span>
-            </button>
-          )}
+          <button
+            type="button"
+            aria-pressed={isPreviewWithSample}
+            onClick={() => setIsPreviewWithSample((prev) => !prev)}
+            title={getSampleToggleTooltip(isPreviewWithSample, isAdmissionForm)}
+            className={`inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs leading-none whitespace-nowrap transition-colors sm:px-3.5 ${
+              isPreviewWithSample
+                ? 'border-white/15 bg-white/10 font-medium text-slate-100 hover:bg-white/18'
+                : 'border-[#7FCFFF]/30 bg-[#004A77] font-semibold text-[#C2E7FF] hover:bg-[#005A91]'
+            }`}
+          >
+            <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">{isPreviewWithSample ? 'Ẩn mẫu' : 'Điền mẫu'}</span>
+            <span className="hidden sm:inline">
+              {isPreviewWithSample ? 'Tắt dữ liệu mẫu' : 'Điền dữ liệu mẫu'}
+            </span>
+          </button>
 
           {editHref &&
             (isCurrentDefault ? (
@@ -456,12 +428,9 @@ export function TemplatePreviewLightbox({
                   paperRef={paperRef}
                 />
               ) : (
-                <div className="w-[794px] rounded-xs border border-slate-300 bg-white p-10 text-slate-900 shadow-2xl">
+                <div className="kstn-paper-light w-[794px] rounded-xs border border-slate-300 bg-white p-10 text-slate-900 shadow-2xl">
                   <StudyPlanDocument
-                    studyPlan={{
-                      items: [],
-                      templateConfig: studyPlanConfig,
-                    }}
+                    {...getStudyPlanPreviewProps(studyPlanConfig, isPreviewWithSample)}
                     editable={false}
                   />
                 </div>
@@ -499,7 +468,7 @@ export function TemplatePreviewLightbox({
       <ConfirmationModal
         isOpen={isConfirmModalOpen}
         variant="edit"
-        zIndexClassName="z-[130]"
+        zIndexClassName="z-[165]"
         closeOnBackdropClick
         title="Không thể chỉnh sửa mẫu mặc định"
         description="Mẫu mặc định của hệ thống không thể chỉnh sửa trực tiếp. Bạn có thể tạo và chỉnh sửa một mẫu mới dựa theo mẫu mặc định này."

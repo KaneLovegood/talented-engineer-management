@@ -224,7 +224,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
                             isSelected
-                              ? 'bg-blue-200/80 text-blue-800'
+                              ? 'bg-blue-200/80 text-blue-800 dark:bg-blue-500/25 dark:text-blue-200'
                               : 'bg-slate-100 text-slate-600'
                           }`}
                         >

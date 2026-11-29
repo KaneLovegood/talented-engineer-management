@@ -121,6 +121,7 @@ export function CycleStatusSelector({ className, vm }: CycleStatusSelectorProps)
   const isInProgress = cycle.status === 'IN_PROGRESS';
   const isEnded = cycle.status === 'ENDED' || cycle.status === 'PUBLISHED';
   const isPaused = Boolean(cycle.intakePaused);
+  const isLockedForRuleSetEdit = Boolean(cycle.pausedForRuleSetEditVersionId);
   const canChangeStatus = !isEnded && (hasUpdatePermission || canManageCycle);
   const statusPending =
     statusMutation.isPending || intakePausedMutation.isPending || editMutation.isPending;
@@ -195,8 +196,12 @@ export function CycleStatusSelector({ className, vm }: CycleStatusSelectorProps)
               onSelect={() => {}}
             />
             <StatusOptionRow
-              description="Bắt đầu đợt & mở tiếp nhận hồ sơ"
-              disabled={statusPending}
+              description={
+                isLockedForRuleSetEdit
+                  ? 'Bắt đầu đợt đang tạm khóa do bộ tiêu chí đang chỉnh sửa'
+                  : 'Bắt đầu đợt & mở tiếp nhận hồ sơ'
+              }
+              disabled={statusPending || isLockedForRuleSetEdit}
               dotClass="bg-emerald-500"
               label="Đang diễn ra"
               onSelect={() => setStatusTarget('IN_PROGRESS')}
@@ -210,8 +215,12 @@ export function CycleStatusSelector({ className, vm }: CycleStatusSelectorProps)
               active={!isPaused}
               activeBgClass="bg-emerald-50/70 dark:bg-emerald-950/40"
               checkClass="text-emerald-600 dark:text-emerald-400"
-              description="Đang mở tiếp nhận hồ sơ & xét duyệt"
-              disabled={statusPending || !isPaused}
+              description={
+                isLockedForRuleSetEdit
+                  ? 'Đang tạm khóa do bộ tiêu chí đang chỉnh sửa'
+                  : 'Đang mở tiếp nhận hồ sơ & xét duyệt'
+              }
+              disabled={statusPending || !isPaused || isLockedForRuleSetEdit}
               dotClass="bg-emerald-500"
               label="Đang diễn ra"
               onSelect={() => intakePausedMutation.mutate(false)}

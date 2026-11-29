@@ -1,31 +1,25 @@
 'use client';
 
 import { Plus } from 'lucide-react';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { DriveFilterDropdown, type DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
 import {
   DriveListToolbarLayout,
   DriveLockedFilterChip,
-  type DrivePillTab,
   DrivePillTabs,
   DriveSearchInput,
 } from '@/components/ui/drive-toolbar';
 import type { RoleCode } from '@/features/auth/types/auth.types';
+import { ROLE_LABELS } from '@/features/users/lib/profile-role-meta';
 
-import { ROLE_LABELS } from '../../lib/profile-role-meta';
-import type { UserStatus } from '../../types/users.types';
+import { USER_STATUS_TABS, type UserStatusTab } from './lib/users-view-constants';
 
-export type UserStatusTab = UserStatus | 'ALL';
-
-const USER_STATUS_TABS: ReadonlyArray<DrivePillTab<UserStatusTab>> = [
-  { dotColor: null, key: 'ALL', label: 'Tất cả' },
-  { dotColor: 'bg-emerald-500', key: 'ACTIVE', label: 'Đang hoạt động' },
-  { dotColor: 'bg-slate-400', key: 'DISABLED', label: 'Đã khóa' },
-];
+export type { UserStatusTab };
 
 interface UsersFilterBarProps {
+  actions?: ReactNode;
   allowedRoles: readonly RoleCode[];
   availableFaculties: ReadonlyArray<{ code: string; name: string }>;
   availableMajors: ReadonlyArray<{ code: string; facultyCode: string; name: string }>;
@@ -55,6 +49,7 @@ interface UsersFilterBarProps {
 }
 
 export function UsersFilterBar({
+  actions,
   allowedRoles,
   availableFaculties,
   availableMajors,
@@ -117,6 +112,23 @@ export function UsersFilterBar({
     ? majorLockFallbackLabel
     : (majorFilterOptions.find((m) => m.code === currentMajor)?.name ?? currentMajor);
 
+  const fallbackActions = canCreateUser ? (
+    <Button
+      type="button"
+      onClick={onOpenCreate}
+      variant="drive-primary"
+      shape="pill"
+      size="pill-sm"
+      title="Thêm tài khoản mới"
+      aria-label="Thêm tài khoản mới"
+      className="px-3 shadow-2xs sm:px-4"
+    >
+      <Plus className="size-4" />
+      <span className="sm:hidden">Thêm</span>
+      <span className="hidden sm:inline">Thêm tài khoản</span>
+    </Button>
+  ) : undefined;
+
   return (
     <DriveListToolbarLayout
       ariaLabel="Bộ lọc tài khoản"
@@ -130,24 +142,7 @@ export function UsersFilterBar({
           onChange={onSelectStatus}
         />
       }
-      actions={
-        canCreateUser ? (
-          <Button
-            type="button"
-            onClick={onOpenCreate}
-            variant="drive-primary"
-            shape="pill"
-            size="pill-sm"
-            title="Thêm tài khoản mới"
-            aria-label="Thêm tài khoản mới"
-            className="px-3 shadow-2xs sm:px-4"
-          >
-            <Plus className="size-4" />
-            <span className="sm:hidden">Thêm</span>
-            <span className="hidden sm:inline">Thêm tài khoản</span>
-          </Button>
-        ) : undefined
-      }
+      actions={actions ?? fallbackActions}
       search={
         <DriveSearchInput
           value={search}

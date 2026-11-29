@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertCircle, RefreshCw, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
@@ -55,6 +56,12 @@ function getSaveStatusView(
 /** Concept 7 (Silent Canvas + Floating Dock) 3-step RuleSet creation & resume wizard. */
 export function RuleSetCreateWizard(props: RuleSetCreateWizardProps) {
   const wizard = useRuleSetWizard(props);
+  const [returnStep, setReturnStep] = useState<1 | 2>(2);
+  useEffect(() => {
+    if (wizard.step === 1 || wizard.step === 2) {
+      setReturnStep(wizard.step);
+    }
+  }, [wizard.step]);
   const saveStatusView = getSaveStatusView(wizard.saveStatus, wizard.savedAtLabel);
   const isBusy = wizard.isDiscarding || wizard.isActivating || wizard.isTransitioning;
   const hasHydrationBlock = Boolean(wizard.hydrationError || wizard.isNonResumable);
@@ -258,13 +265,13 @@ export function RuleSetCreateWizard(props: RuleSetCreateWizardProps) {
           </div>
         ) : null}
 
-        {!hasHydrationBlock && wizard.step === 1 ? (
+        {!hasHydrationBlock && (wizard.step === 1 || (wizard.step === 3 && returnStep === 1)) ? (
           <div className="mx-auto w-full max-w-[920px]">
             <RuleSetSetupFields {...wizard.step1Fields} />
           </div>
         ) : null}
 
-        {!hasHydrationBlock && wizard.step === 2 ? (
+        {!hasHydrationBlock && (wizard.step === 2 || (wizard.step === 3 && returnStep === 2)) ? (
           <WizardCriteriaStep
             criteria={wizard.criteria}
             errorMessage={
@@ -297,6 +304,7 @@ export function RuleSetCreateWizard(props: RuleSetCreateWizardProps) {
             isRetryingFormTemplate={wizard.formTemplateQuery.isFetching}
             liveBlocks={wizard.liveBlocks}
             onBlocksChange={wizard.setLiveBlocks}
+            onClose={() => void wizard.goToStep(returnStep)}
             onRequestActivate={wizard.requestActivate}
             onRetryCriteria={wizard.retryCriteria}
             onRetryFormTemplate={wizard.retryFormTemplate}
@@ -327,6 +335,7 @@ export function RuleSetCreateWizard(props: RuleSetCreateWizardProps) {
         isOpen={wizard.showUnassignedConfirm}
         onClose={() => wizard.setShowUnassignedConfirm(false)}
         variant="warning"
+        zIndexClassName="z-[160]"
         title="Một số tiêu chí chưa được gắn lên mẫu đơn"
         description={
           <>

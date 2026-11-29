@@ -26,6 +26,7 @@ export function mapVersion(
     publishedAt: version.publishedAt ? new Date(version.publishedAt).toISOString() : null,
     archivedAt: version.archivedAt ? new Date(version.archivedAt).toISOString() : null,
     isActive: version.isActive !== false,
+    editingForActiveCycles: version.editingForActiveCycles === true,
     scoringPolicy: version.scoringPolicy ?? 'LEGACY',
     ...(usage ? { usage } : {}),
   };

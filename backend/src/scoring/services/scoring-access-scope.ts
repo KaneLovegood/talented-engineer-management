@@ -246,16 +246,19 @@ export class ScoringAccessScope {
 
   async requireEditableVersion(user: AuthUser, id: string): Promise<ScoringRuleSetVersionDocument> {
     const version = await this.requireOwnedVersion(user, id);
-    if (version.isActive === false) {
-      throw new ConflictException(
-        'Phiên bản đã dừng hoạt động. Hãy tạo phiên bản mới để chỉnh sửa.',
-      );
-    }
     if (version.status === 'DRAFT') {
       return version;
     }
     if (version.status === 'ARCHIVED') {
       throw new ConflictException('Phiên bản đã lưu trữ không thể chỉnh sửa.');
+    }
+    if (version.editingForActiveCycles === true) {
+      return version;
+    }
+    if (version.isActive === false) {
+      throw new ConflictException(
+        'Phiên bản đã dừng hoạt động. Hãy kích hoạt lại hoặc tạo phiên bản mới để chỉnh sửa.',
+      );
     }
     const usage = await this.usage.getVersionUsage(id);
     if (usage.isInUse) {
@@ -263,7 +266,7 @@ export class ScoringAccessScope {
         statusCode: 409,
         code: 'SCORING_RULE_SET_VERSION_EDIT_BLOCKED',
         message:
-          'Bộ tiêu chí đã được gắn cho chương trình hoặc đợt xét tuyển nên là bất biến. Hãy nhân bản phiên bản mới.',
+          'Bộ tiêu chí đang được sử dụng bởi đợt xét tuyển chưa kết thúc. Hãy mở khóa chỉnh sửa hoặc nhân bản phiên bản mới.',
         blockers: usage,
       });
     }

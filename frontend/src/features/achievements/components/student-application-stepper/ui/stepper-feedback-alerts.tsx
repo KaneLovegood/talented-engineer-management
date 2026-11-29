@@ -46,10 +46,13 @@ export function StepperFeedbackAlerts({
       {isSupplementMode && !cycleClosed && feedbackReason && (
         <div
           role="alert"
-          className="flex gap-2 rounded-xl border border-orange-300 bg-orange-50 p-3.5 text-sm text-orange-900"
+          className="flex gap-2 rounded-xl border border-orange-300 bg-orange-50 p-3.5 text-sm text-orange-900 dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-100"
         >
-          <AlertCircle aria-hidden="true" className="size-5 shrink-0 text-orange-600" />
-          <div className="rounded-lg border border-orange-200 bg-white/80 p-2.5 text-xs text-orange-950">
+          <AlertCircle
+            aria-hidden="true"
+            className="size-5 shrink-0 text-orange-600 dark:text-orange-400"
+          />
+          <div className="rounded-lg border border-orange-200 bg-white/80 p-2.5 text-xs text-orange-950 dark:border-orange-500/30 dark:bg-orange-950/60 dark:text-orange-100">
             <strong>Nhận xét từ Hội đồng:</strong> {feedbackReason}
           </div>
         </div>
@@ -58,9 +61,12 @@ export function StepperFeedbackAlerts({
       {isRejected && (
         <div
           role="alert"
-          className="flex gap-2 rounded-lg border border-rose-300 bg-rose-50 p-3.5 text-sm text-rose-900"
+          className="flex gap-2 rounded-lg border border-rose-300 bg-rose-50 p-3.5 text-sm text-rose-900 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-100"
         >
-          <AlertCircle aria-hidden="true" className="size-5 shrink-0 text-rose-600" />
+          <AlertCircle
+            aria-hidden="true"
+            className="size-5 shrink-0 text-rose-600 dark:text-rose-400"
+          />
           <div className="flex-1">
             {cycleType === 'PROMOTION' ? (
               <>
@@ -83,7 +89,7 @@ export function StepperFeedbackAlerts({
               </>
             )}
             {feedbackReason && (
-              <div className="mt-2 rounded-lg border border-rose-200 bg-white/80 p-2.5 text-xs text-rose-950">
+              <div className="mt-2 rounded-lg border border-rose-200 bg-white/80 p-2.5 text-xs text-rose-950 dark:border-rose-500/30 dark:bg-rose-950/60 dark:text-rose-100">
                 <strong>Nhận xét từ Hội đồng:</strong> {feedbackReason}
               </div>
             )}
@@ -98,7 +104,7 @@ export function StepperFeedbackAlerts({
                   <Pencil className="mr-1.5 size-4" />
                   Chỉnh sửa & nộp lại hồ sơ
                 </Button>
-                <span className="text-xs text-rose-700">
+                <span className="text-xs text-rose-700 dark:text-rose-200/90">
                   (Nộp lại trên cùng hồ sơ, kết quả cũ được giữ trong lịch sử)
                 </span>
               </div>

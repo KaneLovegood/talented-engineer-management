@@ -15,6 +15,7 @@ import type { AuthUser } from '../../auth/auth.types';
 import type { ProgramEnrollmentDocument } from '../../enrollments/schemas/program-enrollment.schema';
 import type { NotificationsService } from '../../notifications/notifications.service';
 import type { ProgramDocument } from '../../programs/schemas/program.schema';
+import { buildCycleScoringSnapshot } from '../../scoring/services/cycle-snapshot.util';
 import { isRosterCycleType } from '../cycle-type';
 import { DEFAULT_KSTN_TEMPLATE_CONFIG } from '../default-application-template';
 import type { CreateCycleDto } from '../dto/create-cycle.dto';
@@ -52,10 +53,15 @@ export class CycleMutations {
     if (!dto.sourceCycleId && dto.rosterEnrollmentIds?.length) {
       throw new BadRequestException({ code: 'SOURCE_CYCLE_REQUIRED' });
     }
-    await this.criteriaScope.assertSelectableCriteria(
+    const selectedCriteria = await this.criteriaScope.assertSelectableCriteria(
       program,
       dto.scoringRuleSetVersionId,
       this.criteriaScope.toCriteriaTemplateKind(type),
+    );
+    const initialSnapshot = buildCycleScoringSnapshot(
+      selectedCriteria.ruleSet,
+      selectedCriteria.version,
+      dto.scoringRuleSetVersionId,
     );
     this.lifecycle.assertSchedule(dto);
     const session = await this.connection.startSession();
@@ -100,9 +106,10 @@ export class CycleMutations {
               reviewStartAt: new Date(dto.reviewStartAt ?? dto.applicationStartAt),
               roundNumber: (latest?.roundNumber ?? 0) + 1,
               scoringRuleSetVersionId: dto.scoringRuleSetVersionId,
+              scoringRuleSetSnapshot: initialSnapshot,
               applicationFormTemplate: dto.applicationFormTemplate
                 ? structuredClone(dto.applicationFormTemplate)
-                : DEFAULT_KSTN_TEMPLATE_CONFIG,
+                : (initialSnapshot.applicationFormTemplate ?? DEFAULT_KSTN_TEMPLATE_CONFIG),
               rosterLockKey: null,
               sourceCycleId: dto.sourceCycleId ?? null,
               rosterEnrollmentIds: dto.rosterEnrollmentIds ?? [],
@@ -254,11 +261,16 @@ export class CycleMutations {
           if (!program) {
             throw new NotFoundException('Không tìm thấy chương trình của đợt xét duyệt.');
           }
-          await this.criteriaScope.assertSelectableCriteria(
+          const replacementCriteria = await this.criteriaScope.assertSelectableCriteria(
             program,
             dto.scoringRuleSetVersionId!,
             this.criteriaScope.toCriteriaTemplateKind(currentCycle.type),
             session,
+          );
+          update.scoringRuleSetSnapshot = buildCycleScoringSnapshot(
+            replacementCriteria.ruleSet,
+            replacementCriteria.version,
+            dto.scoringRuleSetVersionId!,
           );
         }
 

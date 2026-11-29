@@ -7,9 +7,11 @@ import type { AuthUser } from '../../auth/auth.types';
 import type { ScoringRuleSetDocument } from '../schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../schemas/scoring-set-version.schema';
 import type { RuleSetVersionResponse } from '../scoring.types';
+import { backfillEndedCyclesSnapshotForVersions } from './cycle-snapshot.util';
 import type { ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
 import type { ScoringAudit } from './scoring-audit';
+import type { CriterionSnapshot } from './scoring-criterion-snapshot';
 import { mapVersion } from './scoring-mappers';
 import type { VersionUsage } from './scoring-version-usage';
 
@@ -25,6 +27,7 @@ export class VersionRemoval {
     private readonly accessScope: ScoringAccessScope,
     private readonly audit: ScoringAudit,
     private readonly usage: VersionUsage,
+    private readonly snapshot?: CriterionSnapshot,
   ) {}
 
   async archiveVersion(user: AuthUser, versionId: string): Promise<RuleSetVersionResponse> {
@@ -133,6 +136,25 @@ export class VersionRemoval {
           (sum, criterion) => sum + (criterion.rules?.length ?? 0),
           0,
         );
+        await backfillEndedCyclesSnapshotForVersions(
+          [versionId],
+          {
+            cycleModel: this.evaluationCycleModel,
+            ruleSetModel: this.ruleSetModel,
+            ruleSetVersionModel: this.versionModel,
+          },
+          session,
+        );
+        if (
+          embeddedCriteria.length > 0 &&
+          this.snapshot &&
+          typeof this.versionModel.updateMany === 'function'
+        ) {
+          await this.snapshot.deleteCriteriaWithOwnershipTransfer(
+            embeddedCriteria.map((item) => item._id),
+            session,
+          );
+        }
         const deletedVersion = await this.versionModel.deleteOne(
           {
             _id: versionId,

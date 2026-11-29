@@ -21,10 +21,7 @@ import {
   MaterialVisibilityIcon,
 } from '@/components/ui/material-icons';
 import { SimpleTooltip } from '@/components/ui/tooltip';
-import type {
-  CanvasBlockType,
-  CanvasDocumentBlock,
-} from '@/features/admission-cycles/types/application-form-template.types';
+import type { CanvasDocumentBlock } from '@/features/admission-cycles/types/application-form-template.types';
 import {
   PAGE_WIDTH_MM,
   partitionBlocks,
@@ -37,11 +34,8 @@ import { CanvasHeaderBlocks } from '@/features/scoring/components/scoring-criter
 import { CanvasStudentBlocks } from '@/features/scoring/components/scoring-criteria/canvas/ui/blocks/canvas-student-blocks';
 import { CanvasBlockShell } from '@/features/scoring/components/scoring-criteria/canvas/ui/canvas-block-shell';
 import { CanvasFullscreenPreviewModal } from '@/features/scoring/components/scoring-criteria/canvas/ui/canvas-fullscreen-preview-modal';
-import {
-  CanvasEndInsertButton,
-  CanvasInlineInsertLine,
-} from '@/features/scoring/components/scoring-criteria/canvas/ui/canvas-inline-inserter';
-import { A4_WIDTH_PX } from '@/hooks/use-a4-mobile-zoom';
+import type { CanvasQuickStyleActions } from '@/features/scoring/components/scoring-criteria/canvas/ui/canvas-quick-style-bar';
+import { A4_WIDTH_PX, type A4MobileZoomVM } from '@/hooks/use-a4-mobile-zoom';
 import { cn } from '@/lib/utils';
 
 interface CanvasPaperProps {
@@ -51,6 +45,7 @@ interface CanvasPaperProps {
   /** True when an outer viewer (e.g. TemplatePreviewLightbox) owns A4 zoom/scale wrapping. */
   disableInternalScaling?: boolean;
   dragOverIndex: number | null;
+  externalZoom?: A4MobileZoomVM;
   frameless?: boolean;
   fullscreenOpen?: boolean;
   fullscreenTitle?: string;
@@ -58,6 +53,7 @@ interface CanvasPaperProps {
   hideMobileControls?: boolean;
   hideModeToggle?: boolean;
   isPreviewWithSample: boolean;
+  keepPaperWhite?: boolean;
   mobileControlsTone?: 'dark' | 'light';
   mobileLayoutMode?: MobileDocumentLayoutMode;
   onClearSelection?: () => void;
@@ -65,12 +61,13 @@ interface CanvasPaperProps {
   onDragStart: (e: DragEvent, index: number) => void;
   onDrop: (e: DragEvent, index: number) => void;
   onFullscreenOpenChange?: (open: boolean) => void;
-  onInsertBlockAt?: (type: CanvasBlockType, insertIndex: number) => void;
   onMobileLayoutModeChange?: (mode: MobileDocumentLayoutMode) => void;
+  onOpenFullscreen?: () => void;
   onPreviewChange: (value: boolean) => void;
   onSelectBlock: (id: string) => void;
   pageGuideOffsets: number[];
   paperRef: RefObject<HTMLDivElement | null>;
+  quickStyleActions?: CanvasQuickStyleActions;
 }
 
 // Tờ giấy A4 chuẩn Word: hỗ trợ Google Docs Mobile (Bố cục in A4 co vừa màn hình + Đọc di động)
@@ -80,6 +77,7 @@ export function CanvasPaper({
   ctx,
   disableInternalScaling = false,
   dragOverIndex,
+  externalZoom,
   frameless = false,
   fullscreenOpen,
   fullscreenTitle = 'Xem trước mẫu đơn',
@@ -87,6 +85,7 @@ export function CanvasPaper({
   hideMobileControls = false,
   hideModeToggle = false,
   isPreviewWithSample,
+  keepPaperWhite = false,
   mobileControlsTone = 'light',
   mobileLayoutMode,
   onClearSelection,
@@ -94,12 +93,13 @@ export function CanvasPaper({
   onDragStart,
   onDrop,
   onFullscreenOpenChange,
-  onInsertBlockAt,
   onMobileLayoutModeChange,
+  onOpenFullscreen,
   onPreviewChange,
   onSelectBlock,
   pageGuideOffsets: _pageGuideOffsets,
   paperRef,
+  quickStyleActions,
 }: CanvasPaperProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const fullscreenPaperRef = useRef<HTMLDivElement | null>(null);
@@ -201,13 +201,8 @@ export function CanvasPaper({
   }, [isMobileReflow, measureDomBlocks]);
 
   const isEditingPaper = ctx.isDraft && !isPreviewWithSample;
-  const canInsert = isEditingPaper && Boolean(onInsertBlockAt);
 
-  const renderBlockList = (
-    pageBlocks: CanvasDocumentBlock[],
-    isFirstPage: boolean,
-    isLastPage: boolean,
-  ) =>
+  const renderBlockList = (pageBlocks: CanvasDocumentBlock[]) =>
     pageBlocks.length === 0 ? (
       <div className="flex min-h-[200px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 p-8 text-center text-slate-400 print:hidden">
         <MaterialDescriptionIcon className="size-8 text-slate-300" />
@@ -215,75 +210,41 @@ export function CanvasPaper({
           Tờ đơn chưa có mục nội dung nào.
         </p>
         <p className="mt-0.5 font-sans text-[11px] text-slate-400">
-          Bấm nút bên dưới để bắt đầu chèn mục vào tờ đơn.
+          Chọn thành phần ở tab Thêm bên phải để bắt đầu xây dựng mẫu đơn.
         </p>
-        {canInsert && onInsertBlockAt ? (
-          <div className="mt-4">
-            <CanvasEndInsertButton
-              buttonLabel="Chèn mục đầu tiên"
-              insertIndex={0}
-              onInsert={onInsertBlockAt}
-            />
-          </div>
-        ) : null}
       </div>
     ) : (
-      <>
-        {canInsert && isFirstPage && onInsertBlockAt ? (
-          <div className="group relative h-0 print:hidden">
-            <CanvasInlineInsertLine
-              insertIndex={0}
-              label="Chèn mục lên đầu trang"
-              onInsert={onInsertBlockAt}
-              position="top"
-            />
-          </div>
-        ) : null}
+      pageBlocks.map((block) => {
+        const globalIndex = blockIndexMap.get(block.id) ?? 0;
+        const isSelected = isEditingPaper && activeBlockId === block.id;
+        const isOver = isEditingPaper && dragOverIndex === globalIndex;
 
-        {pageBlocks.map((block) => {
-          const globalIndex = blockIndexMap.get(block.id) ?? 0;
-          const isSelected = isEditingPaper && activeBlockId === block.id;
-          const isOver = isEditingPaper && dragOverIndex === globalIndex;
-
-          return (
-            <CanvasBlockShell
-              key={block.id}
-              block={block}
-              canInsertBelow={canInsert}
-              index={globalIndex}
-              isDraft={isEditingPaper}
-              isOver={isOver}
-              isSelected={isSelected}
-              onClick={() => {
-                if (isEditingPaper) {
-                  onSelectBlock(block.id);
-                }
-              }}
-              onDragOver={(e) => onDragOver(e, globalIndex)}
-              onDragStart={(e) => onDragStart(e, globalIndex)}
-              onDrop={(e) => onDrop(e, globalIndex)}
-              onInsertBelow={
-                onInsertBlockAt ? (type) => onInsertBlockAt(type, globalIndex + 1) : undefined
+        return (
+          <CanvasBlockShell
+            key={block.id}
+            block={block}
+            blockIndex={globalIndex}
+            blocksLength={blocks.length}
+            isDraft={isEditingPaper}
+            isOver={isOver}
+            isSelected={isSelected}
+            onClick={() => {
+              if (isEditingPaper) {
+                onSelectBlock(block.id);
               }
-            >
-              <CanvasHeaderBlocks block={block} ctx={ctx} />
-              <CanvasStudentBlocks block={block} ctx={ctx} />
-              <CanvasAchievementBlocks block={block} ctx={ctx} />
-              <CanvasCustomBlocks block={block} ctx={ctx} />
-            </CanvasBlockShell>
-          );
-        })}
-
-        {canInsert && isLastPage && onInsertBlockAt ? (
-          <div className="mt-5 flex justify-center print:hidden">
-            <CanvasEndInsertButton
-              buttonLabel="Chèn mục mới vào cuối đơn"
-              insertIndex={blocks.length}
-              onInsert={onInsertBlockAt}
-            />
-          </div>
-        ) : null}
-      </>
+            }}
+            onDragOver={(e) => onDragOver(e, globalIndex)}
+            onDragStart={(e) => onDragStart(e, globalIndex)}
+            onDrop={(e) => onDrop(e, globalIndex)}
+            quickStyleActions={quickStyleActions}
+          >
+            <CanvasHeaderBlocks block={block} ctx={ctx} />
+            <CanvasStudentBlocks block={block} ctx={ctx} />
+            <CanvasAchievementBlocks block={block} ctx={ctx} />
+            <CanvasCustomBlocks block={block} ctx={ctx} />
+          </CanvasBlockShell>
+        );
+      })
     );
 
   const handleStageSectionClick = (event: React.MouseEvent<HTMLElement>) => {
@@ -307,13 +268,16 @@ export function CanvasPaper({
       <div
         ref={paperRef}
         data-page-index={0}
-        className="relative mx-auto w-full rounded-xl border border-slate-200/90 bg-white px-4 py-5 text-slate-900 shadow-lg select-text print:rounded-none print:border-0 print:p-0 print:shadow-none"
+        className={cn(
+          'relative mx-auto w-full rounded-xl border border-slate-200/90 bg-white px-4 py-5 text-slate-900 shadow-lg select-text print:rounded-none print:border-0 print:p-0 print:shadow-none',
+          keepPaperWhite && 'kstn-paper-light',
+        )}
         style={{ fontFamily: '"Times New Roman", Times, serif' }}
         spellCheck={false}
         autoCorrect="off"
         autoCapitalize="off"
       >
-        {renderBlockList(blocks, true, true)}
+        {renderBlockList(blocks)}
       </div>
     </div>
   ) : (
@@ -324,7 +288,10 @@ export function CanvasPaper({
           <div
             ref={pageIndex === 0 ? paperRef : undefined}
             data-page-index={pageIndex}
-            className="relative mx-auto min-h-[297mm] w-[794px] border border-slate-300 bg-white p-[18mm] text-slate-900 shadow-xl transition-shadow select-text print:mx-0 print:min-h-0 print:w-auto print:border-0 print:p-0 print:shadow-none"
+            className={cn(
+              'relative mx-auto min-h-[297mm] w-[794px] border border-slate-300 bg-white p-[18mm] text-slate-900 shadow-xl transition-shadow select-text print:mx-0 print:min-h-0 print:w-auto print:border-0 print:p-0 print:shadow-none',
+              keepPaperWhite && 'kstn-paper-light',
+            )}
             style={{
               fontFamily: '"Times New Roman", Times, serif',
               breakAfter: pageIndex < pages.length - 1 ? 'page' : 'auto',
@@ -341,7 +308,7 @@ export function CanvasPaper({
               </span>
             </div>
 
-            {renderBlockList(pageBlocks, pageIndex === 0, pageIndex === pages.length - 1)}
+            {renderBlockList(pageBlocks)}
           </div>
 
           {/* Khoảng trống giữa các trang theo phong cách Word */}
@@ -385,9 +352,15 @@ export function CanvasPaper({
                     : 'text-fg-muted hover:text-fg',
                 )}
               >
-                <MaterialEditIcon className="size-3.5 shrink-0" />
-                <span className="sm:hidden">Thiết kế</span>
-                <span className="hidden sm:inline">Chế độ thiết kế</span>
+                {ctx.isDraft ? (
+                  <MaterialEditIcon className="size-3.5 shrink-0" />
+                ) : (
+                  <MaterialDescriptionIcon className="size-3.5 shrink-0" />
+                )}
+                <span className="sm:hidden">{ctx.isDraft ? 'Thiết kế' : 'Bố cục'}</span>
+                <span className="hidden sm:inline">
+                  {ctx.isDraft ? 'Chế độ thiết kế' : 'Bố cục chuẩn'}
+                </span>
               </button>
               <button
                 type="button"
@@ -414,11 +387,23 @@ export function CanvasPaper({
           </div>
 
           {!hideFullscreenButton && (
-            <SimpleTooltip content="Xem mẫu đơn toàn màn hình">
+            <SimpleTooltip
+              content={
+                ctx.isDraft ? 'Mở chế độ chỉnh sửa toàn màn hình' : 'Xem mẫu đơn toàn màn hình'
+              }
+            >
               <button
                 type="button"
-                onClick={() => setIsFullscreenOpen(true)}
-                aria-label="Xem mẫu đơn toàn màn hình"
+                onClick={() => {
+                  if (onOpenFullscreen) {
+                    onOpenFullscreen();
+                  } else {
+                    setIsFullscreenOpen(true);
+                  }
+                }}
+                aria-label={
+                  ctx.isDraft ? 'Mở chế độ chỉnh sửa toàn màn hình' : 'Xem mẫu đơn toàn màn hình'
+                }
                 className="border-line/85 bg-drive-surface/95 text-fg-muted hover:bg-drive-blue-container/60 hover:text-drive-blue-on-container hover:border-drive-blue/30 focus-visible:ring-accent/40 grid size-9.5 shrink-0 cursor-pointer place-items-center rounded-full border shadow-xs backdrop-blur-md transition-colors outline-none focus-visible:ring-2 sm:size-10"
               >
                 <MaterialVisibilityIcon className="size-4.5" />
@@ -438,6 +423,7 @@ export function CanvasPaper({
         <A4MobileViewport
           allowReflow
           documentWidth={A4_WIDTH_PX}
+          externalZoom={externalZoom}
           hideControls={hideMobileControls}
           layoutMode={activeLayoutMode}
           onLayoutModeChange={handleLayoutModeChange}
@@ -448,13 +434,17 @@ export function CanvasPaper({
         </A4MobileViewport>
       )}
 
-      {isFullscreenOpen && !hideFullscreenButton ? (
+      {!onOpenFullscreen && isFullscreenOpen && !hideFullscreenButton ? (
         <CanvasFullscreenPreviewModal
           blockCount={blocks.length}
           initialPreviewWithSample={isPreviewWithSample}
           onClose={() => setIsFullscreenOpen(false)}
           title={fullscreenTitle}
-          renderDocument={({ isPreviewWithSample: previewSample, layoutMode }) => (
+          renderDocument={({
+            isPreviewWithSample: previewSample,
+            keepPaperWhite: whitePaper,
+            layoutMode,
+          }) => (
             <CanvasPaper
               activeBlockId={null}
               blocks={blocks}
@@ -475,6 +465,7 @@ export function CanvasPaper({
               hideMobileControls
               hideModeToggle
               isPreviewWithSample={previewSample}
+              keepPaperWhite={whitePaper}
               mobileLayoutMode={layoutMode}
               onDragOver={() => undefined}
               onDragStart={() => undefined}

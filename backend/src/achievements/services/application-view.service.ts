@@ -20,10 +20,10 @@ import {
   ScoringRuleSetEntity,
 } from '../../scoring/schemas/scoring-set.schema';
 import {
-  getVersionCriteria,
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../../scoring/schemas/scoring-set-version.schema';
+import { resolveCycleScoringContext } from '../../scoring/services/cycle-snapshot.util';
 import type { ActiveCycleResponse, StudentApplicationResponse } from '../achievement.types';
 import { hasSubmittedSuccessfully as hasSubmittedSuccessfullyFor } from '../application-workflow';
 import {
@@ -76,20 +76,15 @@ export class ApplicationViewService {
     }
 
     const cycle = await this.evaluationCycleModel.findById(application.evaluationCycleId).exec();
+    const resolved = cycle
+      ? await resolveCycleScoringContext(cycle, {
+          ruleSetModel: this.ruleSetModel,
+          ruleSetVersionModel: this.ruleSetVersionModel,
+        })
+      : null;
     let cycleName = cycle?.name;
-    if (!cycleName || cycleName.includes('undefined')) {
-      if (cycle?.scoringRuleSetVersionId) {
-        const version = await this.ruleSetVersionModel
-          .findById(cycle.scoringRuleSetVersionId)
-          .lean()
-          .exec();
-        const ruleSet = version
-          ? await this.ruleSetModel.findById(version.scoringRuleSetId).lean().exec()
-          : null;
-        if (ruleSet?.name) {
-          cycleName = `Đợt xét tuyển ${ruleSet.name}`;
-        }
-      }
+    if ((!cycleName || cycleName.includes('undefined')) && resolved?.ruleSetName) {
+      cycleName = `Đợt xét tuyển ${resolved.ruleSetName}`;
     }
     if (!cycleName) {
       cycleName = 'Đợt xét tuyển KSTN';
@@ -132,15 +127,7 @@ export class ApplicationViewService {
       }
     }
 
-    const criteria = cycle?.scoringRuleSetVersionId
-      ? getVersionCriteria(
-          await this.ruleSetVersionModel
-            .findById(cycle.scoringRuleSetVersionId)
-            .select({ criteria: 1 })
-            .lean()
-            .exec(),
-        )
-      : [];
+    const criteria = resolved?.criteria ?? [];
     const criterionMap = new Map(criteria.map((c: any) => [c.code, c]));
 
     const selections = [...grouped].map(([criterionCode, items]) => {
@@ -321,8 +308,10 @@ export class ApplicationViewService {
     ruleSet?: Record<string, any> | null,
     version?: Record<string, any> | null,
   ): Promise<ActiveCycleResponse> {
-    const ruleSetName = ruleSet?.name ?? cycle.name;
-    const versionCode = version ? `Phiên bản ${version.versionNumber}` : 'Phiên bản 1';
+    const snapshot = cycle.scoringRuleSetSnapshot;
+    const ruleSetName = ruleSet?.name ?? snapshot?.ruleSetName ?? cycle.name;
+    const versionNumber = version?.versionNumber ?? snapshot?.versionNumber;
+    const versionCode = versionNumber ? `Phiên bản ${versionNumber}` : 'Phiên bản 1';
 
     let program: any = null;
     let faculty: any = null;
@@ -332,7 +321,8 @@ export class ApplicationViewService {
         faculty = await this.facultyModel.findById(program.facultyId).exec();
       }
     }
-    const programCode = program?.entryCohortCode ?? ruleSet?.entryCohortCode ?? 'KSTN';
+    const programCode =
+      program?.entryCohortCode ?? ruleSet?.entryCohortCode ?? snapshot?.entryCohortCode ?? 'KSTN';
 
     return {
       id: cycle._id,
@@ -397,6 +387,7 @@ export class ApplicationViewService {
       }),
       applicationFormTemplate: (() => {
         const resolved = this.resolveFormTemplate(
+          cycle.scoringRuleSetSnapshot?.applicationFormTemplate,
           version?.applicationFormTemplate,
           ruleSet?.applicationFormTemplate,
           cycle.applicationFormTemplate,

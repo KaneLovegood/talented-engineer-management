@@ -86,12 +86,14 @@ export function GoogleCriteriaChip({
         render={
           <button
             type="button"
-            className="group shadow-3xs inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-300/90 bg-amber-50/80 px-2.5 py-1 text-xs font-medium text-amber-900 transition-all hover:border-amber-400 hover:bg-amber-100/90 hover:shadow-2xs focus-visible:ring-2 focus-visible:ring-amber-500/40 focus-visible:outline-none active:scale-95"
+            className="group shadow-3xs inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-300/90 bg-amber-50/80 px-2.5 py-1 text-xs font-medium text-amber-900 transition-all hover:border-amber-400 hover:bg-amber-100/90 hover:shadow-2xs focus-visible:ring-2 focus-visible:ring-amber-500/40 focus-visible:outline-none active:scale-95 dark:border-amber-600/60 dark:bg-amber-950/50 dark:text-amber-100 dark:hover:bg-amber-900/60"
             aria-label="Xem tiêu chí cần nộp để đến bước tiếp theo"
           >
             <span className="size-1.5 animate-pulse rounded-full bg-amber-500 ring-2 ring-amber-300/60" />
-            <span className="font-semibold text-amber-950">Tiêu chí cần nộp để tiếp tục</span>
-            <span className="grid size-4 place-items-center rounded-full bg-amber-200/90 text-[10px] font-bold text-amber-900">
+            <span className="font-semibold text-amber-950 dark:text-slate-200">
+              Tiêu chí cần nộp để tiếp tục
+            </span>
+            <span className="grid size-4 place-items-center rounded-full bg-amber-200/90 text-[10px] font-bold text-amber-900 dark:bg-amber-400/25 dark:text-slate-200">
               {missingCriteria.length}
             </span>
           </button>
