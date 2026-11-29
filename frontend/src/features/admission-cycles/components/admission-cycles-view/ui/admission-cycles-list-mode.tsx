@@ -148,6 +148,16 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
               const isDraft = cycle.status === 'DRAFT';
               const isInProgress = cycle.status === 'IN_PROGRESS';
               const isEnded = cycle.status === 'ENDED' || cycle.status === 'PUBLISHED';
+              const isEditLocked = Boolean(cycle.pausedForRuleSetEditVersionId);
+              const pauseActionDisabled = isBusy || (Boolean(cycle.intakePaused) && isEditLocked);
+              const startTooltip = isEditLocked
+                ? 'Bộ tiêu chí đang được chỉnh sửa — hoàn tất trước khi bắt đầu đợt'
+                : 'Bắt đầu đợt (Đang diễn ra)';
+              const pauseTooltip = !cycle.intakePaused
+                ? 'Tạm dừng nhận hồ sơ'
+                : isEditLocked
+                  ? 'Bộ tiêu chí đang được chỉnh sửa — không thể mở lại lúc này'
+                  : 'Tiếp tục nhận hồ sơ';
               const formattedDeadline = formatDateTime(cycle.applicationEndAt);
               const deadlineParts = formattedDeadline.includes(' ')
                 ? formattedDeadline.split(' ')
@@ -352,16 +362,17 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
 
                         {/* Bắt đầu đợt (nếu DRAFT) */}
                         {canUpdatePermission && isDraft && (
-                          <SimpleTooltip content="Bắt đầu đợt (Đang diễn ra)">
+                          <SimpleTooltip content={startTooltip}>
                             <button
                               type="button"
+                              disabled={isBusy || isEditLocked}
                               onClick={(event) => {
                                 event.stopPropagation();
                                 setTargetCycle(cycle);
                                 setStatusTargetModal('IN_PROGRESS');
                               }}
                               aria-label="Bắt đầu đợt"
-                              className="flex size-8 cursor-pointer items-center justify-center rounded-full text-emerald-600 transition-colors hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-400"
+                              className="flex size-8 cursor-pointer items-center justify-center rounded-full text-emerald-600 transition-colors hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-45 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-400"
                             >
                               <Play className="size-4" />
                             </button>
@@ -370,14 +381,10 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
 
                         {/* Tạm dừng / Tiếp tục nhận hồ sơ (nếu IN_PROGRESS) */}
                         {canUpdatePermission && isInProgress && (
-                          <SimpleTooltip
-                            content={
-                              cycle.intakePaused ? 'Tiếp tục nhận hồ sơ' : 'Tạm dừng nhận hồ sơ'
-                            }
-                          >
+                          <SimpleTooltip content={pauseTooltip}>
                             <button
                               type="button"
-                              disabled={isBusy}
+                              disabled={pauseActionDisabled}
                               onClick={(event) => {
                                 event.stopPropagation();
                                 intakePausedMutation.mutate({
@@ -388,7 +395,7 @@ export function AdmissionCyclesListMode({ vm }: AdmissionCyclesListModeProps) {
                               aria-label={
                                 cycle.intakePaused ? 'Tiếp tục nhận hồ sơ' : 'Tạm dừng nhận hồ sơ'
                               }
-                              className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 disabled:opacity-50 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                              className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 disabled:cursor-not-allowed disabled:opacity-45 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
                             >
                               {cycle.intakePaused ? (
                                 <Play className="size-4 text-blue-600 hover:text-blue-700" />

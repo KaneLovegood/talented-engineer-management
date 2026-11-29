@@ -67,6 +67,20 @@
     overflow: hidden !important;
   }
 
+  .dashboard-page-shell main:has(> [data-application-scroll]):has(> [data-application-footer]) {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .dashboard-page-shell main:has(> [data-application-footer]) > [data-application-scroll] {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
   .dashboard-page-shell main[data-fullbleed-sheet] {
     padding-top: 0 !important;
     padding-bottom: 0 !important;

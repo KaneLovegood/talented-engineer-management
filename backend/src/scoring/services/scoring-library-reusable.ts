@@ -321,6 +321,7 @@ export class ScoringLibraryReusable {
           publishedAt: updatedAt,
           archivedAt: null,
           isActive: true,
+          editingForActiveCycles: false,
           scoringPolicy: 'SUBMITTED_ONLY',
         },
       ],

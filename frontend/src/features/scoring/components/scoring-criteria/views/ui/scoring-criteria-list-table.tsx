@@ -43,6 +43,10 @@ interface ScoringCriteriaListTableProps {
   onResetFilters: () => void;
   onShare?: (ruleSet: ScoringRuleSet) => void;
   onSort: (field: RuleSetSortField) => void;
+  onUnlockActiveEdit?: (
+    ruleSet: ScoringRuleSet,
+    version: NonNullable<ScoringRuleSet['latestVersion']>,
+  ) => void;
   rawTotalCount: number;
   ruleSets: ScoringRuleSet[];
   sortDirection: 'asc' | 'desc';
@@ -86,6 +90,7 @@ export function ScoringCriteriaListTable({
   onResetFilters,
   onShare,
   onSort,
+  onUnlockActiveEdit,
   rawTotalCount,
   ruleSets,
   sortDirection,
@@ -190,6 +195,7 @@ export function ScoringCriteriaListTable({
         onManage={onManage}
         onRequestStatusChange={onRequestStatusChange}
         onShare={onShare}
+        onUnlockActiveEdit={onUnlockActiveEdit}
         ruleSets={ruleSets}
         viewMode={viewMode}
       />
@@ -371,6 +377,7 @@ export function ScoringCriteriaListTable({
                             }}
                             onRequestStatusChange={onRequestStatusChange}
                             onShare={onShare}
+                            onUnlockActiveEdit={onUnlockActiveEdit}
                             ruleSet={ruleSet}
                           />
                         </div>

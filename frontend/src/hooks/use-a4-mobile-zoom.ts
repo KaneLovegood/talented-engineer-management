@@ -88,9 +88,12 @@ export function useA4MobileZoom({
     setCustomZoom(null);
   }, [resetKey, enabled]);
 
-  // Reset mobile custom zoom when viewport expands back to full desktop width
+  // Reset mobile custom zoom only when transitioning from compact to full desktop width
+  const wasCompactRef = useRef(isCompact);
   useEffect(() => {
-    if (!isCompact && customZoom !== null && customZoom < 1) {
+    const wasCompact = wasCompactRef.current;
+    wasCompactRef.current = isCompact;
+    if (wasCompact && !isCompact && customZoom !== null && customZoom < 1) {
       setCustomZoom(null);
     }
   }, [customZoom, isCompact]);

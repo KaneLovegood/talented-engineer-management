@@ -119,7 +119,10 @@ export function CyclesView() {
         selectedCycleId ? 'lg:pb-24' : 'lg:pb-8'
       }`}
     >
-      <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
+      <div
+        data-application-scroll=""
+        className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col space-y-6 px-4 pt-20 sm:px-6 lg:px-8"
+      >
         {!selectedCycleId && (
           <PageHeader
             icon={CalendarRange}

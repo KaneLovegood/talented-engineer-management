@@ -1,15 +1,21 @@
 'use client';
 
-import { AlertCircle, BookOpen, CheckCircle2, Info } from 'lucide-react';
+import { AlertCircle, AlertTriangle, BookOpen, CheckCircle2, Info } from 'lucide-react';
+import { useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
+import { Button } from '@/components/ui/button';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { TableSkeleton } from '@/components/ui/skeleton';
+import type { CanvasActionRequest } from '@/features/scoring/components/scoring-criteria/application-form-canvas';
 import { scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
+import { useRuleSetActiveEdit } from '@/features/scoring/hooks/use-rule-set-active-edit';
 import { notification } from '@/lib/notification';
 
 import { CriterionErrorBoundary } from '../../criterion/criterion-error-boundary';
 import { ScoringCriterionForm } from '../../criterion/scoring-criterion-form';
+import { ActiveEditCompleteModal } from '../../dialogs/active-edit-complete-modal';
+import { ActiveEditUnlockModal } from '../../dialogs/active-edit-unlock-modal';
 import { RuleSetSetup } from '../../setup/rule-set-setup';
 import { ScoringCriteriaReuseView } from '../scoring-criteria-reuse-view';
 import type { RuleSetDetailViewProps } from './rule-set-detail.types';
@@ -28,6 +34,11 @@ import { useRuleSetDetail } from './use-rule-set-detail';
 export function RuleSetDetailView(props: RuleSetDetailViewProps) {
   const { isSystemTemplate = false, onExit, onOpenReuse } = props;
   const vm = useRuleSetDetail(props);
+  const [formActionRequest, setFormActionRequest] = useState<CanvasActionRequest | null>(null);
+  const activeEdit = useRuleSetActiveEdit({
+    onFallbackClone: () => vm.setShowCloneConfirmModal(true),
+    onUnlocked: (_ruleSetId, versionId) => vm.handleSelectVersion(versionId),
+  });
 
   if (vm.user?.roleCodes?.includes('STUDENT')) {
     return (
@@ -98,6 +109,7 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
             criteriaCount={vm.criteria.length}
             formSync={vm.formSync}
             isBusy={vm.isBusy}
+            isCompletingActiveEdit={activeEdit.isCompleting}
             isDraft={vm.isDraft}
             isEditable={vm.isEditable}
             isEditing={vm.isEditing}
@@ -106,7 +118,23 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
             isSavingRuleSet={vm.isSavingRuleSet}
             onCancelEdit={() => vm.setIsEditing(false)}
             onRequestClone={() => vm.setShowCloneConfirmModal(true)}
+            onRequestCompleteActiveEdit={() => {
+              if (!vm.selectedVersion || !vm.selectedRuleSet) {
+                return;
+              }
+              activeEdit.requestCompleteActiveEdit({
+                versionId: vm.selectedVersion.id,
+                ruleSetName: vm.selectedRuleSet.name,
+                expectedUpdatedAt: vm.selectedVersion.updatedAt,
+              });
+            }}
             onRequestPublish={vm.requestPublish}
+            onRequestUnlockActiveEdit={() => {
+              if (!vm.selectedRuleSet || !vm.selectedVersion) {
+                return;
+              }
+              activeEdit.openUnlockModal(vm.selectedRuleSet, vm.selectedVersion);
+            }}
             onSelectSection={vm.handleSelectSection}
             selectedVersion={vm.selectedVersion}
           />
@@ -159,6 +187,52 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
             <span>{readOnlyBannerText}</span>
           </div>
         ) : null}
+
+        {!isSystemTemplate && vm.selectedVersion?.editingForActiveCycles === true ? (
+          <div
+            role="status"
+            className="mx-auto mb-5 flex max-w-[1040px] flex-col gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 px-4 py-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between sm:text-sm dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-100"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+              />
+              <span>
+                Bộ tiêu chí đang tạm khóa để chỉnh sửa trực tiếp cho đợt chưa kết thúc. Sau khi hoàn
+                tất cập nhật tiêu chí và mẫu đơn, hãy nhấn nút hoàn tất để kích hoạt lại và đồng bộ
+                xuống các đợt liên kết.
+              </span>
+            </div>
+            {vm.isManageable && vm.selectedVersion ? (
+              <Button
+                type="button"
+                variant="drive-tonal"
+                shape="pill"
+                size="pill-sm"
+                disabled={vm.isBusy || activeEdit.isCompleting}
+                onClick={() => {
+                  if (!vm.selectedVersion || !vm.selectedRuleSet) {
+                    return;
+                  }
+                  activeEdit.requestCompleteActiveEdit({
+                    versionId: vm.selectedVersion.id,
+                    ruleSetName: vm.selectedRuleSet.name,
+                    expectedUpdatedAt: vm.selectedVersion.updatedAt,
+                  });
+                }}
+                className="shrink-0"
+              >
+                <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                <span>
+                  {activeEdit.isCompleting
+                    ? 'Đang kích hoạt lại...'
+                    : 'Hoàn tất chỉnh sửa & kích hoạt lại'}
+                </span>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
@@ -193,7 +267,8 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
           </div>
         ) : (
           <>
-            {vm.activeSection === 'info' ? (
+            {vm.activeSection === 'info' ||
+            (vm.activeSection === 'form' && vm.lastNonFormSection === 'info') ? (
               <section id="rule-set-panel-info" role="tabpanel" aria-labelledby="rule-set-tab-info">
                 <RuleSetDetailInfoSection
                   isBusy={vm.isBusy}
@@ -209,7 +284,8 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
               </section>
             ) : null}
 
-            {vm.activeSection === 'criteria' ? (
+            {vm.activeSection === 'criteria' ||
+            (vm.activeSection === 'form' && vm.lastNonFormSection === 'criteria') ? (
               <section
                 id="rule-set-panel-criteria"
                 role="tabpanel"
@@ -244,7 +320,12 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
                   onDetailCriterion={(criterion) => vm.setDetailing(criterion)}
                   onEditCriterion={(criterion) => vm.setEditing(criterion)}
                   onOpenEnglishBenchmark={() => vm.setShowEnglishBenchmarkModal(true)}
-                  onOpenFormSection={() => vm.handleSelectSection('form')}
+                  onOpenFormSection={() => {
+                    const kind =
+                      vm.formSync.orphanedCodes.length > 0 ? 'FOCUS_ORPHAN' : 'OPEN_CRITERIA';
+                    setFormActionRequest((prev) => ({ kind, seq: (prev?.seq ?? 0) + 1 }));
+                    vm.handleSelectSection('form');
+                  }}
                   onOpenReuse={() => {
                     if (onOpenReuse && vm.selectedRuleSetId && vm.selectedVersionId) {
                       onOpenReuse(vm.selectedRuleSetId, vm.selectedVersionId);
@@ -261,10 +342,14 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
               <section id="rule-set-panel-form" role="tabpanel" aria-labelledby="rule-set-tab-form">
                 <RuleSetDetailFormSection
                   key={vm.selectedVersionId || 'no-version'}
+                  actionRequest={formActionRequest}
                   criteria={vm.criteria}
-                  formSync={vm.formSync}
                   formTemplateQuery={vm.versionFormQuery}
                   isEditable={vm.isEditable}
+                  onClose={() => {
+                    setFormActionRequest(null);
+                    vm.handleCloseFormSection();
+                  }}
                   onLiveBlocksChange={(blocks) =>
                     vm.setLiveFormBlocks({ blocks, versionId: vm.selectedVersionId })
                   }
@@ -279,6 +364,28 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
       </div>
 
       <RuleSetDetailModals isSystemTemplate={isSystemTemplate} vm={vm} />
+
+      <ActiveEditUnlockModal
+        errorMessage={activeEdit.impactErrorMessage}
+        impact={activeEdit.impact}
+        isLoading={activeEdit.isImpactLoading}
+        isOpen={Boolean(activeEdit.unlockTarget)}
+        isUnlocking={activeEdit.isUnlocking}
+        onClose={activeEdit.closeUnlockModal}
+        onConfirmUnlock={activeEdit.confirmUnlock}
+        onFallbackClone={activeEdit.fallbackClone}
+        ruleSetName={activeEdit.unlockTarget?.ruleSet.name ?? ''}
+        versionNumber={activeEdit.unlockTarget?.version.versionNumber ?? 1}
+      />
+
+      <ActiveEditCompleteModal
+        isOpen={Boolean(activeEdit.reopenModalState)}
+        isReopening={activeEdit.isReopening}
+        onClose={activeEdit.closeReopenModal}
+        onConfirmReopen={activeEdit.confirmReopen}
+        pausedCycles={activeEdit.reopenModalState?.pausedCycles ?? []}
+        ruleSetName={activeEdit.reopenModalState?.ruleSetName ?? ''}
+      />
     </DriveSheetMain>
   );
 }

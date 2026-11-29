@@ -53,6 +53,14 @@ const STATUS_ACTION_META: Record<
     menuIconClass: 'size-4 text-emerald-600',
     nextStatus: 'PUBLISHED',
   },
+  EDITING_FOR_CYCLE: {
+    Icon: CheckCircle2,
+    btnClass:
+      'text-amber-600 hover:bg-amber-50 hover:text-amber-700 active:bg-amber-100 dark:text-amber-400 dark:hover:bg-amber-950/60',
+    label: 'Đang tạm khóa để sửa',
+    menuIconClass: 'size-4 text-amber-600',
+    nextStatus: 'PUBLISHED',
+  },
   INACTIVE: {
     Icon: RotateCcw,
     btnClass:
@@ -81,6 +89,10 @@ interface RuleSetRowActionsProps {
   onOpenChange?: (open: boolean) => void;
   onRequestStatusChange: (ruleSet: ScoringRuleSet, nextStatus: RuleSetCardStatus) => void;
   onShare?: (ruleSet: ScoringRuleSet) => void;
+  onUnlockActiveEdit?: (
+    ruleSet: ScoringRuleSet,
+    version: NonNullable<ScoringRuleSet['latestVersion']>,
+  ) => void;
   ruleSet: ScoringRuleSet;
   showQuickActions?: boolean;
 }
@@ -100,6 +112,7 @@ export function RuleSetRowActions({
   onOpenChange,
   onRequestStatusChange,
   onShare,
+  onUnlockActiveEdit,
   ruleSet,
   showQuickActions = true,
 }: RuleSetRowActionsProps) {
@@ -107,14 +120,19 @@ export function RuleSetRowActions({
   const status = getRuleSetCardStatus(ruleSet);
   const canEditRuleSet = ruleSet.isManageable !== false && (canManage || ruleSet.isManageable);
   const canDeactivateRuleSet = canDeactivate && ruleSet.isManageable !== false;
+  const canSwitchStatus = canDeactivateRuleSet && status !== 'EDITING_FOR_CYCLE';
   const canDeleteLatest =
     Boolean(latestVersion) && ruleSet.isManageable !== false && (canDelete || ruleSet.isManageable);
   const needsNewVersionToEdit =
     status === 'PUBLISHED' && !isVersionEditableInPlace(latestVersion ?? null);
 
   const handleEditClick = () => {
-    if (needsNewVersionToEdit) {
-      onCloneVersion(ruleSet, latestVersion?.id);
+    if (needsNewVersionToEdit && latestVersion) {
+      if (onUnlockActiveEdit) {
+        onUnlockActiveEdit(ruleSet, latestVersion);
+      } else {
+        onCloneVersion(ruleSet, latestVersion.id);
+      }
     } else {
       onManage(ruleSet.id, latestVersion?.id);
     }
@@ -177,7 +195,7 @@ export function RuleSetRowActions({
             </SimpleTooltip>
           )}
 
-          {canDeactivateRuleSet && (
+          {canSwitchStatus && (
             <SimpleTooltip content={statusAction.label}>
               <button
                 type="button"
@@ -241,6 +259,13 @@ export function RuleSetRowActions({
             </DropdownMenuItem>
           ) : null}
 
+          {canEditRuleSet && needsNewVersionToEdit ? (
+            <DropdownMenuItem onClick={() => onCloneVersion(ruleSet, latestVersion?.id)}>
+              <Copy className="size-4" aria-hidden="true" />
+              Tạo phiên bản mới
+            </DropdownMenuItem>
+          ) : null}
+
           {canCreate && onCopyRuleSet ? (
             <DropdownMenuItem onClick={() => onCopyRuleSet(ruleSet)}>
               <Copy className="size-4" aria-hidden="true" />
@@ -248,7 +273,7 @@ export function RuleSetRowActions({
             </DropdownMenuItem>
           ) : null}
 
-          {canDeactivateRuleSet ? (
+          {canSwitchStatus ? (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem

@@ -54,7 +54,7 @@ export function ForgotPasswordFlow({ turnstileSiteKey }: ForgotPasswordFlowProps
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [isVerifyingCaptcha, setIsVerifyingCaptcha] = useState<boolean>(false);
 
   // Forms
   const {
@@ -108,9 +108,22 @@ export function ForgotPasswordFlow({ turnstileSiteKey }: ForgotPasswordFlowProps
   const onCheckInfo = handleInfoSubmit(async (values) => {
     setServerError(null);
 
-    if (!captchaToken) {
-      setServerError('Vui lòng hoàn thành kiểm tra bảo mật Turnstile trước khi tiếp tục.');
+    let captchaToken: string;
+    setIsVerifyingCaptcha(true);
+    try {
+      if (!captchaRef.current) {
+        throw new Error('Không thể khởi tạo xác thực bảo mật Cloudflare Turnstile.');
+      }
+      captchaToken = await captchaRef.current.execute();
+    } catch (error) {
+      setServerError(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Vui lòng hoàn thành kiểm tra bảo mật Turnstile trước khi tiếp tục.',
+      );
       return;
+    } finally {
+      setIsVerifyingCaptcha(false);
     }
 
     try {
@@ -132,7 +145,6 @@ export function ForgotPasswordFlow({ turnstileSiteKey }: ForgotPasswordFlowProps
           'Nếu thông tin chính xác, mã xác nhận OTP đã được gửi về email của bạn.',
       );
     } catch (error) {
-      setCaptchaToken(null);
       captchaRef.current?.reset();
       setServerError(
         getApiErrorMessage(error, {
@@ -302,26 +314,18 @@ export function ForgotPasswordFlow({ turnstileSiteKey }: ForgotPasswordFlowProps
             </p>
           ) : null}
 
-          <TurnstileCaptcha
-            ref={captchaRef}
-            siteKey={turnstileSiteKey}
-            onVerify={setCaptchaToken}
-            onExpire={() => setCaptchaToken(null)}
-            onError={() => setCaptchaToken(null)}
-          />
+          <TurnstileCaptcha ref={captchaRef} action="forgot_password" siteKey={turnstileSiteKey} />
 
           <Button
             type="submit"
-            disabled={isCheckingInfo || !captchaToken}
+            disabled={isCheckingInfo}
             className="bg-accent-strong hover:bg-accent focus-visible:border-accent focus-visible:ring-accent/30 active:hover:bg-accent-strong h-10 w-full rounded px-4 text-sm font-medium text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isCheckingInfo ? (
               <>
                 <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-                Đang kiểm tra...
+                {isVerifyingCaptcha ? 'Đang xác thực bảo mật...' : 'Đang kiểm tra...'}
               </>
-            ) : !captchaToken ? (
-              'Đang chờ xác thực CAPTCHA...'
             ) : (
               'Kiểm tra'
             )}

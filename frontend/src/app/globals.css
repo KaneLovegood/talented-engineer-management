@@ -2,6 +2,7 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import './appearance-components.css';
+@import './dark-mode-overrides.css';
 @import './login-theme.css';
 
 @layer components {
@@ -150,110 +151,6 @@
   }
 
   :is(.dark *)
-    :is([class^='hover:bg-slate-300'], [class*=' hover:bg-slate-300']):not(
-      [class*='bg-accent']
-    ):not([class*='bg-primary']):not([class*='dark:hover:bg-']):hover,
-  :is(.dark *)
-    :is(
-      [class^='active:bg-slate-200'],
-      [class*=' active:bg-slate-200'],
-      [class^='active:bg-slate-300'],
-      [class*=' active:bg-slate-300']
-    ):not([class*='bg-accent']):not([class*='bg-primary']):active {
-    background-color: var(--color-surface-3) !important;
-  }
-
-  :is(.dark *)
-    :is(
-      [class^='bg-white/7'],
-      [class*=' bg-white/7'],
-      [class^='bg-white/8'],
-      [class*=' bg-white/8'],
-      [class^='bg-white/9'],
-      [class*=' bg-white/9']
-    ):not([class*='dark:bg-']):not([data-slot='switch-thumb']) {
-    background-color: color-mix(in srgb, var(--color-surface) 82%, transparent) !important;
-  }
-
-  :is(.dark *)
-    :is(
-      [class*='bg-[#F8FAFD]'],
-      [class*='bg-[#f8fafd]'],
-      [class*='bg-[#F0F4F9]'],
-      [class*='bg-[#f0f4f9]']
-    ):not([class*='dark:bg-']) {
-    background-color: var(--color-surface-2) !important;
-  }
-
-  :is(.dark *) :is([class^='bg-purple-50'], [class*=' bg-purple-50']):not([class*='dark:bg-']) {
-    background-color: color-mix(in srgb, #a855f7 18%, var(--color-surface)) !important;
-  }
-
-  :is(.dark *)
-    :is(
-      [class^='text-purple-700'],
-      [class*=' text-purple-700'],
-      [class^='text-purple-800'],
-      [class*=' text-purple-800'],
-      [class^='text-purple-900'],
-      [class*=' text-purple-900']
-    ):not([class*='dark:text-']) {
-    color: #e9d5ff !important;
-  }
-
-  :is(.dark *) :is([class^='bg-indigo-50'], [class*=' bg-indigo-50']):not([class*='dark:bg-']) {
-    background-color: color-mix(in srgb, #6366f1 18%, var(--color-surface)) !important;
-  }
-
-  :is(.dark *)
-    :is(
-      [class^='text-indigo-700'],
-      [class*=' text-indigo-700'],
-      [class^='text-indigo-800'],
-      [class*=' text-indigo-800'],
-      [class^='text-indigo-900'],
-      [class*=' text-indigo-900']
-    ):not([class*='dark:text-']) {
-    color: #c7d2fe !important;
-  }
-
-  :is(.dark *)
-    :is([class*='border-purple-200'], [class*='border-purple-300']):not([class*='dark:border-']) {
-    border-color: color-mix(in srgb, #a855f7 42%, var(--color-line)) !important;
-  }
-
-  :is(.dark *)
-    :is([class*='border-indigo-200'], [class*='border-indigo-300']):not([class*='dark:border-']) {
-    border-color: color-mix(in srgb, #6366f1 42%, var(--color-line)) !important;
-  }
-
-  :is(.dark *)
-    :is([class*='border-amber-200'], [class*='border-amber-300']):not([class*='dark:border-']) {
-    border-color: var(--theme-toast-warning-border) !important;
-  }
-
-  :is(.dark *)
-    :is(
-      [class*='border-emerald-200'],
-      [class*='border-emerald-300'],
-      [class*='border-green-200'],
-      [class*='border-green-300']
-    ):not([class*='dark:border-']) {
-    border-color: var(--theme-toast-success-border) !important;
-  }
-
-  :is(.dark *)
-    :is(
-      [class*='border-rose-200'],
-      [class*='border-rose-300'],
-      [class*='border-red-100'],
-      [class*='border-red-200'],
-      [class*='border-red-300']
-    ):not([class*='dark:border-']) {
-    border-color: var(--theme-toast-error-border) !important;
-  }
-
-  :is(.dark *)
     :is([class~='bg-accent'], [class~='bg-drive-blue'], [class~='bg-primary']):is(
       [class~='text-white']
     ),
@@ -331,7 +228,7 @@ header {
     color 0.2s ease;
 }
 
-@custom-variant dark (&:is(.dark *):not(.login-theme, .login-theme *));
+@custom-variant dark (&:is(.dark *):not(.login-theme, .login-theme *, .kstn-paper-light, .kstn-paper-light *));
 
 @theme inline {
   /* Surface & Canvas tokens */
@@ -1058,4 +955,73 @@ table thead th {
   .drawer {
     transition: grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
+}
+
+/* Chế độ Giữ màu giấy: đưa tờ A4 và toàn bộ nút/chip bên trong về nền sáng dù đang ở Dark Mode */
+.kstn-paper-light,
+.dark .kstn-paper-light {
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f2f4f7;
+  --color-surface-3: #e0e3e6;
+  --color-drive-bg: #ffffff;
+  --color-drive-surface: #ffffff;
+  --color-fg: #191c1e;
+  --color-fg-muted: #434651;
+  --color-fg-subtle: #747782;
+  --color-line: #cbd5e1;
+  --color-line-strong: #94a3b8;
+  --color-accent: #0b57d0;
+  --color-accent-on: #ffffff;
+  --color-accent-soft: #d3e3fd;
+  --color-accent-strong: #0842a0;
+  --color-accent-line: #a8c7fa;
+  --color-drive-blue: #0b57d0;
+  --color-drive-blue-hover: #0842a0;
+  --color-drive-blue-on: #ffffff;
+  --color-drive-blue-container: #d3e3fd;
+  --color-drive-blue-on-container: #0b57d0;
+  --color-ok: #0b6b3e;
+  --color-ok-on: #ffffff;
+  --color-ok-soft: #e2f4e9;
+  --color-warn: #b25e00;
+  --color-warn-on: #ffffff;
+  --color-warn-soft: #fff3e0;
+  --color-danger: #ba1a1a;
+  --color-danger-on: #ffffff;
+  --color-danger-soft: #ffdad6;
+  --theme-toast-success-bg: #e2f4e9;
+  --theme-toast-success-text: #075b35;
+  --theme-toast-success-border: #a9d9ba;
+  --theme-toast-info-bg: #eaf3ff;
+  --theme-toast-info-text: #174a8b;
+  --theme-toast-info-border: #b8d2f3;
+  --theme-toast-warning-bg: #fff3e0;
+  --theme-toast-warning-text: #8b4a00;
+  --theme-toast-warning-border: #f0d09d;
+  --theme-toast-error-bg: #ffefed;
+  --theme-toast-error-text: #a3221a;
+  --theme-toast-error-border: #f0b7b2;
+  --theme-table-row-hover: #f4f8fe;
+  --color-blue-50: #eaf3ff;
+  --color-blue-100: #d3e3fd;
+  --color-blue-200: #a8c7fa;
+  --color-emerald-50: #e2f4e9;
+  --color-emerald-100: #c6ebd4;
+  --color-emerald-600: #0b6b3e;
+  --color-emerald-700: #075b35;
+  --color-emerald-800: #064e2e;
+  --color-amber-50: #fff3e0;
+  --color-amber-100: #ffe4bc;
+  --color-amber-600: #b25e00;
+  --color-amber-700: #8b4a00;
+  --color-amber-800: #783f00;
+  --color-rose-50: #ffefed;
+  --color-rose-100: #ffdad6;
+  --color-rose-600: #ba1a1a;
+  --color-rose-700: #a3221a;
+  --color-rose-800: #93000a;
+  background-color: #ffffff !important;
+  color: #191c1e !important;
+  color-scheme: light;
 }

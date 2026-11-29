@@ -42,6 +42,7 @@ export function CanvasAchievementBlocks({
             items={assignedSample}
             showItemTitles={assignedSample.length > 1}
             hiddenFieldLabels={block.hiddenFieldLabels}
+            fieldSeparators={block.fieldSeparators}
           />
         )}
       {block.type === 'ACHIEVEMENT_ACADEMIC' &&
@@ -76,6 +77,7 @@ export function CanvasAchievementBlocks({
             items={assignedSample}
             showItemTitles={assignedSample.length > 1}
             hiddenFieldLabels={block.hiddenFieldLabels}
+            fieldSeparators={block.fieldSeparators}
           />
         )}
       {block.type === 'ACHIEVEMENT_LANGUAGE' &&
@@ -110,6 +112,7 @@ export function CanvasAchievementBlocks({
             items={assignedSample}
             showItemTitles={assignedSample.length > 1}
             hiddenFieldLabels={block.hiddenFieldLabels}
+            fieldSeparators={block.fieldSeparators}
           />
         )}
       {block.type === 'ACHIEVEMENT_TRAINING' &&
@@ -146,6 +149,7 @@ export function CanvasAchievementBlocks({
                   showItemTitles={false}
                   inline
                   hiddenFieldLabels={block.hiddenFieldLabels}
+                  fieldSeparators={block.fieldSeparators}
                 />
               ) : (
                 <div className="flex items-baseline gap-1">
@@ -202,6 +206,7 @@ export function CanvasAchievementBlocks({
             items={assignedSample}
             showItemTitles
             hiddenFieldLabels={block.hiddenFieldLabels}
+            fieldSeparators={block.fieldSeparators}
           />
         )}
       {block.type === 'ACHIEVEMENT_CUSTOM' &&

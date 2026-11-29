@@ -72,7 +72,7 @@ export function TemplateLibraryActionMenu({
             openDetail(template);
           }}
         >
-          <Eye className="size-4 text-[#0B57D0]" aria-hidden="true" />
+          <Eye className="text-accent size-4" aria-hidden="true" />
           <span>Xem chi tiết</span>
         </DropdownMenuItem>
 

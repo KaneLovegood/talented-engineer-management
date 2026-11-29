@@ -10,11 +10,11 @@ import { Connection, Model } from 'mongoose';
 import type { AuthUser } from '../../auth/auth.types';
 import { toDecimal128 } from '../../scoring/decimal-score.util';
 import {
-  getVersionCriteria,
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../../scoring/schemas/scoring-set-version.schema';
 import type { CriterionScoreBreakdownRow } from '../../scoring/scoring.types';
+import { resolveCycleScoringContext } from '../../scoring/services/cycle-snapshot.util';
 import { assertReviewCanProceed } from '../lib/review-guards';
 import { type ApplicationDocument, ApplicationEntity } from '../schemas/application.schema';
 import {
@@ -71,24 +71,21 @@ export class ReviewScoreService {
       throw new ConflictException({ code: 'APPLICATION_NOT_PENDING_REVIEW' });
     }
 
-    let criteria: any[] = [];
-    if (cycle.scoringRuleSetVersionId) {
-      const version = await this.ruleSetVersionModel
-        .findById(cycle.scoringRuleSetVersionId)
-        .select({ criteria: 1 })
-        .lean()
-        .exec();
-      criteria = getVersionCriteria(version);
-    }
+    const resolved = await resolveCycleScoringContext(
+      cycle,
+      { ruleSetVersionModel: this.ruleSetVersionModel },
+      { includeRuleSet: false },
+    );
+    const criteria: any[] = resolved.criteria;
 
     let computedScores: any[] = [];
-    if (cycle.scoringRuleSetVersionId) {
+    if (cycle.scoringRuleSetVersionId || criteria.length > 0) {
       try {
         computedScores = await this.reviewScoring.calculateCriterionScores(
           applicationId,
           cycle.scoringRuleSetVersionId,
           'PREVIEW',
-          { app, criteria },
+          { app, criteria, cycle, policy: resolved.scoringPolicy },
         );
       } catch {
         computedScores = [];

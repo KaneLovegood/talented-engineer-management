@@ -82,6 +82,7 @@ export class CycleCriteriaScope {
     }
     const versions = await this.ruleSetVersionModel
       .find({
+        editingForActiveCycles: { $ne: true },
         scoringRuleSetId: { $in: ruleSets.map((ruleSet) => ruleSet._id) },
       })
       .sort({ publishedAt: -1, versionNumber: -1 })
@@ -94,7 +95,7 @@ export class CycleCriteriaScope {
     return versions.flatMap((version) => {
       const ruleSet = ruleSetById.get(version.scoringRuleSetId);
       const criterionCount = Array.isArray(version.criteria) ? version.criteria.length : 0;
-      if (!ruleSet) {
+      if (!ruleSet || version.editingForActiveCycles === true) {
         return [];
       }
       const isPublished = version.status === 'PUBLISHED' && version.isActive !== false;
@@ -127,12 +128,21 @@ export class CycleCriteriaScope {
     versionId: string,
     type: ManagedCycleType,
     session?: ClientSession,
-  ) {
+  ): Promise<{
+    ruleSet: ScoringRuleSetDocument | Record<string, any>;
+    version: ScoringRuleSetVersionDocument | Record<string, any>;
+  }> {
     const version = await this.ruleSetVersionModel
       .findById(versionId)
       .session(session ?? null)
       .lean()
       .exec();
+    if (version?.editingForActiveCycles === true) {
+      throw new ConflictException({
+        code: 'SCORING_VERSION_EDITING_FOR_ACTIVE_CYCLES',
+        message: 'Bộ tiêu chí đang tạm khóa để chỉnh sửa cho các đợt đang chạy.',
+      });
+    }
     if (!version || version.status !== 'PUBLISHED' || version.isActive === false) {
       throw new BadRequestException({
         code: 'CYCLE_CRITERIA_NOT_PUBLISHED',
@@ -166,5 +176,6 @@ export class CycleCriteriaScope {
         message: 'Phiên bản bộ tiêu chí chưa có tiêu chí nào.',
       });
     }
+    return { ruleSet, version };
   }
 }

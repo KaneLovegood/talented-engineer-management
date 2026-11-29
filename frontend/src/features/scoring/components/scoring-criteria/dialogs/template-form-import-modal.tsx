@@ -116,7 +116,7 @@ export function TemplateFormImportModal({
           onMouseDown={(event) =>
             event.target === event.currentTarget && !previewTemplateId && onClose()
           }
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/45 p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-[150] flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
         >
           <section
             role="dialog"
@@ -126,7 +126,7 @@ export function TemplateFormImportModal({
           >
             <header className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-5 py-4">
               <div className="flex items-start gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#0B57D0]">
+                <span className="text-accent grid size-9 shrink-0 place-items-center rounded-xl bg-blue-50">
                   <FileText className="size-4.5" />
                 </span>
                 <div>
@@ -172,7 +172,7 @@ export function TemplateFormImportModal({
                     }}
                     className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all ${
                       selectedId === DEFAULT_PHOI_ID
-                        ? 'border-[#0B57D0] bg-blue-50/60 ring-1 ring-[#0B57D0]'
+                        ? 'border-accent ring-accent bg-blue-50/60 ring-1'
                         : 'border-slate-200/90 bg-white hover:border-slate-300'
                     }`}
                   >
@@ -199,7 +199,7 @@ export function TemplateFormImportModal({
                           e.stopPropagation();
                           setPreviewTemplateId(DEFAULT_PHOI_ID);
                         }}
-                        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-300 hover:text-[#0B57D0]"
+                        className="hover:text-accent inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-300"
                       >
                         <Eye className="size-3.5" aria-hidden="true" />
                         <span>Xem</span>
@@ -207,7 +207,7 @@ export function TemplateFormImportModal({
                       <span
                         className={`grid size-5 shrink-0 place-items-center rounded-full border ${
                           selectedId === DEFAULT_PHOI_ID
-                            ? 'border-[#0B57D0] bg-[#0B57D0] text-white'
+                            ? 'border-accent bg-accent text-accent-on'
                             : 'border-slate-300 bg-white'
                         }`}
                       >
@@ -237,7 +237,7 @@ export function TemplateFormImportModal({
                         }}
                         className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all ${
                           isSelected
-                            ? 'border-[#0B57D0] bg-blue-50/60 ring-1 ring-[#0B57D0]'
+                            ? 'border-accent ring-accent bg-blue-50/60 ring-1'
                             : 'border-slate-200/90 bg-white hover:border-slate-300'
                         }`}
                       >
@@ -264,7 +264,7 @@ export function TemplateFormImportModal({
                               e.stopPropagation();
                               setPreviewTemplateId(item.id);
                             }}
-                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-300 hover:text-[#0B57D0]"
+                            className="hover:text-accent inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-300"
                           >
                             <Eye className="size-3.5" aria-hidden="true" />
                             <span>Xem</span>
@@ -272,7 +272,7 @@ export function TemplateFormImportModal({
                           <span
                             className={`grid size-5 shrink-0 place-items-center rounded-full border ${
                               isSelected
-                                ? 'border-[#0B57D0] bg-[#0B57D0] text-white'
+                                ? 'border-accent bg-accent text-accent-on'
                                 : 'border-slate-300 bg-white'
                             }`}
                           >

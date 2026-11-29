@@ -151,7 +151,11 @@ export function useScoringManagerList({ onManage, statusTab }: UseScoringManager
   const visibleRuleSets = useMemo(() => {
     return rawRuleSets.filter((item) => {
       const cardStatus = getRuleSetCardStatus(item);
-      if (statusTab !== 'ALL' && cardStatus !== statusTab) {
+      if (
+        statusTab !== 'ALL' &&
+        cardStatus !== statusTab &&
+        !(statusTab === 'PUBLISHED' && cardStatus === 'EDITING_FOR_CYCLE')
+      ) {
         return false;
       }
 
@@ -320,7 +324,15 @@ export function useScoringManagerList({ onManage, statusTab }: UseScoringManager
     ruleSet: ScoringRuleSet,
     version: NonNullable<ScoringRuleSet['latestVersion']>,
   ) {
-    if (version.usage?.isInUse) {
+    const usage = version.usage;
+    const hasBlockingUsage = Boolean(
+      usage &&
+      ((usage.activeCycleCount ?? 0) > 0 ||
+        usage.applicationCount > 0 ||
+        usage.externalRuleSourceReferenceCount > 0 ||
+        (usage.isInUse && usage.endedCycleCount === undefined)),
+    );
+    if (hasBlockingUsage) {
       setDeleteBlocked(buildBlockedStateFromVersionUsage(ruleSet, version, 'version'));
       return;
     }

@@ -68,9 +68,9 @@ export function TemplateTypePicker({
               type="button"
               aria-pressed={selected === type}
               onClick={() => onSelect(type)}
-              className={`min-h-36 rounded-2xl border p-4 text-left transition ${selected === type ? 'border-[#001F5B] bg-blue-50 ring-2 ring-[#001F5B]/15' : 'border-slate-200 hover:border-blue-300 hover:bg-slate-50'}`}
+              className={`min-h-36 rounded-2xl border p-4 text-left transition ${selected === type ? 'border-accent ring-accent/20 bg-blue-50 ring-2' : 'border-slate-200 hover:border-blue-300 hover:bg-slate-50'}`}
             >
-              <span className="grid size-10 place-items-center rounded-xl bg-[#001F5B] text-white">
+              <span className="bg-accent text-accent-on grid size-10 place-items-center rounded-xl">
                 <Icon className="size-5" />
               </span>
               <span className="mt-3 block text-sm font-semibold text-slate-900">{label}</span>

@@ -34,42 +34,42 @@ function renderApplicationStatusBadge(status: string, isApproved: boolean) {
     normalized === 'COMPLETED'
   ) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-        <span className="size-1.5 rounded-full bg-emerald-500" /> Đã duyệt
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-emerald-700">
+        <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" /> Đã duyệt
       </span>
     );
   }
   if (normalized === 'NEEDS_SUPPLEMENT') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-[11px] font-semibold text-orange-700">
-        <span className="size-1.5 rounded-full bg-orange-500" /> Bổ sung
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-orange-700">
+        <span className="size-1.5 shrink-0 rounded-full bg-orange-500" /> Bổ sung
       </span>
     );
   }
   if (normalized === 'PENDING') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
-        <span className="size-1.5 rounded-full bg-blue-500" /> Chờ duyệt
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-blue-700">
+        <span className="size-1.5 shrink-0 rounded-full bg-blue-500" /> Chờ duyệt
       </span>
     );
   }
   if (normalized === 'DRAFT') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
-        <span className="size-1.5 rounded-full bg-amber-500" /> Bản nháp
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-amber-700">
+        <span className="size-1.5 shrink-0 rounded-full bg-amber-500" /> Bản nháp
       </span>
     );
   }
   if (normalized === 'REJECTED' || normalized.includes('REJECT')) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
-        <span className="size-1.5 rounded-full bg-rose-500" /> Không đạt
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-rose-700">
+        <span className="size-1.5 shrink-0 rounded-full bg-rose-500" /> Không đạt
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
-      <span className="size-1.5 rounded-full bg-slate-400" /> {status}
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate-700">
+      <span className="size-1.5 shrink-0 rounded-full bg-slate-400" /> {status}
     </span>
   );
 }

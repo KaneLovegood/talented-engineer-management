@@ -101,6 +101,8 @@ function createService(options?: {
   };
   progressionCount?: number;
   proposal?: any;
+  intakePaused?: boolean;
+  pausedForRuleSetEditVersionId?: string | null;
   ruleSetTemplateKind?: string | null;
   versionStatus?: string;
   notificationsService?: {
@@ -126,6 +128,8 @@ function createService(options?: {
     roundNumber: 2,
     scoringRuleSetVersionId: versionId,
     scoringRuleSetVersionHistory: [],
+    intakePaused: options?.intakePaused ?? false,
+    pausedForRuleSetEditVersionId: options?.pausedForRuleSetEditVersionId ?? null,
     status: options?.cycleStatus ?? 'DRAFT',
     type: options?.cycleType ?? 'ADMISSION',
     toObject: () => cycle,
@@ -1596,5 +1600,29 @@ describe('ProgramCyclesService', () => {
       notes: 'Yêu cầu rà soát lại chỉ tiêu',
     });
     expect(adjusted).toBeDefined();
+  });
+
+  it('blocks resuming intakePaused when pausedForRuleSetEditVersionId is set', async () => {
+    const service = createService({
+      cycleStatus: 'IN_PROGRESS',
+      intakePaused: true,
+      pausedForRuleSetEditVersionId: versionId,
+    });
+
+    await expect(service.updateIntakePaused(manager, cycleId, false)).rejects.toMatchObject({
+      response: { code: 'CYCLE_PAUSED_FOR_RULE_SET_EDIT' },
+    });
+  });
+
+  it('blocks starting a DRAFT cycle when pausedForRuleSetEditVersionId is set', async () => {
+    const service = createService({
+      cycleStatus: 'DRAFT',
+      intakePaused: true,
+      pausedForRuleSetEditVersionId: versionId,
+    });
+
+    await expect(service.updateStatus(manager, cycleId, 'IN_PROGRESS')).rejects.toMatchObject({
+      response: { code: 'CYCLE_PAUSED_FOR_RULE_SET_EDIT' },
+    });
   });
 });

@@ -159,11 +159,17 @@ export function RuleSetDetailModals({ isSystemTemplate, vm }: RuleSetDetailModal
         title={
           versions.length <= 1 ? 'Xác nhận xóa phiên bản và bộ tiêu chí' : 'Xác nhận xóa phiên bản'
         }
-        description={
-          versions.length <= 1
-            ? `Đây là phiên bản cuối cùng của bộ tiêu chí. Xóa phiên bản này cũng sẽ xóa bộ tiêu chí "${selectedRuleSet?.name}". ${selectedVersion?.usage?.isInUse === false ? 'Phiên bản này hiện chưa được gắn cho đợt xét tuyển hay dữ liệu liên kết nào.' : 'Thao tác này chỉ thực hiện được khi phiên bản chưa phát sinh dữ liệu liên kết.'} Thao tác này không thể hoàn tác.`
-            : `Xóa phiên bản v${selectedVersion?.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? ${selectedVersion?.usage?.isInUse === false ? 'Phiên bản này hiện chưa được gắn cho đợt xét tuyển hay dữ liệu liên kết nào.' : 'Thao tác này chỉ thực hiện được khi phiên bản chưa phát sinh dữ liệu liên kết.'} Thao tác này không thể hoàn tác.`
-        }
+        description={(() => {
+          const usageNote =
+            selectedVersion?.usage?.isInUse === false
+              ? (selectedVersion.usage.endedCycleCount ?? 0) > 0
+                ? 'Các đợt đã kết thúc dùng phiên bản này đã lưu bản chụp tiêu chí độc lập nên lịch sử đánh giá vẫn được giữ nguyên.'
+                : 'Phiên bản này hiện chưa được gắn cho đợt xét tuyển hay dữ liệu liên kết nào.'
+              : 'Thao tác này chỉ thực hiện được khi phiên bản chưa phát sinh dữ liệu liên kết.';
+          return versions.length <= 1
+            ? `Đây là phiên bản cuối cùng của bộ tiêu chí. Xóa phiên bản này cũng sẽ xóa bộ tiêu chí "${selectedRuleSet?.name}". ${usageNote} Thao tác này không thể hoàn tác.`
+            : `Xóa phiên bản v${selectedVersion?.versionNumber} và toàn bộ tiêu chí, quy tắc đi kèm? ${usageNote} Thao tác này không thể hoàn tác.`;
+        })()}
         confirmText={versions.length <= 1 ? 'Xóa phiên bản và bộ tiêu chí' : 'Xóa phiên bản'}
         isLoading={deleteVersionMutation.isPending}
         onConfirm={removeSelectedVersion}

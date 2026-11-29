@@ -209,17 +209,26 @@ export class ReviewerScopeService {
       cycleIds.length > 0
         ? await this.evaluationCycleModel
             .find({ _id: { $in: cycleIds } })
-            .select({ scoringRuleSetVersionId: 1 })
+            .select({ scoringRuleSetSnapshot: 1, scoringRuleSetVersionId: 1 })
             .lean()
             .exec()
         : [];
-    const versionByCycle = new Map<string, string>(
-      versionCycles.map((cycle: any) => [
-        String(cycle._id),
-        String(cycle.scoringRuleSetVersionId ?? ''),
-      ]),
-    );
-    const resolvedVersionIds = [...new Set([...versionByCycle.values()])].filter(
+    const criterionByCycle = new Map<string, any>();
+    const missingSnapshotCycleToVersion = new Map<string, string>();
+    for (const cycle of versionCycles as any[]) {
+      const snapCriteria = cycle.scoringRuleSetSnapshot?.criteria;
+      if (Array.isArray(snapCriteria)) {
+        const snapMatch = snapCriteria.find((criterion: any) => criterion.code === criterionCode);
+        if (snapMatch) {
+          criterionByCycle.set(String(cycle._id), snapMatch);
+        }
+        continue;
+      }
+      if (cycle.scoringRuleSetVersionId) {
+        missingSnapshotCycleToVersion.set(String(cycle._id), String(cycle.scoringRuleSetVersionId));
+      }
+    }
+    const resolvedVersionIds = [...new Set([...missingSnapshotCycleToVersion.values()])].filter(
       (id) => id.length > 0,
     );
     const versions =
@@ -253,8 +262,10 @@ export class ReviewerScopeService {
         if (manualRow?.score !== undefined) {
           score = Number(manualRow.score) || 0;
         } else {
-          const versionId = versionByCycle.get(String(candidate.evaluationCycleId)) ?? '';
-          const criterion = criterionByVersion.get(versionId);
+          const cycleIdStr = String(candidate.evaluationCycleId);
+          const criterion =
+            criterionByCycle.get(cycleIdStr) ??
+            criterionByVersion.get(missingSnapshotCycleToVersion.get(cycleIdStr) ?? '');
           if (criterion) {
             score = Number(scoreCriterion(criterion as any, appLinks as any).score) || 0;
           }

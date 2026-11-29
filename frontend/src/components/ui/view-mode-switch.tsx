@@ -10,24 +10,41 @@ export type ViewMode = 'list' | 'grid';
 
 export const DRIVE_VIEW_MODE_STORAGE_KEY = 'kstn_drive_view_mode';
 
-const viewModeListeners = new Set<() => void>();
+const viewModeListeners = new Map<string, Set<() => void>>();
 
-function notifyViewModeListeners() {
-  for (const listener of viewModeListeners) {
+function notifyViewModeListeners(key: string) {
+  const listeners = viewModeListeners.get(key);
+  if (!listeners) {
+    return;
+  }
+  for (const listener of listeners) {
     listener();
   }
 }
 
-function subscribeViewMode(callback: () => void) {
-  viewModeListeners.add(callback);
+function subscribeViewMode(key: string, callback: () => void) {
+  let listeners = viewModeListeners.get(key);
+  if (!listeners) {
+    listeners = new Set();
+    viewModeListeners.set(key, listeners);
+  }
+  listeners.add(callback);
+
   const handleStorage = (e: StorageEvent) => {
-    if (e.key === DRIVE_VIEW_MODE_STORAGE_KEY || e.key?.startsWith('kstn_view_mode')) {
+    if (e.key === key || e.key === null) {
       callback();
     }
   };
   window.addEventListener('storage', handleStorage);
+
   return () => {
-    viewModeListeners.delete(callback);
+    const currentListeners = viewModeListeners.get(key);
+    if (currentListeners) {
+      currentListeners.delete(callback);
+      if (currentListeners.size === 0) {
+        viewModeListeners.delete(key);
+      }
+    }
     window.removeEventListener('storage', handleStorage);
   };
 }
@@ -40,8 +57,7 @@ export function getStoredViewMode(
     return defaultMode;
   }
   try {
-    const val =
-      window.localStorage.getItem(key) ?? window.localStorage.getItem(DRIVE_VIEW_MODE_STORAGE_KEY);
+    const val = window.localStorage.getItem(key);
     if (val === 'list' || val === 'grid') {
       return val;
     }
@@ -57,8 +73,7 @@ export function setStoredViewMode(key: string, mode: ViewMode): void {
   }
   try {
     window.localStorage.setItem(key, mode);
-    window.localStorage.setItem(DRIVE_VIEW_MODE_STORAGE_KEY, mode);
-    notifyViewModeListeners();
+    notifyViewModeListeners(key);
   } catch {
     // Bỏ qua lỗi ghi localStorage
   }
@@ -71,6 +86,11 @@ export function usePersistentViewMode(
   storageKey: string = DRIVE_VIEW_MODE_STORAGE_KEY,
   defaultMode: ViewMode = 'list',
 ): [ViewMode, (mode: ViewMode) => void] {
+  const subscribe = useCallback(
+    (callback: () => void) => subscribeViewMode(storageKey, callback),
+    [storageKey],
+  );
+
   const getSnapshot = useCallback(
     () => getStoredViewMode(storageKey, defaultMode),
     [storageKey, defaultMode],
@@ -78,7 +98,7 @@ export function usePersistentViewMode(
 
   const getServerSnapshot = useCallback(() => defaultMode, [defaultMode]);
 
-  const viewMode = useSyncExternalStore(subscribeViewMode, getSnapshot, getServerSnapshot);
+  const viewMode = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   const setViewMode = useCallback(
     (mode: ViewMode) => {

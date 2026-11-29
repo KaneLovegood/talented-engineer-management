@@ -89,7 +89,7 @@ export function DetailHeader({
                 ? `Tổng điểm: ${validTotalScore.toFixed(2)}đ`
                 : `Tạm tính (gồm cả tiêu chí chưa đạt): ${previewTotalScore.toFixed(2)}đ. Điểm đạt chỉ cộng tiêu chí Đạt.`
             }
-            className="inline-flex items-center rounded-lg border border-blue-200/80 bg-blue-50/70 px-2 py-1 font-mono text-xs font-bold text-[#1a428a]"
+            className="text-accent inline-flex items-center rounded-lg border border-blue-200/80 bg-blue-50/70 px-2 py-1 font-mono text-xs font-bold"
           >
             {isClassAssigned ? 'Tổng điểm' : 'Điểm đạt'}: {validTotalScore.toFixed(2)}đ
           </span>

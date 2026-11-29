@@ -38,15 +38,15 @@ function formatTierCondition(t: {
   const hasMax = max !== undefined && !isNaN(max);
 
   if (hasMin && hasMax) {
-    return `Từ ${t.minInclusive !== false ? '≥ ' : '> '}${min} đến ${t.maxInclusive ? '≤ ' : '< '}${max}`;
+    return `${t.minInclusive !== false ? '≥' : '>'} ${min} và ${t.maxInclusive ? '≤' : '<'} ${max}`;
   }
   if (hasMin && !hasMax) {
-    return `Đạt ${t.minInclusive !== false ? '≥ ' : '> '}${min}`;
+    return `${t.minInclusive !== false ? '≥' : '>'} ${min}`;
   }
   if (!hasMin && hasMax) {
-    return `Đạt ${t.maxInclusive ? '≤ ' : '< '}${max}`;
+    return `${t.maxInclusive ? '≤' : '<'} ${max}`;
   }
-  return 'Mọi giá trị khác';
+  return 'Mọi giá trị';
 }
 
 export function CriterionScoringSummary({

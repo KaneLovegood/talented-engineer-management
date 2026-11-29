@@ -273,7 +273,7 @@ export function StudyPlanDocument({
             <span className="font-semibold text-slate-800">{templateText('goalsHeading')}</span>
           </div>
           <div className="min-h-[44px] rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-xs leading-relaxed whitespace-pre-line text-slate-800">
-            {editable ? (
+            {editable && !studyGoals ? (
               <TemplateText
                 value={template.goalsPlaceholder || DEFAULT_STUDY_PLAN_TEMPLATE.goalsPlaceholder}
                 fallback={DEFAULT_STUDY_PLAN_TEMPLATE.goalsPlaceholder}

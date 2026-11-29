@@ -222,13 +222,16 @@ export function DriveListToolbarLayout({
         </div>
       ) : null}
 
-      {/* Mobile Row 3 (1 scrollable strip) | Desktop Row 2 Cols 2-3 */}
+      {/* Mobile Row 3 (1 scrollable strip) | Desktop Row 2 Cols 2-3, or Row 1 Col 2 when no tabs with actions */}
       {hasFiltersRow ? (
         <div
           className={cn(
             'no-scrollbar col-span-2 flex min-w-0 items-center gap-2 overflow-x-auto sm:col-start-2 sm:flex-wrap sm:overflow-visible',
-            hasTabs ? 'row-start-3 sm:col-span-2 sm:row-start-2' : 'row-start-2 sm:row-start-1',
-            !hasTabs && !actions && 'sm:col-span-2',
+            hasTabs
+              ? 'row-start-3 sm:col-span-2 sm:row-start-2'
+              : actions
+                ? 'row-start-2 sm:col-span-1 sm:row-start-1'
+                : 'row-start-2 sm:col-span-2 sm:row-start-1',
           )}
         >
           {filters}

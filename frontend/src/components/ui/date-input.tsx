@@ -1,9 +1,16 @@
 'use client';
 
-import { Calendar as CalendarIcon } from 'lucide-react';
-import React, { forwardRef, useEffect, useRef, useState } from 'react';
+import { Calendar as CalendarIcon, X } from 'lucide-react';
+import React, { forwardRef, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 
 import { cn } from '@/lib/utils';
+
+import { AnchoredFloatingPortal } from './anchored-floating-portal';
+import { displayToIso, isoToDisplay, normalizeIsoBound, parseIsoDate } from './date-input-utils';
+import { DatePickerCalendar } from './date-picker-calendar';
+
+export { displayToIso, isoToDisplay };
 
 export interface DateInputProps extends Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
@@ -16,53 +23,35 @@ export interface DateInputProps extends Omit<
   containerClassName?: string;
 }
 
-/**
- * Converts ISO 'YYYY-MM-DD' or timestamp to display format 'DD/MM/YYYY'
- */
-export function isoToDisplay(value?: string | null): string {
-  if (!value) {
-    return '';
-  }
-  const trimmed = value.trim().slice(0, 10);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    const [year, month, day] = trimmed.split('-');
-    return `${day}/${month}/${year}`;
-  }
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) {
-    return trimmed;
-  }
-  return trimmed;
+const MOBILE_MEDIA_QUERY = '(max-width: 639px)';
+const subscribeNoop = () => () => {};
+
+function useIsClient(): boolean {
+  return useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
 }
 
-/**
- * Converts display format 'DD/MM/YYYY' (or partial) to ISO 'YYYY-MM-DD'
- */
-export function displayToIso(value?: string | null): string {
-  if (!value) {
-    return '';
+function subscribeMobileViewport(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => {};
   }
-  const trimmed = value.trim();
-  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
-  if (match) {
-    const [, dayStr = '', monthStr = '', yearStr = ''] = match;
-    const day = parseInt(dayStr, 10);
-    const month = parseInt(monthStr, 10);
-    const year = parseInt(yearStr, 10);
-    if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1900 || year > 2100) {
-      return '';
-    }
-    const daysInMonth = new Date(year, month, 0).getDate();
-    if (day > daysInMonth) {
-      return '';
-    }
-    const d = String(day).padStart(2, '0');
-    const m = String(month).padStart(2, '0');
-    return `${year}-${m}-${d}`;
+  const mediaQueryList = window.matchMedia(MOBILE_MEDIA_QUERY);
+  mediaQueryList.addEventListener('change', onStoreChange);
+  return () => mediaQueryList.removeEventListener('change', onStoreChange);
+}
+
+function getMobileViewportSnapshot(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
   }
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    return trimmed;
-  }
-  return '';
+  return window.matchMedia(MOBILE_MEDIA_QUERY).matches;
+}
+
+function useIsMobileViewport(): boolean {
+  return useSyncExternalStore(subscribeMobileViewport, getMobileViewportSnapshot, () => false);
 }
 
 export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
@@ -72,6 +61,9 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
       containerClassName = '',
       disabled,
       error,
+      max,
+      min,
+      onBlur,
       onChange,
       placeholder = 'dd/mm/yyyy',
       size = 'md',
@@ -80,13 +72,64 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
     },
     ref,
   ) => {
-    const pickerInputRef = useRef<HTMLInputElement>(null);
+    const containerRef = useRef<HTMLDivElement>(null);
+    const textInputRef = useRef<HTMLInputElement | null>(null);
+    const triggerButtonRef = useRef<HTMLButtonElement>(null);
 
+    const isClient = useIsClient();
+    const isMobile = useIsMobileViewport();
+
+    const [isOpen, setIsOpen] = useState(false);
+    const [prevValue, setPrevValue] = useState(value);
     const [displayText, setDisplayText] = useState(() => isoToDisplay(value));
 
-    useEffect(() => {
+    if (prevValue !== value) {
+      setPrevValue(value);
       setDisplayText(isoToDisplay(value));
-    }, [value]);
+    }
+
+    const minIso = normalizeIsoBound(min);
+    const maxIso = normalizeIsoBound(max);
+    const rawCandidate = displayToIso(displayText) || value.slice(0, 10);
+    const selectedIso = parseIsoDate(rawCandidate) ? rawCandidate : '';
+    const isMobileSheetOpen = isOpen && !disabled && isMobile && isClient;
+
+    useEffect(() => {
+      if (!isMobileSheetOpen) {
+        return;
+      }
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = prevOverflow;
+      };
+    }, [isMobileSheetOpen]);
+
+    useEffect(() => {
+      if (!isMobileSheetOpen) {
+        return;
+      }
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          setIsOpen(false);
+          triggerButtonRef.current?.focus();
+        }
+      };
+      window.addEventListener('keydown', handleKeyDown, true);
+      return () => {
+        window.removeEventListener('keydown', handleKeyDown, true);
+      };
+    }, [isMobileSheetOpen]);
+
+    const setMergedInputRef = (node: HTMLInputElement | null) => {
+      textInputRef.current = node;
+      if (typeof ref === 'function') {
+        ref(node);
+      } else if (ref) {
+        ref.current = node;
+      }
+    };
 
     const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       let val = e.target.value;
@@ -132,11 +175,12 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
       }
     };
 
-    const handleTextBlur = () => {
+    const handleTextBlur = (e: React.FocusEvent<HTMLInputElement>) => {
       if (!displayText) {
         if (onChange) {
           onChange('');
         }
+        onBlur?.(e);
         return;
       }
       const iso = displayToIso(displayText);
@@ -148,47 +192,43 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
       } else {
         setDisplayText(isoToDisplay(value));
       }
+      onBlur?.(e);
     };
 
-    const handlePickerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const iso = e.target.value;
-      if (iso) {
-        setDisplayText(isoToDisplay(iso));
-        if (onChange) {
-          onChange(iso);
-        }
-      } else {
-        setDisplayText('');
-        if (onChange) {
-          onChange('');
-        }
-      }
-    };
-
-    const openCalendarPicker = () => {
+    const handleTogglePicker = () => {
       if (disabled) {
         return;
       }
-      try {
-        if (pickerInputRef.current && typeof pickerInputRef.current.showPicker === 'function') {
-          pickerInputRef.current.showPicker();
-        } else {
-          pickerInputRef.current?.focus();
-          pickerInputRef.current?.click();
-        }
-      } catch {
-        pickerInputRef.current?.focus();
+      if (!isOpen && isMobile) {
+        textInputRef.current?.blur();
       }
+      setIsOpen((prev) => !prev);
     };
 
-    const isoForPicker = displayToIso(displayText) || value?.slice(0, 10) || '';
+    const handleSelectCalendarDate = (iso: string) => {
+      setDisplayText(isoToDisplay(iso));
+      onChange?.(iso);
+      setIsOpen(false);
+    };
+
+    const handleClearCalendarDate = () => {
+      setDisplayText('');
+      onChange?.('');
+      setIsOpen(false);
+    };
+
     const isSmall = size === 'sm';
 
     return (
-      <div className={cn('relative flex w-full items-center', containerClassName)}>
+      <div
+        ref={containerRef}
+        className={cn('relative flex w-full items-center', containerClassName)}
+      >
         <input
+          autoComplete="off"
+          inputMode="numeric"
           {...props}
-          ref={ref}
+          ref={setMergedInputRef}
           type="text"
           disabled={disabled}
           value={displayText}
@@ -206,37 +246,102 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(
           )}
         />
 
-        {/* Hidden native date input to trigger native calendar popover */}
-        <input
-          ref={pickerInputRef}
-          type="date"
-          tabIndex={-1}
-          aria-hidden="true"
-          disabled={disabled}
-          min={typeof props.min === 'string' ? props.min : undefined}
-          max={typeof props.max === 'string' ? props.max : undefined}
-          value={isoForPicker}
-          onChange={handlePickerChange}
-          className={cn(
-            'pointer-events-none absolute top-1/2 -z-10 -translate-y-1/2 opacity-0',
-            isSmall ? 'right-1 size-5' : 'right-2.5 size-6',
-          )}
-        />
-
         <button
+          ref={triggerButtonRef}
           type="button"
-          tabIndex={-1}
           disabled={disabled}
-          onClick={openCalendarPicker}
-          className={cn(
-            'text-fg-subtle hover:text-fg absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded focus:outline-none disabled:cursor-not-allowed',
-            isSmall ? 'right-1 size-5' : 'right-2.5 size-6',
-          )}
-          title="Chọn ngày từ lịch"
+          onClick={handleTogglePicker}
+          aria-expanded={isOpen}
+          aria-haspopup="dialog"
           aria-label="Chọn ngày từ lịch"
+          title="Chọn ngày từ lịch"
+          className={cn(
+            'text-fg-subtle hover:text-fg focus-visible:ring-accent/40 absolute top-1/2 flex -translate-y-1/2 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed',
+            isSmall ? 'right-1 size-5' : 'right-1 size-8 sm:right-1.5 sm:size-7',
+          )}
         >
-          <CalendarIcon className={cn(isSmall ? 'size-3.5' : 'size-4')} />
+          <CalendarIcon className={cn(isSmall ? 'size-3.5' : 'size-4')} aria-hidden="true" />
         </button>
+
+        {isMobileSheetOpen
+          ? createPortal(
+              <div
+                className="animate-in fade-in fixed inset-0 z-[220] flex items-end justify-center bg-slate-950/50 backdrop-blur-[1px] duration-150 dark:bg-black/65"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsOpen(false);
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Chọn ngày"
+                  onClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="border-line bg-surface animate-in slide-in-from-bottom-4 max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border-x border-t px-3.5 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl duration-200"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="bg-line-strong/60 mx-auto mb-2 h-1 w-10 rounded-full"
+                  />
+                  <div className="border-line/70 mb-2.5 flex items-center justify-between gap-2 border-b pb-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="text-fg text-sm font-semibold">Chọn ngày</span>
+                      {selectedIso ? (
+                        <span className="bg-accent-soft text-accent rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums">
+                          {isoToDisplay(selectedIso)}
+                        </span>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsOpen(false);
+                        triggerButtonRef.current?.focus();
+                      }}
+                      aria-label="Đóng lịch"
+                      className="text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-accent/40 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      <X className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <DatePickerCalendar
+                    isMobile
+                    selectedIso={selectedIso}
+                    minIso={minIso}
+                    maxIso={maxIso}
+                    onSelectDate={handleSelectCalendarDate}
+                    onClear={handleClearCalendarDate}
+                  />
+                </div>
+              </div>,
+              document.body,
+            )
+          : null}
+
+        <AnchoredFloatingPortal
+          open={isOpen && !disabled && !isMobile}
+          anchorRef={containerRef}
+          onDismiss={() => setIsOpen(false)}
+          align="end"
+          sideOffset={6}
+          collisionPadding={12}
+          maxHeight={420}
+          role="dialog"
+          aria-label="Chọn ngày"
+          className="border-line bg-surface animate-in fade-in-0 zoom-in-95 w-[296px] overflow-y-auto rounded-2xl border p-3.5 shadow-xl duration-100"
+        >
+          <DatePickerCalendar
+            isMobile={false}
+            selectedIso={selectedIso}
+            minIso={minIso}
+            maxIso={maxIso}
+            onSelectDate={handleSelectCalendarDate}
+            onClear={handleClearCalendarDate}
+          />
+        </AnchoredFloatingPortal>
       </div>
     );
   },

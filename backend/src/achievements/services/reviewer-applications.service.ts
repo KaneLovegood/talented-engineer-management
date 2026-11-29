@@ -7,10 +7,10 @@ import type { AuthUser } from '../../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
 import { fromDecimal128 } from '../../scoring/decimal-score.util';
 import {
-  getVersionCriteria,
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../../scoring/schemas/scoring-set-version.schema';
+import { resolveCycleScoringContext } from '../../scoring/services/cycle-snapshot.util';
 import {
   allowedActionsForApplication,
   type ApplicationAllowedAction,
@@ -118,15 +118,18 @@ export class ReviewerApplicationsService {
     const achievements = [...(app.attachedAchievements ?? [])] as any[];
     const cycle =
       scopedCycle ?? (await this.evaluationCycleModel.findById(app.evaluationCycleId).exec());
-    let criteria: any[] = [];
-    if (cycle?.scoringRuleSetVersionId) {
-      const version = await this.ruleSetVersionModel
-        .findById(cycle.scoringRuleSetVersionId)
-        .select({ criteria: 1 })
-        .lean()
-        .exec();
-      criteria = getVersionCriteria(version).sort((a, b) => a.code.localeCompare(b.code));
-    }
+    const resolved = cycle
+      ? await resolveCycleScoringContext(
+          cycle,
+          { ruleSetVersionModel: this.ruleSetVersionModel },
+          { includeRuleSet: false },
+        )
+      : null;
+    const criteria: any[] = resolved
+      ? [...resolved.criteria].sort((a, b) =>
+          String(a.code ?? '').localeCompare(String(b.code ?? '')),
+        )
+      : [];
     const achievementTypeIds = achievements
       .map((achievement) => (achievement.achievementSnapshot as any)?.achievementTypeId)
       .filter(Boolean);
@@ -142,18 +145,21 @@ export class ReviewerApplicationsService {
     const storedBreakdown = Array.isArray(app.scoreBreakdown) ? app.scoreBreakdown : [];
     const hasManualScore = storedBreakdown.some((row: any) => row.isAutoScored === false);
     const storedTotal = fromDecimal128(app.totalScore as never);
-    const computedBreakdown: any[] = cycle?.scoringRuleSetVersionId
-      ? await this.reviewScoring.calculateCriterionScores(
-          id,
-          cycle.scoringRuleSetVersionId,
-          'PREVIEW',
-          {
-            app,
-            criteria,
-            achievements,
-          },
-        )
-      : [];
+    const computedBreakdown: any[] =
+      cycle?.scoringRuleSetVersionId || criteria.length > 0
+        ? await this.reviewScoring.calculateCriterionScores(
+            id,
+            cycle?.scoringRuleSetVersionId ?? '',
+            'PREVIEW',
+            {
+              app,
+              criteria,
+              achievements,
+              ...(cycle ? { cycle } : {}),
+              ...(resolved ? { policy: resolved.scoringPolicy } : {}),
+            },
+          )
+        : [];
     let displayTotalScore = storedTotal;
     if (!hasManualScore && !(storedTotal > 0) && computedBreakdown.length > 0) {
       const liveTotal = computedBreakdown.reduce((sum, row) => sum + (Number(row?.score) || 0), 0);

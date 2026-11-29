@@ -24,6 +24,7 @@ import {
   getVersionCriteria,
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
+  type VersionCriterionRecord,
 } from '../../scoring/schemas/scoring-set-version.schema';
 import {
   type EligibilityBlockedReasonCode,
@@ -281,7 +282,12 @@ export class ApplicationLookupService {
     }
   }
 
-  async getCycleCriteria(cycle: EvaluationCycleDocument) {
+  async getCycleCriteria(cycle: EvaluationCycleDocument): Promise<VersionCriterionRecord[]> {
+    if (Array.isArray(cycle.scoringRuleSetSnapshot?.criteria)) {
+      return [
+        ...(cycle.scoringRuleSetSnapshot.criteria as unknown as VersionCriterionRecord[]),
+      ].sort((a, b) => String(a.code ?? '').localeCompare(String(b.code ?? '')));
+    }
     if (!cycle.scoringRuleSetVersionId) {
       return [];
     }

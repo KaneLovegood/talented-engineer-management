@@ -32,6 +32,9 @@ export class VersionUsage {
   emptyVersionUsage(): RuleSetVersionUsage {
     return {
       evaluationCycleCount: 0,
+      activeCycleCount: 0,
+      endedCycleCount: 0,
+      pausedForEditCycleCount: 0,
       applicationCount: 0,
       externalRuleSourceReferenceCount: 0,
       isInUse: false,
@@ -39,9 +42,9 @@ export class VersionUsage {
   }
 
   /**
-   * Counts, per version, every link that makes the version binding: training programs,
-   * evaluation cycles, submitted applications and criteria of other versions that still
-   * inherit its rules. A version with no link may be edited or deleted in place.
+   * Counts, per version, every link that makes the version binding: active (non-ENDED,
+   * non-deleted) evaluation cycles and non-ended applications. Completed (ENDED) cycles
+   * rely on cycle snapshots and no longer lock the source version.
    */
   async collectVersionUsage(
     versionIds: string[],
@@ -76,15 +79,33 @@ export class VersionUsage {
             { 'scoringRuleSetVersionHistory.versionId': { $in: versionIds } },
           ],
         })
-        .select({ scoringRuleSetVersionId: 1, scoringRuleSetVersionHistory: 1 })
+        .select({
+          _id: 1,
+          deletedAt: 1,
+          pausedForRuleSetEditVersionId: 1,
+          scoringRuleSetVersionHistory: 1,
+          scoringRuleSetVersionId: 1,
+          status: 1,
+        })
         .session(session ?? null)
         .lean()
         .exec(),
       this.applicationModel
-        .aggregate<{ _id: string; count: number }>(
+        .aggregate<{
+          _id: string | { cycleId?: string | null; versionId?: string | null };
+          count: number;
+        }>(
           [
             { $match: { scoringRuleSetVersionId: { $in: versionIds } } },
-            { $group: { _id: '$scoringRuleSetVersionId', count: { $sum: 1 } } },
+            {
+              $group: {
+                _id: {
+                  cycleId: '$evaluationCycleId',
+                  versionId: '$scoringRuleSetVersionId',
+                },
+                count: { $sum: 1 },
+              },
+            },
           ],
           aggregateOptions,
         )
@@ -101,20 +122,53 @@ export class VersionUsage {
         : [],
     ]);
 
+    const nonBlockingCycleIds = new Set<string>();
     for (const cycle of cycles) {
+      const isDeleted = Boolean(cycle.deletedAt);
+      const isEnded = cycle.status === 'ENDED';
+      if ((isDeleted || isEnded) && cycle._id) {
+        nonBlockingCycleIds.add(String(cycle._id));
+      }
+      if (isDeleted) {
+        continue;
+      }
       const linkedVersionIds = new Set([
         cycle.scoringRuleSetVersionId,
         ...(cycle.scoringRuleSetVersionHistory ?? []).map((item) => item.versionId),
       ]);
       for (const versionId of linkedVersionIds) {
         const usage = usageByVersion.get(versionId);
-        if (usage) {
+        if (!usage) {
+          continue;
+        }
+        if (isEnded) {
+          usage.endedCycleCount += 1;
+        } else {
+          usage.activeCycleCount += 1;
           usage.evaluationCycleCount += 1;
+        }
+      }
+      if (cycle.pausedForRuleSetEditVersionId) {
+        const pausedUsage = usageByVersion.get(cycle.pausedForRuleSetEditVersionId);
+        if (pausedUsage) {
+          pausedUsage.pausedForEditCycleCount += 1;
         }
       }
     }
     for (const row of applicationCounts) {
-      const usage = usageByVersion.get(row._id);
+      if (typeof row._id === 'string') {
+        const usage = usageByVersion.get(row._id);
+        if (usage) {
+          usage.applicationCount += row.count;
+        }
+        continue;
+      }
+      const versionId = row._id?.versionId ? String(row._id.versionId) : '';
+      const cycleId = row._id?.cycleId ? String(row._id.cycleId) : null;
+      if (cycleId && nonBlockingCycleIds.has(cycleId)) {
+        continue;
+      }
+      const usage = usageByVersion.get(versionId);
       if (usage) {
         usage.applicationCount += row.count;
       }
@@ -135,10 +189,7 @@ export class VersionUsage {
       }
     }
     for (const usage of usageByVersion.values()) {
-      usage.isInUse =
-        usage.evaluationCycleCount > 0 ||
-        usage.applicationCount > 0 ||
-        usage.externalRuleSourceReferenceCount > 0;
+      usage.isInUse = usage.activeCycleCount > 0 || usage.applicationCount > 0;
     }
     return usageByVersion;
   }
@@ -218,6 +269,7 @@ export class VersionUsage {
           roundNumber: 1,
           status: 1,
           deletedAt: 1,
+          pausedForRuleSetEditVersionId: 1,
           scoringRuleSetVersionId: 1,
           scoringRuleSetVersionHistory: 1,
         })
@@ -258,8 +310,13 @@ export class VersionUsage {
     for (const row of applicationRows) {
       const count = Number(row.count ?? 0);
       totalApplicationCount += count;
-      if (row._id) {
-        appCountByCycleId.set(row._id, (appCountByCycleId.get(row._id) ?? 0) + count);
+      const cycleKey =
+        row._id && typeof row._id === 'object'
+          ? (row._id as { cycleId?: string | null }).cycleId
+          : row._id;
+      if (cycleKey) {
+        const keyStr = String(cycleKey);
+        appCountByCycleId.set(keyStr, (appCountByCycleId.get(keyStr) ?? 0) + count);
       }
     }
 
@@ -392,11 +449,31 @@ export class VersionUsage {
       },
     );
 
+    const activeReferences = references.filter(
+      (ref) => !ref.isDeleted && ref.cycleStatus !== 'ENDED',
+    );
+    const endedReferences = references.filter(
+      (ref) => !ref.isDeleted && ref.cycleStatus === 'ENDED',
+    );
+    const nonBlockingLinkedAppCount = references
+      .filter((ref) => ref.isDeleted || ref.cycleStatus === 'ENDED')
+      .reduce((sum, ref) => sum + ref.applicationCount, 0);
+    const blockingApplicationCount = Math.max(0, totalApplicationCount - nonBlockingLinkedAppCount);
+    const pausedForEditCycleCount = cycles.filter(
+      (cycle) =>
+        !cycle.deletedAt &&
+        Boolean(cycle.pausedForRuleSetEditVersionId) &&
+        targetVersionIdSet.has(cycle.pausedForRuleSetEditVersionId!),
+    ).length;
+
     const usage: RuleSetVersionUsage = {
-      evaluationCycleCount: references.length,
-      applicationCount: totalApplicationCount,
+      evaluationCycleCount: activeReferences.length,
+      activeCycleCount: activeReferences.length,
+      endedCycleCount: endedReferences.length,
+      pausedForEditCycleCount,
+      applicationCount: blockingApplicationCount,
       externalRuleSourceReferenceCount: externalReferences.length,
-      isInUse: references.length > 0 || totalApplicationCount > 0 || externalReferences.length > 0,
+      isInUse: activeReferences.length > 0 || blockingApplicationCount > 0,
     };
 
     return {

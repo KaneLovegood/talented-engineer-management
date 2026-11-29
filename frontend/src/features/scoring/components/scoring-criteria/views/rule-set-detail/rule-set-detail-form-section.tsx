@@ -1,11 +1,8 @@
 'use client';
 
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { DetailSkeleton } from '@/components/ui/skeleton';
 import {
   type CanvasDocumentBlock,
   DEFAULT_KSTN_TEMPLATE_CONFIG,
@@ -17,25 +14,24 @@ import type {
   RuleSetFormTemplateResponse,
   ScoringRuleSet,
 } from '@/features/scoring/types/scoring.types';
-import {
-  type FormTemplateSyncStatus,
-  pruneStaleHiddenFieldLabels,
-} from '@/features/scoring/utils/form-template-sync';
+import { pruneStaleHiddenFieldLabels } from '@/features/scoring/utils/form-template-sync';
 import { notification } from '@/lib/notification';
 
 import {
   ApplicationFormCanvas,
   type ApplicationFormCanvasHost,
+  type CanvasActionRequest,
 } from '../../application-form-canvas';
 import type { AssignableCriterionOption } from '../../canvas/lib/canvas-types';
+import { CanvasFullscreenStatusModal } from '../../canvas/ui/canvas-fullscreen-status-modal';
 import { TemplateFormImportModal } from '../../dialogs/template-form-import-modal';
-import { FormTemplateSyncBanner } from '../../ui/form-template-sync-banner';
 
 interface RuleSetDetailFormSectionProps {
+  actionRequest?: CanvasActionRequest | null;
   criteria: EvaluationCriterion[];
-  formSync: FormTemplateSyncStatus;
   formTemplateQuery: UseQueryResult<RuleSetFormTemplateResponse>;
   isEditable: boolean;
+  onClose: () => void;
   onLiveBlocksChange: (blocks: CanvasDocumentBlock[]) => void;
   ruleSet: ScoringRuleSet;
   versionId: string;
@@ -43,14 +39,16 @@ interface RuleSetDetailFormSectionProps {
 }
 
 /**
- * Section 3 (`3. Mẫu đơn`) of RuleSet detail view, aligned with `WizardFormStep`:
- * Inline read-only/editable `ApplicationFormCanvas` with template library import.
+ * Mục 3 (`3. Mẫu đơn`) của chi tiết Bộ tiêu chí:
+ * Mở thẳng trình xem / chỉnh sửa toàn màn hình (cả bản nháp lẫn chỉ xem),
+ * nhấn Đóng sẽ tự quay lại tab trước đó (`1. Thông tin` hoặc `2. Tiêu chí`).
  */
 export function RuleSetDetailFormSection({
+  actionRequest = null,
   criteria,
-  formSync,
   formTemplateQuery,
   isEditable,
+  onClose,
   onLiveBlocksChange,
   ruleSet,
   versionId,
@@ -74,14 +72,15 @@ export function RuleSetDetailFormSection({
   );
 
   const initialBlocks = importedBlocks ?? savedTemplate?.blocks ?? null;
-
+  const fullscreenTitle = `${ruleSet.name} · Mẫu đơn v${versionNumber ?? 1}`;
   const importDisabled =
     !versionId || formTemplateQuery.isPending || Boolean(formTemplateQuery.error);
 
   const host: ApplicationFormCanvasHost = {
     criteria: assignableCriteria,
+    defaultOpenFullscreen: true,
     editable: isEditable,
-    fullscreenTitle: `${ruleSet.name} · Mẫu đơn v${versionNumber ?? 1}`,
+    fullscreenTitle,
     importTemplateDisabled: importDisabled,
     initialBlocks,
     onBlocksChange: (blocks) => {
@@ -90,6 +89,7 @@ export function RuleSetDetailFormSection({
       }
       onLiveBlocksChange(blocks);
     },
+    onFullscreenClose: onClose,
     onOpenImportTemplate: isEditable ? () => setShowImportModal(true) : undefined,
     onSave: (blocks) => {
       const cleanedBlocks = pruneStaleHiddenFieldLabels(blocks, assignableCriteria);
@@ -111,49 +111,37 @@ export function RuleSetDetailFormSection({
       'Phiên bản này đang ở chế độ chỉ xem hoặc đã khóa. Hãy tạo phiên bản mới để chỉnh sửa mẫu đơn.',
   };
 
+  if (formTemplateQuery.error) {
+    return (
+      <CanvasFullscreenStatusModal
+        errorMessages={[scoringErrorMessage(formTemplateQuery.error)]}
+        errorTitle="Không thể tải mẫu đơn của phiên bản này"
+        isRetrying={formTemplateQuery.isFetching}
+        onClose={onClose}
+        onRetry={() => void formTemplateQuery.refetch()}
+        title={fullscreenTitle}
+      />
+    );
+  }
+
+  if (!versionId || formTemplateQuery.isPending) {
+    return (
+      <CanvasFullscreenStatusModal
+        isLoading
+        loadingLabel="Đang tải mẫu đơn xét tuyển..."
+        onClose={onClose}
+        title={fullscreenTitle}
+      />
+    );
+  }
+
   return (
-    <div className="mx-auto w-full max-w-[1360px] space-y-3">
-      <h2 className="sr-only">Mẫu đơn đi kèm — Phiên bản v{versionNumber ?? 1}</h2>
-
-      {isEditable && formSync.severity !== 'ok' ? (
-        <FormTemplateSyncBanner status={formSync} />
-      ) : null}
-
-      {formTemplateQuery.error ? (
-        <div
-          role="alert"
-          className="border-danger/30 bg-danger-soft text-danger flex flex-col gap-3 rounded-2xl border p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <div className="space-y-0.5">
-              <p className="font-semibold">Không thể tải mẫu đơn của phiên bản này</p>
-              <p className="text-xs opacity-90 sm:text-sm">
-                {scoringErrorMessage(formTemplateQuery.error)}
-              </p>
-            </div>
-          </div>
-          <Button
-            type="button"
-            variant="drive-outline"
-            shape="pill"
-            size="pill-sm"
-            disabled={formTemplateQuery.isFetching}
-            onClick={() => void formTemplateQuery.refetch()}
-            className="shrink-0 self-start sm:self-center"
-          >
-            <RefreshCw
-              className={formTemplateQuery.isFetching ? 'size-3.5 animate-spin' : 'size-3.5'}
-              aria-hidden="true"
-            />
-            <span>{formTemplateQuery.isFetching ? 'Đang thử lại...' : 'Thử lại'}</span>
-          </Button>
-        </div>
-      ) : !versionId || formTemplateQuery.isPending ? (
-        <DetailSkeleton label="Đang tải mẫu đơn xét tuyển" />
-      ) : (
-        <ApplicationFormCanvas key={`${versionId}-${canvasRevision}`} host={host} />
-      )}
+    <>
+      <ApplicationFormCanvas
+        key={`${versionId}-${canvasRevision}`}
+        actionRequest={actionRequest}
+        host={host}
+      />
 
       {isEditable ? (
         <TemplateFormImportModal
@@ -169,6 +157,6 @@ export function RuleSetDetailFormSection({
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }

@@ -28,6 +28,7 @@ export function mapCycle(cycle: Record<string, any>) {
     scoringRuleSetVersionHistory: cycle.scoringRuleSetVersionHistory ?? [],
     status: cycle.status,
     intakePaused: cycle.intakePaused ?? false,
+    pausedForRuleSetEditVersionId: cycle.pausedForRuleSetEditVersionId ?? null,
     endedAt: cycle.endedAt ? new Date(cycle.endedAt).toISOString() : null,
     endReason: cycle.endReason ?? null,
     type: cycle.type,

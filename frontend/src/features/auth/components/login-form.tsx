@@ -51,7 +51,7 @@ export function LoginForm({ turnstileSiteKey }: LoginFormProps = {}) {
   const captchaRef = useRef<TurnstileCaptchaRef>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [isVerifyingCaptcha, setIsVerifyingCaptcha] = useState(false);
   const {
     formState: { errors, isSubmitting },
     handleSubmit,
@@ -67,9 +67,22 @@ export function LoginForm({ turnstileSiteKey }: LoginFormProps = {}) {
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
 
-    if (!captchaToken) {
-      setServerError('Vui lòng hoàn thành kiểm tra bảo mật Turnstile trước khi đăng nhập.');
+    let captchaToken: string;
+    setIsVerifyingCaptcha(true);
+    try {
+      if (!captchaRef.current) {
+        throw new Error('Không thể khởi tạo xác thực bảo mật Cloudflare Turnstile.');
+      }
+      captchaToken = await captchaRef.current.execute();
+    } catch (error) {
+      setServerError(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Vui lòng hoàn thành kiểm tra bảo mật Turnstile trước khi đăng nhập.',
+      );
       return;
+    } finally {
+      setIsVerifyingCaptcha(false);
     }
 
     try {
@@ -81,7 +94,6 @@ export function LoginForm({ turnstileSiteKey }: LoginFormProps = {}) {
       router.refresh();
     } catch (error) {
       setServerError(getApiErrorMessage(error));
-      setCaptchaToken(null);
       captchaRef.current?.reset();
     }
   });
@@ -168,26 +180,18 @@ export function LoginForm({ turnstileSiteKey }: LoginFormProps = {}) {
         </p>
       ) : null}
 
-      <TurnstileCaptcha
-        ref={captchaRef}
-        siteKey={turnstileSiteKey}
-        onVerify={setCaptchaToken}
-        onExpire={() => setCaptchaToken(null)}
-        onError={() => setCaptchaToken(null)}
-      />
+      <TurnstileCaptcha ref={captchaRef} action="login" siteKey={turnstileSiteKey} />
 
       <Button
         type="submit"
-        disabled={isSubmitting || !captchaToken}
+        disabled={isSubmitting}
         className="bg-accent-strong hover:bg-accent focus-visible:border-accent focus-visible:ring-accent/30 active:hover:bg-accent-strong h-10 w-full rounded px-4 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isSubmitting ? (
           <>
             <LoaderCircle aria-hidden="true" className="animate-spin" />
-            Đang đăng nhập
+            {isVerifyingCaptcha ? 'Đang xác thực bảo mật...' : 'Đang đăng nhập'}
           </>
-        ) : !captchaToken ? (
-          'Đang chờ xác thực CAPTCHA...'
         ) : (
           'Đăng nhập'
         )}

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { type Connection, type Model, Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
 import type { CreateRuleSetDto } from '../dto/create-rule-set.dto';
 import type { UpdateRuleSetDto } from '../dto/update-rule-set.dto';
@@ -12,6 +13,7 @@ import {
   type ScoringRuleSetVersionDocument,
 } from '../schemas/scoring-set-version.schema';
 import type { RuleSetFormTemplateResponse, ScoringRuleSetResponse } from '../scoring.types';
+import { backfillEndedCyclesSnapshotForVersions } from './cycle-snapshot.util';
 import { DEFAULT_ROLE_LABELS, type ScoringAccess } from './scoring-access';
 import type { ScoringAccessScope } from './scoring-access-scope';
 import type { ScoringAudit } from './scoring-audit';
@@ -47,6 +49,7 @@ export class RuleSetsWrite {
       user: AuthUser,
       id: string,
     ) => Promise<ScoringRuleSetDocument>,
+    private readonly evaluationCycleModel?: Model<EvaluationCycleDocument>,
   ) {}
 
   async createRuleSet(user: AuthUser, dto: CreateRuleSetDto): Promise<ScoringRuleSetResponse> {
@@ -293,6 +296,26 @@ export class RuleSetsWrite {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const versionDocs = await this.versionModel
+          .find({ scoringRuleSetId: ruleSetId })
+          .select({ _id: 1, editingForActiveCycles: 1, status: 1 })
+          .session(session)
+          .lean()
+          .exec();
+        const publishedVersionIds = versionDocs
+          .filter((v) => v.status === 'PUBLISHED' && !v.editingForActiveCycles)
+          .map((v) => String(v._id));
+        if (publishedVersionIds.length) {
+          await backfillEndedCyclesSnapshotForVersions(
+            publishedVersionIds,
+            {
+              cycleModel: this.evaluationCycleModel,
+              ruleSetModel: this.ruleSetModel,
+              ruleSetVersionModel: this.versionModel,
+            },
+            session,
+          );
+        }
         await this.ruleSetModel.updateOne({ _id: ruleSetId }, { $set: updateFields }, { session });
         await this.audit.createAudit(
           user,
@@ -349,6 +372,27 @@ export class RuleSetsWrite {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const publishedVersions = await this.versionModel
+          .find({
+            scoringRuleSetId: ruleSetId,
+            status: 'PUBLISHED',
+            editingForActiveCycles: { $ne: true },
+          })
+          .select({ _id: 1 })
+          .session(session)
+          .lean()
+          .exec();
+        if (publishedVersions.length) {
+          await backfillEndedCyclesSnapshotForVersions(
+            publishedVersions.map((v) => String(v._id)),
+            {
+              cycleModel: this.evaluationCycleModel,
+              ruleSetModel: this.ruleSetModel,
+              ruleSetVersionModel: this.versionModel,
+            },
+            session,
+          );
+        }
         await this.ruleSetModel.updateOne(
           { _id: ruleSetId },
           { $set: { applicationFormTemplate: template } },
@@ -395,6 +439,17 @@ export class RuleSetsWrite {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        if (version.status === 'PUBLISHED' && !version.editingForActiveCycles) {
+          await backfillEndedCyclesSnapshotForVersions(
+            [versionId],
+            {
+              cycleModel: this.evaluationCycleModel,
+              ruleSetModel: this.ruleSetModel,
+              ruleSetVersionModel: this.versionModel,
+            },
+            session,
+          );
+        }
         await this.versionModel.updateOne(
           { _id: versionId },
           { $set: { applicationFormTemplate: template, updatedAt: new Date() } },

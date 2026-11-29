@@ -1,21 +1,17 @@
 'use client';
 
 import type { UseQueryResult } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, Info, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { DetailSkeleton } from '@/components/ui/skeleton';
 import type { CanvasDocumentBlock } from '@/features/admission-cycles/types/application-form-template.types';
 import { scoringErrorMessage } from '@/features/scoring/api/scoring.api';
 import {
   ApplicationFormCanvas,
   type ApplicationFormCanvasHost,
-  type CanvasActionRequest,
 } from '@/features/scoring/components/scoring-criteria/application-form-canvas';
 import type { AssignableCriterionOption } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-types';
+import { CanvasFullscreenStatusModal } from '@/features/scoring/components/scoring-criteria/canvas/ui/canvas-fullscreen-status-modal';
 import { TemplateFormImportModal } from '@/features/scoring/components/scoring-criteria/dialogs/template-form-import-modal';
-import { FormTemplateSyncBanner } from '@/features/scoring/components/scoring-criteria/ui/form-template-sync-banner';
 import type {
   CreateRuleSetInput,
   EvaluationCriterion,
@@ -39,6 +35,7 @@ export interface WizardFormStepProps {
   isRetryingFormTemplate?: boolean;
   liveBlocks: CanvasDocumentBlock[] | null;
   onBlocksChange: (blocks: CanvasDocumentBlock[]) => void;
+  onClose: () => void;
   onRequestActivate: () => void | Promise<void>;
   onRetryCriteria?: () => void | Promise<void>;
   onRetryFormTemplate?: () => void | Promise<void>;
@@ -47,7 +44,10 @@ export interface WizardFormStepProps {
   versionId: string;
 }
 
-/** Step 3 of the RuleSet creation wizard: design & map the optional/required form template. */
+/**
+ * Step 3 of the RuleSet creation wizard (`3. Mẫu đơn`):
+ * Mở thẳng trình chỉnh sửa toàn màn hình; nhấn Đóng sẽ quay lại bước trước đó.
+ */
 export function WizardFormStep({
   criteria,
   criteriaError,
@@ -60,6 +60,7 @@ export function WizardFormStep({
   isRetryingFormTemplate = false,
   liveBlocks,
   onBlocksChange,
+  onClose,
   onRequestActivate,
   onRetryCriteria,
   onRetryFormTemplate,
@@ -73,7 +74,6 @@ export function WizardFormStep({
   } | null>(null);
   const [canvasRevision, setCanvasRevision] = useState(0);
   const [showImportModal, setShowImportModal] = useState(false);
-  const [canvasActionRequest, setCanvasActionRequest] = useState<CanvasActionRequest | null>(null);
 
   const importedBlocks = importedState?.resetNonce === formResetNonce ? importedState.blocks : null;
   const savedTemplate = formTemplateQuery.data?.applicationFormTemplate ?? null;
@@ -93,8 +93,14 @@ export function WizardFormStep({
 
   const initialBlocks = importedBlocks ?? liveBlocks ?? savedTemplate?.blocks ?? null;
   const isOptionalFormKind = templateKind === 'PROMOTION' || templateKind === 'COMPLETION';
-  const canQuickActivate =
-    !hasLoadError && !isActivating && criteria.length > 0 && formSync.orphanedCodes.length === 0;
+  const fullscreenTitle = isOptionalFormKind ? 'Mẫu đơn đi kèm (Tùy chọn)' : 'Mẫu đơn đi kèm';
+
+  let activateDisabledReason: string | null = null;
+  if (criteria.length === 0) {
+    activateDisabledReason = 'Cần thêm ít nhất 1 tiêu chí trước khi hoàn tất và kích hoạt.';
+  } else if (formSync.orphanedCodes.length > 0) {
+    activateDisabledReason = `Mẫu đơn còn gắn mã tiêu chí đã xóa (${formSync.orphanedCodes.join(', ')}). Vui lòng cập nhật mẫu đơn trước khi kích hoạt.`;
+  }
 
   const handleCanvasBlocksChange = (blocks: CanvasDocumentBlock[]) => {
     if (importedBlocks && blocks !== importedBlocks) {
@@ -105,144 +111,82 @@ export function WizardFormStep({
 
   const host: ApplicationFormCanvasHost = {
     criteria: assignableCriteria,
+    defaultOpenFullscreen: true,
     editable: true,
-    fullscreenTitle: 'Xem trước mẫu đơn đi kèm',
+    fullscreenTitle,
     importTemplateDisabled: hasLoadError || !versionId || !isFormHydrated,
     initialBlocks,
     onBlocksChange: handleCanvasBlocksChange,
+    onFullscreenClose: onClose,
     onOpenImportTemplate: () => setShowImportModal(true),
     onSave: (blocks) => onSaveBlocksNow(pruneStaleHiddenFieldLabels(blocks, assignableCriteria)),
     onSaved: () => {
       setImportedState(null);
       notification.success('Đã lưu bố cục mẫu đơn.');
     },
+    primaryAction: {
+      disabled: hasLoadError || Boolean(activateDisabledReason),
+      disabledReason: activateDisabledReason,
+      isLoading: isActivating,
+      label: 'Hoàn tất & Kích hoạt',
+      loadingLabel: 'Đang kích hoạt...',
+      mobileLabel: 'Kích hoạt',
+      onClick: () => void onRequestActivate(),
+    },
     readOnlyHint: '',
   };
 
-  const renderCanvasContent = () => {
-    if (resolvedFormError || criteriaError) {
-      const messages = [
-        resolvedFormError
-          ? `Không thể tải mẫu đơn: ${scoringErrorMessage(resolvedFormError)}`
-          : null,
-        criteriaError
-          ? `Không thể tải danh sách tiêu chí để đồng bộ mẫu đơn: ${scoringErrorMessage(criteriaError)}`
-          : null,
-      ].filter((msg): msg is string => Boolean(msg));
-      const isRetrying = Boolean(isRetryingFormTemplate || isRetryingCriteria);
+  if (resolvedFormError || criteriaError) {
+    const messages = [
+      resolvedFormError ? `Không thể tải mẫu đơn: ${scoringErrorMessage(resolvedFormError)}` : null,
+      criteriaError
+        ? `Không thể tải danh sách tiêu chí để đồng bộ mẫu đơn: ${scoringErrorMessage(criteriaError)}`
+        : null,
+    ].filter((msg): msg is string => Boolean(msg));
+    const hasRetry = Boolean(onRetryFormTemplate || onRetryCriteria);
 
-      return (
-        <div
-          role="alert"
-          className="border-danger/30 bg-danger-soft text-danger flex flex-col gap-3 rounded-xl border p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <div className="space-y-1">
-              <p className="font-semibold">Không thể hiển thị trình thiết kế mẫu đơn</p>
-              {messages.map((msg) => (
-                <p key={msg} className="text-xs opacity-90 sm:text-sm">
-                  {msg}
-                </p>
-              ))}
-            </div>
-          </div>
-          {onRetryFormTemplate || onRetryCriteria ? (
-            <Button
-              type="button"
-              variant="drive-outline"
-              shape="pill"
-              size="pill-sm"
-              disabled={isRetrying}
-              onClick={() => {
+    return (
+      <CanvasFullscreenStatusModal
+        errorMessages={messages}
+        errorTitle="Không thể hiển thị trình thiết kế mẫu đơn"
+        isRetrying={Boolean(isRetryingFormTemplate || isRetryingCriteria)}
+        onClose={onClose}
+        onRetry={
+          hasRetry
+            ? () => {
                 if (resolvedFormError) {
                   void onRetryFormTemplate?.();
                 }
                 if (criteriaError) {
                   void onRetryCriteria?.();
                 }
-              }}
-              className="shrink-0 self-start sm:self-center"
-            >
-              <RefreshCw
-                className={isRetrying ? 'size-3.5 animate-spin' : 'size-3.5'}
-                aria-hidden="true"
-              />
-              <span>{isRetrying ? 'Đang thử lại...' : 'Thử lại'}</span>
-            </Button>
-          ) : null}
-        </div>
-      );
-    }
-    if (!versionId || formTemplateQuery.isPending || !isFormHydrated) {
-      return <DetailSkeleton label="Đang tải mẫu đơn xét tuyển" />;
-    }
-    return (
-      <ApplicationFormCanvas
-        key={`${versionId}-${formResetNonce}-${canvasRevision}`}
-        actionRequest={canvasActionRequest}
-        host={host}
+              }
+            : undefined
+        }
+        title={fullscreenTitle}
       />
     );
-  };
+  }
 
-  const triggerSyncAction = () => {
-    const kind = formSync.orphanedCodes.length > 0 ? 'FOCUS_ORPHAN' : 'OPEN_CRITERIA';
-    setCanvasActionRequest((prev) => ({ kind, seq: (prev?.seq ?? 0) + 1 }));
-  };
+  if (!versionId || formTemplateQuery.isPending || !isFormHydrated) {
+    return (
+      <CanvasFullscreenStatusModal
+        isLoading
+        loadingLabel="Đang tải mẫu đơn xét tuyển..."
+        onClose={onClose}
+        title={fullscreenTitle}
+      />
+    );
+  }
 
   return (
-    <div className="mx-auto w-full max-w-[1360px] space-y-3">
-      <h1 className="sr-only">Mẫu đơn đi kèm</h1>
-
-      {isOptionalFormKind ? (
-        <div className="flex flex-col gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/75 px-4 py-3.5 text-xs text-slate-700 sm:flex-row sm:items-center sm:justify-between sm:text-sm dark:border-sky-800/70 dark:bg-sky-950/35 dark:text-sky-100">
-          <div className="flex items-start gap-2.5">
-            <Info
-              className="text-drive-blue mt-0.5 size-4 shrink-0 dark:text-sky-300"
-              aria-hidden="true"
-            />
-            <p className="leading-relaxed">
-              Mẫu đơn là tùy chọn cho loại đánh giá này. Bạn có thể kích hoạt bộ tiêu chí ngay hoặc
-              tiếp tục tinh chỉnh bố cục đơn bên dưới.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="drive-tonal"
-            shape="pill"
-            size="pill-sm"
-            disabled={!canQuickActivate}
-            onClick={() => void onRequestActivate()}
-            className="shrink-0 self-end sm:self-center"
-          >
-            <CheckCircle2 className="size-3.5" aria-hidden="true" />
-            <span>{isActivating ? 'Đang kích hoạt...' : 'Kích hoạt ngay'}</span>
-          </Button>
-        </div>
-      ) : null}
-
-      {!hasLoadError && formSync.severity !== 'ok' ? (
-        <FormTemplateSyncBanner
-          actionLabel={
-            formSync.orphanedCodes.length > 0 ? 'Kiểm tra vị trí lỗi' : 'Gắn tiêu chí ngay'
-          }
-          onOpenDesigner={
-            formSync.orphanedCodes.length > 0 || formSync.unassignedCriteria.length > 0
-              ? triggerSyncAction
-              : undefined
-          }
-          status={formSync}
-        />
-      ) : null}
-
-      {renderCanvasContent()}
+    <>
+      <ApplicationFormCanvas key={`${versionId}-${formResetNonce}-${canvasRevision}`} host={host} />
 
       <TemplateFormImportModal
         isOpen={showImportModal}
         onClose={() => setShowImportModal(false)}
         onApplyBlocks={(blocks, sourceName) => {
-          setCanvasActionRequest(null);
           setImportedState({ blocks, resetNonce: formResetNonce });
           onBlocksChange(blocks);
           setCanvasRevision((prev) => prev + 1);
@@ -251,6 +195,6 @@ export function WizardFormStep({
           );
         }}
       />
-    </div>
+    </>
   );
 }

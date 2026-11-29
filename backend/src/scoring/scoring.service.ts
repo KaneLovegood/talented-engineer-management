@@ -447,4 +447,17 @@ export class ScoringService {
   ): Promise<void> {
     return this.coordinators.removeCoordinatorFromAllRuleSets(coordinatorId, session);
   }
+
+  async verifyOwnedPublishedVersion(
+    user: AuthUser,
+    versionId: string,
+  ): Promise<{ ruleSet: ScoringRuleSetDocument; version: ScoringRuleSetVersionDocument }> {
+    const version = await this.accessScope.requireOwnedVersion(user, versionId);
+    const ruleSet = await this.requireOwnedRuleSet(user, version.scoringRuleSetId);
+    return { ruleSet, version };
+  }
+
+  async getVersionUsageSummary(versionId: string, session?: ClientSession) {
+    return this.versionUsage.getVersionUsage(versionId, session);
+  }
 }

@@ -77,7 +77,8 @@ export function RuleSetDetailHeader({
     isManageable &&
     !isEditing &&
     Boolean(selectedVersion) &&
-    selectedVersion?.status !== 'ARCHIVED';
+    selectedVersion?.status !== 'ARCHIVED' &&
+    selectedVersion?.editingForActiveCycles !== true;
   const isPublishedActive =
     selectedVersion?.status === 'PUBLISHED' && selectedVersion.isActive !== false;
   const isPublishedStopped =

@@ -44,7 +44,7 @@ export function CycleCreatedModal({ cycle, hasUpdatePermission }: CycleCreatedMo
     onSuccess: (updated) => {
       queryClient.setQueryData(admissionCycleQueryKeys.detail(updated.id), updated);
       void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
-      notification.success('Đã kích hoạt đợt xét duyệt thành công.');
+      notification.success('Đã mở đợt xét tuyển thành công.');
       setIsNavigating(true);
       router.push(`/dashboard/admission-cycles/${updated.id}`);
       router.refresh();
@@ -86,18 +86,20 @@ export function CycleCreatedModal({ cycle, hasUpdatePermission }: CycleCreatedMo
       confirmDisabled={isNavigating}
       showCancel={hasUpdatePermission}
       cancelText="Chỉnh sửa thêm"
-      confirmText={hasUpdatePermission ? 'Cho hoạt động ngay' : 'Xem chi tiết đợt'}
-      title="Tạo đợt xét duyệt thành công"
+      confirmText={hasUpdatePermission ? 'Mở đợt ngay' : 'Xem chi tiết đợt'}
+      title="Đã tạo đợt xét tuyển"
       description={
         <p>
           Đợt{' '}
           <strong className="font-semibold text-slate-900 dark:text-neutral-100">
             {cycle.name}
           </strong>{' '}
-          đã được lưu ở trạng thái{' '}
-          <strong className="font-semibold text-amber-700 dark:text-amber-300">Bản nháp</strong> và
-          chưa được kích hoạt. Sinh viên chưa thể xem hoặc nộp hồ sơ cho đến khi bạn cho đợt hoạt
-          động.
+          hiện đang lưu ở dạng{' '}
+          <strong className="font-semibold text-amber-700 dark:text-amber-300">Nháp</strong>, nên
+          sinh viên chưa thể xem hay nộp hồ sơ.{' '}
+          {hasUpdatePermission
+            ? 'Bạn có thể mở đợt ngay hoặc giữ lại để chỉnh sửa thêm.'
+            : 'Đợt sẽ hiển thị với sinh viên sau khi được mở chính thức.'}
         </p>
       }
       onClose={handleEditMore}

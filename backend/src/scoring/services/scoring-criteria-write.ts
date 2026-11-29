@@ -1,8 +1,9 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { type Connection, type Model, Types } from 'mongoose';
+import { type ClientSession, type Connection, type Model, Types } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AchievementAttributeField } from '../../achievements/achievement.types';
+import type { EvaluationCycleDocument } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser } from '../../auth/auth.types';
 import type { CopyCriteriaOptions } from '../dto/copy-criteria.dto';
 import type { CriterionDto, PatchCriterionDto } from '../dto/criterion.dto';
@@ -13,11 +14,13 @@ import type {
 } from '../schemas/scoring-set-version.schema';
 import type { EvaluationCriterionResponse } from '../scoring.types';
 import type { ScoringValidatorService } from '../scoring-validator.service';
+import { backfillEndedCyclesSnapshotForVersions } from './cycle-snapshot.util';
 import type { ScoringAccessScope } from './scoring-access-scope';
 import type { ScoringAudit } from './scoring-audit';
 import {
   applyCopiedFormTemplate,
   assertCopyCriteriaNoDuplicates,
+  copyCriteriaFromLibraryHelper,
   resolveCopyCriteriaBundle,
 } from './scoring-criteria-copy-helper';
 import type { CriterionInput } from './scoring-criterion-input';
@@ -40,7 +43,30 @@ export class CriteriaWrite {
     private readonly versions: ScoringVersions,
     private readonly ruleSetModel: Model<ScoringRuleSetDocument>,
     private readonly libraryReusable?: ScoringLibraryReusable,
+    private readonly evaluationCycleModel?: Model<EvaluationCycleDocument>,
   ) {}
+
+  private async backfillPublishedEndedSnapshots(
+    versionId: string,
+    session: ClientSession,
+    knownVersion?: Pick<ScoringRuleSetVersionDocument, 'editingForActiveCycles' | 'status'>,
+  ): Promise<void> {
+    if (
+      knownVersion &&
+      (knownVersion.status !== 'PUBLISHED' || knownVersion.editingForActiveCycles === true)
+    ) {
+      return;
+    }
+    await backfillEndedCyclesSnapshotForVersions(
+      [versionId],
+      {
+        cycleModel: this.evaluationCycleModel,
+        ruleSetModel: this.ruleSetModel,
+        ruleSetVersionModel: this.versionModel,
+      },
+      session,
+    );
+  }
 
   async createCriterion(
     user: AuthUser,
@@ -68,6 +94,7 @@ export class CriteriaWrite {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.backfillPublishedEndedSnapshots(versionId, session, version);
         const input = await this.criterionInput.resolveLocalCriterionInput(user, dto, session);
         const embeddedCriterion: EmbeddedEvaluationCriterion = {
           _id: criterionId,
@@ -138,7 +165,19 @@ export class CriteriaWrite {
           (await this.libraryReusable.findVisibleTemplate(user, options.sourceVersionId)))),
     );
     if (shouldTryLibraryCopy && this.libraryReusable) {
-      return this.copyCriteriaFromLibrary(user, targetVersion, criterionIds, options);
+      return copyCriteriaFromLibraryHelper({
+        audit: this.audit,
+        connection: this.connection,
+        criterionIds,
+        evaluationCycleModel: this.evaluationCycleModel,
+        libraryReusable: this.libraryReusable,
+        options,
+        ruleSetModel: this.ruleSetModel,
+        targetVersion,
+        user,
+        versionModel: this.versionModel,
+        versions: this.versions,
+      });
     }
 
     const { formTemplate, sourceCriteria } = await resolveCopyCriteriaBundle(
@@ -154,6 +193,7 @@ export class CriteriaWrite {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.backfillPublishedEndedSnapshots(targetVersionId, session, targetVersion);
         for (const sourceCriterion of sourceCriteria) {
           copiedCriterionIds.push(
             await this.snapshot.createCriterionSnapshot(sourceCriterion, targetVersionId, session),
@@ -198,78 +238,16 @@ export class CriteriaWrite {
     return targetCriteria.filter((criterion) => copiedCriterionIds.includes(criterion.id));
   }
 
-  private async copyCriteriaFromLibrary(
-    user: AuthUser,
-    targetVersion: ScoringRuleSetVersionDocument,
-    criterionIds: string[],
-    options: CopyCriteriaOptions,
-  ): Promise<EvaluationCriterionResponse[]> {
-    const copiedCriterionIds: string[] = [];
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        const bundle = await this.libraryReusable!.prepareCopyBundle(
-          user,
-          criterionIds,
-          options,
-          session,
-        );
-        if (!bundle) {
-          throw new BadRequestException('Không tìm thấy nguồn sao chép trong thư viện mẫu.');
-        }
-        assertCopyCriteriaNoDuplicates(targetVersion.criteria ?? [], bundle.builtCriteria);
-        await this.versionModel.updateOne(
-          { _id: targetVersion._id },
-          { $push: { criteria: { $each: bundle.builtCriteria } } },
-          { session },
-        );
-        copiedCriterionIds.push(...bundle.builtCriteria.map((item) => item._id));
-        if (bundle.formTemplate) {
-          await applyCopiedFormTemplate({
-            audit: this.audit,
-            formTemplate: bundle.formTemplate,
-            ruleSetModel: this.ruleSetModel,
-            session,
-            sourceVersionId: options.sourceVersionId,
-            targetVersion,
-            user,
-            versionModel: this.versionModel,
-          });
-        }
-        await this.versions.touchVersion(targetVersion._id, session);
-        await this.audit.createAudit(
-          user,
-          'COPY',
-          'ScoringRuleSetVersion',
-          targetVersion._id,
-          {
-            sourceCriterionIds: bundle.sourceCriterionIds,
-            copiedCriterionIds,
-            copyFormTemplate: options.copyFormTemplate ?? false,
-          },
-          session,
-        );
-      });
-    } catch (error) {
-      if ((error as { code?: number }).code === 11000) {
-        throw new ConflictException('Một hoặc nhiều tiêu chí đã tồn tại trong bộ tiêu chí đích.');
-      }
-      throw error;
-    } finally {
-      await session.endSession();
-    }
-    return (await this.versions.listCriteria(user, targetVersion._id)).filter((c) =>
-      copiedCriterionIds.includes(c.id),
-    );
-  }
-
   async updateCriterion(
     user: AuthUser,
     criterionId: string,
     dto: CriterionDto,
   ): Promise<EvaluationCriterionResponse> {
     const criterion = await this.reusableScope.requireOwnedCriterion(user, criterionId);
-    await this.accessScope.requireEditableVersion(user, criterion.scoringRuleSetVersionId);
+    const editableVersion = await this.accessScope.requireEditableVersion(
+      user,
+      criterion.scoringRuleSetVersionId,
+    );
     if (!dto.inputDefinition || !dto.scoring) {
       throw new BadRequestException('Tiêu chí cần có form và cấu hình chấm điểm.');
     }
@@ -277,6 +255,11 @@ export class CriteriaWrite {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.backfillPublishedEndedSnapshots(
+          criterion.scoringRuleSetVersionId,
+          session,
+          editableVersion,
+        );
         const input = await this.criterionInput.resolveLocalCriterionInput(
           user,
           dto,
@@ -340,7 +323,10 @@ export class CriteriaWrite {
     dto: PatchCriterionDto,
   ): Promise<EvaluationCriterionResponse> {
     const criterion = await this.reusableScope.requireOwnedCriterion(user, criterionId);
-    await this.accessScope.requireEditableVersion(user, criterion.scoringRuleSetVersionId);
+    const editableVersion = await this.accessScope.requireEditableVersion(
+      user,
+      criterion.scoringRuleSetVersionId,
+    );
 
     if (dto.inputDefinition || dto.scoring) {
       const mergedInputDefinition = dto.inputDefinition ?? {
@@ -371,6 +357,11 @@ export class CriteriaWrite {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.backfillPublishedEndedSnapshots(
+          criterion.scoringRuleSetVersionId,
+          session,
+          editableVersion,
+        );
         let input: { achievementTypeId: string | null; schema: AchievementAttributeField[] } = {
           achievementTypeId: criterion.achievementTypeId,
           schema: criterion.inputSchema ?? [],
@@ -478,6 +469,11 @@ export class CriteriaWrite {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        await this.backfillPublishedEndedSnapshots(
+          criterion.scoringRuleSetVersionId,
+          session,
+          version,
+        );
         await this.snapshot.deleteCriteriaWithOwnershipTransfer([criterionId], session);
         await this.versions.touchVersion(criterion.scoringRuleSetVersionId, session);
         await this.audit.createAudit(
