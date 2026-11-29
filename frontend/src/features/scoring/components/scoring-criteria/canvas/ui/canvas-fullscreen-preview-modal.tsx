@@ -7,36 +7,136 @@ import {
   MobileDocumentControls,
   type MobileDocumentLayoutMode,
 } from '@/components/ui/a4-mobile-viewport';
-import { MaterialAutoAwesomeIcon, MaterialCloseIcon } from '@/components/ui/material-icons';
+import type { CanvasHeaderPrimaryAction } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-types';
+import { CanvasEditorHeader } from '@/features/scoring/components/scoring-criteria/canvas/ui/canvas-editor-header';
 import { A4_WIDTH_PX, useA4MobileZoom } from '@/hooks/use-a4-mobile-zoom';
 import { cn } from '@/lib/utils';
 
+export function hasModalDialogAboveFullscreen(): boolean {
+  const root = document.querySelector('[data-canvas-fullscreen-root="true"]');
+  if (!root) {
+    return false;
+  }
+  const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+  for (const dialog of dialogs) {
+    if (dialog === root || root.contains(dialog)) {
+      continue;
+    }
+    if (root.compareDocumentPosition(dialog) & Node.DOCUMENT_POSITION_FOLLOWING) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export interface CanvasFullscreenSidebarSlotContext {
+  isCompact: boolean;
+  layoutMode: MobileDocumentLayoutMode;
+  onToggleLayoutMode: () => void;
+}
+
 export interface CanvasFullscreenPreviewModalProps {
   blockCount: number;
+  canRedo?: boolean;
+  canUndo?: boolean;
+  editable?: boolean;
+  importTemplateDisabled?: boolean;
   initialPreviewWithSample: boolean;
+  isPreviewWithSampleOverride?: boolean;
+  isSaving?: boolean;
+  keepPaperWhiteOverride?: boolean;
+  onClearSelection?: () => void;
   onClose: () => void;
+  onKeepPaperWhiteChange?: (value: boolean) => void;
+  onOpenImportTemplate?: () => void;
+  onPreviewWithSampleChange?: (value: boolean) => void;
+  onRedo?: () => void;
+  onReset?: () => void;
+  onSave?: () => void;
+  onUndo?: () => void;
+  primaryAction?: CanvasHeaderPrimaryAction;
+  readOnlyHint?: string;
   renderDocument: (options: {
     isPreviewWithSample: boolean;
+    keepPaperWhite: boolean;
     layoutMode: MobileDocumentLayoutMode;
   }) => ReactNode;
+  shouldSuppressEscapeClose?: () => boolean;
+  /** Thanh công cụ & ngăn chỉnh sửa gắn cạnh phải (desktop) và thanh đáy đồng nhất (mobile). */
+  sidebarSlot?: ReactNode | ((ctx: CanvasFullscreenSidebarSlotContext) => ReactNode);
   title?: string;
 }
 
 /**
- * Full-viewport Google Drive-style Lightbox for previewing the A4 application form canvas
- * cleanly in read-only mode with sample-data toggle, Print Layout A4 auto-fit, zoom, and
- * Mobile Reading Reflow controls.
+ * Full-viewport workspace cho mẫu đơn A4, tự thích ứng Sáng/Tối và thân thiện điện thoại:
+ * - Desktop: chia 2 cột (tờ A4 bên trái + ngăn công cụ gắn cạnh phải không bao giờ che nội dung).
+ * - Điện thoại: mặc định mở chế độ Đọc di động dễ đọc, header 2 hàng gọn không cắt nút,
+ *   và 1 thanh công cụ gắn đáy duy nhất (không chồng nhiều thanh nổi che văn bản).
  */
 export function CanvasFullscreenPreviewModal({
   blockCount,
+  canRedo = false,
+  canUndo = false,
+  editable = false,
+  importTemplateDisabled = false,
   initialPreviewWithSample,
+  isPreviewWithSampleOverride,
+  isSaving = false,
+  keepPaperWhiteOverride,
+  onClearSelection,
   onClose,
+  onKeepPaperWhiteChange,
+  onOpenImportTemplate,
+  onPreviewWithSampleChange,
+  onRedo,
+  onReset,
+  onSave,
+  onUndo,
+  primaryAction,
+  readOnlyHint,
   renderDocument,
+  shouldSuppressEscapeClose,
+  sidebarSlot,
   title = 'Xem trước mẫu đơn',
 }: CanvasFullscreenPreviewModalProps) {
-  const [isPreviewWithSample, setIsPreviewWithSample] = useState(initialPreviewWithSample);
-  const [mobileLayoutMode, setMobileLayoutMode] = useState<MobileDocumentLayoutMode>('print');
+  const [internalPreviewWithSample, setInternalPreviewWithSample] =
+    useState(initialPreviewWithSample);
+  const [internalKeepPaperWhite, setInternalKeepPaperWhite] = useState(() => {
+    try {
+      return (
+        typeof window !== 'undefined' &&
+        localStorage.getItem('kstn.canvas.keepPaperWhite') === 'true'
+      );
+    } catch {
+      return false;
+    }
+  });
+  const [mobileLayoutMode, setMobileLayoutMode] = useState<MobileDocumentLayoutMode>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'mobile' : 'print',
+  );
   const stageRef = useRef<HTMLDivElement | null>(null);
+
+  const isPreviewWithSample = isPreviewWithSampleOverride ?? internalPreviewWithSample;
+  const keepPaperWhite = keepPaperWhiteOverride ?? internalKeepPaperWhite;
+  const setKeepPaperWhite = (nextValue: boolean) => {
+    try {
+      localStorage.setItem('kstn.canvas.keepPaperWhite', String(nextValue));
+    } catch {
+      // ignore storage quota / privacy mode errors
+    }
+    if (onKeepPaperWhiteChange) {
+      onKeepPaperWhiteChange(nextValue);
+    } else {
+      setInternalKeepPaperWhite(nextValue);
+    }
+  };
+  const setIsPreviewWithSample = (nextValue: boolean) => {
+    if (onPreviewWithSampleChange) {
+      onPreviewWithSampleChange(nextValue);
+    } else {
+      setInternalPreviewWithSample(nextValue);
+    }
+  };
 
   const zoom = useA4MobileZoom({
     documentWidth: A4_WIDTH_PX,
@@ -50,7 +150,6 @@ export function CanvasFullscreenPreviewModal({
     }
   }, [mobileLayoutMode, zoom.availableWidth, zoom.isCompact]);
 
-  // Preserve outer body overflow so nested modals (e.g. TemplateLibraryDetailModal) stay locked on close
   useEffect(() => {
     const prevBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -59,157 +158,165 @@ export function CanvasFullscreenPreviewModal({
     };
   }, []);
 
-  // Capture Escape first so closing fullscreen preview never dismisses an underlying modal
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        event.stopImmediatePropagation();
-        onClose();
+      if (event.key !== 'Escape') {
+        return;
       }
+      if (hasModalDialogAboveFullscreen()) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      if (shouldSuppressEscapeClose?.()) {
+        return;
+      }
+      onClose();
     };
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [onClose]);
+  }, [onClose, shouldSuppressEscapeClose]);
 
   if (typeof document === 'undefined') {
     return null;
   }
 
   const effectiveLayoutMode: MobileDocumentLayoutMode = zoom.isCompact ? mobileLayoutMode : 'print';
+  const sidebarContext: CanvasFullscreenSidebarSlotContext = {
+    isCompact: zoom.isCompact,
+    layoutMode: effectiveLayoutMode,
+    onToggleLayoutMode: () =>
+      setMobileLayoutMode((prev) => (prev === 'mobile' ? 'print' : 'mobile')),
+  };
+  const resolvedSidebar =
+    typeof sidebarSlot === 'function' ? sidebarSlot(sidebarContext) : sidebarSlot;
+  const hasSidebarSlot = Boolean(resolvedSidebar);
 
   const modalNode = (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[130] flex flex-col bg-slate-950/88 backdrop-blur-[2px]"
+      data-canvas-fullscreen-root="true"
+      className="bg-surface-2 text-fg dark:bg-drive-bg fixed inset-0 z-[130] flex flex-col"
     >
-      {/* Slim Google Drive Top Bar (56px) */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-slate-950/75 px-3 text-white sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng xem toàn màn hình"
-            title="Đóng (Esc)"
-            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-200 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-          >
-            <MaterialCloseIcon className="size-5" />
-          </button>
+      <CanvasEditorHeader
+        blockCount={blockCount}
+        canRedo={canRedo}
+        canUndo={canUndo}
+        editable={editable}
+        importTemplateDisabled={importTemplateDisabled}
+        isPreviewWithSample={isPreviewWithSample}
+        isSaving={isSaving}
+        keepPaperWhite={keepPaperWhite}
+        onClose={onClose}
+        onKeepPaperWhiteChange={setKeepPaperWhite}
+        onOpenImportTemplate={onOpenImportTemplate}
+        onPreviewWithSampleChange={setIsPreviewWithSample}
+        onRedo={onRedo}
+        onReset={onReset}
+        onSave={onSave}
+        onUndo={onUndo}
+        primaryAction={primaryAction}
+        readOnlyHint={readOnlyHint}
+        title={title}
+        zoom={
+          effectiveLayoutMode === 'print'
+            ? {
+                canZoomIn: zoom.canZoomIn,
+                canZoomOut: zoom.canZoomOut,
+                displayPercent: zoom.displayPercent,
+                isCompact: zoom.isCompact,
+                onResetToFit: zoom.resetToFit,
+                onZoomIn: zoom.zoomIn,
+                onZoomOut: zoom.zoomOut,
+              }
+            : undefined
+        }
+      />
 
-          <div className="min-w-0">
-            <h2 title={title} className="truncate text-sm leading-tight font-semibold text-white">
-              {title}
-            </h2>
-            <p className="mt-0.5 truncate text-xs leading-tight text-slate-400">
-              Khổ A4 chuẩn · {blockCount} khối nội dung
-            </p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            aria-pressed={isPreviewWithSample}
-            onClick={() => setIsPreviewWithSample((prev) => !prev)}
-            title={
-              isPreviewWithSample
-                ? 'Ẩn dữ liệu sinh viên mẫu để xem biến trường gốc'
-                : 'Hiển thị dữ liệu sinh viên mẫu trên tờ đơn'
-            }
+      {/* Split Workspace: Desktop chia trái/phải; Mobile xếp dọc với thanh đáy đồng nhất */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <div
+            ref={stageRef}
+            onMouseDown={(event) => {
+              if (event.target !== event.currentTarget) {
+                return;
+              }
+              if (editable) {
+                onClearSelection?.();
+              } else {
+                onClose();
+              }
+            }}
             className={cn(
-              'inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs leading-none whitespace-nowrap transition-colors sm:px-3.5',
-              isPreviewWithSample
-                ? 'border-[#7FCFFF]/30 bg-[#004A77] font-semibold text-[#C2E7FF] hover:bg-[#005A91]'
-                : 'border-white/15 bg-white/10 font-medium text-slate-100 hover:bg-white/18',
+              'relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pt-3 sm:px-6 sm:pt-7',
+              zoom.isCompact && !hasSidebarSlot ? 'pb-20' : 'pb-6 md:pb-10',
+              zoom.isHorizontallyZoomed ? 'overflow-x-auto' : 'overflow-x-hidden',
             )}
           >
-            <MaterialAutoAwesomeIcon
-              className={cn(
-                'size-4 shrink-0',
-                isPreviewWithSample ? 'text-[#C2E7FF]' : 'text-amber-300',
-              )}
-            />
-            <span className="sm:hidden">{isPreviewWithSample ? 'Ẩn mẫu' : 'Hiện mẫu'}</span>
-            <span className="hidden sm:inline">
-              {isPreviewWithSample ? 'Tắt dữ liệu mẫu' : 'Bật dữ liệu mẫu'}
-            </span>
-          </button>
-        </div>
-      </header>
-
-      {/* Full-Height Document Stage */}
-      <div
-        ref={stageRef}
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) {
-            onClose();
-          }
-        }}
-        className={cn(
-          'relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-4 sm:px-6 sm:pt-7',
-          zoom.isCompact ? 'pb-20' : 'pb-8',
-          zoom.isHorizontallyZoomed ? 'overflow-x-auto' : 'overflow-x-hidden',
-        )}
-      >
-        {effectiveLayoutMode === 'mobile' ? (
-          <div className="mx-auto w-full max-w-2xl">
-            {renderDocument({ isPreviewWithSample, layoutMode: 'mobile' })}
-          </div>
-        ) : (
-          <div
-            className="kstn-a4-mobile-sizer relative mx-auto"
-            style={
-              zoom.shouldScale
-                ? {
-                    height: zoom.scaledHeight ? `${zoom.scaledHeight}px` : undefined,
-                    width: `${zoom.scaledWidth}px`,
+            {effectiveLayoutMode === 'mobile' ? (
+              <div className="mx-auto w-full max-w-2xl">
+                {renderDocument({ isPreviewWithSample, keepPaperWhite, layoutMode: 'mobile' })}
+              </div>
+            ) : (
+              <div
+                className="kstn-a4-mobile-sizer relative mx-auto"
+                style={
+                  zoom.shouldScale
+                    ? {
+                        height: zoom.scaledHeight ? `${zoom.scaledHeight}px` : undefined,
+                        width: `${zoom.scaledWidth}px`,
+                      }
+                    : { width: `${A4_WIDTH_PX}px`, maxWidth: '100%' }
+                }
+              >
+                <div
+                  ref={zoom.contentRef}
+                  className="kstn-a4-mobile-stage"
+                  style={
+                    zoom.shouldScale
+                      ? {
+                          transform: `scale(${zoom.effectiveScale})`,
+                          transformOrigin: 'top left',
+                          transition: zoom.isPinching ? 'none' : 'transform 160ms ease-out',
+                          width: `${A4_WIDTH_PX}px`,
+                        }
+                      : { width: `${A4_WIDTH_PX}px`, maxWidth: '100%' }
                   }
-                : { width: `${A4_WIDTH_PX}px`, maxWidth: '100%' }
-            }
-          >
-            <div
-              ref={zoom.contentRef}
-              className="kstn-a4-mobile-stage"
-              style={
-                zoom.shouldScale
-                  ? {
-                      transform: `scale(${zoom.effectiveScale})`,
-                      transformOrigin: 'top left',
-                      transition: zoom.isPinching ? 'none' : 'transform 160ms ease-out',
-                      width: `${A4_WIDTH_PX}px`,
-                    }
-                  : { width: `${A4_WIDTH_PX}px`, maxWidth: '100%' }
-              }
-            >
-              {renderDocument({ isPreviewWithSample, layoutMode: 'print' })}
-            </div>
+                >
+                  {renderDocument({ isPreviewWithSample, keepPaperWhite, layoutMode: 'print' })}
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
 
-      {/* Floating Google Docs Mobile Control Bar (Print Layout A4 ↔ Mobile Reflow + Zoom) */}
-      {zoom.isCompact ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-10 flex justify-center px-3 print:hidden">
-          <MobileDocumentControls
-            allowReflow
-            canZoomIn={zoom.canZoomIn}
-            canZoomOut={zoom.canZoomOut}
-            className="pointer-events-auto"
-            displayPercent={zoom.displayPercent}
-            isFitMode={zoom.isFitMode}
-            layoutMode={effectiveLayoutMode}
-            onLayoutModeChange={setMobileLayoutMode}
-            onResetToFit={zoom.resetToFit}
-            onZoomIn={zoom.zoomIn}
-            onZoomOut={zoom.zoomOut}
-            tone="dark"
-          />
+          {/* Chỉ hiện thanh nổi khi không có thanh công cụ đáy (chế độ chỉ xem / bật dữ liệu mẫu) */}
+          {zoom.isCompact && !hasSidebarSlot ? (
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3 print:hidden">
+              <MobileDocumentControls
+                allowReflow
+                canZoomIn={zoom.canZoomIn}
+                canZoomOut={zoom.canZoomOut}
+                className="pointer-events-auto"
+                displayPercent={zoom.displayPercent}
+                isFitMode={zoom.isFitMode}
+                layoutMode={effectiveLayoutMode}
+                onLayoutModeChange={setMobileLayoutMode}
+                onResetToFit={zoom.resetToFit}
+                onZoomIn={zoom.zoomIn}
+                onZoomOut={zoom.zoomOut}
+              />
+            </div>
+          ) : null}
         </div>
-      ) : null}
+
+        {/* Desktop: ngăn & thanh công cụ cạnh phải; Mobile: thanh công cụ gắn đáy + bottom sheet */}
+        {resolvedSidebar}
+      </div>
     </div>
   );
 

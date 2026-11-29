@@ -32,6 +32,10 @@ interface ScoringCriteriaGridModeProps {
   onManage: (ruleSetId: string, versionId?: string) => void;
   onRequestStatusChange: (ruleSet: ScoringRuleSet, nextStatus: RuleSetCardStatus) => void;
   onShare?: (ruleSet: ScoringRuleSet) => void;
+  onUnlockActiveEdit?: (
+    ruleSet: ScoringRuleSet,
+    version: NonNullable<ScoringRuleSet['latestVersion']>,
+  ) => void;
   ruleSets: ScoringRuleSet[];
   viewMode: ViewMode;
 }
@@ -49,6 +53,7 @@ export function ScoringCriteriaGridMode({
   onManage,
   onRequestStatusChange,
   onShare,
+  onUnlockActiveEdit,
   ruleSets,
   viewMode,
 }: ScoringCriteriaGridModeProps) {
@@ -141,6 +146,7 @@ export function ScoringCriteriaGridMode({
                       onManage={onManage}
                       onRequestStatusChange={onRequestStatusChange}
                       onShare={onShare}
+                      onUnlockActiveEdit={onUnlockActiveEdit}
                       ruleSet={ruleSet}
                       showQuickActions={false}
                     />

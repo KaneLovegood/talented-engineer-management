@@ -1,7 +1,7 @@
 'use client';
 
-import { BookCopy, ClipboardList, Info, Languages, Plus } from 'lucide-react';
-import { useMemo } from 'react';
+import { BookCopy, ClipboardList, Info, Languages, Plus, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -53,6 +53,10 @@ export function RuleSetDetailCriteriaSection({
   onOpenReuse,
   selectedVersion,
 }: RuleSetDetailCriteriaSectionProps) {
+  const [dismissedNoticeKey, setDismissedNoticeKey] = useState<string | null>(null);
+  const directEditNoticeKey = selectedVersion?.id ?? 'direct-edit-notice';
+  const showDirectEditNotice = isPublishedAndEditable && dismissedNoticeKey !== directEditNoticeKey;
+
   const totalMaxScore = useMemo(() => {
     const sum = criteria.reduce((acc, item) => acc + item.maxScore * (item.weight ?? 1), 0);
     return Math.round(sum * 100) / 100;
@@ -148,16 +152,25 @@ export function RuleSetDetailCriteriaSection({
         </div>
       </header>
 
-      {isPublishedAndEditable ? (
+      {showDirectEditNotice ? (
         <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200/80 bg-amber-50/75 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-100">
           <Info
             className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
             aria-hidden="true"
           />
-          <p className="leading-relaxed">
+          <p className="min-w-0 flex-1 leading-relaxed">
             Bộ tiêu chí chưa được gắn cho chương trình hay đợt xét tuyển nào, nên mọi thay đổi có
             hiệu lực ngay mà không cần tạo phiên bản mới.
           </p>
+          <button
+            type="button"
+            onClick={() => setDismissedNoticeKey(directEditNoticeKey)}
+            aria-label="Đóng thông báo"
+            title="Đóng thông báo"
+            className="-mt-0.5 -mr-1.5 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-amber-700/80 transition-colors hover:bg-amber-200/60 hover:text-amber-950 focus-visible:ring-2 focus-visible:ring-amber-500/40 focus-visible:outline-none dark:text-amber-300/80 dark:hover:bg-amber-800/50 dark:hover:text-amber-50"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </button>
         </div>
       ) : null}
 

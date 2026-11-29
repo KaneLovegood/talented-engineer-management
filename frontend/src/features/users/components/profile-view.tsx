@@ -1,7 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import React, { useEffect, useState } from 'react';
+import { Check } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -21,7 +22,12 @@ import { StudentAcademicOverview } from '@/features/users/components/profile/stu
 import { StaffProfileSections } from '@/features/users/components/staff-profile-sections';
 import { StudentContactInfoForm } from '@/features/users/components/student-contact-info-form';
 import { ROLE_COLORS } from '@/features/users/lib/profile-role-meta';
-import { cn } from '@/lib/utils';
+import {
+  CONTACT_FIELD_INPUT_IDS,
+  CONTACT_FIELD_ROW_IDS,
+  type RequiredStudentContactField,
+  resolveProfileHighlightIntent,
+} from '@/features/users/lib/student-profile-highlight';
 
 function ProfileLoadingSkeleton() {
   return (
@@ -81,35 +87,53 @@ export function ProfileView() {
   const facultyMap = new Map((creationOptions?.faculties ?? []).map((f) => [f.code, f.name]));
   const majorMap = new Map((creationOptions?.majors ?? []).map((m) => [m.code, m]));
 
-  const [isHighlighted, setIsHighlighted] = useState(false);
+  const [highlightedFields, setHighlightedFields] = useState<RequiredStudentContactField[]>([]);
+  const [remainingMissingCount, setRemainingMissingCount] = useState<number | null>(null);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const hasTriggeredScrollRef = useRef(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
+    if (
+      typeof window === 'undefined' ||
+      !user ||
+      !isStudent ||
+      profileQuery.isLoading ||
+      hasTriggeredScrollRef.current
+    ) {
       return;
     }
 
-    const hash = window.location.hash;
-    const searchParams = new URLSearchParams(window.location.search);
-    const shouldScroll = hash === '#contact-info' || searchParams.get('scroll') === 'contact-info';
-
-    if (shouldScroll) {
-      const timer = setTimeout(() => {
-        const el = document.getElementById('contact-info');
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          setIsHighlighted(true);
-        }
-      }, 350);
-
-      const highlightTimer = setTimeout(() => setIsHighlighted(false), 3500);
-
-      return () => {
-        clearTimeout(timer);
-        clearTimeout(highlightTimer);
-      };
+    const intent = resolveProfileHighlightIntent(
+      window.location.search,
+      window.location.hash,
+      studentProfile,
+    );
+    if (!intent.shouldScroll) {
+      return;
     }
-  }, [user, studentProfile]);
+
+    const timer = setTimeout(() => {
+      hasTriggeredScrollRef.current = true;
+      setHighlightedFields(intent.fields);
+      setRemainingMissingCount(intent.fields.length);
+
+      const firstField = intent.fields[0];
+      const targetRow = firstField
+        ? document.getElementById(CONTACT_FIELD_ROW_IDS[firstField])
+        : null;
+      const scrollTarget = targetRow ?? document.getElementById('contact-info');
+      scrollTarget?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      if (firstField) {
+        const inputEl = document.getElementById(CONTACT_FIELD_INPUT_IDS[firstField]);
+        if (inputEl instanceof HTMLElement) {
+          inputEl.focus({ preventScroll: true });
+        }
+      }
+    }, 150);
+
+    return () => clearTimeout(timer);
+  }, [isStudent, profileQuery.isLoading, studentProfile, user]);
 
   if (!user) {
     return <ProfileLoadingSkeleton />;
@@ -162,17 +186,21 @@ export function ProfileView() {
               title="Thông tin liên hệ"
               subtitle="Cập nhật thông tin liên lạc và chọn mục muốn hiển thị với bạn cùng lớp KSTN"
               action={
-                isHighlighted ? (
-                  <span className="inline-flex animate-pulse items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
-                    <span className="size-1.5 rounded-full bg-amber-500" />
-                    Vui lòng hoàn tất thông tin
-                  </span>
+                highlightedFields.length > 0 ? (
+                  (remainingMissingCount ?? highlightedFields.length) > 0 ? (
+                    <span className="border-line bg-surface-2 text-fg-muted inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold">
+                      <span className="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                      Thiếu {remainingMissingCount ?? highlightedFields.length} mục bắt buộc
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                      <Check className="size-3.5" aria-hidden="true" />
+                      Đã sẵn sàng lưu
+                    </span>
+                  )
                 ) : undefined
               }
-              className={cn(
-                'scroll-mt-24 rounded-3xl transition-all duration-500',
-                isHighlighted && 'ring-accent/25 p-2 ring-4',
-              )}
+              className="scroll-mt-24"
             >
               {profileQuery.isError ? (
                 <div
@@ -204,7 +232,9 @@ export function ProfileView() {
                       ? `${studentProfile.id}-${studentProfile.phone}-${studentProfile.className}-${studentProfile.dateOfBirth}-${studentProfile.placeOfBirth}-${studentProfile.publishedFields?.join(',')}`
                       : 'empty'
                   }
+                  highlightedFields={highlightedFields}
                   initialProfile={studentProfile}
+                  onRemainingCountChange={setRemainingMissingCount}
                 />
               )}
             </SegmentedGroup>

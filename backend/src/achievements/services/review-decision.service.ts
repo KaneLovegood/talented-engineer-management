@@ -18,6 +18,7 @@ import {
   ScoringRuleSetVersionEntity,
 } from '../../scoring/schemas/scoring-set-version.schema';
 import type { CriterionScoreBreakdownRow } from '../../scoring/scoring.types';
+import { resolveCycleScoringContext } from '../../scoring/services/cycle-snapshot.util';
 import { APPLICATION_REVIEW_CHANGED } from '../application-submission';
 import { allowedDecisionsFrom, isConfirmedApplicationStatus } from '../application-transitions';
 import type {
@@ -342,14 +343,12 @@ export class ReviewDecisionService {
     if (dto.status === 'NEEDS_SUPPLEMENT') {
       return;
     }
-    const versionQuery = cycle.scoringRuleSetVersionId
-      ? this.ruleSetVersionModel.findById(cycle.scoringRuleSetVersionId).select({ criteria: 1 })
-      : null;
-    if (versionQuery && session) {
-      versionQuery.session(session);
-    }
-    const version = versionQuery ? await versionQuery.lean().exec() : null;
-    const mandatoryCriteria = getVersionCriteria(version).filter((c) => c.isMandatory);
+    const resolved = await resolveCycleScoringContext(
+      cycle,
+      { ruleSetVersionModel: this.ruleSetVersionModel },
+      { includeRuleSet: false, session },
+    );
+    const mandatoryCriteria = resolved.criteria.filter((c) => c.isMandatory);
     const needsScore =
       minScore !== null &&
       (dto.status === 'APPROVED' ||
@@ -388,14 +387,15 @@ export class ReviewDecisionService {
     finalScore: number;
     scoreBreakdown: Array<ScoreBreakdownRowDto | CriterionScoreBreakdownRow>;
   }> {
-    const calculatedScores = cycle.scoringRuleSetVersionId
-      ? await this.reviewScoring.calculateCriterionScores(
-          String(app._id ?? applicationId),
-          cycle.scoringRuleSetVersionId,
-          'FINAL',
-          { app },
-        )
-      : [];
+    const calculatedScores =
+      cycle.scoringRuleSetVersionId || cycle.scoringRuleSetSnapshot?.criteria?.length
+        ? await this.reviewScoring.calculateCriterionScores(
+            String(app._id ?? applicationId),
+            cycle.scoringRuleSetVersionId,
+            'FINAL',
+            { app, cycle },
+          )
+        : [];
     const manualScores = (dto.scoreBreakdown ?? []).filter((item) => item.isAutoScored === false);
     const manualCriterionCodes = new Set(manualScores.map((item) => item.criterionCode));
     const scoreBreakdown = [

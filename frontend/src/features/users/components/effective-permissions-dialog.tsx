@@ -92,7 +92,7 @@ export function EffectivePermissionsDialog({
     >
       <div className="animate-in zoom-in-95 flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-6 py-4">
+        <div className="from-surface-2 to-surface flex items-center justify-between border-b border-slate-100 bg-gradient-to-r px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700">
               <Lock className="size-5" />

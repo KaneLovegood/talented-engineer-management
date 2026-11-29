@@ -67,15 +67,15 @@ function formatTierCondition(t: {
   const hasMax = max !== undefined && !isNaN(max);
 
   if (hasMin && hasMax) {
-    return `Từ ${t.minInclusive !== false ? '≥ ' : '> '}${min} đến ${t.maxInclusive ? '≤ ' : '< '}${max}`;
+    return `${t.minInclusive !== false ? '≥' : '>'} ${min} và ${t.maxInclusive ? '≤' : '<'} ${max}`;
   }
   if (hasMin && !hasMax) {
-    return `Đạt ${t.minInclusive !== false ? '≥ ' : '> '}${min}`;
+    return `${t.minInclusive !== false ? '≥' : '>'} ${min}`;
   }
   if (!hasMin && hasMax) {
-    return `Đạt ${t.maxInclusive ? '≤ ' : '< '}${max}`;
+    return `${t.maxInclusive ? '≤' : '<'} ${max}`;
   }
-  return 'Mọi giá trị khác';
+  return 'Mọi giá trị';
 }
 
 function formatValidationBounds(val?: {
@@ -168,7 +168,7 @@ export function CriterionScoringRulesView({ criterion }: { criterion: ActiveCycl
   return (
     <div className="animate-in fade-in space-y-4 pt-2 text-xs duration-200">
       {/* 1. Header Overview & Score Badges */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-blue-100 bg-gradient-to-r from-blue-50/70 to-indigo-50/40 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-blue-100 bg-gradient-to-r from-blue-50/70 to-indigo-50/40 p-3.5 dark:from-blue-950/40 dark:to-indigo-950/30">
         <div className="flex flex-wrap items-center gap-2">
           {maxScore !== undefined && !isNaN(maxScore) && maxScore > 0 && (
             <span className="shadow-3xs text-accent inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1 font-bold">

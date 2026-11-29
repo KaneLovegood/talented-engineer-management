@@ -135,7 +135,9 @@ export function RuleSetManagerModals({
               của <strong>“{deleteVersionConfirm.ruleSet.name}”</strong> cùng toàn bộ tiêu chí và
               quy tắc đi kèm?{' '}
               {versionUsageKnownUnused
-                ? 'Phiên bản này hiện chưa được gắn cho đợt xét tuyển hay dữ liệu liên kết nào.'
+                ? (deleteVersionConfirm.version.usage?.endedCycleCount ?? 0) > 0
+                  ? 'Các đợt đã kết thúc dùng phiên bản này đã lưu bản chụp tiêu chí độc lập nên lịch sử đánh giá vẫn được giữ nguyên.'
+                  : 'Phiên bản này hiện chưa được gắn cho đợt xét tuyển hay dữ liệu liên kết nào.'
                 : 'Thao tác này chỉ thực hiện được khi phiên bản chưa phát sinh dữ liệu liên kết.'}{' '}
               Thao tác này không thể hoàn tác.
             </>

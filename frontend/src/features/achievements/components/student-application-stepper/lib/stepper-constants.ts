@@ -34,5 +34,11 @@ export const STEP_LABEL_BY_ID: Record<string, string> = {
 
 /** Đưa người dùng về đầu trang mỗi khi chuyển bước để không bị kẹt ở cuối trang. */
 export const scrollToStepperTop = () => {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const main = document.querySelector('[data-application-stepper]')?.closest('main');
+  const content = main?.querySelector<HTMLElement>(':scope > [data-application-scroll]');
+  const scrollTarget = [content, main].find(
+    (element) => element && window.getComputedStyle(element).overflowY === 'auto',
+  );
+
+  (scrollTarget ?? window).scrollTo({ top: 0, behavior: 'smooth' });
 };

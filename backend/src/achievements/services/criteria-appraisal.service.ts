@@ -7,10 +7,10 @@ import type { AuthUser } from '../../auth/auth.types';
 import { type AuthUserDocument, AuthUserEntity } from '../../auth/schemas/auth-user.schema';
 import { fromDecimal128 } from '../../scoring/decimal-score.util';
 import {
-  getVersionCriteria,
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../../scoring/schemas/scoring-set-version.schema';
+import { resolveCycleScoringContext } from '../../scoring/services/cycle-snapshot.util';
 import { currentAttemptsOf } from '../lib/achievement-utils';
 import {
   type AchievementTypeDocument,
@@ -72,15 +72,14 @@ export class CriteriaAppraisalService {
       throw new ForbiddenException('Bạn không có quyền truy cập đợt xét tuyển này.');
     }
 
-    let criteria: any[] = [];
-    if (cycle.scoringRuleSetVersionId) {
-      const version = await this.ruleSetVersionModel
-        .findById(cycle.scoringRuleSetVersionId)
-        .select({ criteria: 1 })
-        .lean()
-        .exec();
-      criteria = getVersionCriteria(version).sort((a, b) => a.code.localeCompare(b.code));
-    }
+    const resolved = await resolveCycleScoringContext(
+      cycle,
+      { ruleSetVersionModel: this.ruleSetVersionModel },
+      { includeRuleSet: false },
+    );
+    const criteria: any[] = [...resolved.criteria].sort((a, b) =>
+      String(a.code ?? '').localeCompare(String(b.code ?? '')),
+    );
 
     // Chế độ phân trang server-side cho bảng thẩm định: frontend gửi
     // filter/sort/pagination, backend chỉ tính rows cho đúng 1 trang thay vì
@@ -181,15 +180,7 @@ export class CriteriaAppraisalService {
       achsByAppId.set(ach.applicationId, list);
     }
 
-    let scoringPolicy: 'LEGACY' | 'SUBMITTED_ONLY' = 'LEGACY';
-    if (cycle.scoringRuleSetVersionId && typeof this.ruleSetVersionModel?.findById === 'function') {
-      const versionDoc = await this.ruleSetVersionModel
-        .findById(cycle.scoringRuleSetVersionId)
-        .lean()
-        .exec();
-      scoringPolicy = ((versionDoc as any)?.scoringPolicy ?? 'LEGACY') as
-        'LEGACY' | 'SUBMITTED_ONLY';
-    }
+    const scoringPolicy: 'LEGACY' | 'SUBMITTED_ONLY' = resolved.scoringPolicy;
 
     const rows: any[] = [];
     for (const app of applications) {
@@ -197,7 +188,7 @@ export class CriteriaAppraisalService {
       const appAchs = achsByAppId.get(app._id) || [];
 
       let computedScores: any[] = [];
-      if (cycle.scoringRuleSetVersionId) {
+      if (cycle.scoringRuleSetVersionId || criteria.length > 0) {
         try {
           computedScores = await this.reviewScoring.calculateCriterionScores(
             app._id,
@@ -207,6 +198,7 @@ export class CriteriaAppraisalService {
               app,
               criteria,
               achievements: appAchs,
+              cycle,
               policy: scoringPolicy,
             },
           );

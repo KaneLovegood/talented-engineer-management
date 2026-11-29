@@ -59,6 +59,9 @@ export function useRuleSetDetail({
     }
     return isSystemTemplate ? 'criteria' : 'info';
   });
+  const [lastNonFormSection, setLastNonFormSection] = useState<'info' | 'criteria'>(() =>
+    isSystemTemplate ? 'criteria' : 'info',
+  );
   const [liveFormBlocks, setLiveFormBlocks] = useState<{
     blocks: CanvasDocumentBlock[];
     versionId: string;
@@ -341,10 +344,17 @@ export function useRuleSetDetail({
       if (section !== 'info' && isEditing) {
         setIsEditing(false);
       }
+      if (section !== 'form') {
+        setLastNonFormSection(section);
+      }
       setActiveSection(section);
     },
     [isEditing, isSavingRuleSet],
   );
+
+  const handleCloseFormSection = useCallback(() => {
+    setActiveSection(lastNonFormSection);
+  }, [lastNonFormSection]);
 
   const handleStartEditing = useCallback(() => {
     setActiveSection('info');
@@ -420,6 +430,7 @@ export function useRuleSetDetail({
     detailing,
     editing,
     formSync,
+    handleCloseFormSection,
     handleRuleSetUpdated,
     handleSelectCommentTarget,
     handleSelectSection,
@@ -437,6 +448,7 @@ export function useRuleSetDetail({
     isRequestAccessOpen,
     isSavingRuleSet,
     isShareModalOpen,
+    lastNonFormSection,
     previewing,
     queryClient,
     ruleSetComments,

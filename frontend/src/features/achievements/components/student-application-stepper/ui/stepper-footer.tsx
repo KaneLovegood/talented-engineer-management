@@ -55,9 +55,9 @@ export function StepperFooter({
   submitDisabled,
   withdrawPending,
 }: StepperFooterProps) {
-  const [mounted, setMounted] = useState(false);
+  const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    setMounted(true);
+    setHost(document.querySelector('[data-application-stepper]')?.closest('main') ?? null);
   }, []);
 
   if (isViewingSubmitted && !editingSubmitted) {
@@ -66,10 +66,6 @@ export function StepperFooter({
   if (readOnly && step >= 4) {
     return null;
   }
-  if (!mounted || typeof document === 'undefined') {
-    return null;
-  }
-
   const formattedSavedTime = lastSavedAt
     ? new Intl.DateTimeFormat('vi-VN', {
         hour: '2-digit',
@@ -79,12 +75,17 @@ export function StepperFooter({
       }).format(new Date(lastSavedAt))
     : null;
 
+  if (!host) {
+    return null;
+  }
+
   return createPortal(
     <>
-      {/* Desktop & Tablet Fixed Bottom Navigation Bar */}
+      {/* Desktop & Tablet Bottom Navigation Bar */}
       <footer
+        data-application-footer=""
         aria-label="Thanh điều hướng thao tác hồ sơ"
-        className="fixed inset-x-0 bottom-0 z-30 hidden border-t border-slate-200/90 bg-white/95 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur-md transition-[padding-left] duration-200 md:block lg:pl-(--sidebar-width)"
+        className="bg-drive-surface/95 lg:bg-drive-surface fixed inset-x-0 bottom-0 z-30 hidden shrink-0 backdrop-blur-md md:block lg:static lg:z-auto lg:backdrop-blur-none"
       >
         <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           {/* Left: Navigation back & Autosave status indicator */}
@@ -369,6 +370,6 @@ export function StepperFooter({
         </div>
       </footer>
     </>,
-    document.body,
+    host,
   );
 }

@@ -3,9 +3,7 @@
 import { BookCopy, ClipboardList, Languages, PenTool, Plus } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 
-import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
 import type { CanvasDocumentBlock } from '@/features/admission-cycles/types/application-form-template.types';
 import {
   ApplicationFormCanvas,
@@ -169,7 +167,11 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
       {formSync.severity !== 'ok' && (
         <FormTemplateSyncBanner
           status={formSync}
-          onOpenDesigner={() => setShowTemplateDesigner(true)}
+          onOpenDesigner={() => {
+            const kind = formSync.orphanedCodes.length > 0 ? 'FOCUS_ORPHAN' : 'OPEN_CRITERIA';
+            setCanvasActionRequest((prev) => ({ kind, seq: (prev?.seq ?? 0) + 1 }));
+            setShowTemplateDesigner(true);
+          }}
         />
       )}
 
@@ -349,55 +351,26 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
       )}
 
       {showTemplateDesigner && (
-        <div className="bg-bg fixed inset-0 z-50 overflow-y-auto px-4 pt-20 pb-12 sm:px-6 lg:pr-8 lg:pl-[calc(var(--sidebar-width)+2rem)]">
-          <div className="mx-auto max-w-[1440px] space-y-5">
-            <PageHeader
-              backButton={
-                <BackButton
-                  onClick={() => {
-                    setCanvasActionRequest(null);
-                    setShowTemplateDesigner(false);
-                  }}
-                  title="Quay lại bộ mẫu"
-                />
-              }
-              icon={PenTool}
-              title="Thiết kế Mẫu đơn đi kèm bộ mẫu"
-              subtitle={`${name || 'Bộ mẫu tiêu chí'} · Bố cục mẫu đơn sẽ được sao chép trọn bộ cùng danh sách tiêu chí`}
-            />
-            {formSync.severity !== 'ok' && (
-              <FormTemplateSyncBanner
-                actionLabel={
-                  formSync.orphanedCodes.length > 0 ? 'Kiểm tra vị trí lỗi' : 'Gắn tiêu chí ngay'
-                }
-                onOpenDesigner={
-                  formSync.orphanedCodes.length > 0 || formSync.unassignedCriteria.length > 0
-                    ? () => {
-                        const kind =
-                          formSync.orphanedCodes.length > 0 ? 'FOCUS_ORPHAN' : 'OPEN_CRITERIA';
-                        setCanvasActionRequest((prev) => ({ kind, seq: (prev?.seq ?? 0) + 1 }));
-                      }
-                    : undefined
-                }
-                status={formSync}
-              />
-            )}
-            <ApplicationFormCanvas
-              actionRequest={canvasActionRequest}
-              host={{
-                criteria: assignableCriteria,
-                editable: true,
-                initialBlocks: admissionBlocks,
-                onBlocksChange: setAdmissionBlocks,
-                onSave: async (blocks) => {
-                  setAdmissionBlocks(blocks);
-                  notification.success('Đã lưu bố cục mẫu đơn đi kèm vào bộ mẫu.');
-                },
-                readOnlyHint: '',
-              }}
-            />
-          </div>
-        </div>
+        <ApplicationFormCanvas
+          actionRequest={canvasActionRequest}
+          host={{
+            criteria: assignableCriteria,
+            defaultOpenFullscreen: true,
+            editable: true,
+            fullscreenTitle: `${name || 'Bộ mẫu tiêu chí'} · Mẫu đơn đi kèm`,
+            initialBlocks: admissionBlocks,
+            onBlocksChange: setAdmissionBlocks,
+            onFullscreenClose: () => {
+              setCanvasActionRequest(null);
+              setShowTemplateDesigner(false);
+            },
+            onSave: async (blocks) => {
+              setAdmissionBlocks(blocks);
+              notification.success('Đã lưu bố cục mẫu đơn đi kèm vào bộ mẫu.');
+            },
+            readOnlyHint: '',
+          }}
+        />
       )}
     </div>
   );

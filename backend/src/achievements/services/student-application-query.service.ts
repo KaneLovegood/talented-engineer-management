@@ -18,6 +18,7 @@ import {
   type ScoringRuleSetVersionDocument,
   ScoringRuleSetVersionEntity,
 } from '../../scoring/schemas/scoring-set-version.schema';
+import { resolveCycleScoringContext } from '../../scoring/services/cycle-snapshot.util';
 import type { ActiveCycleResponse, StudentApplicationResponse } from '../achievement.types';
 import { assertStudent } from '../lib/achievement-utils';
 import {
@@ -180,15 +181,12 @@ export class StudentApplicationQueryService {
       throw new ConflictException('Bộ tiêu chí của đợt xét tuyển không còn tồn tại.');
     }
 
-    const version = await this.ruleSetVersionModel
-      .findById(cycle.scoringRuleSetVersionId)
-      .lean()
-      .exec();
-    const ruleSet = version
-      ? await this.ruleSetModel.findById(version.scoringRuleSetId).lean().exec()
-      : null;
+    const resolved = await resolveCycleScoringContext(cycle, {
+      ruleSetModel: this.ruleSetModel,
+      ruleSetVersionModel: this.ruleSetVersionModel,
+    });
 
-    return this.applicationViews.mapActiveCycle(cycle, profile, ruleSet, version);
+    return this.applicationViews.mapActiveCycle(cycle, profile, resolved.ruleSet, resolved.version);
   }
 
   async getMyApplications(user: AuthUser): Promise<StudentApplicationResponse[]> {

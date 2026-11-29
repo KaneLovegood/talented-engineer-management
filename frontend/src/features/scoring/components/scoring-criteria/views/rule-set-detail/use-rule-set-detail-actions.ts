@@ -253,11 +253,15 @@ export function useRuleSetDetailActions({
     if (!selectedVersion || !selectedRuleSet) {
       return;
     }
-    if (selectedVersion.status === 'PUBLISHED' && selectedVersion.isActive !== false) {
-      setDeactivateConfirmIntent('delete');
-      return;
-    }
-    if (selectedVersion.usage?.isInUse) {
+    const usage = selectedVersion.usage;
+    const hasBlockingUsage = Boolean(
+      usage &&
+      ((usage.activeCycleCount ?? 0) > 0 ||
+        usage.applicationCount > 0 ||
+        usage.externalRuleSourceReferenceCount > 0 ||
+        (usage.isInUse && usage.endedCycleCount === undefined)),
+    );
+    if (hasBlockingUsage) {
       setDeleteVersionBlocked(
         buildBlockedStateFromVersionUsage(selectedRuleSet, selectedVersion, 'version'),
       );

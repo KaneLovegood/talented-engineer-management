@@ -225,22 +225,31 @@ export class ReviewerListEnrichService {
       let displayTotalScore = fromDecimal128(app.totalScore as never);
       const storedBreakdown = Array.isArray(app.scoreBreakdown) ? app.scoreBreakdown : [];
       const hasManualScore = storedBreakdown.some((row: any) => row.isAutoScored === false);
-      if (!hasManualScore && !(displayTotalScore > 0) && cycle?.scoringRuleSetVersionId) {
-        const versionKey = String(cycle.scoringRuleSetVersionId);
-        let versionCriteria = criteriaByVersion.get(versionKey);
-        if (!versionCriteria) {
-          const version = await this.ruleSetVersionModel
-            .findById(cycle.scoringRuleSetVersionId)
-            .select({ criteria: 1 })
-            .lean()
-            .exec();
-          versionCriteria = getVersionCriteria(version);
-          criteriaByVersion.set(versionKey, versionCriteria);
+      if (
+        !hasManualScore &&
+        !(displayTotalScore > 0) &&
+        (cycle?.scoringRuleSetVersionId || cycle?.scoringRuleSetSnapshot?.criteria?.length)
+      ) {
+        let versionCriteria = Array.isArray(cycle?.scoringRuleSetSnapshot?.criteria)
+          ? cycle.scoringRuleSetSnapshot!.criteria
+          : undefined;
+        if (!versionCriteria && cycle?.scoringRuleSetVersionId) {
+          const versionKey = String(cycle.scoringRuleSetVersionId);
+          versionCriteria = criteriaByVersion.get(versionKey);
+          if (!versionCriteria) {
+            const version = await this.ruleSetVersionModel
+              .findById(cycle.scoringRuleSetVersionId)
+              .select({ criteria: 1 })
+              .lean()
+              .exec();
+            versionCriteria = getVersionCriteria(version);
+            criteriaByVersion.set(versionKey, versionCriteria);
+          }
         }
         const appLinks = linksByApplication.get(String(app._id)) ?? [];
-        if (appLinks.length > 0 && versionCriteria.length > 0) {
+        if (appLinks.length > 0 && (versionCriteria?.length ?? 0) > 0) {
           let liveTotal = 0;
-          for (const criterion of versionCriteria) {
+          for (const criterion of versionCriteria!) {
             const matches = appLinks.filter((link) => link.criterionCode === criterion.code);
             liveTotal += Number(scoreCriterion(criterion as any, matches as any).score) || 0;
           }

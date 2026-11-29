@@ -1038,6 +1038,7 @@ export function KstnApplicationLetterPreview({
         items={items}
         showItemTitles={showItemTitles || (!inline && items.length > 1)}
         hiddenFieldLabels={block.hiddenFieldLabels}
+        fieldSeparators={block.fieldSeparators}
         inline={inline}
       />
     );

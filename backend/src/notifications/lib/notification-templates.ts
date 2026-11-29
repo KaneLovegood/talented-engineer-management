@@ -16,6 +16,13 @@ export const NotificationTemplates = {
     };
   },
 
+  cycleResetForRuleSetEdit(cycleName: string, ruleSetName: string): NotificationContent {
+    return {
+      title: `Đợt "${cycleName}" đã đặt lại để cập nhật bộ tiêu chí`,
+      message: `Bộ tiêu chí "${ruleSetName}" của đợt "${cycleName}" đang được chỉnh sửa nên đợt tạm dừng nhận hồ sơ và các hồ sơ trước đó đã được đặt lại. Thành tích gốc trong kho cá nhân vẫn được giữ nguyên; vui lòng kiểm tra và nộp lại khi đợt mở lại.`,
+    };
+  },
+
   applicationSubmitted(cycleName: string): NotificationContent {
     return {
       title: 'Có hồ sơ mới cần thẩm định',

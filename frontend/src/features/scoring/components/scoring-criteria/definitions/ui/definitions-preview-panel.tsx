@@ -159,7 +159,7 @@ export function DefinitionsPreviewPanel({
             Thông số tính điểm cốt lõi
           </h3>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50/50 to-white p-3.5 shadow-2xs">
+            <div className="to-surface rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50/50 p-3.5 shadow-2xs dark:from-blue-950/35">
               <span className="block text-[11px] font-semibold text-slate-500">Điểm tối đa</span>
               <span className="text-accent font-mono text-xl font-bold">{template.maxScore}đ</span>
               <span className="mt-0.5 block text-[10px] text-slate-400">Giới hạn trần</span>

@@ -294,15 +294,18 @@ export class ApplicationSubmitService {
           });
         }
 
+        const snapshotPolicy = cycle.scoringRuleSetSnapshot?.scoringPolicy;
         const version =
-          cycle.scoringRuleSetVersionId && typeof this.ruleSetVersionModel?.findById === 'function'
+          !snapshotPolicy &&
+          cycle.scoringRuleSetVersionId &&
+          typeof this.ruleSetVersionModel?.findById === 'function'
             ? await this.ruleSetVersionModel
                 .findById(cycle.scoringRuleSetVersionId)
                 .session(session)
                 .lean()
                 .exec()
             : null;
-        const policy = version?.scoringPolicy ?? 'LEGACY';
+        const policy = snapshotPolicy ?? version?.scoringPolicy ?? 'LEGACY';
 
         await this.submissionValidation.validateSubmissionLines({
           policy,

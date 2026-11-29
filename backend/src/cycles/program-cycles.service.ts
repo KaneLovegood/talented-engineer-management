@@ -126,6 +126,8 @@ export class ProgramCyclesService {
       this.access,
       this.audit,
       notificationsService,
+      ruleSetModel,
+      ruleSetVersionModel,
     );
     this.queries = new CycleQueries(
       cycleModel,

@@ -218,10 +218,9 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="mt-1 h-10 w-full rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] px-3 text-sm text-slate-800 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
+                className="border-line bg-surface-2 focus:border-accent focus:bg-surface focus:ring-accent/20 mt-1 h-10 w-full rounded-[9px] border px-3 text-sm text-slate-800 transition-colors outline-none hover:border-slate-300 focus:ring-2"
               />
             </div>
-
             <div>
               <label className="block text-xs font-semibold text-slate-700">
                 Email trường <span className="text-rose-500">*</span>
@@ -231,11 +230,10 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                 required
                 value={institutionalEmail}
                 onChange={(e) => setInstitutionalEmail(e.target.value)}
-                className="mt-1 h-10 w-full rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] px-3 text-sm text-slate-800 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
+                className="border-line bg-surface-2 focus:border-accent focus:bg-surface focus:ring-accent/20 mt-1 h-10 w-full rounded-[9px] border px-3 text-sm text-slate-800 transition-colors outline-none hover:border-slate-300 focus:ring-2"
               />
             </div>
           </div>
-
           {/* Role & Reset Password */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -245,7 +243,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as RoleCode)}
-                className="mt-1 h-10 w-full rounded-[9px] border border-[#E4E8EF] bg-[#F6F8FB] px-3 text-sm font-medium text-slate-800 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
+                className="border-line bg-surface-2 focus:border-accent focus:bg-surface focus:ring-accent/20 mt-1 h-10 w-full rounded-[9px] border px-3 text-sm font-medium text-slate-800 transition-colors outline-none hover:border-slate-300 focus:ring-2"
               >
                 {ORDERED_ROLES.map((roleCode) => (
                   <option key={roleCode} value={roleCode}>

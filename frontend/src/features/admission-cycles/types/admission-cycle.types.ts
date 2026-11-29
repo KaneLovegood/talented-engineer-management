@@ -62,6 +62,7 @@ export interface AdmissionCycle {
   scoringRuleSetVersionNumber?: number | null;
   criterionCount?: number | null;
   intakePaused?: boolean;
+  pausedForRuleSetEditVersionId?: string | null;
   endedAt?: string | null;
   endReason?: 'MANUAL' | 'DEADLINE' | null;
 }

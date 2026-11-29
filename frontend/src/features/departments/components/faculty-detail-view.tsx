@@ -24,7 +24,7 @@ function Section({
 }) {
   return (
     <DriveSurface as="section" className="space-y-3 shadow-2xs">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-[#001F5B]">
+      <h2 className="text-accent flex items-center gap-2 text-sm font-semibold">
         <Icon className="size-4" /> {title}
       </h2>
       {children}
@@ -71,7 +71,7 @@ export function FacultyDetailView({ faculty }: { faculty: Faculty }) {
   return (
     <div className="space-y-4">
       <DriveSurface className="flex items-start gap-3 shadow-2xs">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#001F5B]">
+        <span className="text-accent grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50">
           <Landmark className="size-5" />
         </span>
         <div>

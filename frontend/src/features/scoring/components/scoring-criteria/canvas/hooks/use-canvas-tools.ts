@@ -9,7 +9,7 @@ import {
   type CanvasDocumentBlock,
   type FormVariableItem,
 } from '@/features/admission-cycles/types/application-form-template.types';
-import type { CanvasDrawerTab } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-types';
+import type { CanvasSidebarTab } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-types';
 import { notification } from '@/lib/notification';
 
 // Công cụ soạn thảo (rich text / biến / xem trước / thanh bên),
@@ -48,8 +48,8 @@ export function useCanvasTools({
     return () => observer.disconnect();
   }, []);
 
-  // Tab chức năng bảng công cụ mở theo nhu cầu ('VARIABLES' | 'STYLE')
-  const [activeSidebarTab, setActiveSidebarTab] = useState<CanvasDrawerTab>('VARIABLES');
+  // Tab chức năng thanh công cụ bên phải ('BLOCKS' | 'VARIABLES' | 'STYLE')
+  const [activeSidebarTab, setActiveSidebarTab] = useState<CanvasSidebarTab>('BLOCKS');
 
   // Bộ lọc danh mục biến
   const [activeVariableCategory, setActiveVariableCategory] = useState<

@@ -144,6 +144,9 @@ export enum RuleSetLifecycle {
 
 export interface RuleSetVersionUsage {
   evaluationCycleCount: number;
+  activeCycleCount: number;
+  endedCycleCount: number;
+  pausedForEditCycleCount: number;
   applicationCount: number;
   externalRuleSourceReferenceCount: number;
   isInUse: boolean;
@@ -328,6 +331,7 @@ export interface RuleSetVersionResponse {
   publishedAt: string | null;
   archivedAt: string | null;
   isActive: boolean;
+  editingForActiveCycles: boolean;
   scoringPolicy?: 'LEGACY' | 'SUBMITTED_ONLY';
   usage?: RuleSetVersionUsage;
 }
@@ -446,3 +450,4 @@ export interface CriterionDefinitionResponse extends AchievementTypeResponse {
   majorCode: string | null;
   publicationScope: PublicationScope;
 }
+export * from './scoring-active-edit.types';

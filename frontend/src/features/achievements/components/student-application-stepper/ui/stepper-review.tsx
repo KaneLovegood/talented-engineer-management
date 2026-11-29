@@ -204,7 +204,7 @@ export function StepperReview({
           <Button
             type="button"
             onClick={onEditSubmitted}
-            className="shrink-0 cursor-pointer bg-blue-700 font-semibold text-white shadow-xs hover:bg-blue-800"
+            className="bg-accent text-accent-on hover:bg-accent-strong shrink-0 cursor-pointer font-semibold shadow-xs"
           >
             <Pencil className="mr-1.5 size-4" /> Chỉnh sửa hồ sơ
           </Button>
@@ -213,10 +213,13 @@ export function StepperReview({
       {editingSubmitted && (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-xl border border-orange-300 bg-orange-50 p-4 text-sm text-orange-900 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-xl border border-orange-300 bg-orange-50 p-4 text-sm text-orange-900 sm:flex-row sm:items-center sm:justify-between dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-100"
         >
           <div className="flex items-start gap-2">
-            <AlertCircle aria-hidden="true" className="size-5 shrink-0 text-orange-600" />
+            <AlertCircle
+              aria-hidden="true"
+              className="size-5 shrink-0 text-orange-600 dark:text-orange-400"
+            />
             <div>
               <span className="font-semibold">Bạn đang chỉnh sửa hồ sơ đã nộp:</span> cập nhật thông
               tin hoặc thêm minh chứng mới, sau đó bấm <strong>Nộp lại hồ sơ</strong> ở cuối trang.
@@ -227,7 +230,7 @@ export function StepperReview({
             variant="outline"
             size="sm"
             onClick={onCancelEdit}
-            className="shrink-0 cursor-pointer border-orange-300 bg-white font-semibold text-orange-800 hover:bg-orange-100"
+            className="shrink-0 cursor-pointer border-orange-300 bg-white font-semibold text-orange-800 hover:bg-orange-100 dark:border-orange-500/50 dark:bg-orange-950/60 dark:text-orange-200 dark:hover:bg-orange-900/60"
           >
             Hủy chỉnh sửa
           </Button>

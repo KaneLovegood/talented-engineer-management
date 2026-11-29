@@ -73,7 +73,7 @@ export function CriteriaList({
                       className={`grid size-9 shrink-0 place-items-center rounded-lg ${
                         item.criterion.isMandatory
                           ? 'bg-rose-50 text-rose-600'
-                          : 'bg-blue-50 text-[#1a428a]'
+                          : 'text-accent bg-blue-50'
                       }`}
                     >
                       <FileText className="size-4" />

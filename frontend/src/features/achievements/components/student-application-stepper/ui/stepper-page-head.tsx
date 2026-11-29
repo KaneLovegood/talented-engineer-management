@@ -41,11 +41,11 @@ export function StepperPageHead({
         badge={isIntakePaused ? <IntakePausedBadge /> : undefined}
         subtitle={
           isViewingSubmitted ? (
-            <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/90 px-2.5 py-1 text-xs text-emerald-800 sm:rounded-full">
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/90 px-2.5 py-1 text-xs text-emerald-800 sm:rounded-full dark:border-emerald-700/60 dark:bg-emerald-950/60 dark:text-emerald-200">
               <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
               <span>
                 Ngày nộp:{' '}
-                <strong className="font-semibold text-emerald-950">
+                <strong className="font-semibold text-emerald-950 dark:text-emerald-50">
                   {submissionDate
                     ? new Intl.DateTimeFormat('vi-VN', {
                         dateStyle: 'medium',
@@ -97,15 +97,15 @@ export function StepperPageHead({
       {requiresCriteriaResubmission && !cycleClosed && (
         <div
           role="alert"
-          className="mb-6 rounded-xl border border-orange-300 bg-orange-50 p-4 text-orange-950 shadow-xs"
+          className="mb-6 rounded-xl border border-orange-300 bg-orange-50 p-4 text-orange-950 shadow-xs dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-100"
         >
           <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 size-5 shrink-0 text-orange-600" />
+            <AlertTriangle className="mt-0.5 size-5 shrink-0 text-orange-600 dark:text-orange-400" />
             <div className="space-y-1">
-              <h4 className="text-sm font-bold text-orange-900">
+              <h4 className="text-sm font-bold text-orange-900 dark:text-orange-100">
                 Bộ tiêu chí xét tuyển của đợt này đã được cập nhật
               </h4>
-              <p className="text-xs leading-relaxed text-orange-800">
+              <p className="text-xs leading-relaxed text-orange-800 dark:text-orange-200/90">
                 Ban chủ nhiệm đã thay đổi phiên bản tiêu chí đánh giá cho đợt xét tuyển này. Vui
                 lòng kiểm tra lại đơn đăng ký và lựa chọn lại các thành tích / minh chứng phù hợp
                 theo bộ tiêu chí mới để nộp lại hồ sơ xét tuyển.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { DriveFilterDropdown, type DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
 import {
@@ -12,6 +12,7 @@ import {
 import type { Faculty, Major } from '../types/departments.types';
 
 interface FacultyLecturersFilterBarProps {
+  actions?: ReactNode;
   availableFaculties: ReadonlyArray<Pick<Faculty, 'code' | 'name'>>;
   availableMajors: ReadonlyArray<Pick<Major, 'code' | 'name'>>;
   effectiveSelectedMajorCode: string;
@@ -27,6 +28,7 @@ interface FacultyLecturersFilterBarProps {
 }
 
 export function FacultyLecturersFilterBar({
+  actions,
   availableFaculties,
   availableMajors,
   effectiveSelectedMajorCode,
@@ -58,6 +60,7 @@ export function FacultyLecturersFilterBar({
   return (
     <DriveListToolbarLayout
       ariaLabel="Bộ lọc giảng viên"
+      actions={actions}
       isFilterActive={isFilterActive}
       onResetFilters={onResetFilters}
       search={

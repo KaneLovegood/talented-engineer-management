@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, Copy, LoaderCircle } from 'lucide-react';
+import { CheckCircle2, Copy, LoaderCircle, LockOpen } from 'lucide-react';
 import { type KeyboardEvent, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ export interface RuleSetDetailDockProps {
   criteriaCount: number;
   formSync: FormTemplateSyncStatus;
   isBusy: boolean;
+  isCompletingActiveEdit?: boolean;
   isDraft: boolean;
   isEditable: boolean;
   isEditing: boolean;
@@ -25,7 +26,9 @@ export interface RuleSetDetailDockProps {
   isSavingRuleSet: boolean;
   onCancelEdit: () => void;
   onRequestClone: () => void;
+  onRequestCompleteActiveEdit?: () => void;
   onRequestPublish: () => void;
+  onRequestUnlockActiveEdit?: () => void;
   onSelectSection: (section: RuleSetDetailSection) => void;
   selectedVersion: RuleSetVersion | null;
 }
@@ -65,6 +68,7 @@ export function RuleSetDetailDock({
   criteriaCount,
   formSync,
   isBusy,
+  isCompletingActiveEdit = false,
   isDraft,
   isEditable,
   isEditing,
@@ -73,7 +77,9 @@ export function RuleSetDetailDock({
   isSavingRuleSet,
   onCancelEdit,
   onRequestClone,
+  onRequestCompleteActiveEdit,
   onRequestPublish,
+  onRequestUnlockActiveEdit,
   onSelectSection,
   selectedVersion,
 }: RuleSetDetailDockProps) {
@@ -198,12 +204,51 @@ export function RuleSetDetailDock({
       );
     }
 
-    if (isManageable && !isEditable && selectedVersion?.status === 'PUBLISHED') {
+    if (isManageable && selectedVersion?.editingForActiveCycles === true) {
       return (
         <div className="border-line/60 flex shrink-0 items-center justify-end gap-2 border-t pt-2 sm:border-t-0 sm:pt-0">
           <Button
             type="button"
-            variant="drive-tonal"
+            variant="drive-primary"
+            shape="pill"
+            size="pill-sm"
+            disabled={isBusy || isCompletingActiveEdit}
+            onClick={onRequestCompleteActiveEdit}
+          >
+            {isCompletingActiveEdit ? (
+              <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+            )}
+            <span>
+              {isCompletingActiveEdit
+                ? 'Đang kích hoạt lại...'
+                : 'Hoàn tất chỉnh sửa & kích hoạt lại'}
+            </span>
+          </Button>
+        </div>
+      );
+    }
+
+    if (isManageable && !isEditable && selectedVersion?.status === 'PUBLISHED') {
+      return (
+        <div className="border-line/60 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t pt-2 sm:border-t-0 sm:pt-0">
+          {onRequestUnlockActiveEdit ? (
+            <Button
+              type="button"
+              variant="drive-tonal"
+              shape="pill"
+              size="pill-sm"
+              disabled={isBusy}
+              onClick={onRequestUnlockActiveEdit}
+            >
+              <LockOpen className="size-3.5" aria-hidden="true" />
+              <span>Mở khóa chỉnh sửa tiêu chí</span>
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="drive-outline"
             shape="pill"
             size="pill-sm"
             disabled={isBusy}

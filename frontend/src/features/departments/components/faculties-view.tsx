@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, ClipboardList, GraduationCap } from 'lucide-react';
-import React, { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 
@@ -12,6 +12,19 @@ import { FacultyInfoView, type FacultyQuickLink } from './faculty-info-view';
 export function FacultiesView() {
   const queryClient = useQueryClient();
   const { user, isSystemAdmin, canRead } = useRbac();
+
+  useEffect(() => {
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, []);
+
   const canReadPrograms = canRead('PROGRAM');
   const canReadCycles = canRead('PROGRAM_CYCLE');
   const canReadCriteria = canRead('CRITERIA');
@@ -41,8 +54,8 @@ export function FacultiesView() {
   );
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pt-18 pb-24 transition-[padding-left] duration-200 sm:pt-20 lg:pb-12 lg:pl-(--sidebar-width)">
-      <div className="mx-auto w-full max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
+    <main className="bg-bg text-fg flex h-dvh max-h-dvh flex-col overflow-hidden pt-18 pb-4 transition-[padding-left] duration-200 sm:pt-20 sm:pb-6 lg:pl-(--sidebar-width)">
+      <div className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-4 px-4 sm:px-6 lg:px-8">
         <h1 className="sr-only">Quản lý khoa</h1>
         <FacultyInfoView
           canManage={canManageFaculties}

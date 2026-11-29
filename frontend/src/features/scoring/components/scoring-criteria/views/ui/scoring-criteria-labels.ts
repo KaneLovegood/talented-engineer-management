@@ -1,6 +1,6 @@
 import type { ScoringRuleSet, SystemScoringTemplate } from '@/features/scoring/types/scoring.types';
 
-export type RuleSetCardStatus = 'DRAFT' | 'PUBLISHED' | 'INACTIVE';
+export type RuleSetCardStatus = 'DRAFT' | 'PUBLISHED' | 'EDITING_FOR_CYCLE' | 'INACTIVE';
 
 export type RuleSetSortField = 'cohort' | 'name' | 'kind' | 'version' | 'status';
 
@@ -22,6 +22,12 @@ export const TEMPLATE_KIND_LABELS: Record<string, string> = {
 };
 
 export function getRuleSetCardStatus(ruleSet: ScoringRuleSet): RuleSetCardStatus {
+  if (ruleSet.latestVersion?.status === 'DRAFT') {
+    return 'DRAFT';
+  }
+  if (ruleSet.latestVersion?.editingForActiveCycles === true) {
+    return 'EDITING_FOR_CYCLE';
+  }
   if (ruleSet.latestVersion?.isActive === false) {
     return 'INACTIVE';
   }
@@ -32,6 +38,8 @@ export function ruleSetStatusLabel(status: RuleSetCardStatus): string {
   switch (status) {
     case 'PUBLISHED':
       return 'Hoạt động';
+    case 'EDITING_FOR_CYCLE':
+      return 'Đang tạm khóa để sửa';
     case 'INACTIVE':
       return 'Dừng hoạt động';
     default:
@@ -43,6 +51,8 @@ export function ruleSetStatusDotClass(status: RuleSetCardStatus): string {
   switch (status) {
     case 'PUBLISHED':
       return 'bg-emerald-500';
+    case 'EDITING_FOR_CYCLE':
+      return 'bg-amber-500';
     case 'INACTIVE':
       return 'bg-slate-400';
     default:

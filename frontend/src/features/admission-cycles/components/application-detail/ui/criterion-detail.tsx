@@ -68,7 +68,7 @@ export function CriterionDetail({
               )}
             </div>
             <div className="mt-1 flex items-baseline gap-1.5 font-mono">
-              <span className="text-2xl font-black text-[#1a428a]">
+              <span className="text-accent text-2xl font-black">
                 {currentActiveScore.toFixed(2)}
               </span>
               <span className="text-xs font-semibold text-slate-500">

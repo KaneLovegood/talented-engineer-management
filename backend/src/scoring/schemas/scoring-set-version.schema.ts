@@ -198,6 +198,9 @@ export class ScoringRuleSetVersionEntity {
   @Prop({ default: true, index: true, type: Boolean })
   isActive!: boolean;
 
+  @Prop({ default: false, type: Boolean })
+  editingForActiveCycles!: boolean;
+
   @Prop({
     default: 'SUBMITTED_ONLY',
     enum: ['LEGACY', 'SUBMITTED_ONLY'],

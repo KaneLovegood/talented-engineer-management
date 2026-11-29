@@ -6,6 +6,7 @@ import type { ProgramsService } from '../../programs/programs.service';
 import { getProgramClasses, type ProgramDocument } from '../../programs/schemas/program.schema';
 import type { ScoringRuleSetDocument } from '../../scoring/schemas/scoring-set.schema';
 import type { ScoringRuleSetVersionDocument } from '../../scoring/schemas/scoring-set-version.schema';
+import { resolveCycleScoringContext } from '../../scoring/services/cycle-snapshot.util';
 import type { CycleCreationOptionsQueryDto } from '../dto/cycle-creation-options-query.dto';
 import type { CycleCreationProgramsQueryDto } from '../dto/cycle-creation-programs-query.dto';
 import type { ListCyclesQueryDto } from '../dto/list-cycles-query.dto';
@@ -393,41 +394,12 @@ export class CycleQueries {
 
   async getCycle(user: AuthUser, cycleId: string) {
     const cycle = await this.access.requireCycleInReadScope(user, cycleId);
-    let scoringRuleSetId: string | null = null;
-    let scoringRuleSetName: string | null = null;
-    let scoringRuleSetVersionNumber: number | null = null;
-    let criterionCount: number | null = null;
-    let ruleSetFormTemplate: Record<string, unknown> | null = null;
-
-    if (cycle.scoringRuleSetVersionId) {
-      const version = await this.ruleSetVersionModel
-        .findById(cycle.scoringRuleSetVersionId)
-        .lean()
-        .exec();
-      if (version) {
-        scoringRuleSetId = version.scoringRuleSetId;
-        scoringRuleSetVersionNumber = version.versionNumber;
-        const ruleSet = await this.ruleSetModel
-          .findById(version.scoringRuleSetId)
-          .select({ applicationFormTemplate: 1, name: 1 })
-          .lean()
-          .exec();
-        if (ruleSet) {
-          scoringRuleSetName = ruleSet.name;
-        }
-        const candidate = (version.applicationFormTemplate ?? ruleSet?.applicationFormTemplate) as
-          { blocks?: unknown } | null | undefined;
-        if (
-          candidate &&
-          typeof candidate === 'object' &&
-          Array.isArray(candidate.blocks) &&
-          candidate.blocks.length > 0
-        ) {
-          ruleSetFormTemplate = candidate as Record<string, unknown>;
-        }
-        criterionCount = Array.isArray(version.criteria) ? version.criteria.length : 0;
-      }
-    }
+    const resolved = await resolveCycleScoringContext(cycle, {
+      ruleSetModel: this.ruleSetModel,
+      ruleSetVersionModel: this.ruleSetVersionModel,
+    });
+    const criterionCount = cycle.scoringRuleSetVersionId ? resolved.criteria.length : null;
+    const ruleSetFormTemplate = resolved.applicationFormTemplate;
 
     const mappedCycle = mapCycle(cycle);
     const cycleFormTemplate = mappedCycle.applicationFormTemplate as Record<string, unknown> | null;
@@ -442,9 +414,9 @@ export class CycleQueries {
             }
           : applicationFormTemplate,
       criterionCount,
-      scoringRuleSetId,
-      scoringRuleSetName,
-      scoringRuleSetVersionNumber,
+      scoringRuleSetId: resolved.ruleSetId,
+      scoringRuleSetName: resolved.ruleSetName,
+      scoringRuleSetVersionNumber: resolved.versionNumber,
     };
   }
 }

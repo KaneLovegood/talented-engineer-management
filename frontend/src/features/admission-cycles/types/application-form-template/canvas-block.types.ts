@@ -36,6 +36,8 @@ export interface CanvasBlockStyle {
   marginBottom?: number; // px
 }
 
+export type CriterionFieldSeparator = 'comma' | 'space' | 'dash' | 'slash';
+
 export interface CanvasDocumentBlock {
   id: string;
   type: CanvasBlockType;
@@ -58,4 +60,6 @@ export interface CanvasDocumentBlock {
   metadata?: Record<string, any>;
   /** Field keys whose labels are hidden, grouped by assigned criterion code. */
   hiddenFieldLabels?: Record<string, string[]>;
+  /** Separator between rendered field values, grouped by assigned criterion code. */
+  fieldSeparators?: Record<string, CriterionFieldSeparator>;
 }
