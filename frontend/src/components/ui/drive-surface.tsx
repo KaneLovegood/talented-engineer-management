@@ -52,10 +52,12 @@ export function DriveSheetMain({
   children,
   className,
   footer,
+  header,
   scrollClassName,
   ...props
 }: HTMLAttributes<HTMLElement> & {
   footer?: ReactNode;
+  header?: ReactNode;
   scrollClassName?: string;
 }) {
   return (
@@ -67,6 +69,14 @@ export function DriveSheetMain({
       {...props}
     >
       <div className="drive-sheet-clip">
+        {header ? (
+          <div
+            data-drive-sheet-header=""
+            className="sticky top-16 z-20 shrink-0 lg:static lg:z-auto"
+          >
+            {header}
+          </div>
+        ) : null}
         <div className={cn('drive-sheet-scroll', scrollClassName)}>{children}</div>
         {footer ? (
           <div data-drive-sheet-footer="" className="shrink-0">

@@ -354,6 +354,7 @@ export function StepperReview({
           role={isMobileDocOpen ? 'dialog' : undefined}
           aria-modal={isMobileDocOpen ? true : undefined}
           aria-label={isMobileDocOpen ? 'Xem trước mẫu đơn' : undefined}
+          data-companion-full-view={isMobileDocOpen ? 'mobile' : undefined}
           className={
             isMobileDocOpen
               ? 'fixed inset-0 z-60 flex flex-col bg-slate-100 md:static md:z-auto md:block md:bg-transparent'

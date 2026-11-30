@@ -4,6 +4,7 @@ import { Building2, GraduationCap } from 'lucide-react';
 
 import type { ViewMode } from '@/components/ui/view-mode-switch';
 import type { Faculty, Major } from '@/features/departments/types/departments.types';
+import { handleInteractiveCardKeyDown, shouldIgnoreCardActivation } from '@/lib/interactive-card';
 
 import { formatFacultyMajorsDisplay, getFacultyStatusMeta } from '../lib/faculties-view-constants';
 import { FacultiesActionMenu } from './faculties-action-menu';
@@ -47,31 +48,15 @@ export function FacultiesGridMode({
               tabIndex={0}
               role="button"
               onClick={(event) => {
-                const target = event.target as HTMLElement;
-                if (
-                  target.closest(
-                    'button, [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-                  )
-                ) {
+                if (shouldIgnoreCardActivation(event)) {
                   return;
                 }
                 onViewDetail(faculty);
               }}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') {
-                  return;
-                }
-                const target = event.target as HTMLElement;
-                if (
-                  target.closest(
-                    'button, [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-                  )
-                ) {
-                  return;
-                }
-                onViewDetail(faculty);
-              }}
-              className="group bg-drive-card hover:bg-drive-card-hover focus-visible:ring-accent/40 flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-200 outline-none select-none hover:shadow-xs focus-visible:ring-2 dark:bg-neutral-800/60 dark:hover:bg-neutral-800"
+              onKeyDown={(event) =>
+                handleInteractiveCardKeyDown(event, () => onViewDetail(faculty))
+              }
+              className="group bg-drive-card hover:bg-drive-card-hover active:bg-drive-card-hover focus-visible:ring-accent/40 flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-200 outline-none select-none hover:shadow-xs focus-visible:ring-2 dark:bg-neutral-800/60 dark:hover:bg-neutral-800 dark:active:bg-neutral-800"
             >
               <div>
                 {/* Header thẻ: Icon + Mã khoa + Menu 3 chấm chuẩn Google Drive */}
@@ -85,7 +70,7 @@ export function FacultiesGridMode({
                     </span>
                   </div>
 
-                  <div className="-mr-1 shrink-0">
+                  <div className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <FacultiesActionMenu
                       canManage={canManage}
                       canManageMajors={canManageMajors}

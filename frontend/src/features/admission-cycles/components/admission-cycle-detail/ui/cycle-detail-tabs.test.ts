@@ -19,7 +19,7 @@ describe('CycleDetailTabs', () => {
 
     expect(html).toContain('role="tablist"');
     expect(html).toContain('Thông tin đợt');
-    expect(html).toContain('Hồ sơ xét tuyển');
+    expect(html).toContain('Duyệt hồ sơ');
     expect(html).toContain('>20<');
     expect(html).toContain('aria-selected="true"');
     expect(html).toContain('tabindex="0"');
@@ -36,7 +36,7 @@ describe('CycleDetailTabs', () => {
       }),
     );
 
-    expect(html).toContain('Hồ sơ xét tuyển');
+    expect(html).toContain('Duyệt hồ sơ');
     expect(html).not.toContain('tabular-nums');
   });
 

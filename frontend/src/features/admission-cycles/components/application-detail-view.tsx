@@ -1,17 +1,18 @@
 'use client';
 
-import { AlertCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { AlertCircle, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
-import { BackButton } from '@/components/ui/back-button';
+import { Button } from '@/components/ui/button';
+import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { DetailSkeleton } from '@/components/ui/skeleton';
 import { useDetailQueries } from '@/features/admission-cycles/components/application-detail/hooks/use-detail-queries';
 import { useReviewActions } from '@/features/admission-cycles/components/application-detail/hooks/use-review-actions';
 import { useReviewDerived } from '@/features/admission-cycles/components/application-detail/hooks/use-review-derived';
 import { useSelectedCriterion } from '@/features/admission-cycles/components/application-detail/hooks/use-selected-criterion';
-import { isActionableItem } from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
 import { CriteriaList } from '@/features/admission-cycles/components/application-detail/ui/criteria-list';
 import { CriterionDetail } from '@/features/admission-cycles/components/application-detail/ui/criterion-detail';
 import { DecisionPanel } from '@/features/admission-cycles/components/application-detail/ui/decision-panel';
@@ -19,13 +20,20 @@ import {
   DetailHeader,
   StaleRevisionBanner,
 } from '@/features/admission-cycles/components/application-detail/ui/detail-header';
+import { DetailHero } from '@/features/admission-cycles/components/application-detail/ui/detail-hero';
 import { DetailModals } from '@/features/admission-cycles/components/application-detail/ui/detail-modals';
 import { getApiErrorMessage } from '@/lib/api-error';
+import { formatDateTime } from '@/lib/utils';
 
-// Facade điều phối màn hình chi tiết hồ sơ duyệt (logic nằm ở hooks/*, UI ở ui/*).
+/** Điều phối luồng chấm hồ sơ: Tổng quan tiêu chí (Danh sách/Thẻ) <-> Biểu mẫu Google Form toàn màn. */
 export function ApplicationDetailView() {
+  const searchParams = useSearchParams();
+  const requestedCriterion = searchParams.get('criterion');
+  const fromCriterionFilter = searchParams.get('from') === 'filter';
+
   const {
     applicationId,
+    canApprove,
     cycle,
     cycleId,
     cycleQuery,
@@ -41,18 +49,21 @@ export function ApplicationDetailView() {
 
   const [showLetter, setShowLetter] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
-
-  // Tiêu chí đang mở; tự chọn tiêu chí chờ thẩm định đầu tiên khi tải xong.
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
-  const [collapsedByUser, setCollapsedByUser] = useState(false);
-  // Gắn cùng một form xét duyệt ngay dưới thẻ đang chọn, không nhân bản form theo từng tiêu chí.
-  const [detailHost, setDetailHost] = useState<HTMLDivElement | null>(null);
-  const [decisionHost, setDecisionHost] = useState<HTMLDivElement | null>(null);
+  const [viewStage, setViewStage] = useState<'overview' | 'form'>('overview');
+  const initializedEntryRef = useRef<string | null>(null);
+  const topAnchorRef = useRef<HTMLDivElement | null>(null);
+  const overviewScrollTopRef = useRef<number | null>(null);
 
   const derived = useReviewDerived({ detail });
-  const selected = useSelectedCriterion({ orderedCriteria: derived.orderedCriteria, selectedCode });
+  const selected = useSelectedCriterion({
+    orderedCriteria: derived.submittedCriteria,
+    selectedCode,
+  });
 
   const { selectedCriterion, selectedItem } = selected;
+  const isFormView =
+    viewStage === 'form' && Boolean(selectedItem?.hasSubmission && selectedCriterion);
   const selectedComputed = selectedCriterion
     ? derived.computedMap.get(selectedCriterion.code)
     : null;
@@ -84,31 +95,48 @@ export function ApplicationDetailView() {
     viewedSubmissionRevision,
   });
 
-  // Chỉ tự mở lần đầu; sau khi người dùng thu gọn thì giữ nguyên danh sách.
   useEffect(() => {
-    if (selectedCode || collapsedByUser || derived.orderedCriteria.length === 0) {
+    if (derived.submittedCriteria.length === 0) {
       return;
     }
-    const submitted = derived.orderedCriteria.filter((c: any) => c.hasSubmission);
-    if (submitted.length === 0) {
+    const initKey = `${applicationId}::${requestedCriterion ?? ''}`;
+    if (initializedEntryRef.current === initKey) {
       return;
     }
-    const firstPending = submitted.find((c: any) => isActionableItem(c)) ?? submitted[0];
-    if (firstPending) {
-      setSelectedCode(firstPending.criterion.code);
-    }
-  }, [selectedCode, collapsedByUser, derived.orderedCriteria]);
+    initializedEntryRef.current = initKey;
 
-  /** Bấm thẻ đang mở để thu gọn; bấm thẻ khác để chuyển biểu mẫu. */
-  const handleOpenCriterion = (code: string) => {
-    if (selectedCode === code) {
-      setCollapsedByUser(true);
-      setSelectedCode(null);
-    } else {
-      setSelectedCode(code);
-      setCollapsedByUser(false);
+    if (requestedCriterion) {
+      const matched = derived.submittedCriteria.find(
+        (c: any) => c.criterion.code === requestedCriterion,
+      );
+      if (matched) {
+        setSelectedCode(matched.criterion.code);
+        setViewStage('form');
+        return;
+      }
     }
-  };
+
+    setSelectedCode(derived.submittedCriteria[0].criterion.code);
+    setViewStage('overview');
+  }, [applicationId, derived.submittedCriteria, requestedCriterion]);
+
+  useLayoutEffect(() => {
+    const content = topAnchorRef.current?.closest<HTMLElement>('.drive-sheet-scroll');
+    if (isFormView) {
+      content?.scrollTo({ top: 0, behavior: 'instant' });
+      content?.previousElementSibling
+        ?.querySelector<HTMLElement>('button, a[href]')
+        ?.focus({ preventScroll: true });
+      return;
+    }
+
+    const top = overviewScrollTopRef.current;
+    overviewScrollTopRef.current = null;
+    if (content && top !== null) {
+      const scrollTarget = getComputedStyle(content).overflowY === 'auto' ? content : window;
+      scrollTarget.scrollTo({ top, behavior: 'instant' });
+    }
+  }, [isFormView]);
 
   if (!hasReadPermission) {
     return <AccessDeniedView />;
@@ -116,151 +144,236 @@ export function ApplicationDetailView() {
 
   if (detailQuery.isPending || cycleQuery.isPending) {
     return (
-      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
-        <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
+      <DriveSheetMain>
+        <div className="mx-auto w-full max-w-[1440px] px-4 py-4 sm:px-6 lg:px-8">
           <DetailSkeleton label="Đang tải chi tiết hồ sơ..." />
         </div>
-      </main>
+      </DriveSheetMain>
     );
   }
 
   if (detailQuery.isError || !detail) {
     return (
-      <main className="bg-bg text-fg mt-16 flex min-h-[calc(100dvh-4rem)] flex-col justify-center py-6 transition-[padding-left] duration-200 sm:py-8 lg:pl-(--sidebar-width)">
-        <div className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-2xs">
-            <AlertCircle className="mx-auto size-8 text-rose-500" />
-            <h2 className="mt-3 text-lg font-bold text-slate-900">Không thể tải chi tiết hồ sơ</h2>
-            <p role="alert" className="mt-1 text-xs text-slate-500">
+      <DriveSheetMain>
+        <div className="mx-auto w-full max-w-[1440px] px-4 py-10 text-center sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 dark:border-neutral-800 dark:bg-neutral-900">
+            <AlertCircle className="mx-auto size-10 text-rose-500" />
+            <h2 className="mt-3 text-lg font-bold text-slate-900 dark:text-neutral-100">
+              Không thể tải chi tiết hồ sơ
+            </h2>
+            <p role="alert" className="mt-1 text-xs text-slate-500 dark:text-neutral-400">
               {getApiErrorMessage(detailQuery.error, {
                 fallback: 'Hồ sơ không tồn tại hoặc bạn không có quyền truy cập.',
               })}
             </p>
-            <div className="mt-4 flex justify-center">
-              <BackButton
-                fallbackUrl={`/dashboard/admission-cycles/${cycleId}/applications`}
-                title="Quay lại danh sách hồ sơ"
-              />
+            <div className="mt-5 flex justify-center">
+              <Button
+                nativeButton={false}
+                render={<Link href={`/dashboard/admission-cycles/${cycleId}/applications`} />}
+                variant="drive-outline"
+                shape="pill"
+                size="pill"
+              >
+                <ArrowLeft className="mr-1.5 size-4" />
+                <span>Quay lại danh sách hồ sơ</span>
+              </Button>
             </div>
           </div>
         </div>
-      </main>
+      </DriveSheetMain>
     );
   }
 
   const form = detail.applicationForm ?? {};
   const fullName = form.fullName || detail.studentName || 'Sinh viên';
   const cycleName = cycle?.name || detail.cycleName || '';
-  const studentMetaParts = [
-    detail.studentCode ? `MSSV: ${detail.studentCode}` : null,
-    form.className ? `Lớp: ${form.className}` : null,
-    form.cohortCode ? `Khóa: ${form.cohortCode}` : null,
-  ].filter(Boolean) as string[];
-
   const isClassAssigned =
     detail.outcomeStatus === 'CLASS_ASSIGNED' || detail.status === 'CLASS_ASSIGNED';
+  const isDecisionDisabled =
+    !canApprove || actions.decisionBusy !== null || detail.status !== 'PENDING' || isStaleRevision;
+
+  const activeIndex = Math.max(
+    0,
+    derived.submittedCriteria.findIndex((item: any) => item.criterion.code === selectedCode),
+  );
+  const hasNextCriterion = activeIndex < derived.submittedCriteria.length - 1;
+
+  const scrollToTop = () => {
+    const scrollContainer = topAnchorRef.current?.closest('.drive-sheet-scroll');
+    if (scrollContainer && typeof scrollContainer.scrollTo === 'function') {
+      scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const openCriterionForm = (code: string) => {
+    const content = topAnchorRef.current?.closest<HTMLElement>('.drive-sheet-scroll');
+    overviewScrollTopRef.current =
+      content && getComputedStyle(content).overflowY === 'auto'
+        ? content.scrollTop
+        : window.scrollY;
+    setSelectedCode(code);
+    setViewStage('form');
+  };
+
+  const handlePrevCriterion = () => {
+    if (activeIndex > 0) {
+      setSelectedCode(derived.submittedCriteria[activeIndex - 1].criterion.code);
+      scrollToTop();
+    }
+  };
+
+  const handleNextCriterion = () => {
+    if (hasNextCriterion) {
+      setSelectedCode(derived.submittedCriteria[activeIndex + 1].criterion.code);
+      scrollToTop();
+    }
+  };
+
+  const advanceAfterSave = (saveAndNext?: boolean) => {
+    if (saveAndNext && hasNextCriterion) {
+      handleNextCriterion();
+    }
+  };
+
+  const decisionPanelKey = selectedCriterion
+    ? `${selectedCriterion.code}::${selectedItem?.reviewStatus ?? 'PENDING'}::${isAutoScored ? 'auto' : 'manual'}::${activeScore}`
+    : 'none';
 
   return (
-    <main className="bg-bg text-fg min-h-dvh transition-[padding-left] duration-200 lg:pl-(--sidebar-width)">
-      <div className="mx-auto w-full max-w-[1440px] px-4 pt-20 pb-8 sm:px-6 lg:px-8">
-        <DetailHeader
-          canFinishReview={derived.canFinishReview}
-          cycleId={cycleId}
-          cycleName={cycleName}
-          deductedPoints={derived.deductedPoints}
-          detail={detail}
-          finishPending={actions.finishReviewMutation.isPending}
-          fullName={fullName}
-          isStaleRevision={isStaleRevision}
-          onFinishClick={actions.handleFinishClick}
-          onReopenReview={() => actions.reopenReviewMutation.mutate()}
-          reopenPending={actions.reopenReviewMutation.isPending}
-          onShowLetter={() => setShowLetter(true)}
-          onShowPlan={() => setShowPlan(true)}
-          previewTotalScore={derived.previewTotalScore}
-          progressPill={derived.progressPill}
-          studentMetaParts={studentMetaParts}
-          validTotalScore={derived.validTotalScore}
-        />
-
-        {/* Body: danh sách thẻ tiêu chí, bấm Duyệt để mở form xét bên dưới. */}
-        {revisionOnline && isStaleRevision && (
-          <StaleRevisionBanner onReload={() => void actions.reloadNewRevision()} />
-        )}
-        <div className="mt-4">
-          <div>
-            {/* Viewer tiêu chí */}
-            <CriteriaList
-              detailSubmittedAt={detail.submittedAt}
-              doneCount={derived.doneCount}
-              onOpenCriterion={handleOpenCriterion}
-              onSetDetailHost={setDetailHost}
-              selectedCode={selectedCode}
-              submittedCount={derived.submittedCount}
-              submittedCriteria={derived.submittedCriteria}
+    <DriveSheetMain
+      data-companion-full-view={isFormView ? '' : undefined}
+      data-review-focus={isFormView ? '' : undefined}
+      scrollClassName={isFormView ? 'bg-drive-bg' : '!pt-0'}
+      header={
+        <div className="border-line bg-drive-surface border-b">
+          <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 sm:pt-4 lg:px-8 lg:pt-3">
+            <DetailHeader
+              activeIndex={activeIndex}
+              canFinishReview={derived.canFinishReview}
+              criterionTitle={selectedCriterion?.name || 'Biểu mẫu tiêu chí'}
+              cycleId={cycleId}
+              detail={detail}
+              finishPending={actions.finishReviewMutation.isPending}
+              fromCriterionFilter={fromCriterionFilter}
+              isStaleRevision={isStaleRevision}
+              onBackToOverview={() => {
+                setViewStage('overview');
+              }}
+              onFinishClick={actions.handleFinishClick}
+              onNextCriterion={handleNextCriterion}
+              onPrevCriterion={handlePrevCriterion}
+              onReopenReview={() => actions.reopenReviewMutation.mutate()}
+              onShowLetter={() => setShowLetter(true)}
+              onShowPlan={() => setShowPlan(true)}
+              reopenPending={actions.reopenReviewMutation.isPending}
+              studentCode={detail.studentCode}
+              totalCriteriaCount={derived.submittedCount}
+              viewStage={isFormView ? 'form' : 'overview'}
             />
-            {selectedItem?.hasSubmission &&
-              detailHost &&
-              createPortal(
-                <CriterionDetail
-                  activeScore={activeScore}
-                  autoScore={autoScore}
-                  evidenceFiles={selected.evidenceFiles}
-                  formAttributes={selected.formAttributes}
-                  isAutoScored={isAutoScored}
-                  isLoadingFileId={actions.isLoadingFileId}
-                  maxScore={maxScore}
-                  onDownloadFile={(file) => void actions.handleDownloadFile(file)}
-                  onPreviewFile={(file) => void actions.handlePreviewFile(file)}
-                  onSetDecisionHost={setDecisionHost}
-                  reviewStatus={selectedItem?.reviewStatus}
-                  selectedCriterion={selected.selectedCriterion}
-                  selectedSnap={selected.selectedSnap}
-                />,
-                detailHost,
-              )}
           </div>
         </div>
-      </div>
+      }
+    >
+      <div ref={topAnchorRef} aria-hidden="true" />
+      {isFormView ? (
+        <div className="px-4 sm:px-6">
+          <div className="mx-auto w-full max-w-[740px] space-y-4">
+            {revisionOnline && isStaleRevision && (
+              <StaleRevisionBanner onReload={() => void actions.reloadNewRevision()} />
+            )}
 
-      {/* Các quyết định được gắn trực tiếp ở cuối biểu mẫu tiêu chí đang chọn. */}
-      {!isClassAssigned &&
-        selectedItem?.hasSubmission &&
-        selectedCriterion &&
-        decisionHost &&
-        createPortal(
-          <DecisionPanel
-            acceptScore={actions.acceptScore}
-            autoScore={autoScore}
-            comment={actions.comment}
-            isAutoScored={isAutoScored}
-            currentReviewStatus={
-              selectedItem?.reviewStatus ?? selected.selectedAch?.reviewStatus ?? null
-            }
-            decisionBusy={actions.decisionBusy}
-            isDecisionDisabled={
-              actions.decisionBusy !== null || detail.status !== 'PENDING' || isStaleRevision
-            }
-            maxScore={maxScore}
-            onAcceptScoreChange={(value) =>
-              actions.setAcceptScore(Math.min(maxScore, Math.max(0, Number(value) || 0)))
-            }
-            onCommentChange={actions.setComment}
-            onConfirmAccept={() => void actions.handleConfirmAccept()}
-            onConfirmReject={() => void actions.handleConfirmReject()}
-            onConfirmSupplement={() => void actions.handleConfirmSupplement()}
-            onMenuDecision={actions.handleMenuDecision}
-            onPanelBack={actions.handlePanelBack}
-            onPanelMenu={() => actions.setPanelView('menu')}
-            onRejectView={() => actions.handleMenuDecision('REJECTED')}
-            onSupplementView={() => {
-              actions.setComment('');
-              actions.setPanelView('supplement');
-            }}
-            panelView={actions.panelView}
-          />,
-          decisionHost,
-        )}
+            <CriterionDetail
+              key={selectedCriterion.code}
+              activeScore={activeScore}
+              autoScore={autoScore}
+              canEditScore={
+                !isClassAssigned && canApprove && detail.status === 'PENDING' && !isStaleRevision
+              }
+              evidenceFiles={selected.evidenceFiles}
+              formAttributes={selected.formAttributes}
+              isAutoScored={isAutoScored}
+              isLoadingFileId={actions.isLoadingFileId}
+              isResubmitted={selected.selectedAch?.isResubmitted === true}
+              isSavingScore={actions.isUpdatingScore}
+              maxScore={maxScore}
+              onDownloadFile={(file) => void actions.handleDownloadFile(file)}
+              onPreviewFile={(file) => void actions.handlePreviewFile(file)}
+              onRestoreAutoScore={actions.handleRestoreAutoScore}
+              onSaveManualScore={actions.handleSaveManualScore}
+              reviewStatus={selectedItem?.reviewStatus}
+              selectedCriterion={selectedCriterion}
+              selectedSnap={selected.selectedSnap}
+            />
+
+            {!isClassAssigned && selectedCriterion && (
+              <DecisionPanel
+                key={decisionPanelKey}
+                comment={actions.comment}
+                currentReviewStatus={
+                  selectedItem?.reviewStatus ?? selected.selectedAch?.reviewStatus ?? null
+                }
+                decisionBusy={actions.decisionBusy}
+                hasNextCriterion={hasNextCriterion}
+                isDecisionDisabled={isDecisionDisabled}
+                onCommentChange={actions.setComment}
+                onConfirmAccept={async (saveAndNext) => {
+                  const ok = await actions.handleConfirmAccept();
+                  if (ok) {
+                    advanceAfterSave(saveAndNext);
+                  }
+                }}
+                onConfirmNotPass={async (requireResubmit, saveAndNext) => {
+                  const ok = await actions.handleConfirmNotPass(requireResubmit);
+                  if (ok) {
+                    advanceAfterSave(saveAndNext);
+                  }
+                }}
+              />
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-6 pb-12 sm:px-6 lg:px-8 lg:pb-16">
+          <DetailHero
+            canFinishReview={derived.canFinishReview}
+            className={form.className}
+            cohortCode={form.cohortCode}
+            cycleId={cycleId}
+            cycleName={cycleName}
+            detail={detail}
+            doneCount={derived.doneCount}
+            fullName={fullName}
+            previewTotalScore={derived.previewTotalScore}
+            progressPill={derived.progressPill}
+            studentCode={detail.studentCode}
+            submittedCount={derived.submittedCount}
+            validTotalScore={derived.validTotalScore}
+          />
+
+          {revisionOnline && isStaleRevision && (
+            <StaleRevisionBanner onReload={() => void actions.reloadNewRevision()} />
+          )}
+
+          <CriteriaList
+            onSelectCriterion={openCriterionForm}
+            selectedCode={null}
+            submittedCount={derived.submittedCount}
+            submittedCriteria={derived.submittedCriteria}
+          />
+
+          {detail.submittedAt && (
+            <p className="text-fg-muted text-xs leading-5">
+              Nộp lúc{' '}
+              <time className="tabular-nums" dateTime={detail.submittedAt}>
+                {formatDateTime(detail.submittedAt)}
+              </time>
+            </p>
+          )}
+        </div>
+      )}
 
       <DetailModals
         cycle={cycle}
@@ -276,18 +389,23 @@ export function ApplicationDetailView() {
         onCloseLetter={() => setShowLetter(false)}
         onClosePlan={() => setShowPlan(false)}
         onClosePreview={() => actions.setPreviewFile(null)}
-        onConfirmFinish={() => actions.finishReviewMutation.mutate()}
+        onConfirmFinish={() =>
+          actions.finishReviewMutation.mutate({ sendEmail: actions.sendEmail })
+        }
+        onSendEmailChange={actions.setSendEmail}
         previewFile={actions.previewFile}
         rejectedMandatoryList={derived.rejectedMandatoryList}
         rejectedOptionalList={derived.rejectedOptionalList}
         reviewDecision={derived.reviewOutcome.decision}
         reviewOutcomeReason={derived.reviewOutcome.reason}
         selections={derived.selections}
+        sendEmail={actions.sendEmail}
         showFinishModal={actions.showFinishModal}
         showLetter={showLetter}
         showPlan={showPlan}
         supplementList={derived.supplementList}
+        validTotalScore={derived.validTotalScore}
       />
-    </main>
+    </DriveSheetMain>
   );
 }

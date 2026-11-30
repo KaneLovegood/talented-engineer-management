@@ -48,6 +48,7 @@ interface CycleApplicationsSectionProps {
   hasReadPermission: boolean;
   hasUpdatePermission: boolean;
   isFullViewport?: boolean;
+  paginationHost?: HTMLDivElement | null;
   program?: {
     entryCohortCode?: string;
     facultyName?: string;
@@ -65,6 +66,7 @@ export function CycleApplicationsSection({
   hasReadPermission,
   hasUpdatePermission,
   isFullViewport = false,
+  paginationHost,
   program = null,
   requestedAppTab = null,
   tableScrollRef,
@@ -373,6 +375,7 @@ export function CycleApplicationsSection({
             onPageChange={filters.setPage}
             page={filters.page}
             pageSize={filters.pageSize}
+            paginationHost={paginationHost}
             onPageSizeChange={filters.setPageSize}
             isPageLoading={list.isPageLoading}
             reviewerAppsIsPending={list.reviewerAppsQuery.isPending}

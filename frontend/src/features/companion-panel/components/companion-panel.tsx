@@ -1,14 +1,20 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 
 import { closeAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
 import { ChatPanel } from '@/features/chat/components/chat-panel';
 import { useChatRealtime, useConversations } from '@/features/chat/use-chat';
 import { CompanionDrawer } from '@/features/companion-panel/components/companion-drawer';
+import { CompanionFullViewMenu } from '@/features/companion-panel/components/companion-full-view-menu';
 import { CompanionMobileRail } from '@/features/companion-panel/components/companion-mobile-rail';
 import { CompanionRail } from '@/features/companion-panel/components/companion-rail';
 import { CompanionRevealButton } from '@/features/companion-panel/components/companion-reveal-button';
+import {
+  getCompanionFullView,
+  subscribeToCompanionFullView,
+} from '@/features/companion-panel/lib/companion-full-view';
 import { getCompanionWidth } from '@/features/companion-panel/lib/companion-width';
 import { useCompanionPanelStore } from '@/features/companion-panel/stores/companion-panel.store';
 import type { CompanionTool } from '@/features/companion-panel/types/companion.types';
@@ -26,7 +32,20 @@ const TOOL_TITLES: Record<CompanionTool, string> = {
   messages: 'Tin nhắn',
 };
 
-export function CompanionPanel() {
+function CompanionToolContent({ tool }: { tool: CompanionTool }) {
+  if (tool === 'calendar') {
+    return <CalendarPanel />;
+  }
+  if (tool === 'notes') {
+    return <NotesPanel />;
+  }
+  if (tool === 'tasks') {
+    return <TasksPanel />;
+  }
+  return <ChatPanel />;
+}
+
+export function CompanionPanel({ fullViewOnly = false }: { fullViewOnly?: boolean }) {
   useChatRealtime();
   const { data: conversations = [] } = useConversations();
   const unreadMessagesCount = conversations.reduce((sum, item) => sum + item.unreadCount, 0);
@@ -36,19 +55,30 @@ export function CompanionPanel() {
   const activateTool = useCompanionPanelStore((state) => state.activateTool);
   const closeDrawer = useCompanionPanelStore((state) => state.closeDrawer);
   const toggleRail = useCompanionPanelStore((state) => state.toggleRail);
+  const fullView = useSyncExternalStore(
+    subscribeToCompanionFullView,
+    getCompanionFullView,
+    () => null,
+  );
 
   // Sync --companion-width CSS variable
   useEffect(() => {
-    const width = getCompanionWidth({ isRailHidden, activeTool });
+    if (fullViewOnly) {
+      return;
+    }
+    const width = fullView ? '0px' : getCompanionWidth({ isRailHidden, activeTool });
     document.documentElement.style.setProperty('--companion-width', width);
 
     return () => {
       document.documentElement.style.setProperty('--companion-width', '0px');
     };
-  }, [isRailHidden, activeTool]);
+  }, [isRailHidden, activeTool, fullView, fullViewOnly]);
 
   // Global keyboard shortcuts (Alt+A to toggle rail, Esc to close drawer)
   useEffect(() => {
+    if (fullView || fullViewOnly) {
+      return;
+    }
     function handleKeyDown(e: KeyboardEvent) {
       if (e.altKey && (e.code === 'KeyA' || e.key === 'a' || e.key === 'A')) {
         e.preventDefault();
@@ -61,7 +91,18 @@ export function CompanionPanel() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toggleRail, closeDrawer, activeTool]);
+  }, [toggleRail, closeDrawer, activeTool, fullView, fullViewOnly]);
+
+  if (fullView) {
+    return createPortal(
+      <FullViewCompanion host={fullView} unreadCount={unreadMessagesCount} />,
+      fullView,
+    );
+  }
+
+  if (fullViewOnly) {
+    return null;
+  }
 
   return (
     <>
@@ -101,10 +142,33 @@ export function CompanionPanel() {
           }}
           unreadMessagesCount={unreadMessagesCount}
         >
-          {activeTool === 'calendar' && <CalendarPanel />}
-          {activeTool === 'notes' && <NotesPanel />}
-          {activeTool === 'tasks' && <TasksPanel />}
-          {(activeTool === 'messages' || activeTool === 'contacts') && <ChatPanel />}
+          <CompanionToolContent tool={activeTool} />
+        </CompanionDrawer>
+      )}
+    </>
+  );
+}
+
+function FullViewCompanion({ host, unreadCount }: { host: HTMLElement; unreadCount: number }) {
+  const [tool, setTool] = useState<CompanionTool | null>(null);
+  const selectTool = (nextTool: CompanionTool) => {
+    closeAiAssistant();
+    setTool(nextTool);
+  };
+
+  return (
+    <>
+      <CompanionFullViewMenu host={host} onSelect={selectTool} unreadCount={unreadCount} />
+      {tool && (
+        <CompanionDrawer
+          fullView
+          activeTool={tool}
+          title={TOOL_TITLES[tool]}
+          onClose={() => setTool(null)}
+          onSelectTool={selectTool}
+          unreadMessagesCount={unreadCount}
+        >
+          <CompanionToolContent tool={tool} />
         </CompanionDrawer>
       )}
     </>

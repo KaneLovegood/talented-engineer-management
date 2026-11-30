@@ -23,13 +23,26 @@ export function isActionableItem(item: { hasSubmission: boolean; reviewStatus: s
 
 export function reviewStatusClass(status: string): string {
   if (status === 'APPROVED') {
-    return 'border border-emerald-200 bg-emerald-50 text-emerald-700';
+    return 'border border-emerald-200/90 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200';
   }
   if (status === 'NEEDS_SUPPLEMENT') {
-    return 'border border-amber-200 bg-amber-50 text-amber-700';
+    return 'border border-amber-200/90 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200';
   }
   if (status === 'REJECTED') {
-    return 'border border-rose-200 bg-rose-50 text-rose-700';
+    return 'border border-rose-200/90 bg-rose-50 text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200';
   }
-  return 'border border-blue-200 bg-blue-50 text-blue-700';
+  return 'border border-blue-200/90 bg-blue-50 text-blue-800 dark:border-blue-800/70 dark:bg-blue-950/50 dark:text-blue-200';
+}
+
+export function reviewStatusDotClass(status: string): string {
+  if (status === 'APPROVED') {
+    return 'bg-emerald-500';
+  }
+  if (status === 'NEEDS_SUPPLEMENT') {
+    return 'bg-amber-500';
+  }
+  if (status === 'REJECTED') {
+    return 'bg-rose-500';
+  }
+  return 'bg-drive-blue dark:bg-blue-400';
 }

@@ -4,6 +4,8 @@ import { GraduationCap } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React from 'react';
 
+import { handleInteractiveCardKeyDown, shouldIgnoreCardActivation } from '@/lib/interactive-card';
+
 import type { ProgramsViewModel } from '../hooks/use-programs-view';
 import { getProgramStatusMeta } from '../lib/programs-view-constants';
 import { ProgramsActionMenu } from './programs-action-menu';
@@ -28,36 +30,23 @@ export function ProgramsGridMode({ vm }: ProgramsGridModeProps) {
           const statusMeta = getProgramStatusMeta(program.status);
           const detailHref = `/dashboard/programs/${program.id}`;
 
+          const navigateToDetail = () => {
+            router.push(detailHref);
+          };
+
           return (
             <div
               key={program.id}
               tabIndex={0}
               role="button"
               onClick={(e) => {
-                const target = e.target as HTMLElement;
-                if (
-                  target.closest(
-                    'button, [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-                  )
-                ) {
+                if (shouldIgnoreCardActivation(e)) {
                   return;
                 }
-                router.push(detailHref);
+                navigateToDetail();
               }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const target = e.target as HTMLElement;
-                  if (
-                    target.closest(
-                      'button, [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-                    )
-                  ) {
-                    return;
-                  }
-                  router.push(detailHref);
-                }
-              }}
-              className="group bg-drive-card hover:bg-drive-card-hover flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-200 select-none hover:shadow-xs dark:bg-neutral-800/60 dark:hover:bg-neutral-800"
+              onKeyDown={(e) => handleInteractiveCardKeyDown(e, navigateToDetail)}
+              className="group bg-drive-card hover:bg-drive-card-hover active:bg-drive-card-hover focus-visible:ring-accent/40 flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-200 outline-none select-none hover:shadow-xs focus-visible:ring-2 dark:bg-neutral-800/60 dark:hover:bg-neutral-800 dark:active:bg-neutral-800"
             >
               <div>
                 {/* Header thẻ: Icon + Mã chương trình + Menu 3 chấm chuẩn Google Drive */}
@@ -71,7 +60,7 @@ export function ProgramsGridMode({ vm }: ProgramsGridModeProps) {
                     </span>
                   </div>
 
-                  <div className="-mr-1 shrink-0">
+                  <div className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <ProgramsActionMenu isActive={isActive} program={program} vm={vm} />
                   </div>
                 </div>

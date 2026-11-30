@@ -904,6 +904,7 @@ export class AchievementsService implements OnModuleInit {
       scoreBreakdown?: ScoreBreakdownRowDto[];
       expectedSubmissionRevision?: number;
       expectedReviewRevision?: number;
+      sendEmail?: boolean;
     },
   ): Promise<any> {
     return this.reviewDecisions.updateApplicationStatus(user, id, dto);

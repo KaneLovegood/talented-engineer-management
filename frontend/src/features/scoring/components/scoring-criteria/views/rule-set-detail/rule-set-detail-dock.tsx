@@ -232,18 +232,27 @@ export function RuleSetDetailDock({
 
     if (isManageable && !isEditable && selectedVersion?.status === 'PUBLISHED') {
       return (
-        <div className="border-line/60 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t pt-2 sm:border-t-0 sm:pt-0">
+        <div
+          className={cn(
+            'border-line/60 grid min-w-0 gap-2 border-t pt-2 md:flex md:shrink-0 md:items-center md:justify-end md:border-t-0 md:pt-0',
+            onRequestUnlockActiveEdit && 'grid-cols-2',
+          )}
+        >
           {onRequestUnlockActiveEdit ? (
             <Button
               type="button"
               variant="drive-tonal"
               shape="pill"
               size="pill-sm"
+              aria-label="Mở khóa chỉnh sửa tiêu chí"
+              className="h-10 min-w-0 px-2 md:h-9 md:px-4"
               disabled={isBusy}
               onClick={onRequestUnlockActiveEdit}
             >
               <LockOpen className="size-3.5" aria-hidden="true" />
-              <span>Mở khóa chỉnh sửa tiêu chí</span>
+              <span>
+                Mở khóa chỉnh sửa<span className="hidden md:inline"> tiêu chí</span>
+              </span>
             </Button>
           ) : null}
           <Button
@@ -251,11 +260,15 @@ export function RuleSetDetailDock({
             variant="drive-outline"
             shape="pill"
             size="pill-sm"
+            aria-label="Tạo phiên bản mới"
+            className="h-10 min-w-0 px-2 md:h-9 md:px-4"
             disabled={isBusy}
             onClick={onRequestClone}
           >
             <Copy className="size-3.5" aria-hidden="true" />
-            <span>Tạo phiên bản mới</span>
+            <span>
+              Tạo phiên bản<span className="hidden min-[360px]:inline"> mới</span>
+            </span>
           </Button>
         </div>
       );
@@ -282,7 +295,7 @@ export function RuleSetDetailDock({
       aria-label="Thanh điều hướng chi tiết bộ tiêu chí"
       className="border-line/80 bg-drive-surface/95 lg:bg-drive-surface fixed inset-x-0 bottom-0 z-30 border-t shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur-md lg:static lg:inset-auto lg:z-20 lg:shadow-none lg:backdrop-blur-none dark:shadow-[0_-4px_16px_rgba(0,0,0,0.28)] lg:dark:shadow-none"
     >
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-2 px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-2 px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-6 md:flex-row md:items-center md:justify-between md:gap-4 md:py-3 lg:px-8">
         <div
           role="tablist"
           aria-label="Các mục của bộ tiêu chí"

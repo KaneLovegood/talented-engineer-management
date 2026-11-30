@@ -73,26 +73,30 @@ function DashboardShellContent({
       <Suspense fallback={null}>
         <WorkspaceTabsController userId={user.id} />
       </Suspense>
-      <DashboardHeader
-        roleCodes={user.roleCodes}
-        userName={user.name}
-        avatarUrl={user.avatarUrl}
-        isLoggingOut={isLoggingOut}
-        onLogout={handleLogout}
-      />
-      <SystemAnnouncementBanner />
-      <DashboardSidebar
-        isLoggingOut={isLoggingOut}
-        onLogout={handleLogout}
-        permissions={user.permissions}
-        roleCodes={user.roleCodes}
-      />
-      <CompanionPanel />
+      <div data-dashboard-chrome="" className="contents">
+        <DashboardHeader
+          roleCodes={user.roleCodes}
+          userName={user.name}
+          avatarUrl={user.avatarUrl}
+          isLoggingOut={isLoggingOut}
+          onLogout={handleLogout}
+        />
+        <SystemAnnouncementBanner />
+        <DashboardSidebar
+          isLoggingOut={isLoggingOut}
+          onLogout={handleLogout}
+          permissions={user.permissions}
+          roleCodes={user.roleCodes}
+        />
+        <CompanionPanel />
+        {isStudent && (
+          <StudentBottomNav permissions={user.permissions} roleCodes={user.roleCodes} />
+        )}
+        <WorkspaceStackedSheetPeek />
+      </div>
       <AiAssistantDrawer />
       <AiSpotlightTour />
       <CriterionPreviewModalHost />
-      {isStudent && <StudentBottomNav permissions={user.permissions} roleCodes={user.roleCodes} />}
-      <WorkspaceStackedSheetPeek />
       <DashboardRouteBoundary permissions={user.permissions} roleCodes={user.roleCodes}>
         {children}
       </DashboardRouteBoundary>

@@ -5,6 +5,7 @@ import { Building2, ShieldCheck, User as UserIcon } from 'lucide-react';
 import type { ViewMode } from '@/components/ui/view-mode-switch';
 import type { Lecturer } from '@/features/departments/types/departments.types';
 import type { CoordinatorDelegation } from '@/features/users/types/users.types';
+import { handleInteractiveCardKeyDown, shouldIgnoreCardActivation } from '@/lib/interactive-card';
 
 import { formatLecturerUnitDisplay, getLecturerStatusMeta } from '../lib/lecturers-view-constants';
 import { FacultyLecturersActionMenu } from './faculty-lecturers-action-menu';
@@ -66,35 +67,18 @@ export function FacultyLecturersGridMode({
               tabIndex={isInteractive ? 0 : undefined}
               role={isInteractive ? 'button' : undefined}
               onClick={(event) => {
-                if (!isInteractive) {
-                  return;
-                }
-                const target = event.target as HTMLElement;
-                if (
-                  target.closest(
-                    'button, [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-                  )
-                ) {
+                if (!isInteractive || shouldIgnoreCardActivation(event)) {
                   return;
                 }
                 activateCard();
               }}
-              onKeyDown={(event) => {
-                if (!isInteractive || event.key !== 'Enter') {
-                  return;
-                }
-                const target = event.target as HTMLElement;
-                if (
-                  target.closest(
-                    'button, [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-                  )
-                ) {
-                  return;
-                }
-                activateCard();
-              }}
+              onKeyDown={(event) =>
+                handleInteractiveCardKeyDown(event, activateCard, !isInteractive)
+              }
               className={`group bg-drive-card hover:bg-drive-card-hover focus-visible:ring-accent/40 flex flex-col justify-between rounded-2xl p-4 transition-all duration-200 outline-none select-none hover:shadow-xs focus-visible:ring-2 dark:bg-neutral-800/60 dark:hover:bg-neutral-800 ${
-                isInteractive ? 'cursor-pointer' : ''
+                isInteractive
+                  ? 'active:bg-drive-card-hover cursor-pointer dark:active:bg-neutral-800'
+                  : ''
               }`}
             >
               <div>
@@ -110,7 +94,7 @@ export function FacultyLecturersGridMode({
                   </div>
 
                   {hasMenu && (
-                    <div className="-mr-1 shrink-0">
+                    <div className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                       <FacultyLecturersActionMenu
                         canUpdateAccountPermissions={canUpdateAccountPermissions}
                         canUpdateCoordinator={canUpdateCoordinator}

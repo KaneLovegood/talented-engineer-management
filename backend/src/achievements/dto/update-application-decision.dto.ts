@@ -83,4 +83,9 @@ export class UpdateApplicationDecisionDto {
   @IsInt()
   @Min(0)
   expectedReviewRevision?: number;
+
+  /** Tùy chọn gửi kèm email thông báo kết quả đến sinh viên khi hoàn tất duyệt. */
+  @IsOptional()
+  @IsBoolean()
+  sendEmail?: boolean;
 }
