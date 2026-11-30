@@ -43,6 +43,7 @@ export function AdmissionCycleDetailView({
   const [requestedAppTab, setRequestedAppTab] = useState<{ tab: AppListTab; seq: number } | null>(
     null,
   );
+  const [paginationHost, setPaginationHost] = useState<HTMLDivElement | null>(null);
 
   const handleOpenApplications = useCallback(
     (targetTab?: AppListTab) => {
@@ -99,7 +100,7 @@ export function AdmissionCycleDetailView({
   const isApplicationsStage = effectiveStage === 'applications';
 
   return (
-    <DriveSheetMain>
+    <DriveSheetMain footer={isApplicationsStage ? <div ref={setPaginationHost} /> : undefined}>
       <div ref={overviewScrollRef}>
         {/* Thanh điều hướng & thao tác cố định toàn chiều rộng sheet (đồng bộ ProgramDetailView) */}
         <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 sm:pt-4 lg:px-8 lg:pt-0">
@@ -165,6 +166,7 @@ export function AdmissionCycleDetailView({
                 hasReadPermission={vm.hasReadPermission}
                 hasUpdatePermission={vm.hasUpdatePermission}
                 isFullViewport={false}
+                paginationHost={paginationHost}
                 program={vm.program}
                 requestedAppTab={requestedAppTab}
                 tableScrollRef={tableScrollRef}

@@ -15,6 +15,7 @@ import {
 import { useRouter } from 'next/navigation';
 import React from 'react';
 
+import { DriveList, DriveListHeader, DriveListRow } from '@/components/ui/drive-list';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 
 import type { ProgramsViewModel } from '../hooks/use-programs-view';
@@ -60,16 +61,16 @@ export function ProgramsListMode({ vm }: ProgramsListModeProps) {
   };
 
   return (
-    <div
-      className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl sm:flex"
+    <DriveList
+      className="hidden flex-1 flex-col sm:flex"
       role="table"
       aria-label="Danh sách chương trình"
     >
       <div className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain">
         {/* Header màu sắc tuân thủ cấu hình giao diện của người dùng */}
-        <div
+        <DriveListHeader
           role="row"
-          className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_212px] items-center gap-4 border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
+          className="grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_212px]"
         >
           <div role="columnheader">
             <button
@@ -110,7 +111,7 @@ export function ProgramsListMode({ vm }: ProgramsListModeProps) {
           <div role="columnheader" className="flex items-center justify-end">
             <span>Thao tác</span>
           </div>
-        </div>
+        </DriveListHeader>
 
         {/* Danh sách hàng dữ liệu với vạch phân tách rõ ràng, hover phẳng chuẩn Google Drive */}
         <div className="w-full">
@@ -125,7 +126,7 @@ export function ProgramsListMode({ vm }: ProgramsListModeProps) {
             const isActionsVisible = (isRowHovered || isMenuOpen) && !isSuppressed;
 
             return (
-              <div
+              <DriveListRow
                 key={program.id}
                 role="row"
                 tabIndex={0}
@@ -163,7 +164,7 @@ export function ProgramsListMode({ vm }: ProgramsListModeProps) {
                     router.push(detailHref);
                   }
                 }}
-                className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_212px] items-center gap-4 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 sm:px-5 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
+                className="grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_212px]"
               >
                 {/* Cột 1: Tên chương trình & mã (mã viết dạng chữ nhỏ ở dưới tên như ngành & khoa, tuân thủ font-size cấu hình giao diện) */}
                 <div role="cell" className="min-w-0 pr-2">
@@ -399,11 +400,11 @@ export function ProgramsListMode({ vm }: ProgramsListModeProps) {
                     />
                   </div>
                 </div>
-              </div>
+              </DriveListRow>
             );
           })}
         </div>
       </div>
-    </div>
+    </DriveList>
   );
 }

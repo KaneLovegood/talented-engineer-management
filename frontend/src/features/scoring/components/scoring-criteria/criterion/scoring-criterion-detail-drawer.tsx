@@ -6,6 +6,8 @@ import { createPortal } from 'react-dom';
 
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 
+import { CriterionScoringSummary } from './criterion-scoring-summary';
+
 interface ScoringCriterionDetailDrawerProps {
   criterion: EvaluationCriterion;
   isEditable?: boolean;
@@ -19,6 +21,8 @@ export function ScoringCriterionDetailDrawer({
   onClose,
   onEdit,
 }: ScoringCriterionDetailDrawerProps) {
+  const titleId = React.useId();
+
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -34,19 +38,21 @@ export function ScoringCriterionDetailDrawer({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <button
         type="button"
         aria-label="Đóng chi tiết tiêu chí"
         className="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]"
         onClick={onClose}
       />
-      <aside className="absolute top-0 right-0 flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl">
-        <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+      <aside className="absolute top-0 right-0 flex h-full w-full max-w-2xl flex-col border-l border-slate-200 bg-white shadow-2xl">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Eye className="text-accent size-4 shrink-0" />
-              <h2 className="text-fg truncate text-sm font-bold sm:text-base">{criterion.name}</h2>
+              <h2 id={titleId} className="text-fg truncate text-sm font-bold sm:text-base">
+                {criterion.name}
+              </h2>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               {criterion.isMandatory ? (
@@ -73,7 +79,7 @@ export function ScoringCriterionDetailDrawer({
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-5">
           <dl className="space-y-4 text-xs">
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
@@ -104,28 +110,36 @@ export function ScoringCriterionDetailDrawer({
                 </dd>
               </div>
             ) : null}
-
-            {criterion.inputSchema?.length ? (
-              <div>
-                <dt className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                  Trường dữ liệu ({criterion.inputSchema.length})
-                </dt>
-                <dd className="mt-1.5 space-y-1.5">
-                  {criterion.inputSchema.map((field, index) => (
-                    <div
-                      key={index}
-                      className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
-                    >
-                      {field.label || field.key || `Trường ${index + 1}`}
-                    </div>
-                  ))}
-                </dd>
-              </div>
-            ) : null}
           </dl>
+
+          <section className="space-y-2.5">
+            <h3 className="text-fg text-sm font-semibold">Quy tắc chấm điểm</h3>
+            <CriterionScoringSummary
+              inputSchema={criterion.inputSchema}
+              scoring={criterion.scoring}
+            />
+          </section>
+
+          {criterion.inputSchema?.length ? (
+            <section className="space-y-2.5">
+              <h3 className="text-fg text-sm font-semibold">
+                Trường dữ liệu ({criterion.inputSchema.length})
+              </h3>
+              <ul className="space-y-1.5">
+                {criterion.inputSchema.map((field, index) => (
+                  <li
+                    key={field.key || index}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
+                  >
+                    {field.label || field.key || `Trường ${index + 1}`}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
           {isEditable && onEdit ? (
             <button
               type="button"

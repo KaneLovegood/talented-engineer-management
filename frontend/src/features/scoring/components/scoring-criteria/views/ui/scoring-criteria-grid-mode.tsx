@@ -5,6 +5,7 @@ import { ClipboardList, Share2 } from 'lucide-react';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { ViewMode } from '@/components/ui/view-mode-switch';
 import type { ScoringRuleSet } from '@/features/scoring/types/scoring.types';
+import { handleInteractiveCardKeyDown, shouldIgnoreCardActivation } from '@/lib/interactive-card';
 
 import { RuleSetRowActions } from './rule-set-row-actions';
 import {
@@ -71,36 +72,21 @@ export function ScoringCriteriaGridMode({
             ? RULE_SET_KIND_LABELS[ruleSet.templateKind]
             : 'Chưa phân loại';
 
+          const handleOpen = () => onManage(ruleSet.id, latestVersion?.id);
+
           return (
             <div
               key={`grid-${ruleSet.id}-${latestVersion?.id ?? 'default'}`}
               tabIndex={0}
               role="button"
               onClick={(event) => {
-                const target = event.target as HTMLElement;
-                if (
-                  target.closest(
-                    'button, [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-                  )
-                ) {
+                if (shouldIgnoreCardActivation(event)) {
                   return;
                 }
-                onManage(ruleSet.id, latestVersion?.id);
+                handleOpen();
               }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  const target = event.target as HTMLElement;
-                  if (
-                    target.closest(
-                      'button, [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-                    )
-                  ) {
-                    return;
-                  }
-                  onManage(ruleSet.id, latestVersion?.id);
-                }
-              }}
-              className="group bg-drive-card hover:bg-drive-card-hover flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-200 select-none hover:shadow-xs dark:bg-neutral-800/60 dark:hover:bg-neutral-800"
+              onKeyDown={(event) => handleInteractiveCardKeyDown(event, handleOpen)}
+              className="group bg-drive-card hover:bg-drive-card-hover active:bg-drive-card-hover focus-visible:ring-accent/40 flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-200 outline-none select-none hover:shadow-xs focus-visible:ring-2 dark:bg-neutral-800/60 dark:hover:bg-neutral-800 dark:active:bg-neutral-800"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
@@ -127,7 +113,7 @@ export function ScoringCriteriaGridMode({
                             onShare(ruleSet);
                           }}
                           aria-label={`Chia sẻ ${ruleSet.name}`}
-                          className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 opacity-0 transition-all group-hover:opacity-100 hover:bg-slate-200/80 hover:text-slate-900 focus-visible:opacity-100 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                          className="pointer-events-none flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 opacity-0 transition-all group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-slate-200/80 hover:text-slate-900 focus-visible:pointer-events-auto focus-visible:opacity-100 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
                         >
                           <Share2 className="size-4" aria-hidden="true" />
                         </button>

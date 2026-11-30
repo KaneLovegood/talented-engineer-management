@@ -468,7 +468,7 @@ describe('NotificationsService', () => {
 
   describe('notifyApplicationApproved', () => {
     it('sends notification to the student user', async () => {
-      const { service, applications, cycles, programs, authUsers } = createService();
+      const { service, applications, cycles, programs, authUsers, notifications } = createService();
 
       applications.findById.mockReturnValue(
         leanChain({
@@ -507,6 +507,60 @@ describe('NotificationsService', () => {
           $or: expect.arrayContaining([{ institutionalCode: 'student-code-1' }]),
           role: 'STUDENT',
         }),
+      );
+      expect(notifications.create).toHaveBeenCalledWith(
+        expect.objectContaining({ channel: 'IN_APP', type: 'APPLICATION_APPROVED' }),
+      );
+    });
+
+    it('uses BOTH channel and sends email when sendEmail option is true', async () => {
+      const { service, applications, cycles, programs, authUsers, notifications, mailer } =
+        createService();
+
+      applications.findById.mockReturnValue(
+        leanChain({
+          _id: 'app-1',
+          studentId: 'student-code-1',
+          evaluationCycleId: 'cycle-1',
+        }),
+      );
+      cycles.findById.mockReturnValue(
+        leanChain({
+          _id: 'cycle-1',
+          programId: 'program-1',
+          name: 'Đợt 1',
+        }),
+      );
+      programs.findById.mockReturnValue(
+        selectChain({
+          _id: 'program-1',
+          name: 'KSTN CNTT',
+        }),
+      );
+      authUsers.findOne.mockReturnValue({
+        lean: () => ({
+          exec: () => Promise.resolve({ _id: 'user-1', email: 'student@example.com' }),
+        }),
+      });
+      authUsers.findById.mockReturnValue({
+        lean: () => ({
+          exec: () => Promise.resolve({ institutionalEmail: 'student@example.com' }),
+        }),
+      });
+      notifications.create.mockResolvedValue({
+        _id: 'notif-1',
+        type: 'APPLICATION_APPROVED',
+        title: 'ok',
+        message: 'ok',
+      });
+
+      await service.notifyApplicationApproved('app-1', 8.5, { sendEmail: true });
+
+      expect(notifications.create).toHaveBeenCalledWith(
+        expect.objectContaining({ channel: 'BOTH', type: 'APPLICATION_APPROVED' }),
+      );
+      expect(mailer.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'student@example.com' }),
       );
     });
 

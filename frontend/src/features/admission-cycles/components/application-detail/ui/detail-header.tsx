@@ -1,8 +1,19 @@
 'use client';
 
-import { ChevronDown, FileText, GraduationCap, RotateCcw } from 'lucide-react';
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  GraduationCap,
+  List,
+  RotateCcw,
+} from 'lucide-react';
+import Link from 'next/link';
+import { Fragment } from 'react';
 
-import { BackButton } from '@/components/ui/back-button';
+import { BreadcrumbBack, type BreadcrumbItem } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -10,46 +21,55 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { formatDateTime } from '@/lib/utils';
+import { clearCycleApplicationsReturnState } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
+import { cn } from '@/lib/utils';
 
 interface DetailHeaderProps {
+  activeIndex?: number;
   canFinishReview: boolean;
+  criterionTitle?: string;
   cycleId: string;
-  cycleName: string;
-  deductedPoints: number;
-  detail: any;
+  detail: {
+    outcomeStatus?: string | null;
+    status?: string | null;
+  };
   finishPending: boolean;
-  fullName: string;
+  fromCriterionFilter?: boolean;
   isStaleRevision: boolean;
+  onBackToOverview?: () => void;
   onFinishClick: () => void;
+  onNextCriterion?: () => void;
+  onPrevCriterion?: () => void;
   onReopenReview?: () => void;
-  reopenPending?: boolean;
   onShowLetter: () => void;
   onShowPlan: () => void;
-  previewTotalScore: number;
-  progressPill?: { className: string; label: string } | null;
-  studentMetaParts: string[];
-  validTotalScore: number;
+  reopenPending?: boolean;
+  studentCode?: string | null;
+  totalCriteriaCount?: number;
+  viewStage?: 'overview' | 'form';
 }
 
-// Header hồ sơ + banner bản cũ, tách từ application-detail-view.tsx.
+/** Header điều hướng linh hoạt giữa Màn tổng quan tiêu chí và Màn Google Form toàn màn. */
 export function DetailHeader({
+  activeIndex = 0,
   canFinishReview,
+  criterionTitle = 'Biểu mẫu tiêu chí',
   cycleId,
-  cycleName,
-  deductedPoints,
   detail,
   finishPending,
-  fullName,
+  fromCriterionFilter = false,
   isStaleRevision,
+  onBackToOverview,
   onFinishClick,
+  onNextCriterion,
+  onPrevCriterion,
   onReopenReview,
-  reopenPending,
   onShowLetter,
   onShowPlan,
-  previewTotalScore,
-  studentMetaParts,
-  validTotalScore,
+  reopenPending,
+  studentCode,
+  totalCriteriaCount = 0,
+  viewStage = 'overview',
 }: DetailHeaderProps) {
   const isClassAssigned =
     detail?.outcomeStatus === 'CLASS_ASSIGNED' || detail?.status === 'CLASS_ASSIGNED';
@@ -59,141 +79,252 @@ export function DetailHeader({
     detail?.status === 'NEEDS_SUPPLEMENT' ||
     isClassAssigned;
 
-  return (
-    <>
-      {/* Header */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <BackButton
-            fallbackUrl={`/dashboard/admission-cycles/${cycleId}/applications`}
-            title="Quay lại danh sách hồ sơ"
-            className="size-8 rounded-lg"
-          />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-              {cycleName ? <span className="font-medium text-slate-600">{cycleName}</span> : null}
-              {cycleName && studentMetaParts.length > 0 ? <span>·</span> : null}
-              {studentMetaParts.length > 0 ? (
-                <span className="font-mono text-slate-600">{studentMetaParts.join(' · ')}</span>
-              ) : null}
-            </div>
-            <h1 className="mt-0.5 truncate text-base font-bold text-slate-900 sm:text-lg">
-              Chi tiết hồ sơ: <span className="text-accent font-semibold">{fullName}</span>
-            </h1>
-          </div>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          <span
-            title={
-              isClassAssigned
-                ? `Tổng điểm: ${validTotalScore.toFixed(2)}đ`
-                : `Tạm tính (gồm cả tiêu chí chưa đạt): ${previewTotalScore.toFixed(2)}đ. Điểm đạt chỉ cộng tiêu chí Đạt.`
-            }
-            className="text-accent inline-flex items-center rounded-lg border border-blue-200/80 bg-blue-50/70 px-2 py-1 font-mono text-xs font-bold"
-          >
-            {isClassAssigned ? 'Tổng điểm' : 'Điểm đạt'}: {validTotalScore.toFixed(2)}đ
-          </span>
-          {!isClassAssigned && deductedPoints > 0 ? (
-            <span
-              title="Điểm tạm trừ do có tiêu chí Không đạt / Cần bổ sung (0đ). Sẽ cộng lại khi bổ sung và được duyệt Đạt."
-              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-500"
-            >
-              Tạm trừ {deductedPoints.toFixed(2)}đ
-            </span>
-          ) : null}
+  const breadcrumbCurrent = studentCode && studentCode !== 'N/A' ? studentCode : 'Chi tiết hồ sơ';
+  const applicationsHref = `/dashboard/admission-cycles/${cycleId}/applications`;
+  const cycleDetailHref = `/dashboard/admission-cycles/${cycleId}`;
+  const breadcrumbAncestors: BreadcrumbItem[] = [
+    {
+      href: cycleDetailHref,
+      label: 'Chi tiết',
+      onClick: () => clearCycleApplicationsReturnState(cycleId),
+    },
+    {
+      href: applicationsHref,
+      label: 'Duyệt hồ sơ',
+    },
+  ];
 
-          {(detail.resubmitCount ?? 0) > 0 && (
-            <span
-              title={`Sinh viên đã sửa và nộp lại hồ sơ này ${detail.resubmitCount} lần${
-                detail.lastResubmittedAt
-                  ? `, lần cuối lúc ${formatDateTime(detail.lastResubmittedAt)}`
-                  : ''
-              }.`}
-              className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-800"
+  let primaryAction = null;
+  if (!isDecided) {
+    primaryAction = (
+      <Button
+        type="button"
+        variant="drive-primary"
+        shape="pill"
+        size="pill"
+        disabled={!canFinishReview || isStaleRevision || finishPending}
+        onClick={onFinishClick}
+        className={viewStage === 'overview' ? 'max-sm:h-10 max-sm:flex-1' : undefined}
+        title={
+          isStaleRevision
+            ? 'Sinh viên đã cập nhật hồ sơ. Tải bản mới để tiếp tục duyệt.'
+            : canFinishReview
+              ? 'Hoàn tất duyệt và gửi kết quả cho sinh viên'
+              : 'Cần chấm toàn bộ tiêu chí trước khi duyệt xong'
+        }
+      >
+        {finishPending ? 'Đang xử lý...' : 'Duyệt xong'}
+      </Button>
+    );
+  } else if (!isClassAssigned && onReopenReview) {
+    primaryAction = (
+      <Button
+        type="button"
+        variant="drive-outline-accent"
+        shape="pill"
+        size="pill"
+        disabled={reopenPending}
+        onClick={onReopenReview}
+        className={viewStage === 'overview' ? 'max-sm:h-10 max-sm:flex-1' : undefined}
+        title="Mở lại hồ sơ để chấm điểm lại"
+      >
+        <RotateCcw className="size-3.5 sm:size-4" aria-hidden="true" />
+        <span>{reopenPending ? 'Đang mở...' : 'Chấm lại'}</span>
+      </Button>
+    );
+  }
+
+  let leftNavigation;
+  let mobileBreadcrumbCurrent: string | null = null;
+  if (viewStage === 'form' && !fromCriterionFilter && onBackToOverview) {
+    leftNavigation = (
+      <button
+        type="button"
+        onClick={onBackToOverview}
+        className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full pr-3 pl-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 sm:text-sm dark:text-neutral-100 dark:hover:bg-neutral-800"
+      >
+        <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+        <span className="truncate">Quay lại</span>
+      </button>
+    );
+  } else if (viewStage === 'form' && fromCriterionFilter) {
+    mobileBreadcrumbCurrent = criterionTitle;
+    leftNavigation = (
+      <BreadcrumbBack
+        ancestors={breadcrumbAncestors}
+        href={applicationsHref}
+        parentLabel="Duyệt hồ sơ"
+        currentLabel={criterionTitle}
+        backLabel="Quay lại danh sách hồ sơ"
+      />
+    );
+  } else {
+    mobileBreadcrumbCurrent = breadcrumbCurrent;
+    leftNavigation = (
+      <BreadcrumbBack
+        ancestors={breadcrumbAncestors}
+        href={applicationsHref}
+        parentLabel="Duyệt hồ sơ"
+        currentLabel={breadcrumbCurrent}
+        currentClassName="tabular-nums"
+        backLabel="Quay lại danh sách hồ sơ"
+      />
+    );
+  }
+
+  const canStep = viewStage === 'form' && totalCriteriaCount > 1;
+
+  return (
+    <div className="shrink-0 space-y-1.5 pb-2.5 sm:pb-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-3">
+        <div
+          className={`flex min-w-0 items-center gap-1.5 sm:gap-2 ${mobileBreadcrumbCurrent !== null ? 'max-sm:basis-full' : ''}`}
+        >
+          {leftNavigation}
+          {mobileBreadcrumbCurrent !== null && (
+            <nav
+              aria-label="Đường dẫn trang trên di động"
+              className="flex min-w-0 items-center gap-1 overflow-hidden text-xs font-medium whitespace-nowrap text-slate-500 sm:hidden dark:text-neutral-400"
             >
-              Hồ sơ nộp lại
-              {(detail.resubmitCount ?? 0) > 1 ? ` (lần ${detail.resubmitCount})` : ''}
-            </span>
+              {breadcrumbAncestors.map((item, idx) => (
+                <Fragment key={`${item.label}-${idx}`}>
+                  {item.href ? (
+                    <Link
+                      href={item.href}
+                      onClick={item.onClick}
+                      className="hover:text-drive-blue shrink-0 rounded-sm py-0.5 transition-colors"
+                    >
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={item.onClick}
+                      className="hover:text-drive-blue shrink-0 cursor-pointer rounded-sm py-0.5 transition-colors"
+                    >
+                      {item.label}
+                    </button>
+                  )}
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-slate-400 dark:text-neutral-500"
+                  />
+                </Fragment>
+              ))}
+              <span
+                aria-current="page"
+                className="min-w-0 truncate py-0.5 font-semibold text-slate-800 tabular-nums dark:text-neutral-100"
+                title={mobileBreadcrumbCurrent}
+              >
+                {mobileBreadcrumbCurrent}
+              </span>
+            </nav>
           )}
-          {!isDecided ? (
+          {viewStage === 'form' && fromCriterionFilter && onBackToOverview && (
             <Button
               type="button"
-              disabled={!canFinishReview || isStaleRevision || finishPending}
-              onClick={onFinishClick}
-              title={
-                isStaleRevision
-                  ? 'Sinh viên đã cập nhật hồ sơ. Tải bản mới để tiếp tục duyệt.'
-                  : 'Hoàn tất thẩm định hồ sơ'
-              }
-              className="bg-accent hover:bg-accent-strong h-8 cursor-pointer px-4 text-xs font-semibold text-white shadow-xs disabled:cursor-not-allowed disabled:opacity-50"
+              variant="drive-outline"
+              shape="pill"
+              size="pill-sm"
+              onClick={onBackToOverview}
+              className="inline-flex"
+              title="Xem toàn bộ danh sách tiêu chí của sinh viên"
             >
-              {finishPending ? 'Đang xử lý...' : 'Xong'}
+              <List className="mr-1 size-3.5 sm:mr-1.5" aria-hidden="true" />
+              <span className="sm:hidden">Tất cả</span>
+              <span className="hidden sm:inline">Tất cả tiêu chí</span>
             </Button>
-          ) : !isClassAssigned ? (
-            <div className="flex items-center gap-2">
-              {detail.status === 'APPROVED' && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                  <span className="size-1.5 rounded-full bg-emerald-500" />
-                  Đã duyệt Đạt
-                </span>
-              )}
-              {detail.status === 'REJECTED' && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">
-                  <span className="size-1.5 rounded-full bg-rose-500" />
-                  Không đạt
-                </span>
-              )}
-              {detail.status === 'NEEDS_SUPPLEMENT' && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                  <span className="size-1.5 rounded-full bg-amber-500" />
-                  Cần bổ sung
-                </span>
-              )}
-              {onReopenReview && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={reopenPending}
-                  onClick={onReopenReview}
-                  title="Mở lại hồ sơ để chấm điểm lại nếu đổi ý"
-                  className="h-8 cursor-pointer border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:text-slate-900"
-                >
-                  <RotateCcw className="mr-1.5 size-3.5" />
-                  {reopenPending ? 'Đang mở lại...' : 'Chấm lại'}
-                </Button>
-              )}
-            </div>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
-              <span className="size-1.5 rounded-full bg-indigo-500" />
-              Đã vào lớp
-            </span>
           )}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              type="button"
-              title="Tài liệu giấy"
-              aria-label="Tài liệu giấy"
-              className="text-accent border-accent/30 hover:bg-accent/5 inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border bg-white px-3 text-xs font-semibold transition-colors"
-            >
-              <FileText className="size-4" />
-              Tài liệu giấy
-              <ChevronDown className="size-3.5" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="bottom" align="end" className="w-56">
-              <DropdownMenuItem onClick={onShowLetter}>
-                <FileText className="text-accent size-3.5" />
-                <span>Đơn xét tuyển</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onShowPlan}>
-                <GraduationCap className="size-3.5 text-emerald-600" />
-                <span>Kế hoạch học tập</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+        </div>
+
+        <div
+          className={cn(
+            'ml-auto flex shrink-0 items-center gap-2',
+            viewStage === 'overview' &&
+              'max-sm:border-line max-sm:bg-drive-surface/95 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:ml-0 max-sm:border-t max-sm:px-4 max-sm:pt-2.5 max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom))] max-sm:shadow-[0_-4px_16px_rgba(15,23,42,0.06)] max-sm:backdrop-blur-md',
+          )}
+        >
+          {canStep && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={activeIndex <= 0}
+                onClick={onPrevCriterion}
+                aria-label="Tiêu chí trước"
+                title="Tiêu chí trước"
+                className="grid size-8 cursor-pointer place-items-center rounded-full border border-slate-200/90 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+              >
+                <ChevronLeft className="size-4" aria-hidden="true" />
+              </button>
+              <span className="min-w-9 text-center text-xs font-semibold text-slate-500 tabular-nums dark:text-neutral-400">
+                {activeIndex + 1}/{totalCriteriaCount}
+              </span>
+              <button
+                type="button"
+                disabled={activeIndex >= totalCriteriaCount - 1}
+                onClick={onNextCriterion}
+                aria-label="Tiêu chí tiếp theo"
+                title="Tiêu chí tiếp theo"
+                className="grid size-8 cursor-pointer place-items-center rounded-full border border-slate-200/90 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
+              >
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {viewStage === 'overview' && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                type="button"
+                title="Tài liệu giấy"
+                aria-label="Tài liệu giấy"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-slate-300/80 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500/35 focus-visible:outline-none max-sm:h-10 max-sm:flex-1 max-sm:justify-center sm:h-10 sm:px-4 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+              >
+                <FileText
+                  className="text-drive-blue size-4 dark:text-blue-300"
+                  aria-hidden="true"
+                />
+                <span>
+                  Tài liệu<span className="hidden min-[380px]:inline"> giấy</span>
+                </span>
+                <ChevronDown
+                  className="size-3.5 text-slate-500 dark:text-neutral-400"
+                  aria-hidden="true"
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                side="bottom"
+                align="end"
+                className="min-w-[210px] rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-xl dark:border-neutral-700 dark:bg-[#1e1f20]"
+              >
+                <DropdownMenuItem
+                  onClick={onShowLetter}
+                  className="rounded-xl px-3 py-2.5 text-xs sm:text-sm"
+                >
+                  <FileText
+                    className="text-drive-blue size-4 dark:text-blue-300"
+                    aria-hidden="true"
+                  />
+                  <span>Đơn xét tuyển</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={onShowPlan}
+                  className="rounded-xl px-3 py-2.5 text-xs sm:text-sm"
+                >
+                  <GraduationCap
+                    className="size-4 text-emerald-600 dark:text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  <span>Kế hoạch học tập</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
+          {primaryAction}
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -201,13 +332,15 @@ export function StaleRevisionBanner({ onReload }: { onReload: () => void }) {
   return (
     <div
       role="alert"
-      className="mb-4 flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 px-4 py-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between sm:text-sm dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-100"
     >
       <p className="font-medium">Sinh viên đã cập nhật hồ sơ. Tải bản mới để tiếp tục duyệt.</p>
       <Button
         type="button"
+        shape="pill"
+        size="pill-sm"
         onClick={onReload}
-        className="shrink-0 cursor-pointer bg-amber-600 font-semibold text-white hover:bg-amber-700"
+        className="w-full shrink-0 bg-amber-700 text-white hover:bg-amber-800 sm:w-auto"
       >
         Tải bản mới
       </Button>

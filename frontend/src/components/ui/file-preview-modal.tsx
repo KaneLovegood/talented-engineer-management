@@ -3,6 +3,8 @@
 import { Download, FileText, Printer, RotateCcw, RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+import { isCompanionFullViewOverlayOpen } from '@/features/companion-panel/lib/companion-full-view';
+
 export interface PreviewFile {
   fileId?: string;
   originalName: string;
@@ -60,6 +62,9 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || isCompanionFullViewOverlayOpen()) {
+        return;
+      }
       if (e.key === 'Escape') {
         onClose();
       } else if (isImage) {
@@ -135,8 +140,13 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
     <div
       role="dialog"
       aria-modal="true"
+      data-companion-full-view=""
       className="fixed inset-0 z-60 flex flex-col bg-slate-900/90 backdrop-blur-xs transition-opacity duration-200 select-none"
-      onClick={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
     >
       {/* Header Toolbar */}
       <header

@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { validateEvidenceFile } from '@/features/achievements/utils/evidence-file-rules';
+import { isCompanionFullViewOverlayOpen } from '@/features/companion-panel/lib/companion-full-view';
 import { CriterionFormHeader } from '@/features/scoring/components/scoring-criteria/criterion/criterion-form-header';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
 import {
@@ -110,7 +111,7 @@ function CriterionPreviewModalContent({ draft, onClose }: CriterionPreviewModalC
     backButtonRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !isCompanionFullViewOverlayOpen()) {
         event.preventDefault();
         event.stopImmediatePropagation();
         onClose();
@@ -194,6 +195,7 @@ function CriterionPreviewModalContent({ draft, onClose }: CriterionPreviewModalC
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
+      data-companion-full-view=""
       className="bg-surface-2 dark:bg-bg animate-in fade-in fixed inset-0 z-[130] flex flex-col duration-150"
     >
       {/* Top app bar for mobile/standalone in-app preview */}

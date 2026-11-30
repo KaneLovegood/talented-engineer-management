@@ -6,6 +6,7 @@ import React from 'react';
 
 import { clearCycleApplicationsReturnState } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
 import { getReviewCycleTypeLabel } from '@/features/admission-cycles/types/admission-cycle.types';
+import { handleInteractiveCardKeyDown, shouldIgnoreCardActivation } from '@/lib/interactive-card';
 import { formatDateTime } from '@/lib/utils';
 
 import type { AdmissionCyclesViewModel } from '../hooks/use-admission-cycles-view';
@@ -34,38 +35,24 @@ export function AdmissionCyclesGridMode({ vm }: AdmissionCyclesGridModeProps) {
           const detailHref = `/dashboard/admission-cycles/${cycle.id}`;
           const isSupplementary = cycle.roundNumber > 1;
 
+          const navigateToDetail = () => {
+            clearCycleApplicationsReturnState(cycle.id);
+            router.push(detailHref);
+          };
+
           return (
             <div
               key={cycle.id}
               tabIndex={0}
               role="button"
               onClick={(e) => {
-                const target = e.target as HTMLElement;
-                if (
-                  target.closest(
-                    'button, [role="button"], [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-                  )
-                ) {
+                if (shouldIgnoreCardActivation(e)) {
                   return;
                 }
-                clearCycleApplicationsReturnState(cycle.id);
-                router.push(detailHref);
+                navigateToDetail();
               }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const target = e.target as HTMLElement;
-                  if (
-                    target.closest(
-                      'button, [role="button"], [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-                    )
-                  ) {
-                    return;
-                  }
-                  clearCycleApplicationsReturnState(cycle.id);
-                  router.push(detailHref);
-                }
-              }}
-              className="group bg-drive-card hover:bg-drive-card-hover flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-200 select-none hover:shadow-xs dark:bg-neutral-800/60 dark:hover:bg-neutral-800"
+              onKeyDown={(e) => handleInteractiveCardKeyDown(e, navigateToDetail)}
+              className="group bg-drive-card hover:bg-drive-card-hover active:bg-drive-card-hover focus-visible:ring-accent/40 flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-200 outline-none select-none hover:shadow-xs focus-visible:ring-2 dark:bg-neutral-800/60 dark:hover:bg-neutral-800 dark:active:bg-neutral-800"
             >
               <div>
                 {/* Header thẻ: Icon + Mã chương trình & Khóa + Menu 3 chấm chuẩn Google Drive */}
@@ -84,7 +71,7 @@ export function AdmissionCyclesGridMode({ vm }: AdmissionCyclesGridModeProps) {
                     </div>
                   </div>
 
-                  <div className="-mr-1 shrink-0">
+                  <div className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <AdmissionCyclesActionMenu cycle={cycle} vm={vm} />
                   </div>
                 </div>

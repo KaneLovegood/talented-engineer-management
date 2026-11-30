@@ -47,7 +47,7 @@ export function resolveNextTabStageFromKey(
 }
 
 /**
- * Primary two-tab navigation directly beneath the cycle title bar (`Thông tin đợt` & `Hồ sơ xét tuyển`).
+ * Primary two-tab navigation directly beneath the cycle title bar (`Thông tin đợt` & `Duyệt hồ sơ`).
  */
 export function CycleDetailTabs({
   activeStage,
@@ -86,7 +86,7 @@ export function CycleDetailTabs({
       id: applicationsTabId,
       controls: applicationsPanelId,
       icon: FileText,
-      label: 'Hồ sơ xét tuyển',
+      label: 'Duyệt hồ sơ',
       badgeCount: showCountBadge ? applicationCount : null,
     },
   ];

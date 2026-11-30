@@ -358,7 +358,11 @@ export class NotificationsService implements OnModuleInit {
     await Promise.all(promises);
   }
 
-  async notifyApplicationApproved(applicationId: string, score: number): Promise<void> {
+  async notifyApplicationApproved(
+    applicationId: string,
+    score: number,
+    options?: { sendEmail?: boolean },
+  ): Promise<void> {
     const app = await this.applicationModel.findById(applicationId).lean().exec();
     if (!app) {
       return;
@@ -377,10 +381,8 @@ export class NotificationsService implements OnModuleInit {
         : 'Điểm xét tuyển';
 
     try {
-      // Khâu duyệt không gửi mail cho sinh viên (chức năng thông báo riêng
-      // sẽ thực hiện sau); chỉ tạo thông báo in-app.
       await this.createNotification({
-        channel: 'IN_APP',
+        channel: options?.sendEmail ? 'BOTH' : 'IN_APP',
         data: {
           applicationId: app._id,
           cycleId: app.evaluationCycleId,
@@ -406,6 +408,7 @@ export class NotificationsService implements OnModuleInit {
   async notifyApplicationNeedsSupplement(
     applicationId: string,
     items: Array<{ criterionCode?: string; criterionName: string; comment?: string | null }>,
+    options?: { sendEmail?: boolean },
   ): Promise<void> {
     const app = await this.applicationModel.findById(applicationId).lean().exec();
     if (!app) {
@@ -424,10 +427,8 @@ export class NotificationsService implements OnModuleInit {
     const template = NotificationTemplates.applicationNeedsSupplement(cycle?.name || '', preview);
 
     try {
-      // Khâu duyệt không gửi mail cho sinh viên (chức năng thông báo riêng
-      // sẽ thực hiện sau); chỉ tạo thông báo in-app.
       await this.createNotification({
-        channel: 'IN_APP',
+        channel: options?.sendEmail ? 'BOTH' : 'IN_APP',
         data: {
           applicationId: app._id,
           cycleId: app.evaluationCycleId,
@@ -452,7 +453,11 @@ export class NotificationsService implements OnModuleInit {
     }
   }
 
-  async notifyApplicationRejected(applicationId: string, reason?: string | null): Promise<void> {
+  async notifyApplicationRejected(
+    applicationId: string,
+    reason?: string | null,
+    options?: { sendEmail?: boolean },
+  ): Promise<void> {
     const app = await this.applicationModel.findById(applicationId).lean().exec();
     if (!app) {
       return;
@@ -473,7 +478,7 @@ export class NotificationsService implements OnModuleInit {
 
     try {
       await this.createNotification({
-        channel: 'IN_APP',
+        channel: options?.sendEmail ? 'BOTH' : 'IN_APP',
         data: {
           applicationId: app._id,
           cycleId: app.evaluationCycleId,

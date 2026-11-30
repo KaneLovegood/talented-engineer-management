@@ -270,7 +270,7 @@ export default function EvidenceReviewPage() {
   const maxScore = Number(criterion?.maxScore ?? 10);
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div data-companion-full-view="" className="min-h-screen bg-slate-100">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="min-w-0">

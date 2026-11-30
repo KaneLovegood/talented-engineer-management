@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
 import { MaterialCloseIcon } from '@/components/ui/material-icons';
+import { isCompanionFullViewOverlayOpen } from '@/features/companion-panel/lib/companion-full-view';
 
 export interface CanvasFullscreenStatusModalProps {
   errorMessages?: string[];
@@ -41,7 +42,7 @@ export function CanvasFullscreenStatusModal({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') {
+      if (event.key !== 'Escape' || isCompanionFullViewOverlayOpen()) {
         return;
       }
       event.preventDefault();
@@ -62,6 +63,7 @@ export function CanvasFullscreenStatusModal({
       aria-modal="true"
       aria-label={title}
       data-canvas-fullscreen-root="true"
+      data-companion-full-view=""
       className="bg-surface-2 text-fg dark:bg-drive-bg fixed inset-0 z-[130] flex flex-col"
     >
       <header className="border-line/70 bg-drive-surface text-fg flex h-14 shrink-0 items-center gap-2.5 border-b px-3 sm:px-5">

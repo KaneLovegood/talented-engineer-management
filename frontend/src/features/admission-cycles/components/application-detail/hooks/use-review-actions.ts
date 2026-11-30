@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { PreviewFile } from '@/components/ui/file-preview-modal';
 import {
@@ -39,6 +39,23 @@ interface UseReviewActionsArgs {
   viewedSubmissionRevision: number | null;
 }
 
+function resolveFinishSuccessMessage(
+  decision: ApplicationReviewDecision,
+  needsSupplementFinish: boolean,
+  rejectedOptionalCount: number,
+): string {
+  if (decision === 'REJECTED') {
+    return 'Đã kết luận hồ sơ Không đạt do có tiêu chí bắt buộc không đạt.';
+  }
+  if (needsSupplementFinish) {
+    return 'Đã gửi yêu cầu nộp lại cho sinh viên.';
+  }
+  if (rejectedOptionalCount > 0) {
+    return `Đã duyệt Đạt, đã trừ điểm ${rejectedOptionalCount} tiêu chí tùy chọn không đạt.`;
+  }
+  return 'Đã chuyển hồ sơ sang tab Đã duyệt.';
+}
+
 // Thẩm định, chốt hồ sơ, revision guard, tệp — tách từ application-detail-view.tsx.
 export function useReviewActions({
   activeScore,
@@ -66,24 +83,30 @@ export function useReviewActions({
   const [decisionBusy, setDecisionBusy] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
   const [isLoadingFileId, setIsLoadingFileId] = useState<string | null>(null);
-  const [panelView, setPanelView] = useState<'menu' | 'accept' | 'supplement' | 'reject'>('menu');
   const [acceptScore, setAcceptScore] = useState<number>(() => {
-    return typeof activeScore === 'number' && activeScore > 0 ? activeScore : autoScore;
+    return typeof activeScore === 'number' ? activeScore : autoScore;
   });
+  const [sendEmail, setSendEmail] = useState(true);
   const [showFinishModal, setShowFinishModal] = useState(false);
+  const lastCommentSyncKeyRef = useRef<string | null>(null);
 
-  // Đồng bộ ghi chú + chế độ điểm mỗi khi đổi tiêu chí hoặc dữ liệu mới về.
+  const commentSyncKey = selectedMatchedAch
+    ? `${selectedCode ?? ''}::${selectedMatchedAch.sourceAchievementId ?? ''}::${selectedMatchedAch.reviewStatus ?? ''}::${selectedMatchedAch.reviewerComment ?? ''}`
+    : `${selectedCode ?? ''}::empty`;
+
+  // Đồng bộ ghi chú chỉ khi đổi tiêu chí hoặc dữ liệu thẩm định của tiêu chí đó thực sự đổi
+  // (tránh refetch nền của tiêu chí cũ ghi đè lên nội dung đang nhập ở tiêu chí mới).
   useEffect(() => {
-    setPanelView('menu');
-    if (!selectedMatchedAch) {
-      setComment('');
-      setAcceptScore(autoScore);
+    if (lastCommentSyncKeyRef.current === commentSyncKey) {
       return;
     }
-    setComment(selectedMatchedAch.reviewerComment ?? '');
-    const current = typeof activeScore === 'number' && activeScore > 0 ? activeScore : autoScore;
-    setAcceptScore(current);
-  }, [selectedCode, selectedMatchedAch, activeScore, autoScore]);
+    lastCommentSyncKeyRef.current = commentSyncKey;
+    setComment(selectedMatchedAch?.reviewerComment ?? '');
+  }, [commentSyncKey, selectedMatchedAch?.reviewerComment]);
+
+  useEffect(() => {
+    setAcceptScore(typeof activeScore === 'number' ? activeScore : autoScore);
+  }, [selectedCode, activeScore, autoScore]);
 
   const invalidateDetail = () => {
     void queryClient.invalidateQueries({
@@ -168,7 +191,7 @@ export function useReviewActions({
   };
 
   const finishReviewMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (vars?: { sendEmail?: boolean }) => {
       const guard = revisionGuard();
       return updateReviewerApplicationStatus(
         applicationId,
@@ -177,6 +200,7 @@ export function useReviewActions({
         undefined,
         reviewOutcome.reason || undefined,
         guard,
+        { sendEmail: vars?.sendEmail ?? sendEmail },
       );
     },
     onSuccess: () => {
@@ -191,13 +215,11 @@ export function useReviewActions({
         queryKey: admissionCycleQueryKeys.applications(cycleId),
       });
       notification.success(
-        reviewOutcome.decision === 'REJECTED'
-          ? 'Đã kết luận hồ sơ Không đạt do có tiêu chí bắt buộc không đạt.'
-          : needsSupplementFinish
-            ? 'Đã gửi yêu cầu nộp lại cho sinh viên.'
-            : rejectedOptionalList.length > 0
-              ? `Đã duyệt Đạt, đã trừ điểm ${rejectedOptionalList.length} tiêu chí tùy chọn không đạt.`
-              : 'Đã chuyển hồ sơ sang tab Đã duyệt.',
+        resolveFinishSuccessMessage(
+          reviewOutcome.decision,
+          needsSupplementFinish,
+          rejectedOptionalList.length,
+        ),
       );
       router.push(`/dashboard/admission-cycles/${cycleId}/applications?appTab=decided`);
     },
@@ -267,130 +289,102 @@ export function useReviewActions({
     if (guardStaleRevision()) {
       return;
     }
-    // Các quyết định không đạt hoặc yêu cầu nộp lại cần được xác nhận trước khi chốt.
-    if (reviewOutcome.decision !== 'APPROVED') {
-      setShowFinishModal(true);
-      return;
-    }
-    finishReviewMutation.mutate();
+    setShowFinishModal(true);
   };
 
-  const handlePanelBack = () => {
-    setPanelView('menu');
-  };
-
-  const handleConfirmAccept = async () => {
+  const handleConfirmAccept = async (
+    scoreOverride?: number,
+    noteOverride?: string,
+  ): Promise<boolean> => {
     if (!selectedAch || !detail || !selectedCriterion) {
-      return;
+      return false;
     }
     if (guardStaleRevision()) {
-      return;
+      return false;
     }
+    const targetScore = scoreOverride ?? acceptScore;
+    const targetComment = noteOverride ?? comment;
     setDecisionBusy('APPROVED');
     try {
-      const normalized = Math.min(maxScore, Math.max(0, Number(acceptScore) || 0));
-      if (normalized !== autoScore) {
+      const normalized = Math.min(maxScore, Math.max(0, Number(targetScore) || 0));
+      const baselineScore = typeof activeScore === 'number' ? activeScore : autoScore;
+      if (normalized !== baselineScore) {
         await updateSingleCriterionScore(detail.id, selectedCriterion.code, {
           score: normalized,
-          isAutoScored: false,
-        });
-      } else {
-        await updateSingleCriterionScore(detail.id, selectedCriterion.code, {
-          score: autoScore,
-          isAutoScored: true,
+          isAutoScored: normalized === autoScore,
         });
       }
       await reviewApplicationAchievement(
         detail.id,
         selectedAch.sourceAchievementId,
         'APPROVED',
-        comment.trim() || undefined,
+        targetComment.trim() || undefined,
         revisionGuard(),
       );
       notification.success('Đã duyệt minh chứng Đạt.');
-      setPanelView('menu');
-      // Ở yên tại chỗ: giữ nguyên tiêu chí đang xem, dropdown tự đẩy mục vừa
-      // xong xuống cuối kèm ký hiệu ✓ ở lần render kế tiếp.
       invalidateDetail();
+      return true;
     } catch (err) {
       if (isRevisionConflict(err)) {
         handleRevisionConflict();
       }
       notification.error(getApiErrorMessage(err, { fallback: 'Không thể lưu kết quả thẩm định.' }));
+      return false;
     } finally {
       setDecisionBusy(null);
     }
   };
 
-  const handleConfirmReject = async () => {
-    if (!selectedAch || !detail || !comment.trim()) {
-      return;
+  const submitNotPassDecision = async (
+    status: 'REJECTED' | 'NEEDS_SUPPLEMENT',
+    noteOverride?: string,
+  ): Promise<boolean> => {
+    const trimmed = (noteOverride ?? comment).trim();
+    if (!selectedAch || !detail || !trimmed) {
+      return false;
     }
     if (guardStaleRevision()) {
-      return;
+      return false;
     }
-    setDecisionBusy('REJECTED');
+    setDecisionBusy(status);
     try {
       await reviewApplicationAchievement(
         detail.id,
         selectedAch.sourceAchievementId,
-        'REJECTED',
-        comment.trim() || undefined,
+        status,
+        trimmed,
         revisionGuard(),
       );
-      notification.success('Đã đánh dấu minh chứng Không đạt.');
-      setPanelView('menu');
+      notification.success(
+        status === 'NEEDS_SUPPLEMENT'
+          ? 'Đã yêu cầu sinh viên nộp lại minh chứng.'
+          : 'Đã đánh dấu minh chứng Không đạt.',
+      );
       invalidateDetail();
+      return true;
     } catch (err) {
       if (isRevisionConflict(err)) {
         handleRevisionConflict();
       }
-      notification.error(getApiErrorMessage(err, { fallback: 'Không thể lưu kết quả thẩm định.' }));
+      notification.error(
+        getApiErrorMessage(err, {
+          fallback:
+            status === 'NEEDS_SUPPLEMENT'
+              ? 'Không thể yêu cầu nộp lại.'
+              : 'Không thể lưu kết quả thẩm định.',
+        }),
+      );
+      return false;
     } finally {
       setDecisionBusy(null);
     }
   };
 
-  const handleConfirmSupplement = async () => {
-    if (!selectedAch || !detail || !comment.trim()) {
-      return;
-    }
-    if (guardStaleRevision()) {
-      return;
-    }
-    setDecisionBusy('NEEDS_SUPPLEMENT');
-    try {
-      await reviewApplicationAchievement(
-        detail.id,
-        selectedAch.sourceAchievementId,
-        'NEEDS_SUPPLEMENT',
-        comment.trim(),
-        revisionGuard(),
-      );
-      notification.success('Đã yêu cầu sinh viên nộp lại minh chứng.');
-      setPanelView('menu');
-      invalidateDetail();
-    } catch (err) {
-      if (isRevisionConflict(err)) {
-        handleRevisionConflict();
-      }
-      notification.error(getApiErrorMessage(err, { fallback: 'Không thể yêu cầu nộp lại.' }));
-    } finally {
-      setDecisionBusy(null);
-    }
-  };
-
-  /** Mở biểu mẫu quyết định cho tiêu chí đang chọn. */
-  const handleMenuDecision = (decision: 'APPROVED' | 'REJECTED') => {
-    if (decision === 'APPROVED') {
-      const current = typeof activeScore === 'number' ? activeScore : autoScore;
-      setAcceptScore(current);
-      setPanelView('accept');
-    } else {
-      setComment('');
-      setPanelView('reject');
-    }
-  };
+  const handleConfirmNotPass = async (
+    requireResubmit: boolean,
+    noteOverride?: string,
+  ): Promise<boolean> =>
+    submitNotPassDecision(requireResubmit ? 'NEEDS_SUPPLEMENT' : 'REJECTED', noteOverride);
 
   const handlePreviewFile = async (file: { fileId: string; originalName: string }) => {
     try {
@@ -433,12 +427,9 @@ export function useReviewActions({
     reopenReviewMutation,
     guardStaleRevision,
     handleConfirmAccept,
-    handleConfirmReject,
-    handleConfirmSupplement,
+    handleConfirmNotPass,
     handleDownloadFile,
     handleFinishClick,
-    handleMenuDecision,
-    handlePanelBack,
     handlePreviewFile,
     handleRestoreAutoScore,
     handleRevisionConflict,
@@ -447,14 +438,14 @@ export function useReviewActions({
     isLoadingFileId,
     isUpdatingScore: updateScoreMutation.isPending,
     isRevisionConflict,
-    panelView,
     previewFile,
     reloadNewRevision,
     revisionGuard,
+    sendEmail,
     setAcceptScore,
     setComment,
-    setPanelView,
     setPreviewFile,
+    setSendEmail,
     showFinishModal,
     setShowFinishModal,
   };

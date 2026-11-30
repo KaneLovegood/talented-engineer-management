@@ -287,7 +287,7 @@ describe('AdmissionCycleDetailView navigation integration', () => {
     await flushUi();
 
     const overviewTab = findTab('Thông tin đợt');
-    const appsTab = findTab('Hồ sơ xét tuyển');
+    const appsTab = findTab('Duyệt hồ sơ');
     expect(overviewTab.getAttribute('aria-selected')).toBe('true');
     expect(appsTab.getAttribute('aria-selected')).toBe('false');
     // Independent of cycle.quota (5)
@@ -322,7 +322,7 @@ describe('AdmissionCycleDetailView navigation integration', () => {
 
     renderNode(createElement(AdmissionCycleDetailView));
     await flushUi();
-    expect(findTab('Hồ sơ xét tuyển').getAttribute('aria-selected')).toBe('true');
+    expect(findTab('Duyệt hồ sơ').getAttribute('aria-selected')).toBe('true');
   });
 
   it('omits count on tab when permission is missing or count fails', async () => {
@@ -330,8 +330,8 @@ describe('AdmissionCycleDetailView navigation integration', () => {
     renderNode(createElement(AdmissionCycleDetailView));
     await flushUi();
 
-    const appsTab = findTab('Hồ sơ xét tuyển');
-    expect(appsTab.textContent?.trim()).toBe('Hồ sơ xét tuyển');
+    const appsTab = findTab('Duyệt hồ sơ');
+    expect(appsTab.textContent?.trim()).toBe('Duyệt hồ sơ');
     expect(appsTab.textContent).not.toContain('0');
 
     navState.permissions = { PROGRAM_CYCLE: true, PROGRAM: true };
@@ -340,15 +340,15 @@ describe('AdmissionCycleDetailView navigation integration', () => {
     renderNode(createElement(AdmissionCycleDetailView));
     await flushUi();
 
-    expect(findTab('Hồ sơ xét tuyển').textContent?.trim()).toBe('Hồ sơ xét tuyển');
+    expect(findTab('Duyệt hồ sơ').textContent?.trim()).toBe('Duyệt hồ sơ');
   });
 
-  it('opens Hồ sơ xét tuyển directly from ?view=applications, /applications fallback, and notification deep links', async () => {
+  it('opens Duyệt hồ sơ directly from ?view=applications, /applications fallback, and notification deep links', async () => {
     navState.search = 'view=applications';
     renderNode(createElement(AdmissionCycleDetailView));
     await flushUi();
 
-    expect(findTab('Hồ sơ xét tuyển').getAttribute('aria-selected')).toBe('true');
+    expect(findTab('Duyệt hồ sơ').getAttribute('aria-selected')).toBe('true');
     expect(container.textContent).toContain('Xét tuyển đầu vào Năm 1 - KSTN KTPM K21');
 
     // Notification ?appTab=decided & ?id=app-2
@@ -357,7 +357,7 @@ describe('AdmissionCycleDetailView navigation integration', () => {
     renderNode(createElement(AdmissionCycleApplicationsView));
     await flushUi();
 
-    expect(findTab('Hồ sơ xét tuyển').getAttribute('aria-selected')).toBe('true');
+    expect(findTab('Duyệt hồ sơ').getAttribute('aria-selected')).toBe('true');
     expect(findTab('Đã duyệt').getAttribute('aria-selected')).toBe('true');
     expect(apiMocks.getReviewerApplicationDetail).toHaveBeenCalledWith('app-2');
   });
@@ -367,7 +367,7 @@ describe('AdmissionCycleDetailView navigation integration', () => {
     await flushUi();
 
     const overviewTab = findTab('Thông tin đợt');
-    const appsTab = findTab('Hồ sơ xét tuyển');
+    const appsTab = findTab('Duyệt hồ sơ');
 
     act(() => {
       overviewTab.focus();
@@ -440,7 +440,7 @@ describe('AdmissionCycleDetailView navigation integration', () => {
     renderNode(createElement(AdmissionCycleDetailView));
     await flushUi();
 
-    expect(findTab('Hồ sơ xét tuyển').getAttribute('aria-selected')).toBe('true');
+    expect(findTab('Duyệt hồ sơ').getAttribute('aria-selected')).toBe('true');
     expect(findTab('Đã duyệt').getAttribute('aria-selected')).toBe('true');
     const restoredSearch = container.querySelector<HTMLInputElement>(
       'input[placeholder*="MSSV"], input[type="search"]',
@@ -479,7 +479,7 @@ describe('AdmissionCycleDetailView navigation integration', () => {
     renderNode(createElement(AdmissionCycleDetailView));
     await flushUi();
 
-    expect(findTab('Hồ sơ xét tuyển').getAttribute('aria-selected')).toBe('true');
+    expect(findTab('Duyệt hồ sơ').getAttribute('aria-selected')).toBe('true');
     expect(
       container.querySelector('button[aria-label="Trang 2"]')?.getAttribute('aria-current'),
     ).toBe('page');

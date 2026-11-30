@@ -1,52 +1,255 @@
 'use client';
 
-import { Calculator, Grid3X3, Layers, Sliders } from 'lucide-react';
-import React from 'react';
+import type { ReactNode } from 'react';
 
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
-import type { CriterionScoringConfig, ScoringMethod } from '@/features/scoring/types/scoring.types';
-import { formatMatrixAxisLabel } from '@/features/scoring/utils/format-matrix-axis';
+import type {
+  CriterionScoringConfig,
+  LinearRule,
+  MatrixCell,
+  ScoringMethod,
+  TierRule,
+} from '@/features/scoring/types/scoring.types';
 
-const getMethodLabel = (method: ScoringMethod): string => {
-  switch (method) {
-    case 'TIERS':
-      return 'Mức điểm cố định';
-    case 'LINEAR':
-      return 'Mức điểm tăng/giảm';
-    case 'MATRIX':
-      return 'Bảng tra 2 điều kiện';
-  }
+const METHOD_LABELS: Record<ScoringMethod, string> = {
+  TIERS: 'Theo mốc',
+  LINEAR: 'Theo bước',
+  MATRIX: 'Kết hợp hai điều kiện',
 };
 
-function formatTierCondition(t: {
-  min?: number;
-  max?: number;
-  minInclusive?: boolean;
-  maxInclusive?: boolean;
-  optionValue?: string;
-}): string {
-  const opt = t.optionValue ? String(t.optionValue).trim() : '';
-  if (opt) {
-    return `Lựa chọn "${opt}"`;
+function readNumber(value: number | null | undefined): number | undefined {
+  if (value === undefined || value === null || String(value).trim() === '') {
+    return undefined;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+function formatTierCondition(tier: TierRule): string {
+  const option = tier.optionValue?.trim();
+  if (option) {
+    return `Lựa chọn “${option}”`;
   }
 
-  const min =
-    t.min !== undefined && t.min !== null && String(t.min) !== '' ? Number(t.min) : undefined;
-  const max =
-    t.max !== undefined && t.max !== null && String(t.max) !== '' ? Number(t.max) : undefined;
-  const hasMin = min !== undefined && !isNaN(min);
-  const hasMax = max !== undefined && !isNaN(max);
-
-  if (hasMin && hasMax) {
-    return `${t.minInclusive !== false ? '≥' : '>'} ${min} và ${t.maxInclusive ? '≤' : '<'} ${max}`;
+  const min = readNumber(tier.min);
+  const max = readNumber(tier.max);
+  if (min !== undefined && max !== undefined) {
+    const start = tier.minInclusive === false ? 'Trên' : 'Từ';
+    const end = tier.maxInclusive ? 'đến' : 'đến dưới';
+    return `${start} ${min} ${end} ${max}`;
   }
-  if (hasMin && !hasMax) {
-    return `${t.minInclusive !== false ? '≥' : '>'} ${min}`;
+  if (min !== undefined) {
+    return tier.minInclusive === false ? `Trên ${min}` : `Từ ${min} trở lên`;
   }
-  if (!hasMin && hasMax) {
-    return `${t.maxInclusive ? '≤' : '<'} ${max}`;
+  if (max !== undefined) {
+    return tier.maxInclusive ? `Tối đa ${max}` : `Dưới ${max}`;
   }
   return 'Mọi giá trị';
+}
+
+function formatPoints(value: number): string {
+  return `${value > 0 ? '+' : ''}${value} điểm`;
+}
+
+function ScoreValue({ value }: { value: number }) {
+  const color = value < 0 ? 'text-danger' : value > 0 ? 'text-accent' : 'text-fg';
+  return (
+    <span className={`font-semibold whitespace-nowrap tabular-nums ${color}`}>
+      {formatPoints(value)}
+    </span>
+  );
+}
+
+function RulesNotice({ children }: { children: string }) {
+  return <p className="text-fg-muted py-2 text-sm">{children}</p>;
+}
+
+function RuleLine({ condition, children }: { condition: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-1.5 text-sm">
+      <dt className="text-fg [overflow-wrap:anywhere]">{condition}</dt>
+      <dd className="text-right">{children}</dd>
+    </div>
+  );
+}
+
+function TierRules({ tiers }: { tiers: TierRule[] }) {
+  if (tiers.length === 0) {
+    return <RulesNotice>Chưa thiết lập mốc tính điểm.</RulesNotice>;
+  }
+
+  return (
+    <dl className="divide-line/60 divide-y">
+      {tiers.map((tier, index) => (
+        <RuleLine key={index} condition={formatTierCondition(tier)}>
+          <ScoreValue value={Number(tier.score) || 0} />
+        </RuleLine>
+      ))}
+    </dl>
+  );
+}
+
+function LinearRules({ rule }: { rule?: LinearRule | null }) {
+  if (!rule) {
+    return <RulesNotice>Chưa thiết lập cách tính điểm theo bước.</RulesNotice>;
+  }
+
+  const threshold = readNumber(rule.threshold) ?? 0;
+  const baseScore = readNumber(rule.baseScore) ?? 0;
+  const unitSize = readNumber(rule.unitSize) ?? 1;
+  const pointsPerUnit = readNumber(rule.pointsPerUnit) ?? 0;
+  const bonusThreshold = readNumber(rule.bonusThreshold);
+  const bonusScore = readNumber(rule.bonusScore);
+  const cap = readNumber(rule.cap) ?? 0;
+  return (
+    <dl className="divide-line/60 divide-y">
+      <RuleLine condition={`Từ mốc ${threshold}`}>
+        <ScoreValue value={baseScore} />
+      </RuleLine>
+      <RuleLine condition={`Mỗi ${unitSize} vượt mốc`}>
+        <ScoreValue value={pointsPerUnit} />
+      </RuleLine>
+      {bonusThreshold !== undefined && bonusScore !== undefined && (
+        <RuleLine condition={`Thưởng từ mốc ${bonusThreshold}`}>
+          <ScoreValue value={bonusScore} />
+        </RuleLine>
+      )}
+      {cap > 0 && (
+        <RuleLine condition="Điểm tối đa">
+          <span className="text-fg font-medium whitespace-nowrap tabular-nums">{cap} điểm</span>
+        </RuleLine>
+      )}
+    </dl>
+  );
+}
+
+function formatMatrixRuleLabel(axis: MatrixCell['row']): string {
+  const option = axis.optionValue?.trim();
+  if (option) {
+    return option;
+  }
+
+  const min = readNumber(axis.min);
+  const max = readNumber(axis.max);
+  const bounds = [];
+  if (min !== undefined) {
+    bounds.push(`${axis.minInclusive === false ? '>' : '≥'} ${min}`);
+  }
+  if (max !== undefined) {
+    bounds.push(`${axis.maxInclusive === false ? '<' : '≤'} ${max}`);
+  }
+  return bounds.join(' và ') || 'Mọi giá trị';
+}
+
+function formatMatrixCondition(cell: MatrixCell, field: string, secondaryField: string): string {
+  const row = formatMatrixRuleLabel(cell.row);
+  const column = formatMatrixRuleLabel(cell.column);
+  const rowIsOption = Boolean(cell.row.optionValue?.trim());
+  const columnIsOption = Boolean(cell.column.optionValue?.trim());
+  if (rowIsOption && !columnIsOption) {
+    return `${row} · ${column}`;
+  }
+  if (columnIsOption && !rowIsOption) {
+    return `${column} · ${row}`;
+  }
+  return `${field}: ${row} · ${secondaryField}: ${column}`;
+}
+
+function MatrixRules({
+  cells,
+  field,
+  secondaryField,
+}: {
+  cells: MatrixCell[];
+  field: string;
+  secondaryField: string;
+}) {
+  if (cells.length === 0) {
+    return <RulesNotice>Chưa có dữ liệu bảng tra hai điều kiện.</RulesNotice>;
+  }
+
+  const rows = new Map<string, Map<string, number>>();
+  const columns = new Set<string>();
+  let populatedCount = 0;
+  for (const cell of cells) {
+    const rowLabel = formatMatrixRuleLabel(cell.row);
+    const columnLabel = formatMatrixRuleLabel(cell.column);
+    const row = rows.get(rowLabel) ?? new Map<string, number>();
+    if (!row.has(columnLabel)) {
+      populatedCount += 1;
+    }
+    row.set(columnLabel, Number(cell.score) || 0);
+    rows.set(rowLabel, row);
+    columns.add(columnLabel);
+  }
+
+  if (rows.size * columns.size >= populatedCount * 2) {
+    return (
+      <dl className="divide-line/60 divide-y">
+        {cells.map((cell, index) => (
+          <RuleLine key={index} condition={formatMatrixCondition(cell, field, secondaryField)}>
+            <ScoreValue value={Number(cell.score) || 0} />
+          </RuleLine>
+        ))}
+      </dl>
+    );
+  }
+
+  return (
+    <div
+      role="region"
+      aria-label={`Bảng tra điểm theo ${field} và ${secondaryField}`}
+      tabIndex={0}
+      className="focus-visible:ring-accent/50 relative isolate max-h-90 max-w-full overflow-auto focus-visible:ring-2 focus-visible:ring-inset"
+    >
+      <table className="text-fg w-full border-separate border-spacing-0 text-left text-sm">
+        <thead className="text-fg-muted text-xs">
+          <tr>
+            <th
+              scope="col"
+              className="border-line bg-surface sticky top-0 left-0 z-20 w-28 max-w-28 border-r border-b px-3 py-2.5 font-medium [overflow-wrap:anywhere]"
+            >
+              <span className="block">{field}</span>
+              <span className="mt-0.5 block font-normal">× {secondaryField}</span>
+            </th>
+            {[...columns].map((column) => (
+              <th
+                key={column}
+                scope="col"
+                className="border-line bg-surface sticky top-0 z-10 min-w-24 border-b px-4 py-2.5 text-right font-medium [overflow-wrap:anywhere]"
+              >
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {[...rows].map(([label, row]) => (
+            <tr key={label}>
+              <th
+                scope="row"
+                className="border-line/60 bg-surface sticky left-0 w-28 max-w-28 border-r border-b px-3 py-2.5 font-medium [overflow-wrap:anywhere]"
+              >
+                {label}
+              </th>
+              {[...columns].map((column) => {
+                const score = row.get(column);
+                return (
+                  <td key={column} className="border-line/60 border-b px-4 py-2.5 text-right">
+                    {score === undefined ? (
+                      <span className="text-fg-muted">—</span>
+                    ) : (
+                      <ScoreValue value={score} />
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export function CriterionScoringSummary({
@@ -57,296 +260,40 @@ export function CriterionScoringSummary({
   scoring?: CriterionScoringConfig | null;
 }) {
   const groups = scoring?.groups ?? [];
-
-  if (groups.length === 0) {
-    return (
-      <div className="border-line-strong text-fg-subtle rounded-xl border border-dashed bg-white p-4 text-center text-xs">
-        Chưa có quy tắc tính điểm tự động nào được thiết lập cho tiêu chí này.
-      </div>
-    );
-  }
-
-  const getFieldLabel = (key: string) => {
-    return inputSchema.find((f) => f.key.toUpperCase() === key.toUpperCase())?.label ?? key;
-  };
+  const fieldLabel = (key: string) =>
+    inputSchema.find((field) => field.key.toUpperCase() === key.toUpperCase())?.label ?? key;
 
   return (
-    <div className="space-y-3">
-      {groups.map((group, idx) => {
-        const lin = group.linear;
-        const threshold =
-          lin?.threshold !== undefined && lin?.threshold !== null && String(lin.threshold) !== ''
-            ? Number(lin.threshold)
-            : 0;
-        const baseScore =
-          lin?.baseScore !== undefined && lin?.baseScore !== null && String(lin.baseScore) !== ''
-            ? Number(lin.baseScore)
-            : 0;
-        const unitSize =
-          lin?.unitSize !== undefined && lin?.unitSize !== null && String(lin.unitSize) !== ''
-            ? Number(lin.unitSize)
-            : 1;
-        const pointsPerUnit =
-          lin?.pointsPerUnit !== undefined &&
-          lin?.pointsPerUnit !== null &&
-          String(lin.pointsPerUnit) !== ''
-            ? Number(lin.pointsPerUnit)
-            : 0;
-
-        const rawBonusThreshold =
-          lin?.bonusThreshold !== undefined &&
-          lin?.bonusThreshold !== null &&
-          String(lin.bonusThreshold) !== ''
-            ? Number(lin.bonusThreshold)
-            : undefined;
-        const rawBonusScore =
-          lin?.bonusScore !== undefined && lin?.bonusScore !== null && String(lin.bonusScore) !== ''
-            ? Number(lin.bonusScore)
-            : undefined;
-        const hasBonus =
-          rawBonusThreshold !== undefined &&
-          rawBonusScore !== undefined &&
-          !isNaN(rawBonusThreshold) &&
-          !isNaN(rawBonusScore);
-
-        const rawCap =
-          lin?.cap !== undefined && lin?.cap !== null && String(lin.cap) !== ''
-            ? Number(lin.cap)
-            : undefined;
-        const hasCap = rawCap !== undefined && !isNaN(rawCap) && rawCap > 0;
-
+    <div className="divide-line min-w-0 divide-y">
+      {groups.length === 0 && (
+        <RulesNotice>Chưa có quy tắc tính điểm tự động cho tiêu chí này.</RulesNotice>
+      )}
+      {groups.map((group, index) => {
+        const field = fieldLabel(group.fieldKey);
+        const secondaryField = fieldLabel(group.secondaryFieldKey ?? '');
         return (
-          <div
-            key={group.id || idx}
-            className="border-line overflow-hidden rounded-xl border bg-white shadow-2xs"
-          >
-            {/* Header nhóm quy tắc */}
-            <div className="border-line flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50/70 px-4 py-2.5">
-              <div className="flex items-center gap-2">
-                <span className="bg-accent-soft text-accent grid size-6 place-items-center rounded-md">
-                  {group.method === 'TIERS' && <Layers className="size-3.5" />}
-                  {group.method === 'LINEAR' && <Sliders className="size-3.5" />}
-                  {group.method === 'MATRIX' && <Grid3X3 className="size-3.5" />}
-                </span>
-                <span className="text-fg text-xs font-bold">{getFieldLabel(group.fieldKey)}</span>
-                <span className="text-fg-subtle rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold">
-                  {getMethodLabel(group.method)}
-                </span>
-              </div>
-
-              {group.disqualifyIfUnmatched && (
-                <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
-                  Không khớp điều kiện: 0đ (Loại)
-                </span>
-              )}
-            </div>
-
-            {/* Nội dung quy tắc dạng phẳng trực quan (không lồng thẻ) */}
-            <div>
-              {/* 1. MATRIX METHOD: Bảng tra 2 điều kiện (2D Matrix Table với hỗ trợ scroll) */}
-              {group.method === 'MATRIX' &&
-                (() => {
-                  const matrixCells = group.matrix ?? [];
-                  const primaryLabel = getFieldLabel(group.fieldKey);
-                  const secondaryLabel = getFieldLabel(group.secondaryFieldKey ?? '');
-
-                  if (matrixCells.length === 0) {
-                    return (
-                      <div className="text-fg-subtle p-4 text-center text-xs">
-                        Chưa có dữ liệu bảng tra 2 điều kiện.
-                      </div>
-                    );
-                  }
-
-                  // Trích xuất các nhãn trục dòng và cột theo thứ tự xuất hiện
-                  const rowLabels: string[] = [];
-                  const colLabels: string[] = [];
-                  const cellLookup = new Map<string, number>();
-
-                  for (const cell of matrixCells) {
-                    const rText = formatMatrixAxisLabel(cell.row).trim();
-                    const cText = formatMatrixAxisLabel(cell.column).trim();
-
-                    if (!rowLabels.includes(rText)) {
-                      rowLabels.push(rText);
-                    }
-                    if (!colLabels.includes(cText)) {
-                      colLabels.push(cText);
-                    }
-                    cellLookup.set(`${rText}:::${cText}`, Number(cell.score) || 0);
-                  }
-
-                  return (
-                    <div>
-                      {/* Khung cuộn bảng tra 2 chiều (nếu dài/rộng quá thì cho scroll cả 2 chiều) */}
-                      <div className="max-h-[360px] overflow-auto">
-                        <table className="w-full border-collapse text-left text-xs">
-                          <thead className="table-header-brand">
-                            <tr className="border-line bg-surface-2 text-fg-subtle border-b text-[11px] font-bold tracking-wider uppercase">
-                              {/* Ô tiêu đề góc trên cùng bên trái */}
-                              <th
-                                scope="col"
-                                className="border-line text-fg sticky top-0 left-0 z-30 border-r bg-slate-100/95 px-3.5 py-2.5 font-bold whitespace-nowrap shadow-2xs backdrop-blur-xs"
-                              >
-                                {primaryLabel} \ {secondaryLabel}
-                              </th>
-                              {/* Các cột ngang */}
-                              {colLabels.map((cLabel) => (
-                                <th
-                                  key={cLabel}
-                                  scope="col"
-                                  className="border-line text-fg sticky top-0 z-20 border-r bg-slate-100/95 px-3.5 py-2.5 text-center font-bold whitespace-nowrap shadow-2xs backdrop-blur-xs last:border-r-0"
-                                >
-                                  {cLabel}
-                                </th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody className="divide-line/60 divide-y">
-                            {rowLabels.map((rLabel) => (
-                              <tr key={rLabel} className="transition-colors hover:bg-slate-50/70">
-                                {/* Cột nhãn dòng cố định bên trái khi scroll ngang */}
-                                <th
-                                  scope="row"
-                                  className="border-line text-fg sticky left-0 z-10 border-r bg-slate-50/95 px-3.5 py-2.5 font-semibold whitespace-nowrap shadow-2xs backdrop-blur-xs"
-                                >
-                                  {rLabel}
-                                </th>
-                                {/* Các ô giao điểm hiển thị điểm số */}
-                                {colLabels.map((cLabel) => {
-                                  const key = `${rLabel}:::${cLabel}`;
-                                  const hasValue = cellLookup.has(key);
-                                  const score = cellLookup.get(key) ?? 0;
-
-                                  return (
-                                    <td
-                                      key={cLabel}
-                                      className="border-line border-r px-3.5 py-2 text-center align-middle whitespace-nowrap last:border-r-0"
-                                    >
-                                      {hasValue ? (
-                                        <span className="bg-accent-soft text-accent inline-flex items-center justify-center rounded-md px-2 py-0.5 text-xs font-bold">
-                                          {score > 0 ? `+${score}` : score}đ
-                                        </span>
-                                      ) : (
-                                        <span className="font-mono text-slate-300">—</span>
-                                      )}
-                                    </td>
-                                  );
-                                })}
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  );
-                })()}
-
-              {/* 2. TIERS METHOD: Bảng bậc thang điểm gọn gàng */}
-              {group.method === 'TIERS' && (
-                <div className="overflow-hidden">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead className="table-header-brand">
-                      <tr className="border-line bg-surface-2/40 text-fg-subtle border-b text-[11px] font-bold tracking-wider uppercase">
-                        <th scope="col" className="px-4 py-2 font-semibold">
-                          Mốc điều kiện xét duyệt ({getFieldLabel(group.fieldKey)})
-                        </th>
-                        <th scope="col" className="px-4 py-2 text-right font-semibold">
-                          Điểm quy đổi
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-line/60 divide-y">
-                      {(group.tiers ?? []).map((t, tIdx) => {
-                        const condition = formatTierCondition(t);
-                        const score = Number(t.score) || 0;
-                        return (
-                          <tr key={tIdx} className="transition-colors hover:bg-slate-50/60">
-                            <td className="text-fg px-4 py-2.5 font-medium">
-                              <div className="flex items-center gap-2">
-                                <span className="bg-accent size-1.5 rounded-full" />
-                                <span>{condition}</span>
-                              </div>
-                            </td>
-                            <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                              <span
-                                className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-bold ${
-                                  score < 0
-                                    ? 'bg-rose-50 text-rose-600'
-                                    : 'bg-accent-soft text-accent'
-                                }`}
-                              >
-                                {score > 0 ? `+${score}` : score} điểm
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              {/* 3. LINEAR METHOD: Bảng tham số tăng giảm tuyến tính */}
-              {group.method === 'LINEAR' && (
-                <div className="p-4">
-                  <div className="divide-line border-line grid grid-cols-1 divide-y rounded-xl border bg-slate-50/50 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-                    <div className="flex items-start gap-3 p-3.5">
-                      <div className="bg-accent-soft text-accent grid size-8 shrink-0 place-items-center rounded-lg">
-                        <Calculator className="size-4" />
-                      </div>
-                      <div>
-                        <div className="text-fg-subtle text-[10px] font-bold tracking-wider uppercase">
-                          Mốc khởi điểm
-                        </div>
-                        <div className="text-fg mt-0.5 text-xs font-semibold">
-                          Từ mốc &ge; {threshold}
-                        </div>
-                        <div className="text-accent text-xs font-bold">
-                          +{baseScore} điểm ban đầu
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3 p-3.5">
-                      <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-sky-50 text-sky-700">
-                        <Sliders className="size-4" />
-                      </div>
-                      <div>
-                        <div className="text-fg-subtle text-[10px] font-bold tracking-wider uppercase">
-                          Tăng theo bước
-                        </div>
-                        <div className="text-fg mt-0.5 text-xs font-semibold">
-                          Mỗi +{unitSize} đơn vị vượt mốc
-                        </div>
-                        <div className="text-xs font-bold text-sky-800">
-                          +{pointsPerUnit} điểm / bước
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {(hasBonus || hasCap) && (
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      {hasBonus && (
-                        <div className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900">
-                          <span className="font-bold">★ Thưởng vượt ngưỡng:</span>
-                          <span>Đạt từ &ge; {rawBonusThreshold}</span>
-                          <span className="font-bold text-emerald-700">+{rawBonusScore} điểm</span>
-                        </div>
-                      )}
-                      {hasCap && (
-                        <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900">
-                          <span className="font-bold">⚑ Khống chế trần:</span>
-                          <span>Tối đa {rawCap} điểm</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
+          <section key={group.id || index} className="py-1.5">
+            <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 pb-1">
+              <h4 className="text-fg min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
+                {field}
+              </h4>
+              <span className="text-fg-muted text-xs">{METHOD_LABELS[group.method]}</span>
+            </header>
+            {group.method === 'TIERS' && <TierRules tiers={group.tiers ?? []} />}
+            {group.method === 'LINEAR' && <LinearRules rule={group.linear} />}
+            {group.method === 'MATRIX' && (
+              <MatrixRules
+                cells={group.matrix ?? []}
+                field={field}
+                secondaryField={secondaryField}
+              />
+            )}
+            {group.disqualifyIfUnmatched && (
+              <p className="border-line/60 text-danger border-t pt-1.5 text-xs font-medium">
+                Không khớp điều kiện: 0 điểm (loại)
+              </p>
+            )}
+          </section>
         );
       })}
     </div>

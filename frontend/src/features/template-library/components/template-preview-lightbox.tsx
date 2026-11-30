@@ -14,6 +14,7 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
 import { DEFAULT_STUDY_PLAN_TEMPLATE } from '@/features/achievements/types/study-plan-template.types';
 import { getStudyPlanPreviewProps } from '@/features/achievements/utils/study-plan-sample';
+import { isCompanionFullViewOverlayOpen } from '@/features/companion-panel/lib/companion-full-view';
 import type { BlockRenderCtx } from '@/features/scoring/components/scoring-criteria/canvas/ui/block-render-ctx';
 import { CanvasPaper } from '@/features/scoring/components/scoring-criteria/canvas/ui/canvas-paper';
 import { A4_WIDTH_PX, useA4MobileZoom } from '@/hooks/use-a4-mobile-zoom';
@@ -137,6 +138,9 @@ export function TemplatePreviewLightbox({
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || isCompanionFullViewOverlayOpen()) {
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         onClose();
@@ -199,6 +203,7 @@ export function TemplatePreviewLightbox({
       role="dialog"
       aria-modal="true"
       aria-label={`Xem trước ${currentTemplate.name}`}
+      data-companion-full-view=""
       className="fixed inset-0 z-[155] flex flex-col bg-slate-950/85 backdrop-blur-[2px]"
     >
       {/* Slim Google Drive Top Bar (56px) */}

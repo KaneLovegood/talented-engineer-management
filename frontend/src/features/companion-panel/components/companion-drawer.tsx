@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { COMPANION_TOOLS } from '@/features/companion-panel/components/companion-rail';
 import type { CompanionTool } from '@/features/companion-panel/types/companion.types';
+import { cn } from '@/lib/utils';
 
 interface CompanionDrawerProps {
   activeTool?: CompanionTool | null;
@@ -13,6 +14,7 @@ interface CompanionDrawerProps {
   onClose: () => void;
   onSelectTool?: (tool: CompanionTool) => void;
   unreadMessagesCount?: number;
+  fullView?: boolean;
   children: ReactNode;
 }
 
@@ -32,17 +34,25 @@ export function CompanionDrawer({
   onClose,
   onSelectTool,
   unreadMessagesCount = 0,
+  fullView = false,
   children,
 }: CompanionDrawerProps) {
   const panel = useRef<HTMLElement>(null);
   const isMobile = useSyncExternalStore(subscribeToViewport, mobileViewport, () => false);
+  const isModal = isMobile || fullView;
   useEffect(() => {
-    if (!isMobile) {
+    if (!isModal) {
       return;
     }
-    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousFocus = fullView
+      ? panel.current
+          ?.closest('[data-companion-full-view]')
+          ?.querySelector<HTMLElement>('[data-companion-full-view-trigger]')
+      : (document.activeElement as HTMLElement | null);
     const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (!fullView) {
+      document.body.style.overflow = 'hidden';
+    }
     panel.current?.focus();
     const trap = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') {
@@ -69,32 +79,56 @@ export function CompanionDrawer({
     };
     document.addEventListener('keydown', trap);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      if (!fullView) {
+        document.body.style.overflow = previousOverflow;
+      }
       document.removeEventListener('keydown', trap);
-      previousFocus?.focus();
+      previousFocus?.focus({ preventScroll: true });
     };
-  }, [isMobile]);
+  }, [fullView, isModal]);
   return (
     <>
-      <div className="bg-fg/20 fixed inset-0 z-50 lg:hidden" onClick={onClose} aria-hidden="true" />
+      <div
+        className={cn(
+          'bg-fg/20 fixed inset-0',
+          fullView ? 'z-[175] print:hidden' : 'z-50 lg:hidden',
+        )}
+        onClick={onClose}
+        aria-hidden="true"
+      />
       <aside
         ref={panel}
         tabIndex={-1}
-        role={isMobile ? 'dialog' : undefined}
-        aria-modal={isMobile ? true : undefined}
+        role={isModal ? 'dialog' : undefined}
+        aria-modal={isModal ? true : undefined}
         aria-label={title}
         data-appearance-companion
-        className="border-line/70 bg-surface fixed inset-x-3 top-3 bottom-3 z-50 flex flex-col overflow-hidden rounded-[24px] border shadow-2xs outline-none lg:top-16 lg:right-14 lg:bottom-[0.875rem] lg:left-auto lg:z-30 lg:w-[22.5rem]"
+        data-companion-full-view-drawer={fullView ? '' : undefined}
+        onKeyDown={(event) => {
+          if (fullView && event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+          }
+        }}
+        className={cn(
+          'border-line/70 bg-surface fixed inset-x-3 top-3 bottom-3 flex flex-col overflow-hidden rounded-[24px] border shadow-2xs outline-none lg:left-auto lg:w-[22.5rem]',
+          fullView
+            ? 'z-[180] lg:right-3 print:hidden'
+            : 'z-50 lg:top-16 lg:right-14 lg:bottom-[0.875rem] lg:z-30',
+        )}
       >
         {/* Drawer Header */}
         <div className="border-line/50 flex h-13 shrink-0 items-center justify-between gap-2 border-b px-3.5 lg:h-12 lg:px-5">
           {/* Desktop heading */}
-          <h2 className="text-fg-subtle hidden text-[11px] font-semibold tracking-wider uppercase lg:block">
-            {title}
-          </h2>
+          {!fullView && (
+            <h2 className="text-fg-subtle hidden text-[11px] font-semibold tracking-wider uppercase lg:block">
+              {title}
+            </h2>
+          )}
 
           {/* Mobile 1-tap tool switcher + active tool title */}
-          <div className="flex min-w-0 items-center gap-2 lg:hidden">
+          <div className={cn('flex min-w-0 items-center gap-2', !fullView && 'lg:hidden')}>
             {onSelectTool ? (
               <div
                 role="tablist"

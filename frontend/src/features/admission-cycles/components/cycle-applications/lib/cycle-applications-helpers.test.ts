@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resolveInitialApplicationsEntryState } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-return';
+import { deriveCycleApplicationState } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-application-item';
 import {
   clearCycleApplicationsReturnState,
   consumeCycleApplicationsReturn,
@@ -131,5 +132,30 @@ describe('cycle applications return state helpers', () => {
 
     const criteriaOverride = resolveInitialApplicationsEntryState('cycle-2', null, 'criteria');
     expect(criteriaOverride.initialActiveCycleTab).toBe('CRITERIA_APPRAISAL');
+  });
+
+  it('links directly to the filtered criterion form when in criterion filter mode', () => {
+    const baseArgs = {
+      app: { id: 'app-1', status: 'PENDING', submittedAt: '2026-11-30T10:00:00Z' },
+      criterionSubmissionByAppId: new Map(),
+      cycleId: 'cycle-1',
+      hasUpdatePermission: true,
+    };
+
+    const unfiltered = deriveCycleApplicationState({
+      ...baseArgs,
+      criterionCode: 'GPA',
+      isCriterionMode: false,
+    });
+    expect(unfiltered.detailHref).toBe('/dashboard/admission-cycles/cycle-1/applications/app-1');
+
+    const filtered = deriveCycleApplicationState({
+      ...baseArgs,
+      criterionCode: 'GPA & TIN',
+      isCriterionMode: true,
+    });
+    expect(filtered.detailHref).toBe(
+      '/dashboard/admission-cycles/cycle-1/applications/app-1?criterion=GPA%20%26%20TIN&from=filter',
+    );
   });
 });
