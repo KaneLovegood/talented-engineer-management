@@ -79,7 +79,10 @@ export function CycleEvaluationOverlay({
   visibleReviewCriteria,
 }: CycleEvaluationOverlayProps) {
   return (
-    <div className="animate-in fade-in bg-bg fixed inset-0 z-50 flex flex-col text-slate-900 duration-150 select-none">
+    <div
+      data-companion-full-view=""
+      className="animate-in fade-in bg-bg fixed inset-0 z-50 flex flex-col text-slate-900 duration-150 select-none"
+    >
       {/* Top Workspace Header: chỉ thông tin sinh viên */}
       <header className="flex h-16 shrink-0 items-center border-b border-slate-200 bg-white px-6 shadow-2xs">
         <div className="flex min-w-0 items-center gap-4">

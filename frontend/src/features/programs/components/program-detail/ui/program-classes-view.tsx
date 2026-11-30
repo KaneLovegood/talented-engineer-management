@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { ProgramClass } from '@/features/programs/types/programs.types';
+import { handleInteractiveCardKeyDown, shouldIgnoreCardActivation } from '@/lib/interactive-card';
 
 interface ProgramClassesViewProps {
   canManageClasses: boolean;
@@ -75,16 +76,8 @@ export function ProgramClassesView({
       toast.error('Không thể sao chép vào bộ nhớ tạm');
     }
   };
-  const handleRowClick = (e: React.MouseEvent, classId: string) => {
-    if (isEditing) {
-      return;
-    }
-    const target = e.target as HTMLElement;
-    if (
-      target.closest(
-        'button, [role="button"], [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-      )
-    ) {
+  const handleRowClick = (e: React.MouseEvent<HTMLElement>, classId: string) => {
+    if (isEditing || shouldIgnoreCardActivation(e)) {
       return;
     }
     router.push(`/dashboard/programs/${programId}/classes/${classId}`);
@@ -250,9 +243,23 @@ export function ProgramClassesView({
         {classes.map((cls) => {
           const currentLimit = cls.capacity;
           const clsMismatch = mismatchedClasses?.find((m) => m.id === cls.id);
+          const detailHref = `/dashboard/programs/${programId}/classes/${cls.id}`;
 
-          const cardInner = (
-            <>
+          const cardClasses = `group focus-visible:ring-accent/40 flex flex-col justify-between rounded-2xl p-4.5 shadow-2xs transition-all duration-200 outline-none hover:shadow-xs focus-visible:ring-2 ${
+            clsMismatch ? 'bg-amber-50/90' : 'bg-drive-card hover:bg-drive-card-hover'
+          } ${!isEditing ? 'active:bg-drive-card-hover cursor-pointer' : ''}`;
+
+          return (
+            <div
+              key={cls.id}
+              role={isEditing ? undefined : 'link'}
+              tabIndex={isEditing ? undefined : 0}
+              onClick={(e) => handleRowClick(e, cls.id)}
+              onKeyDown={(e) =>
+                handleInteractiveCardKeyDown(e, () => router.push(detailHref), isEditing)
+              }
+              className={cardClasses}
+            >
               {/* Header thẻ: Icon + Tên lớp + Sĩ số + Menu 3 chấm chuẩn Google Drive */}
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -278,13 +285,18 @@ export function ProgramClassesView({
                 </div>
 
                 {/* Nút menu 3 chấm phong cách Google Drive M3 */}
-                <div className="-mt-1 -mr-1 shrink-0">{renderClassMenu(cls, clsMismatch)}</div>
+                <div className="-mt-1 -mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  {renderClassMenu(cls, clsMismatch)}
+                </div>
               </div>
 
               {isEditing && canManageClasses ? (
                 <div className="mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5">
                   {clsMismatch && (
-                    <div className="group/clsBulb relative flex items-center">
+                    <div
+                      className="group/clsBulb relative flex items-center"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <button
                         type="button"
                         className="flex size-7 items-center justify-center rounded-full text-amber-600 hover:bg-amber-100"
@@ -326,24 +338,14 @@ export function ProgramClassesView({
                 </div>
               ) : (
                 <Link
-                  href={`/dashboard/programs/${programId}/classes/${cls.id}`}
+                  href={detailHref}
                   onClick={(e) => e.stopPropagation()}
-                  className="text-accent mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold dark:border-neutral-700/70"
+                  className="text-accent mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold transition-colors dark:border-neutral-700/70"
                 >
                   <span className="group-hover:underline">Xem chi tiết lớp</span>
                   <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </Link>
               )}
-            </>
-          );
-
-          const cardClasses = `group flex flex-col justify-between rounded-2xl p-4.5 transition-all duration-200 shadow-2xs hover:shadow-xs ${
-            clsMismatch ? 'bg-amber-50/90' : 'bg-drive-card hover:bg-drive-card-hover'
-          } ${!isEditing ? 'cursor-pointer' : ''}`;
-
-          return (
-            <div key={cls.id} onClick={(e) => handleRowClick(e, cls.id)} className={cardClasses}>
-              {cardInner}
             </div>
           );
         })}

@@ -162,7 +162,10 @@ export default function CriterionPreviewPage() {
   }
 
   return (
-    <div className="selection:bg-accent/20 min-h-screen bg-slate-100/90 pb-20 font-sans text-slate-900">
+    <div
+      data-companion-full-view=""
+      className="selection:bg-accent/20 min-h-screen bg-slate-100/90 pb-20 font-sans text-slate-900"
+    >
       <main className="mx-auto max-w-3xl px-4 pt-6 sm:pt-8">
         {official && (
           <Button

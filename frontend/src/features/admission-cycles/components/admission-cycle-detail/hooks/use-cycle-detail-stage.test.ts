@@ -36,6 +36,9 @@ describe('use-cycle-detail-stage helpers', () => {
       'applications',
     );
     expect(
+      resolveCycleDetailStage(new URLSearchParams('view=overview'), 'overview', true, false),
+    ).toBe('overview');
+    expect(
       resolveCycleDetailStage(new URLSearchParams('view=applications'), 'applications', true, true),
     ).toBe('overview');
   });

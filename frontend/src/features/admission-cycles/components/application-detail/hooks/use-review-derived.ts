@@ -20,6 +20,16 @@ export function useReviewDerived({ detail }: UseReviewDerivedArgs) {
     return map;
   }, [detail]);
 
+  const scoreOverrideMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const row of (detail as any)?.scoreBreakdown ?? []) {
+      if (row?.isAutoScored === false && typeof row.score === 'number') {
+        map.set(row.criterionCode, Number(row.score));
+      }
+    }
+    return map;
+  }, [detail]);
+
   const submittedCriteria = useMemo(() => {
     if (!detail?.criteria) {
       return [];
@@ -30,12 +40,15 @@ export function useReviewDerived({ detail }: UseReviewDerivedArgs) {
           (a: any) => a.criterionCode === crit.code,
         );
         const computed = computedMap.get(crit.code);
+        const autoScore = computed ? Number(computed.score ?? 0) : 0;
+        const manualScore = scoreOverrideMap.get(crit.code);
         const reviewStatus = matchedAch?.reviewStatus ?? 'PENDING';
-        const rawScore = computed ? Number(computed.score ?? 0) : 0;
+        const rawScore = manualScore ?? autoScore;
         // Tiêu chí Không đạt / Cần bổ sung thì tạm trừ điểm (0đ). Khi sinh
         // viên bổ sung và được duyệt Đạt, điểm được cộng lại ở lần chấm FINAL.
         const effectiveScore = reviewStatus === 'APPROVED' ? rawScore : 0;
         return {
+          autoScore,
           criterion: crit,
           matchedAch,
           reviewStatus,
@@ -46,7 +59,7 @@ export function useReviewDerived({ detail }: UseReviewDerivedArgs) {
         };
       })
       .filter((item: any) => item.hasSubmission);
-  }, [detail, computedMap]);
+  }, [detail, computedMap, scoreOverrideMap]);
 
   // Chưa xong giữ nguyên thứ tự, đã xong đẩy xuống cuối dropdown kèm ký hiệu ✓.
   const orderedCriteria = useMemo(
@@ -73,14 +86,13 @@ export function useReviewDerived({ detail }: UseReviewDerivedArgs) {
     [submittedCriteria],
   );
 
-  // Điểm hiển thị: điểm đạt (chỉ cộng tiêu chí Đạt) và tạm tính PREVIEW
-  // (cộng cả tiêu chí chưa đạt). Tiêu chí Không đạt/Cần bổ sung = 0đ.
+  // Điểm bạn chấm (tổng các tiêu chí đã duyệt Đạt) và điểm máy chấm (tổng tự động của hệ thống).
   const validTotalScore = useMemo(
     () => submittedCriteria.reduce((sum: number, c: any) => sum + Number(c.score ?? 0), 0),
     [submittedCriteria],
   );
   const previewTotalScore = useMemo(
-    () => submittedCriteria.reduce((sum: number, c: any) => sum + Number(c.rawScore ?? 0), 0),
+    () => submittedCriteria.reduce((sum: number, c: any) => sum + Number(c.autoScore ?? 0), 0),
     [submittedCriteria],
   );
   const deductedPoints = Math.max(0, previewTotalScore - validTotalScore);

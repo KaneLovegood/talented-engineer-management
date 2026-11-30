@@ -28,7 +28,7 @@ export function resolveCycleDetailStage(
   hasSavedReturn: boolean,
   isEditing: boolean,
 ): CycleDetailStage {
-  if (isEditing) {
+  if (isEditing || searchParams.get('view') === 'overview') {
     return 'overview';
   }
   if (hasApplicationsDeepLink(searchParams) || hasSavedReturn || initialStage === 'applications') {

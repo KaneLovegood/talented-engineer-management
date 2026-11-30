@@ -4,7 +4,6 @@ import { useSearchParams } from 'next/navigation';
 import React, { Suspense } from 'react';
 
 import { DetailSkeleton } from '@/components/ui/skeleton';
-import { DashboardProviders } from '@/features/dashboard/components/dashboard-providers';
 import { ReuseFormTemplatePreview } from '@/features/scoring/components/scoring-criteria/reuse/reuse-form-template-preview';
 
 function FormTemplatePreviewContent() {
@@ -14,7 +13,7 @@ function FormTemplatePreviewContent() {
   const sourceName = searchParams.get('name') ?? '';
 
   return (
-    <div className="min-h-screen bg-slate-100/80 p-4 sm:p-8">
+    <div data-companion-full-view="" className="min-h-screen bg-slate-100/80 p-4 sm:p-8">
       <div className="mx-auto max-w-5xl">
         <ReuseFormTemplatePreview
           sourceRuleSetId={sourceRuleSetId}
@@ -29,18 +28,16 @@ function FormTemplatePreviewContent() {
 
 export default function FormTemplatePreviewPage() {
   return (
-    <DashboardProviders>
-      <Suspense
-        fallback={
-          <div className="min-h-screen bg-slate-100/80 p-6 sm:p-10">
-            <div className="mx-auto max-w-5xl">
-              <DetailSkeleton label="Đang tải mẫu đơn xét tuyển..." />
-            </div>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-100/80 p-6 sm:p-10">
+          <div className="mx-auto max-w-5xl">
+            <DetailSkeleton label="Đang tải mẫu đơn xét tuyển..." />
           </div>
-        }
-      >
-        <FormTemplatePreviewContent />
-      </Suspense>
-    </DashboardProviders>
+        </div>
+      }
+    >
+      <FormTemplatePreviewContent />
+    </Suspense>
   );
 }

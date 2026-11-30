@@ -2,12 +2,15 @@
 
 import { ArrowDown, ArrowUp, ArrowUpDown, FileText, Info, UserPlus } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
+import { createPortal } from 'react-dom';
 
-import { Pagination } from '@/components/ui/pagination';
+import { PinnedPaginationFooter } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import type { SortDimension } from '@/features/admission-cycles/components/applications-filter-card';
 import type { CycleTableSortColumn } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-filters';
+import type { CycleApplicationItemProps } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-application-item';
 import { REVIEWER_PAGE_SIZE } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
+import { CycleApplicationCard } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-card';
 import { CycleApplicationRow } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-row';
 
 interface CycleApplicationsTableProps {
@@ -43,6 +46,7 @@ interface CycleApplicationsTableProps {
   onPageChange: (page: number) => void;
   page: number;
   pageSize?: number;
+  paginationHost?: HTMLDivElement | null;
   onPageSizeChange?: (pageSize: number) => void;
   isPageLoading: boolean;
   reviewerAppsIsPending: boolean;
@@ -96,6 +100,7 @@ export function CycleApplicationsTable({
   onPageChange,
   page,
   pageSize,
+  paginationHost,
   onPageSizeChange,
   isPageLoading,
   reviewerAppsIsPending,
@@ -156,6 +161,36 @@ export function CycleApplicationsTable({
       ? 'Khi sinh viên nộp hồ sơ trực tuyến hoặc cán bộ ghi nhận đơn giấy, danh sách sẽ hiển thị tại đây.'
       : 'Thử thay đổi từ khóa hoặc xóa bớt bộ lọc để tìm kiếm lại.';
 
+  const buildItemProps = (app: any): CycleApplicationItemProps => ({
+    app,
+    canApprove,
+    canConfirmApp,
+    canReviewCriterion:
+      canApprove && appListTab === 'PENDING' && !isCriteriaError && !isCriteriaLoading,
+    confirmActionLabel,
+    criterionDisplayFields,
+    criterionSubmissionByAppId,
+    cycleId,
+    hasUpdatePermission,
+    isCriterionMode,
+    isCycleEnded,
+    isFinishing: quickFinishAppId === app.id,
+    isReadyForClass: readyForClassIds ? readyForClassIds.has(app.id) : false,
+    isReopening: quickReopenAppId === app.id,
+    loadingDocId,
+    onBeforeOpenApplication,
+    onConfirmOutcome,
+    onOpenLetter,
+    onOpenPaperDialog,
+    onOpenPlan,
+    onOpenRemindModal,
+    onQuickFinish,
+    onQuickReopen,
+    onReceiptConfirm,
+    selectedCriterion,
+    showStatusColumn: appListTab !== 'PENDING',
+  });
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 pt-1">
       {isCycleEnded && appListTab === 'UNSUBMITTED' && (
@@ -204,14 +239,54 @@ export function CycleApplicationsTable({
 
       {statusBar}
 
+      {paginationHost &&
+        !isInitialLoading &&
+        (visibleApps.length > 0 || totalPages > 1) &&
+        createPortal(
+          <PinnedPaginationFooter
+            fixedBelowLg
+            page={page}
+            totalPages={totalPages}
+            totalItems={tabTotal}
+            itemLabel="hồ sơ"
+            pageSize={effectivePageSize}
+            pageSizeOptions={[10, 20, 50]}
+            onPageSizeChange={onPageSizeChange}
+            onPageChange={onPageChange}
+          />,
+          paginationHost,
+        )}
+
       {isInitialLoading ? (
-        <div className="bg-drive-surface/60 rounded-2xl p-2 dark:bg-neutral-900/50">
-          <table className="w-full border-collapse">
-            <tbody>
-              <TableRowsSkeleton columns={skeletonColumns} rows={effectivePageSize} />
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="space-y-2.5 md:hidden">
+            {[1, 2, 3, 4].map((index) => (
+              <div
+                key={index}
+                className="bg-drive-card animate-pulse space-y-3 rounded-2xl p-4 dark:bg-neutral-800/70"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="h-4 w-40 rounded bg-slate-200 dark:bg-neutral-700" />
+                    <div className="h-3 w-24 rounded bg-slate-200/80 dark:bg-neutral-700/80" />
+                  </div>
+                  <div className="h-6 w-14 rounded-lg bg-slate-200 dark:bg-neutral-700" />
+                </div>
+                <div className="flex items-center justify-between border-t border-slate-200/70 pt-2.5 dark:border-neutral-700/70">
+                  <div className="h-3 w-36 rounded bg-slate-200/80 dark:bg-neutral-700/80" />
+                  <div className="h-5 w-20 rounded-full bg-slate-200 dark:bg-neutral-700" />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="bg-drive-surface/60 hidden rounded-2xl p-2 md:block dark:bg-neutral-900/50">
+            <table className="w-full border-collapse">
+              <tbody>
+                <TableRowsSkeleton columns={skeletonColumns} rows={effectivePageSize} />
+              </tbody>
+            </table>
+          </div>
+        </>
       ) : visibleApps.length === 0 ? (
         <div className="flex flex-col gap-3">
           <div className="border-line-strong/70 bg-drive-surface/50 flex flex-col items-center justify-center rounded-2xl border border-dashed p-8 text-center sm:p-12 dark:bg-neutral-900/40">
@@ -228,24 +303,26 @@ export function CycleApplicationsTable({
               {emptySubtitle}
             </p>
           </div>
-
-          {totalPages > 1 && (
-            <Pagination
-              page={page}
-              totalPages={totalPages}
-              totalItems={tabTotal}
-              itemLabel="hồ sơ"
-              pageSize={effectivePageSize}
-              pageSizeOptions={[10, 20, 50]}
-              onPageSizeChange={onPageSizeChange}
-              onPageChange={onPageChange}
-              className="pt-1"
-            />
-          )}
         </div>
       ) : (
         <div aria-busy={isUpdating} className="flex min-h-0 flex-1 flex-col gap-3">
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl">
+          {/* Mobile: ưu tiên hiển thị danh sách dạng thẻ thay vì bảng ngang */}
+          <div
+            className={
+              isFullViewport
+                ? 'min-h-0 w-full flex-1 overflow-y-auto overscroll-contain md:hidden'
+                : 'w-full md:hidden'
+            }
+          >
+            <div className="space-y-2.5 pb-1">
+              {visibleApps.map((app: any) => (
+                <CycleApplicationCard key={app.id} {...buildItemProps(app)} />
+              ))}
+            </div>
+          </div>
+
+          {/* Desktop: bảng dữ liệu chuẩn Google Drive */}
+          <div className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl md:flex">
             <div
               ref={tableScrollRef}
               className={
@@ -388,57 +465,12 @@ export function CycleApplicationsTable({
                 </thead>
                 <tbody className="w-full">
                   {visibleApps.map((app: any) => (
-                    <CycleApplicationRow
-                      key={app.id}
-                      app={app}
-                      showStatusColumn={appListTab !== 'PENDING'}
-                      canApprove={canApprove}
-                      isReadyForClass={readyForClassIds ? readyForClassIds.has(app.id) : false}
-                      onQuickFinish={onQuickFinish}
-                      onQuickReopen={onQuickReopen}
-                      isFinishing={quickFinishAppId === app.id}
-                      isReopening={quickReopenAppId === app.id}
-                      canReviewCriterion={
-                        canApprove &&
-                        appListTab === 'PENDING' &&
-                        !isCriteriaError &&
-                        !isCriteriaLoading
-                      }
-                      canConfirmApp={canConfirmApp}
-                      confirmActionLabel={confirmActionLabel}
-                      criterionDisplayFields={criterionDisplayFields}
-                      criterionSubmissionByAppId={criterionSubmissionByAppId}
-                      cycleId={cycleId}
-                      hasUpdatePermission={hasUpdatePermission}
-                      isCriterionMode={isCriterionMode}
-                      loadingDocId={loadingDocId}
-                      onConfirmOutcome={onConfirmOutcome}
-                      onBeforeOpenApplication={onBeforeOpenApplication}
-                      onOpenLetter={onOpenLetter}
-                      onOpenPaperDialog={onOpenPaperDialog}
-                      onOpenPlan={onOpenPlan}
-                      onReceiptConfirm={onReceiptConfirm}
-                      onOpenRemindModal={onOpenRemindModal}
-                      isCycleEnded={isCycleEnded}
-                      selectedCriterion={selectedCriterion}
-                    />
+                    <CycleApplicationRow key={app.id} {...buildItemProps(app)} />
                   ))}
                 </tbody>
               </table>
             </div>
           </div>
-
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            totalItems={tabTotal}
-            itemLabel="hồ sơ"
-            pageSize={effectivePageSize}
-            pageSizeOptions={[10, 20, 50]}
-            onPageSizeChange={onPageSizeChange}
-            onPageChange={onPageChange}
-            className="shrink-0 pt-1"
-          />
         </div>
       )}
     </div>

@@ -2,6 +2,8 @@
 
 import React from 'react';
 
+import { handleInteractiveCardKeyDown, shouldIgnoreCardActivation } from '@/lib/interactive-card';
+
 import type { TemplateLibraryViewModel } from '../hooks/use-template-library-view';
 import {
   formatTemplateScopeLabel,
@@ -31,8 +33,16 @@ export function TemplateLibraryGridMode({ vm }: { vm: TemplateLibraryViewModel }
           return (
             <article
               key={template.id}
-              onClick={() => openDetail(template)}
-              className="group bg-drive-card hover:bg-drive-card-hover flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-200 select-none hover:shadow-xs dark:bg-neutral-800/60 dark:hover:bg-neutral-800"
+              tabIndex={0}
+              role="button"
+              onClick={(event) => {
+                if (shouldIgnoreCardActivation(event)) {
+                  return;
+                }
+                openDetail(template);
+              }}
+              onKeyDown={(event) => handleInteractiveCardKeyDown(event, () => openDetail(template))}
+              className="group bg-drive-card hover:bg-drive-card-hover active:bg-drive-card-hover focus-visible:ring-accent/40 flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-200 outline-none select-none hover:shadow-xs focus-visible:ring-2 dark:bg-neutral-800/60 dark:hover:bg-neutral-800 dark:active:bg-neutral-800"
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
@@ -51,17 +61,12 @@ export function TemplateLibraryGridMode({ vm }: { vm: TemplateLibraryViewModel }
                 </div>
 
                 <div className="mt-3">
-                  <button
-                    type="button"
+                  <h3
                     title={template.name}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      openDetail(template);
-                    }}
-                    className="group-hover:text-accent hover:text-accent focus-visible:ring-accent/40 line-clamp-2 cursor-pointer rounded-sm text-left text-sm leading-snug font-semibold text-slate-900 transition-colors outline-none hover:underline focus-visible:ring-2 dark:text-neutral-100"
+                    className="group-hover:text-accent line-clamp-2 text-sm leading-snug font-semibold text-slate-900 transition-colors dark:text-neutral-100"
                   >
                     {template.name}
-                  </button>
+                  </h3>
                   <p className="mt-1.5 line-clamp-2 min-h-8 text-xs leading-relaxed text-slate-500 dark:text-neutral-400">
                     {template.description || TYPE_DESCRIPTIONS[template.templateType]}
                   </p>

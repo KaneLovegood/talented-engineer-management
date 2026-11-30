@@ -35,6 +35,7 @@ import {
 import { ProgramClassesView } from '@/features/programs/components/program-detail/ui/program-classes-view';
 import { ScrollDownHint } from '@/features/programs/components/program-detail/ui/scroll-down-hint';
 import type { ProgramClass } from '@/features/programs/types/programs.types';
+import { handleInteractiveCardKeyDown, shouldIgnoreCardActivation } from '@/lib/interactive-card';
 import { formatDateTime } from '@/lib/utils';
 
 interface ProgramCycleSummary {
@@ -114,13 +115,6 @@ export function ProgramSideSections({
       toast.error('Không thể sao chép vào bộ nhớ tạm');
     }
   };
-
-  const isInteractiveTarget = (target: EventTarget | null) =>
-    Boolean(
-      (target as HTMLElement | null)?.closest(
-        'button, a, [role="button"], [role="menuitem"], [data-slot="dropdown-menu-trigger"]',
-      ),
-    );
 
   const renderCycleMenu = (cycle: ProgramCycleSummary) => (
     <DropdownMenu>
@@ -292,50 +286,60 @@ export function ProgramSideSections({
                 cycleViewMode === 'list' ? 'sm:hidden' : ''
               }`}
             >
-              {programCycles.map((cycle) => (
-                <div
-                  key={cycle.id}
-                  onClick={(e) => {
-                    if (!isInteractiveTarget(e.target)) {
-                      router.push(`/dashboard/admission-cycles/${cycle.id}`);
+              {programCycles.map((cycle) => {
+                const cycleDetailHref = `/dashboard/admission-cycles/${cycle.id}`;
+                return (
+                  <div
+                    key={cycle.id}
+                    role="link"
+                    tabIndex={0}
+                    onClick={(e) => {
+                      if (!shouldIgnoreCardActivation(e)) {
+                        router.push(cycleDetailHref);
+                      }
+                    }}
+                    onKeyDown={(e) =>
+                      handleInteractiveCardKeyDown(e, () => router.push(cycleDetailHref))
                     }
-                  }}
-                  className="group bg-drive-card hover:bg-drive-card-hover flex cursor-pointer flex-col justify-between rounded-2xl p-4.5 shadow-2xs transition-all duration-200 hover:shadow-xs dark:bg-neutral-800/60 dark:hover:bg-neutral-800"
-                >
-                  {/* Header card đợt: Icon + Title + Subtitle + Menu 3 chấm chuẩn Google Drive */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 flex-1 items-start gap-3">
-                      <div className="text-accent flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs dark:bg-neutral-700/70">
-                        <Calendar className="size-5" />
+                    className="group bg-drive-card hover:bg-drive-card-hover active:bg-drive-card-hover focus-visible:ring-accent/40 flex cursor-pointer flex-col justify-between rounded-2xl p-4.5 shadow-2xs transition-all duration-200 outline-none hover:shadow-xs focus-visible:ring-2 dark:bg-neutral-800/60 dark:hover:bg-neutral-800 dark:active:bg-neutral-800"
+                  >
+                    {/* Header card đợt: Icon + Title + Subtitle + Menu 3 chấm chuẩn Google Drive */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
+                        <div className="text-accent flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs dark:bg-neutral-700/70">
+                          <Calendar className="size-5" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className="group-hover:text-accent line-clamp-1 text-sm font-bold text-slate-900 transition-colors dark:text-neutral-100"
+                            title={cycle.name}
+                          >
+                            {cycle.name}
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">
+                            {cycle.academicYear ?? 'Hiện tại'}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className="group-hover:text-accent line-clamp-1 text-sm font-bold text-slate-900 transition-colors dark:text-neutral-100"
-                          title={cycle.name}
-                        >
-                          {cycle.name}
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">
-                          {cycle.academicYear ?? 'Hiện tại'}
-                        </p>
+
+                      {/* Nút menu 3 chấm phong cách Google Drive M3 */}
+                      <div className="-mt-1 -mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        {renderCycleMenu(cycle)}
                       </div>
                     </div>
 
-                    {/* Nút menu 3 chấm phong cách Google Drive M3 */}
-                    <div className="-mt-1 -mr-1 shrink-0">{renderCycleMenu(cycle)}</div>
+                    {/* Hành động dưới đáy */}
+                    <Link
+                      href={cycleDetailHref}
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-accent mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold transition-colors dark:border-neutral-700/70"
+                    >
+                      <span className="group-hover:underline">Xem chi tiết đợt</span>
+                      <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </Link>
                   </div>
-
-                  {/* Hành động dưới đáy */}
-                  <Link
-                    href={`/dashboard/admission-cycles/${cycle.id}`}
-                    onClick={(e) => e.stopPropagation()}
-                    className="text-accent mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold transition-colors dark:border-neutral-700/70"
-                  >
-                    <span className="group-hover:underline">Xem chi tiết đợt</span>
-                    <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  </Link>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -382,15 +386,13 @@ export function ProgramSideSections({
                         role="row"
                         tabIndex={0}
                         onClick={(e) => {
-                          if (!isInteractiveTarget(e.target)) {
+                          if (!shouldIgnoreCardActivation(e)) {
                             router.push(cycleDetailHref);
                           }
                         }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && !isInteractiveTarget(e.target)) {
-                            router.push(cycleDetailHref);
-                          }
-                        }}
+                        onKeyDown={(e) =>
+                          handleInteractiveCardKeyDown(e, () => router.push(cycleDetailHref))
+                        }
                         className="group grid min-h-12 cursor-pointer grid-cols-[minmax(0,1fr)_160px_150px_140px] items-center gap-3 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 select-none hover:bg-slate-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
                       >
                         <div role="cell" className="min-w-0 pr-2">

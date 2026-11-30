@@ -1,334 +1,238 @@
 'use client';
 
-import { CheckCircle2, ChevronLeft, LoaderCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Info, LoaderCircle, XCircle } from 'lucide-react';
+import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+type DecisionMode = 'APPROVED' | 'NOT_PASS' | null;
 
 interface DecisionPanelProps {
-  acceptScore: number;
-  autoScore: number;
   comment: string;
   currentReviewStatus?: string | null;
   decisionBusy: string | null;
-  isAutoScored?: boolean;
+  hasNextCriterion?: boolean;
+  initialMode?: DecisionMode;
+  initialRequireResubmit?: boolean;
   isDecisionDisabled: boolean;
-  maxScore: number;
-  onAcceptScoreChange: (value: number) => void;
   onCommentChange: (value: string) => void;
-  onConfirmAccept: () => void;
-  onConfirmReject: () => void;
-  onConfirmSupplement: () => void;
-  onMenuDecision: (decision: 'APPROVED' | 'REJECTED') => void;
-  onPanelBack: () => void;
-  onPanelMenu: () => void;
-  onRejectView: () => void;
-  onSupplementView: () => void;
-  panelView: 'menu' | 'accept' | 'supplement' | 'reject';
+  onConfirmAccept: (saveAndNext?: boolean) => void;
+  onConfirmNotPass: (requireResubmit: boolean, saveAndNext?: boolean) => void;
 }
 
-// Panel quyết định gắn cuối biểu mẫu (portal), tách từ application-detail-view.tsx.
+function resolveInitialMode(status?: string | null): DecisionMode {
+  if (status === 'APPROVED') {
+    return 'APPROVED';
+  }
+  if (status === 'NEEDS_SUPPLEMENT' || status === 'REJECTED') {
+    return 'NOT_PASS';
+  }
+  return null;
+}
+
+/** Khối chấm điểm đơn giản 2 trạng thái (Đạt / Không đạt) đặt dưới biểu mẫu Google Form. */
 export function DecisionPanel({
-  acceptScore,
-  autoScore,
   comment,
   currentReviewStatus,
   decisionBusy,
-  isAutoScored,
+  hasNextCriterion = false,
+  initialMode,
+  initialRequireResubmit,
   isDecisionDisabled,
-  maxScore,
-  onAcceptScoreChange,
   onCommentChange,
   onConfirmAccept,
-  onConfirmReject,
-  onConfirmSupplement,
-  onMenuDecision,
-  onPanelBack,
-  onPanelMenu,
-  onRejectView,
-  onSupplementView,
-  panelView,
+  onConfirmNotPass,
 }: DecisionPanelProps) {
-  const [isManualScore, setIsManualScore] = useState(
-    () => isAutoScored === false || (acceptScore > 0 && acceptScore !== autoScore),
+  const [mode, setMode] = useState<DecisionMode>(
+    () => initialMode ?? resolveInitialMode(currentReviewStatus),
+  );
+  const [requireResubmit, setRequireResubmit] = useState<boolean>(
+    () => initialRequireResubmit ?? currentReviewStatus !== 'REJECTED',
   );
 
-  useEffect(() => {
-    setIsManualScore(isAutoScored === false || (acceptScore > 0 && acceptScore !== autoScore));
-  }, [isAutoScored, autoScore, acceptScore]);
+  const isBusy = decisionBusy !== null;
+  const isSaveDisabled =
+    isDecisionDisabled || isBusy || mode === null || (mode === 'NOT_PASS' && !comment.trim());
+
+  const handleSelectMode = (nextMode: Exclude<DecisionMode, null>) => {
+    if (mode !== nextMode) {
+      if (nextMode === 'NOT_PASS') {
+        setRequireResubmit(currentReviewStatus !== 'REJECTED');
+        if (mode === 'APPROVED' || currentReviewStatus === 'APPROVED') {
+          onCommentChange('');
+        }
+      } else if (
+        mode === 'NOT_PASS' ||
+        currentReviewStatus === 'NEEDS_SUPPLEMENT' ||
+        currentReviewStatus === 'REJECTED'
+      ) {
+        onCommentChange('');
+      }
+    }
+    setMode(nextMode);
+  };
+
+  const handleSave = (saveAndNext = false) => {
+    if (mode === 'APPROVED') {
+      onConfirmAccept(saveAndNext);
+    } else if (mode === 'NOT_PASS') {
+      onConfirmNotPass(requireResubmit, saveAndNext);
+    }
+  };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-        <div className="flex min-w-0 items-center gap-1.5">
-          {panelView !== 'menu' && (
-            <button
-              type="button"
-              onClick={onPanelBack}
-              title="Quay lại"
-              aria-label="Quay lại"
-              className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
-            >
-              <ChevronLeft className="size-4" />
-            </button>
+    <section
+      aria-label="Chấm điểm tiêu chí"
+      className="rounded-xl border border-[#c6dafc] bg-white p-5 shadow-xs sm:px-6 sm:py-5 dark:border-blue-900/60 dark:bg-neutral-900"
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-slate-900 sm:text-base dark:text-neutral-100">
+            Kết quả thẩm định
+          </h2>
+          {isDecisionDisabled && !isBusy && (
+            <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-neutral-400">
+              <Info className="size-3.5" aria-hidden="true" />
+              <span>Hồ sơ không ở trạng thái chờ duyệt</span>
+            </span>
           )}
-          <p className="truncate text-xs font-bold text-slate-800">
-            {panelView === 'supplement'
-              ? 'Cần bổ sung'
-              : panelView === 'reject'
-                ? 'Không đạt (0đ)'
-                : 'Duyệt tiêu chí'}
-          </p>
+        </div>
+
+        {/* Hai trạng thái chấm dưới dạng segmented control */}
+        <div
+          role="group"
+          aria-label="Chọn kết quả thẩm định"
+          className="border-line/70 bg-drive-surface flex w-full items-center gap-1 rounded-full border p-1"
+        >
+          <button
+            type="button"
+            disabled={isDecisionDisabled || isBusy}
+            aria-pressed={mode === 'APPROVED'}
+            onClick={() => handleSelectMode('APPROVED')}
+            className={cn(
+              'flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm',
+              mode === 'APPROVED'
+                ? 'bg-emerald-50 text-emerald-800 shadow-2xs dark:bg-emerald-950/60 dark:text-emerald-200'
+                : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
+            )}
+          >
+            <CheckCircle2 className="size-4" aria-hidden="true" />
+            <span>Đạt</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isDecisionDisabled || isBusy}
+            aria-pressed={mode === 'NOT_PASS'}
+            onClick={() => handleSelectMode('NOT_PASS')}
+            className={cn(
+              'flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm',
+              mode === 'NOT_PASS'
+                ? 'bg-rose-50 text-rose-800 shadow-2xs dark:bg-rose-950/60 dark:text-rose-200'
+                : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
+            )}
+          >
+            <XCircle className="size-4" aria-hidden="true" />
+            <span>Không đạt</span>
+          </button>
+        </div>
+
+        {mode === 'APPROVED' && (
+          <div className="space-y-1.5 pt-1">
+            <label
+              htmlFor="criterion-pass-note"
+              className="block text-xs font-semibold text-slate-600 dark:text-neutral-300"
+            >
+              Ghi chú (không bắt buộc)
+            </label>
+            <input
+              id="criterion-pass-note"
+              type="text"
+              value={comment}
+              disabled={isDecisionDisabled || isBusy}
+              onChange={(e) => onCommentChange(e.target.value)}
+              placeholder="Nhập ghi chú ngắn nếu cần..."
+              className="focus:border-drive-blue focus:ring-drive-blue/15 h-10 w-full rounded-xl border border-slate-200/90 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:outline-none disabled:opacity-60 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+            />
+          </div>
+        )}
+
+        {mode === 'NOT_PASS' && (
+          <div className="space-y-3 border-t border-slate-200/70 pt-3.5 dark:border-neutral-800">
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm font-semibold text-slate-800 select-none dark:text-neutral-100">
+              <input
+                type="checkbox"
+                checked={requireResubmit}
+                disabled={isDecisionDisabled || isBusy}
+                onChange={(e) => setRequireResubmit(e.target.checked)}
+                className="accent-drive-blue mt-0.5 size-4 shrink-0 cursor-pointer rounded"
+              />
+              <span>Yêu cầu sinh viên nộp lại minh chứng</span>
+            </label>
+
+            {!requireResubmit && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-rose-200/90 bg-rose-50/90 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200"
+              >
+                <AlertTriangle
+                  className="mt-0.5 size-4 shrink-0 text-rose-600"
+                  aria-hidden="true"
+                />
+                <span>Sinh viên sẽ không thể nộp lại minh chứng cho tiêu chí này.</span>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="criterion-fail-reason"
+                className="block text-xs font-semibold text-slate-700 sm:text-sm dark:text-neutral-200"
+              >
+                Lý do gửi sinh viên <span className="text-rose-600">*</span>
+              </label>
+              <textarea
+                id="criterion-fail-reason"
+                required
+                value={comment}
+                disabled={isDecisionDisabled || isBusy}
+                onChange={(e) => onCommentChange(e.target.value)}
+                rows={3}
+                placeholder="Nêu rõ lý do để sinh viên biết cần chỉnh sửa hoặc vì sao không đạt..."
+                className="focus:border-drive-blue focus:ring-drive-blue/15 w-full rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:outline-none disabled:opacity-60 sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2 border-t border-slate-200/70 pt-3.5 sm:flex-row sm:items-center sm:justify-end dark:border-neutral-800">
+          <Button
+            type="button"
+            variant={hasNextCriterion ? 'drive-outline' : 'drive-primary'}
+            shape="pill"
+            disabled={isSaveDisabled}
+            onClick={() => handleSave(false)}
+            className="h-10 w-full px-5 sm:w-auto"
+          >
+            {isBusy && <LoaderCircle className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
+            Lưu kết quả
+          </Button>
+
+          {hasNextCriterion && (
+            <Button
+              type="button"
+              variant="drive-primary"
+              shape="pill"
+              disabled={isSaveDisabled}
+              onClick={() => handleSave(true)}
+              className="h-10 w-full px-5 sm:w-auto"
+            >
+              {isBusy && <LoaderCircle className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
+              Lưu &amp; Tiêu chí tiếp theo
+            </Button>
+          )}
         </div>
       </div>
-
-      <div className="space-y-3 p-4">
-        {panelView === 'supplement' ? (
-          <>
-            <div>
-              <label
-                htmlFor="criterion-supplement-reason"
-                className="mb-1 block text-xs font-semibold text-slate-700"
-              >
-                Lý do yêu cầu nộp lại <span className="text-rose-600">*</span>
-              </label>
-              <textarea
-                id="criterion-supplement-reason"
-                required
-                value={comment}
-                onChange={(event) => onCommentChange(event.target.value)}
-                rows={3}
-                placeholder="Nêu nội dung sinh viên cần bổ sung hoặc sửa lại..."
-                className="focus:border-accent w-full rounded-lg border border-slate-200 p-2 text-sm text-slate-900 focus:outline-none"
-              />
-            </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={decisionBusy !== null}
-                onClick={onPanelMenu}
-              >
-                Hủy
-              </Button>
-              <Button
-                type="button"
-                disabled={decisionBusy !== null || !comment.trim()}
-                onClick={onConfirmSupplement}
-                className="bg-amber-600 text-white hover:bg-amber-700"
-              >
-                {decisionBusy === 'NEEDS_SUPPLEMENT' && (
-                  <LoaderCircle className="size-4 animate-spin" />
-                )}
-                Xác nhận yêu cầu nộp lại
-              </Button>
-            </div>
-          </>
-        ) : panelView === 'reject' ? (
-          <>
-            <p className="text-xs leading-relaxed text-slate-700">
-              Minh chứng sẽ bị tính 0 điểm sau khi xác nhận. Tiêu chí bắt buộc không đạt sẽ khiến cả
-              hồ sơ Không đạt, tiêu chí tùy chọn chỉ bị trừ điểm.
-            </p>
-            <div>
-              <label
-                htmlFor="criterion-reject-note"
-                className="mb-1 block text-xs font-semibold text-slate-700"
-              >
-                Lý do không đạt cho sinh viên <span className="text-rose-600">*</span>
-              </label>
-              <textarea
-                id="criterion-reject-note"
-                required
-                value={comment}
-                onChange={(e) => onCommentChange(e.target.value)}
-                rows={2}
-                placeholder="Nhập lý do không đạt..."
-                className="focus:border-accent w-full rounded-lg border border-slate-200 p-2 text-xs text-slate-900 focus:outline-none"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={decisionBusy !== null}
-                onClick={onPanelMenu}
-                className="cursor-pointer text-xs font-semibold"
-              >
-                Hủy
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={decisionBusy !== null || !comment.trim()}
-                onClick={onConfirmReject}
-                className="cursor-pointer border-rose-300 text-xs font-semibold text-rose-700 hover:bg-rose-50"
-              >
-                {decisionBusy === 'REJECTED' && (
-                  <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
-                )}
-                Xác nhận không đạt
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="space-y-3">
-              {/* Điểm tiêu chí: 1 ô duy nhất có checkbox để chuyển đổi giữa điểm hệ thống và điểm tự chấm */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2.5 text-xs transition-colors">
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="toggle-manual-score"
-                    className="flex cursor-pointer items-center gap-2 font-medium text-slate-700 select-none"
-                  >
-                    <input
-                      id="toggle-manual-score"
-                      type="checkbox"
-                      checked={isManualScore}
-                      disabled={isDecisionDisabled}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setIsManualScore(checked);
-                        if (!checked) {
-                          onAcceptScoreChange(autoScore);
-                        } else if (acceptScore === 0 && autoScore > 0) {
-                          onAcceptScoreChange(autoScore);
-                        }
-                      }}
-                      className="text-accent focus:ring-accent size-4 cursor-pointer rounded border-slate-300"
-                    />
-                    <span className="font-semibold text-slate-800">Tự chấm điểm</span>
-                  </label>
-                  <span className="text-[11px] text-slate-500">
-                    {isManualScore ? '(Nhập điểm theo ý bạn)' : '(Điểm hệ thống tự tính)'}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5 font-mono">
-                  {isManualScore ? (
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        id="criterion-accept-score"
-                        type="number"
-                        min={0}
-                        max={maxScore}
-                        step={0.1}
-                        value={acceptScore}
-                        disabled={isDecisionDisabled}
-                        onChange={(e) => onAcceptScoreChange(Number(e.target.value) || 0)}
-                        className="focus:border-accent focus:ring-accent/20 h-8 w-24 rounded-md border border-slate-300 bg-white px-2 text-center text-xs font-bold text-slate-900 shadow-2xs focus:ring-2 focus:outline-none"
-                      />
-                      <span className="text-xs font-bold text-slate-500">/ {maxScore}đ</span>
-                      {acceptScore !== autoScore && (
-                        <button
-                          type="button"
-                          onClick={() => onAcceptScoreChange(autoScore)}
-                          className="text-accent ml-1 cursor-pointer text-[11px] font-medium hover:underline"
-                          title="Lấy lại điểm gốc của hệ thống"
-                        >
-                          Lấy điểm gốc
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-sm font-bold text-slate-900">
-                        {autoScore.toFixed(2)}
-                      </span>
-                      <span className="text-xs font-semibold text-slate-500">/ {maxScore}đ</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="criterion-accept-note"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
-                >
-                  Ghi chú cho sinh viên (không bắt buộc)
-                </label>
-                <textarea
-                  id="criterion-accept-note"
-                  value={comment}
-                  onChange={(e) => onCommentChange(e.target.value)}
-                  rows={2}
-                  placeholder="Nhập ghi chú cho sinh viên..."
-                  className="focus:border-accent w-full rounded-lg border border-slate-200 p-2 text-xs text-slate-900 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid gap-2 sm:grid-cols-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isDecisionDisabled || decisionBusy !== null}
-                  title={
-                    currentReviewStatus === 'APPROVED'
-                      ? 'Tiêu chí hiện đang Đạt - Bấm để lưu lại'
-                      : undefined
-                  }
-                  onClick={onConfirmAccept}
-                  className={`h-10 border-emerald-300 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-800 ${
-                    currentReviewStatus === 'APPROVED'
-                      ? 'border-emerald-300 bg-emerald-50/80 font-bold text-emerald-800'
-                      : ''
-                  }`}
-                >
-                  {decisionBusy === 'APPROVED' ? (
-                    <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="mr-1.5 size-3.5" />
-                  )}
-                  {currentReviewStatus === 'APPROVED' ? 'Đã đạt (Lưu lại)' : 'Đạt'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isDecisionDisabled || currentReviewStatus === 'NEEDS_SUPPLEMENT'}
-                  title={
-                    currentReviewStatus === 'NEEDS_SUPPLEMENT'
-                      ? 'Tiêu chí hiện đang Cần bổ sung'
-                      : undefined
-                  }
-                  onClick={onSupplementView}
-                  className={`h-10 border-amber-300 text-amber-800 hover:bg-amber-50 hover:text-amber-800 ${
-                    currentReviewStatus === 'NEEDS_SUPPLEMENT'
-                      ? 'border-amber-300 bg-amber-50/80 font-bold text-amber-800 disabled:opacity-60'
-                      : ''
-                  }`}
-                >
-                  {currentReviewStatus === 'NEEDS_SUPPLEMENT' && (
-                    <CheckCircle2 className="mr-1.5 size-3.5" />
-                  )}
-                  Cần bổ sung
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isDecisionDisabled || currentReviewStatus === 'REJECTED'}
-                  title={
-                    currentReviewStatus === 'REJECTED' ? 'Tiêu chí hiện đang Không đạt' : undefined
-                  }
-                  onClick={onRejectView}
-                  className={`h-10 border-rose-300 text-rose-800 hover:bg-rose-50 hover:text-rose-800 ${
-                    currentReviewStatus === 'REJECTED'
-                      ? 'border-rose-300 bg-rose-50/80 font-bold text-rose-800 disabled:opacity-60'
-                      : ''
-                  }`}
-                >
-                  {currentReviewStatus === 'REJECTED' && (
-                    <CheckCircle2 className="mr-1.5 size-3.5" />
-                  )}
-                  Không đạt
-                </Button>
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+    </section>
   );
 }

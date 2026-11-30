@@ -18,15 +18,17 @@ function DropdownMenuContent({
   className,
   side = 'bottom',
   align = 'end',
+  portalContainer,
   sideOffset = 6,
   ...props
 }: React.ComponentProps<typeof Menu.Popup> & {
   side?: React.ComponentProps<typeof Menu.Positioner>['side'];
   align?: React.ComponentProps<typeof Menu.Positioner>['align'];
+  portalContainer?: React.ComponentProps<typeof Menu.Portal>['container'];
   sideOffset?: React.ComponentProps<typeof Menu.Positioner>['sideOffset'];
 }) {
   return (
-    <Menu.Portal>
+    <Menu.Portal container={portalContainer}>
       <Menu.Positioner
         side={side}
         align={align}

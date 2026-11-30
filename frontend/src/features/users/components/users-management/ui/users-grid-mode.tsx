@@ -3,6 +3,7 @@
 import { Building2, Shield, User as UserIcon } from 'lucide-react';
 
 import { ROLE_LABELS } from '@/features/users/lib/profile-role-meta';
+import { handleInteractiveCardKeyDown, shouldIgnoreCardActivation } from '@/lib/interactive-card';
 
 import type { UsersManagementViewModel } from '../hooks/use-users-management-view';
 import { formatUserScopeDisplay, getUserStatusMeta } from '../lib/users-view-constants';
@@ -62,35 +63,18 @@ export function UsersGridMode({ vm }: UsersGridModeProps) {
               tabIndex={isInteractive ? 0 : undefined}
               role={isInteractive ? 'button' : undefined}
               onClick={(event) => {
-                if (!isInteractive) {
-                  return;
-                }
-                const target = event.target as HTMLElement;
-                if (
-                  target.closest(
-                    'button, [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-                  )
-                ) {
+                if (!isInteractive || shouldIgnoreCardActivation(event)) {
                   return;
                 }
                 activateCard();
               }}
-              onKeyDown={(event) => {
-                if (!isInteractive || event.key !== 'Enter') {
-                  return;
-                }
-                const target = event.target as HTMLElement;
-                if (
-                  target.closest(
-                    'button, [role="menuitem"], [data-slot="dropdown-menu-trigger"], a',
-                  )
-                ) {
-                  return;
-                }
-                activateCard();
-              }}
+              onKeyDown={(event) =>
+                handleInteractiveCardKeyDown(event, activateCard, !isInteractive)
+              }
               className={`group bg-drive-card hover:bg-drive-card-hover focus-visible:ring-accent/40 flex flex-col justify-between rounded-2xl p-4 transition-all duration-200 outline-none select-none hover:shadow-xs focus-visible:ring-2 dark:bg-neutral-800/60 dark:hover:bg-neutral-800 ${
-                isInteractive ? 'cursor-pointer' : ''
+                isInteractive
+                  ? 'active:bg-drive-card-hover cursor-pointer dark:active:bg-neutral-800'
+                  : ''
               }`}
             >
               <div>
@@ -106,7 +90,7 @@ export function UsersGridMode({ vm }: UsersGridModeProps) {
                   </div>
 
                   {(canModify || canReadRole) && (
-                    <div className="-mr-1 shrink-0">
+                    <div className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                       <UsersActionMenu
                         canModify={canModify}
                         canReadRole={canReadRole}

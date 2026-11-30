@@ -81,6 +81,7 @@ export class ReviewDecisionService {
       scoreBreakdown?: ScoreBreakdownRowDto[];
       expectedSubmissionRevision?: number;
       expectedReviewRevision?: number;
+      sendEmail?: boolean;
     },
   ): Promise<any> {
     const app = await this.applicationModel.findById(id).exec();
@@ -285,9 +286,15 @@ export class ReviewDecisionService {
       await session.endSession();
     }
 
+    const notifyOptions = dto.sendEmail ? { sendEmail: true } : undefined;
+
     if (decisionChanged && dto.status === 'APPROVED') {
       const score = scoreBreakdown.reduce((total, item) => total + (Number(item.score) || 0), 0);
-      this.notificationsService?.notifyApplicationApproved(id, score)?.catch((error) => {
+      const notifyApproved =
+        notifyOptions !== undefined
+          ? this.notificationsService?.notifyApplicationApproved(id, score, notifyOptions)
+          : this.notificationsService?.notifyApplicationApproved(id, score);
+      notifyApproved?.catch((error) => {
         this.logger.error(
           `Failed to send application-approved notification for application ${id}`,
           error instanceof Error ? error.stack : String(error),
@@ -296,11 +303,12 @@ export class ReviewDecisionService {
     }
 
     if (decisionChanged && dto.status === 'NEEDS_SUPPLEMENT') {
-      // Thông báo nền (chỉ in-app, không gửi mail trong khâu duyệt):
-      // không chặn response, lỗi chỉ log, không làm fail request chốt hồ sơ.
+      // Thông báo nền: mặc định in-app, gửi kèm email khi giảng viên chọn sendEmail.
+      // Không chặn response; lỗi chỉ log, không làm fail request chốt hồ sơ.
       void this.sendSupplementNotificationInBackground(
         (cycle as { scoringRuleSetVersionId?: string } | null)?.scoringRuleSetVersionId,
         id,
+        notifyOptions,
       ).catch((error) => {
         this.logger.error(
           `Failed to send supplement notification for application ${id}`,
@@ -310,14 +318,20 @@ export class ReviewDecisionService {
     }
 
     if (decisionChanged && dto.status === 'REJECTED') {
-      this.notificationsService
-        ?.notifyApplicationRejected(id, decisionReason ?? undefined)
-        ?.catch((error) => {
-          this.logger.error(
-            `Failed to send application-rejected notification for application ${id}`,
-            error instanceof Error ? error.stack : String(error),
-          );
-        });
+      const notifyRejected =
+        notifyOptions !== undefined
+          ? this.notificationsService?.notifyApplicationRejected(
+              id,
+              decisionReason ?? undefined,
+              notifyOptions,
+            )
+          : this.notificationsService?.notifyApplicationRejected(id, decisionReason ?? undefined);
+      notifyRejected?.catch((error) => {
+        this.logger.error(
+          `Failed to send application-rejected notification for application ${id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      });
     }
 
     return this.reviewerApplications.getApplicationDetails(user, id);
@@ -419,6 +433,7 @@ export class ReviewDecisionService {
   private async sendSupplementNotificationInBackground(
     ruleSetVersionId: string | undefined,
     applicationId: string,
+    options?: { sendEmail?: boolean },
   ): Promise<void> {
     const appQuery = this.applicationModel?.findById?.(applicationId);
     const app = appQuery?.select
@@ -447,13 +462,19 @@ export class ReviewDecisionService {
         }
       }
     }
-    await this.notificationsService.notifyApplicationNeedsSupplement(
-      applicationId,
-      supplementAchievements.map((item) => ({
-        comment: item.reviewerComment ?? null,
-        criterionCode: item.criterionCode,
-        criterionName: nameByCode.get(item.criterionCode) ?? item.criterionCode,
-      })),
-    );
+    const items = supplementAchievements.map((item) => ({
+      comment: item.reviewerComment ?? null,
+      criterionCode: item.criterionCode,
+      criterionName: nameByCode.get(item.criterionCode) ?? item.criterionCode,
+    }));
+    if (options !== undefined) {
+      await this.notificationsService.notifyApplicationNeedsSupplement(
+        applicationId,
+        items,
+        options,
+      );
+      return;
+    }
+    await this.notificationsService.notifyApplicationNeedsSupplement(applicationId, items);
   }
 }

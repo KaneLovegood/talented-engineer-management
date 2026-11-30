@@ -78,7 +78,26 @@ describe('AchievementsService - decision effects', () => {
       await service.updateApplicationStatus(
         { id: 'admin-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
         'application-1',
-        { status: 'APPROVED' },
+        { status: 'APPROVED', sendEmail: true },
+      );
+
+      expect((service as any).notificationsService.notifyApplicationApproved).toHaveBeenCalledWith(
+        'application-1',
+        0,
+        { sendEmail: true },
+      );
+
+      current.status = 'PENDING';
+      current.result = 'PENDING';
+      await service.updateApplicationStatus(
+        { id: 'admin-1', roleCodes: ['SYSTEM_ADMINISTRATOR'] } as never,
+        'application-1',
+        { status: 'REJECTED', reason: 'Thiếu minh chứng', sendEmail: true },
+      );
+      expect((service as any).notificationsService.notifyApplicationRejected).toHaveBeenCalledWith(
+        'application-1',
+        'Thiếu minh chứng',
+        { sendEmail: true },
       );
 
       expect(enrollments.applyAdmissionOutcomes).not.toHaveBeenCalled();

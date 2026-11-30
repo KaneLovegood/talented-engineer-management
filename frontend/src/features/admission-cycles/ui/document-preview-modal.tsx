@@ -16,6 +16,7 @@ import { createPortal } from 'react-dom';
 import { MobileDocumentControls } from '@/components/ui/a4-mobile-viewport';
 import { Button } from '@/components/ui/button';
 import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/export-application-pdf';
+import { isCompanionFullViewOverlayOpen } from '@/features/companion-panel/lib/companion-full-view';
 import { A4_WIDTH_PX, useA4MobileZoom } from '@/hooks/use-a4-mobile-zoom';
 import { notification } from '@/lib/notification';
 
@@ -69,7 +70,7 @@ export function DocumentPreviewModal({
     document.documentElement.style.overflow = 'hidden';
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.defaultPrevented && !isCompanionFullViewOverlayOpen()) {
         onClose();
       }
     };
@@ -110,6 +111,7 @@ export function DocumentPreviewModal({
       id={modalId}
       role="dialog"
       aria-modal="true"
+      data-companion-full-view=""
       className="fixed inset-0 z-[100] flex flex-col bg-slate-900/85 backdrop-blur-xs transition-opacity duration-200"
     >
       {/* Top Header Toolbar */}

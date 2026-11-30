@@ -195,6 +195,7 @@ export async function updateReviewerApplicationStatus(
   scoreBreakdown?: Array<Record<string, unknown>>,
   reason?: string,
   revision?: { expectedSubmissionRevision?: number; expectedReviewRevision?: number },
+  options?: { sendEmail?: boolean },
 ): Promise<any> {
   return (
     await apiClient.put<any>(`/reviewer/applications/${id}/status`, {
@@ -204,6 +205,7 @@ export async function updateReviewerApplicationStatus(
       scoreBreakdown,
       expectedSubmissionRevision: revision?.expectedSubmissionRevision,
       expectedReviewRevision: revision?.expectedReviewRevision,
+      sendEmail: options?.sendEmail,
     })
   ).data;
 }

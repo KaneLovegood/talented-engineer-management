@@ -7,12 +7,16 @@ import {
   MobileDocumentControls,
   type MobileDocumentLayoutMode,
 } from '@/components/ui/a4-mobile-viewport';
+import { isCompanionFullViewOverlayOpen } from '@/features/companion-panel/lib/companion-full-view';
 import type { CanvasHeaderPrimaryAction } from '@/features/scoring/components/scoring-criteria/canvas/lib/canvas-types';
 import { CanvasEditorHeader } from '@/features/scoring/components/scoring-criteria/canvas/ui/canvas-editor-header';
 import { A4_WIDTH_PX, useA4MobileZoom } from '@/hooks/use-a4-mobile-zoom';
 import { cn } from '@/lib/utils';
 
 export function hasModalDialogAboveFullscreen(): boolean {
+  if (isCompanionFullViewOverlayOpen()) {
+    return true;
+  }
   const root = document.querySelector('[data-canvas-fullscreen-root="true"]');
   if (!root) {
     return false;
@@ -200,6 +204,7 @@ export function CanvasFullscreenPreviewModal({
       aria-modal="true"
       aria-label={title}
       data-canvas-fullscreen-root="true"
+      data-companion-full-view=""
       className="bg-surface-2 text-fg dark:bg-drive-bg fixed inset-0 z-[130] flex flex-col"
     >
       <CanvasEditorHeader
