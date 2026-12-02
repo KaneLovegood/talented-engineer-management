@@ -28,6 +28,7 @@ import type {
 import {
   assertMandatoryAndScoreDecision,
   assertReviewCanProceed,
+  assertReviewCompletionForDecision,
   assertReviewRevisionMatch,
   readCycleMinimumScore,
 } from '../lib/review-guards';
@@ -144,13 +145,6 @@ export class ReviewDecisionService {
           expectedSubmissionRevision: dto.expectedSubmissionRevision,
         });
         assertReviewCanProceed(current, cycle, true);
-        const reviewRows = await this.readAchievements(current, session, id);
-        if (reviewRows.some((row) => row.reviewStatus === 'PENDING')) {
-          throw new ConflictException({
-            code: 'APPLICATION_REVIEW_INCOMPLETE',
-            message: 'Còn thành tích chưa được thẩm định.',
-          });
-        }
         const seenSubmissionRevision = (current as any).submissionRevision ?? 0;
         const seenReviewRevision = (current as any).reviewRevision ?? 0;
         // Gửi trùng quyết định giống hệt thì no-op (chống bấm lặp), kể cả khi
@@ -158,6 +152,15 @@ export class ReviewDecisionService {
         if (current.status === dto.status && (current.decisionReason ?? null) === decisionReason) {
           return;
         }
+        const reviewRows = await this.readAchievements(current, session, id);
+        assertReviewCompletionForDecision({
+          achievements: reviewRows,
+          decision: dto.status,
+          mandatoryCriterionCodes:
+            dto.status === 'REJECTED'
+              ? await this.readMandatoryCriterionCodes(cycle, session)
+              : undefined,
+        });
         const allowed = allowedDecisionsFrom(current.status);
         if (!allowed) {
           throw new ConflictException({
@@ -382,6 +385,22 @@ export class ReviewDecisionService {
       score,
       status: dto.status,
     });
+  }
+
+  private async readMandatoryCriterionCodes(
+    cycle: EvaluationCycleDocument,
+    session: ClientSession,
+  ): Promise<ReadonlySet<string>> {
+    const resolved = await resolveCycleScoringContext(
+      cycle,
+      { ruleSetVersionModel: this.ruleSetVersionModel },
+      { includeRuleSet: false, session },
+    );
+    return new Set(
+      resolved.criteria
+        .filter((criterion) => criterion.isMandatory)
+        .map((criterion) => criterion.code),
+    );
   }
 
   private async readAchievements(

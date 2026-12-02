@@ -21,6 +21,30 @@ export function isActionableItem(item: { hasSubmission: boolean; reviewStatus: s
   return item.hasSubmission && !isDoneItem(item);
 }
 
+/** Tìm mã tiêu chí chưa chấm tiếp theo (vòng lại đầu danh sách nếu cần), bỏ qua tiêu chí hiện tại. */
+export function findNextPendingCriterionCode(
+  submittedCriteria: ReadonlyArray<{
+    criterion: { code: string };
+    hasSubmission: boolean;
+    reviewStatus: string;
+  }>,
+  currentCode: string | null,
+): string | null {
+  const total = submittedCriteria.length;
+  if (total === 0) {
+    return null;
+  }
+  const currentIndex = submittedCriteria.findIndex((item) => item.criterion.code === currentCode);
+  const startIndex = currentIndex >= 0 ? currentIndex : -1;
+  for (let offset = 1; offset <= total; offset += 1) {
+    const candidate = submittedCriteria[(startIndex + offset) % total];
+    if (candidate && candidate.criterion.code !== currentCode && !isDoneItem(candidate)) {
+      return candidate.criterion.code;
+    }
+  }
+  return null;
+}
+
 export function reviewStatusClass(status: string): string {
   if (status === 'APPROVED') {
     return 'border border-emerald-200/90 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200';

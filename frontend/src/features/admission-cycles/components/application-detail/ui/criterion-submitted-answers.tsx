@@ -5,7 +5,6 @@ import { type ReactNode, useMemo } from 'react';
 
 import { isoToDisplay } from '@/components/ui/date-input-utils';
 import type { AchievementAttributeField } from '@/features/achievements/types/achievement.types';
-import { isFailedCreditsField } from '@/features/achievements/utils/criterion-floor';
 import { normalizeFormLayout } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/form-layout.adapter';
 import type {
   CriterionFormLayout,
@@ -22,32 +21,6 @@ interface CriterionSubmittedAnswersProps {
   formAttributes: Record<string, unknown>;
   layout?: CriterionFormLayout | null;
   scoringConfig?: CriterionScoringConfig | null;
-}
-
-function formatFieldBounds(field: AchievementAttributeField): string {
-  const v = field.validation;
-  if (!v) {
-    return '';
-  }
-  if (isFailedCreditsField(field) && field.type === 'number') {
-    const max = v.max !== undefined && v.max !== null ? v.max : 0;
-    return v.integer ? `Tối đa ${max}, số nguyên` : `Tối đa ${max}`;
-  }
-  if (field.type === 'number') {
-    const parts: string[] = [];
-    if (v.min !== undefined && v.min !== null && v.max !== undefined && v.max !== null) {
-      parts.push(v.min === v.max ? `chính xác ${v.min}` : `${v.min} – ${v.max}`);
-    } else if (v.max !== undefined && v.max !== null) {
-      parts.push(`tối đa ${v.max}`);
-    } else if (v.min !== undefined && v.min !== null) {
-      parts.push(`tối thiểu ${v.min}`);
-    }
-    if (v.integer) {
-      parts.push('số nguyên');
-    }
-    return parts.length > 0 ? `Giới hạn: ${parts.join(', ')}` : '';
-  }
-  return '';
 }
 
 function isEmptyAnswer(value: unknown): boolean {
@@ -320,7 +293,6 @@ export function CriterionSubmittedAnswers({
         }
 
         const rawValue = formAttributes[field.key];
-        const boundsText = formatFieldBounds(field);
 
         return (
           <div
@@ -339,11 +311,6 @@ export function CriterionSubmittedAnswers({
               {qBlock.description ? (
                 <p className="mt-1 text-xs leading-relaxed whitespace-pre-line text-slate-500 dark:text-neutral-400">
                   {qBlock.description}
-                </p>
-              ) : null}
-              {boundsText ? (
-                <p className="mt-0.5 text-[11px] text-slate-400 dark:text-neutral-500">
-                  {boundsText}
                 </p>
               ) : null}
             </div>

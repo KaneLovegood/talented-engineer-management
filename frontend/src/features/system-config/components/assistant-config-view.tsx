@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, RotateCcw, Save, Sliders } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
+import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
 import { type DrivePillTab, DrivePillTabs } from '@/components/ui/drive-toolbar';
 import { FormSkeleton } from '@/components/ui/skeleton';
@@ -95,6 +96,12 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
   return (
     <main className="bg-bg text-fg min-h-dvh pt-18 pb-16 transition-[padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width)">
       <div className="mx-auto w-full max-w-[1440px] space-y-6 px-4 sm:px-6 lg:px-8">
+        <BreadcrumbBack
+          href="/dashboard/system-config"
+          parentLabel="Thông tin hệ thống"
+          currentLabel="Cấu hình trợ lý ảo"
+          backLabel="Quay lại thông tin hệ thống"
+        />
         {/* Page Header */}
         <div className="border-line bg-surface flex flex-col gap-4 rounded-2xl border p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">

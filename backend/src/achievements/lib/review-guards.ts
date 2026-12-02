@@ -69,6 +69,34 @@ export function readCycleMinimumScore(cycle: EvaluationCycleDocument): number | 
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+/** Chỉ chốt sớm Không đạt khi có tiêu chí bắt buộc bị từ chối và chưa có yêu cầu bổ sung. */
+export function assertReviewCompletionForDecision(input: {
+  achievements: any[];
+  decision: ApplicationReviewDecision;
+  mandatoryCriterionCodes?: ReadonlySet<string>;
+}): void {
+  const { achievements, decision, mandatoryCriterionCodes } = input;
+  if (!achievements.some((achievement) => achievement.reviewStatus === 'PENDING')) {
+    return;
+  }
+  const hasResubmissionRequest = achievements.some(
+    (achievement) => achievement.reviewStatus === 'NEEDS_SUPPLEMENT',
+  );
+  const hasMandatoryRejection = achievements.some(
+    (achievement) =>
+      achievement.reviewStatus === 'REJECTED' &&
+      Boolean(mandatoryCriterionCodes?.has(achievement.criterionCode)),
+  );
+  const canDecideEarly =
+    decision === 'REJECTED' && hasMandatoryRejection && !hasResubmissionRequest;
+  if (!canDecideEarly) {
+    throw new ConflictException({
+      code: 'APPLICATION_REVIEW_INCOMPLETE',
+      message: 'Còn thành tích chưa được thẩm định.',
+    });
+  }
+}
+
 export function assertMandatoryAndScoreDecision(input: {
   achievements: any[];
   asConflict?: boolean;

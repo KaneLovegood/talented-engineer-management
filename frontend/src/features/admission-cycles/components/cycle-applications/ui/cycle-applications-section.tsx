@@ -186,7 +186,7 @@ export function CycleApplicationsSection({
       currentDetailStatus === 'REJECTED' ||
       currentDetailStatus === 'NEEDS_SUPPLEMENT'
     ) {
-      filters.setAppListTab(currentDetailStatus === 'NEEDS_SUPPLEMENT' ? 'PENDING' : 'DECIDED');
+      filters.setAppListTab('DECIDED');
     }
   };
 

@@ -51,6 +51,7 @@ export interface SimpleTooltipProps {
   align?: 'start' | 'center' | 'end';
   sideOffset?: number;
   delay?: number;
+  contentClassName?: string;
 }
 
 export function SimpleTooltip({
@@ -60,6 +61,7 @@ export function SimpleTooltip({
   align = 'center',
   sideOffset = 6,
   delay = 150,
+  contentClassName,
 }: SimpleTooltipProps) {
   if (!content) {
     return children;
@@ -67,7 +69,12 @@ export function SimpleTooltip({
   return (
     <Tooltip>
       <TooltipTrigger delay={delay} render={children} />
-      <TooltipContent side={side} align={align} sideOffset={sideOffset}>
+      <TooltipContent
+        side={side}
+        align={align}
+        sideOffset={sideOffset}
+        className={contentClassName}
+      >
         {content}
       </TooltipContent>
     </Tooltip>

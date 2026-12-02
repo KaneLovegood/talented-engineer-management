@@ -1,6 +1,14 @@
 'use client';
 
-import { AlertTriangle, CheckCircle2, Info, LoaderCircle, XCircle } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Info,
+  LoaderCircle,
+  XCircle,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -9,6 +17,7 @@ import { cn } from '@/lib/utils';
 type DecisionMode = 'APPROVED' | 'NOT_PASS' | null;
 
 interface DecisionPanelProps {
+  allCriteriaReviewed?: boolean;
   comment: string;
   currentReviewStatus?: string | null;
   decisionBusy: string | null;
@@ -16,9 +25,12 @@ interface DecisionPanelProps {
   initialMode?: DecisionMode;
   initialRequireResubmit?: boolean;
   isDecisionDisabled: boolean;
+  onAdvanceToNext?: () => void;
   onCommentChange: (value: string) => void;
-  onConfirmAccept: (saveAndNext?: boolean) => void;
-  onConfirmNotPass: (requireResubmit: boolean, saveAndNext?: boolean) => void;
+  onCompleteAllCriteria?: () => void;
+  onConfirmAccept: (saveAndNext?: boolean) => Promise<boolean> | void;
+  onConfirmNotPass: (requireResubmit: boolean, saveAndNext?: boolean) => Promise<boolean> | void;
+  savedComment?: string;
 }
 
 function resolveInitialMode(status?: string | null): DecisionMode {
@@ -33,6 +45,7 @@ function resolveInitialMode(status?: string | null): DecisionMode {
 
 /** Khối chấm điểm đơn giản 2 trạng thái (Đạt / Không đạt) đặt dưới biểu mẫu Google Form. */
 export function DecisionPanel({
+  allCriteriaReviewed = false,
   comment,
   currentReviewStatus,
   decisionBusy,
@@ -40,20 +53,33 @@ export function DecisionPanel({
   initialMode,
   initialRequireResubmit,
   isDecisionDisabled,
+  onAdvanceToNext,
   onCommentChange,
+  onCompleteAllCriteria,
   onConfirmAccept,
   onConfirmNotPass,
+  savedComment,
 }: DecisionPanelProps) {
-  const [mode, setMode] = useState<DecisionMode>(
-    () => initialMode ?? resolveInitialMode(currentReviewStatus),
-  );
-  const [requireResubmit, setRequireResubmit] = useState<boolean>(
-    () => initialRequireResubmit ?? currentReviewStatus !== 'REJECTED',
-  );
+  const savedMode = initialMode ?? resolveInitialMode(currentReviewStatus);
+  const savedRequireResubmit = initialRequireResubmit ?? currentReviewStatus !== 'REJECTED';
+  const [initialCommentSnapshot] = useState(() => savedComment ?? comment);
+  const [mode, setMode] = useState<DecisionMode>(() => savedMode);
+  const [requireResubmit, setRequireResubmit] = useState<boolean>(() => savedRequireResubmit);
+
+  const baselineComment = savedComment ?? initialCommentSnapshot;
+  const hasUnsavedChanges =
+    mode !== savedMode ||
+    comment.trim() !== baselineComment.trim() ||
+    (mode === 'NOT_PASS' && requireResubmit !== savedRequireResubmit);
 
   const isBusy = decisionBusy !== null;
   const isSaveDisabled =
     isDecisionDisabled || isBusy || mode === null || (mode === 'NOT_PASS' && !comment.trim());
+  const showDoneAction = allCriteriaReviewed && Boolean(onCompleteAllCriteria);
+  const canSkipSaveAndAdvance =
+    !hasUnsavedChanges && savedMode !== null && hasNextCriterion && Boolean(onAdvanceToNext);
+  const isNextDisabled = isDecisionDisabled || isBusy || (!canSkipSaveAndAdvance && isSaveDisabled);
+  const isDoneDisabled = isDecisionDisabled || isBusy || (hasUnsavedChanges && isSaveDisabled);
 
   const handleSelectMode = (nextMode: Exclude<DecisionMode, null>) => {
     if (mode !== nextMode) {
@@ -75,9 +101,30 @@ export function DecisionPanel({
 
   const handleSave = (saveAndNext = false) => {
     if (mode === 'APPROVED') {
-      onConfirmAccept(saveAndNext);
-    } else if (mode === 'NOT_PASS') {
-      onConfirmNotPass(requireResubmit, saveAndNext);
+      return onConfirmAccept(saveAndNext);
+    }
+    if (mode === 'NOT_PASS') {
+      return onConfirmNotPass(requireResubmit, saveAndNext);
+    }
+    return false;
+  };
+
+  const handleNextAction = () => {
+    if (canSkipSaveAndAdvance) {
+      onAdvanceToNext?.();
+      return;
+    }
+    void handleSave(true);
+  };
+
+  const handleCompleteAction = async () => {
+    if (!hasUnsavedChanges) {
+      onCompleteAllCriteria?.();
+      return;
+    }
+    const result = await handleSave(false);
+    if (result !== false) {
+      onCompleteAllCriteria?.();
     }
   };
 
@@ -120,6 +167,8 @@ export function DecisionPanel({
             <CheckCircle2 className="size-4" aria-hidden="true" />
             <span>Đạt</span>
           </button>
+
+          <span aria-hidden="true" className="bg-line h-5 w-px shrink-0" />
 
           <button
             type="button"
@@ -206,29 +255,34 @@ export function DecisionPanel({
         )}
 
         <div className="flex flex-col gap-2 border-t border-slate-200/70 pt-3.5 sm:flex-row sm:items-center sm:justify-end dark:border-neutral-800">
-          <Button
-            type="button"
-            variant={hasNextCriterion ? 'drive-outline' : 'drive-primary'}
-            shape="pill"
-            disabled={isSaveDisabled}
-            onClick={() => handleSave(false)}
-            className="h-10 w-full px-5 sm:w-auto"
-          >
-            {isBusy && <LoaderCircle className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
-            Lưu kết quả
-          </Button>
-
-          {hasNextCriterion && (
+          {showDoneAction ? (
             <Button
               type="button"
               variant="drive-primary"
               shape="pill"
-              disabled={isSaveDisabled}
-              onClick={() => handleSave(true)}
+              disabled={isDoneDisabled}
+              onClick={() => void handleCompleteAction()}
+              className="h-10 w-full px-5 sm:w-auto"
+            >
+              {isBusy ? (
+                <LoaderCircle className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Check className="mr-1.5 size-4" aria-hidden="true" />
+              )}
+              Xong
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="drive-primary"
+              shape="pill"
+              disabled={isNextDisabled}
+              onClick={handleNextAction}
               className="h-10 w-full px-5 sm:w-auto"
             >
               {isBusy && <LoaderCircle className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
-              Lưu &amp; Tiêu chí tiếp theo
+              Lưu &amp; Tiếp theo
+              {!isBusy && <ArrowRight className="ml-1.5 size-4" aria-hidden="true" />}
             </Button>
           )}
         </div>

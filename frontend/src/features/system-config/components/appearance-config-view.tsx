@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
@@ -38,6 +39,12 @@ export function AppearanceConfigView() {
     <main className="bg-bg text-fg min-h-dvh pt-18 pb-16 transition-[padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width)">
       <div className="mx-auto w-full max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
         <h1 className="sr-only">Tùy chỉnh giao diện</h1>
+        <BreadcrumbBack
+          href="/dashboard/system-config"
+          parentLabel="Thông tin hệ thống"
+          currentLabel="Tùy chỉnh giao diện"
+          backLabel="Quay lại thông tin hệ thống"
+        />
         {query.isError ? (
           <div role="alert" className="space-y-3">
             <p>{getApiErrorMessage(query.error)}</p>

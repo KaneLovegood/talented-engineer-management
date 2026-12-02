@@ -61,13 +61,14 @@ export function useReviewDerived({ detail }: UseReviewDerivedArgs) {
       .filter((item: any) => item.hasSubmission);
   }, [detail, computedMap, scoreOverrideMap]);
 
+  const pendingCriteria = useMemo(
+    () => submittedCriteria.filter((c: any) => !isDoneItem(c)),
+    [submittedCriteria],
+  );
   // Chưa xong giữ nguyên thứ tự, đã xong đẩy xuống cuối dropdown kèm ký hiệu ✓.
   const orderedCriteria = useMemo(
-    () => [
-      ...submittedCriteria.filter((c: any) => !isDoneItem(c)),
-      ...submittedCriteria.filter((c: any) => isDoneItem(c)),
-    ],
-    [submittedCriteria],
+    () => [...pendingCriteria, ...submittedCriteria.filter((c: any) => isDoneItem(c))],
+    [pendingCriteria, submittedCriteria],
   );
 
   const submittedCount = submittedCriteria.length;
@@ -123,16 +124,15 @@ export function useReviewDerived({ detail }: UseReviewDerivedArgs) {
         ? { label: 'Đạt', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' }
         : null;
   const canFinishReview = reviewOutcome.canFinish;
-  const needsSupplementFinish = reviewOutcome.decision === 'NEEDS_SUPPLEMENT';
 
-  // Tiêu chí đã yêu cầu bổ sung hiển thị trong modal xác nhận Xong.
-  const supplementList = useMemo<Array<{ code: string; name: string }>>(
+  const supplementList = useMemo(
     () =>
       submittedCriteria
         .filter((c: any) => c.hasSubmission && c.reviewStatus === 'NEEDS_SUPPLEMENT')
         .map((c: any) => ({
           code: c.criterion.code as string,
           name: c.criterion.name as string,
+          comment: (c.matchedAch?.reviewerComment as string | null | undefined)?.trim() ?? '',
         })),
     [submittedCriteria],
   );
@@ -195,8 +195,8 @@ export function useReviewDerived({ detail }: UseReviewDerivedArgs) {
     hasMandatoryRejection,
     hasResubmissionRequest,
     letterAchievements,
-    needsSupplementFinish,
     orderedCriteria,
+    pendingCriteria,
     previewTotalScore,
     progressPill,
     rejectedMandatoryList,

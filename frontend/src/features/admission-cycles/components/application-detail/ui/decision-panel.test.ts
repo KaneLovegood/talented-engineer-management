@@ -24,11 +24,18 @@ afterEach(() => {
 });
 
 function mountInteractivePanel(options?: {
+  allCriteriaReviewed?: boolean;
   currentReviewStatus?: string | null;
+  hasNextCriterion?: boolean;
   initialComment?: string;
-  onConfirmAccept?: (saveAndNext?: boolean) => void;
-  onConfirmNotPass?: (requireResubmit: boolean, saveAndNext?: boolean) => void;
+  onAdvanceToNext?: () => void;
+  onCompleteAllCriteria?: () => void;
+  onConfirmAccept?: (saveAndNext?: boolean) => Promise<boolean> | void;
+  onConfirmNotPass?: (requireResubmit: boolean, saveAndNext?: boolean) => Promise<boolean> | void;
+  savedComment?: string;
 }) {
+  const onAdvanceToNext = options?.onAdvanceToNext ?? vi.fn();
+  const onCompleteAllCriteria = options?.onCompleteAllCriteria ?? vi.fn();
   const onConfirmAccept = options?.onConfirmAccept ?? vi.fn();
   const onConfirmNotPass = options?.onConfirmNotPass ?? vi.fn();
   container = document.createElement('div');
@@ -38,14 +45,18 @@ function mountInteractivePanel(options?: {
   function Wrapper() {
     const [comment, setComment] = useState(options?.initialComment ?? '');
     return createElement(DecisionPanel, {
+      allCriteriaReviewed: options?.allCriteriaReviewed ?? false,
       comment,
       currentReviewStatus: options?.currentReviewStatus ?? 'PENDING',
       decisionBusy: null,
-      hasNextCriterion: true,
+      hasNextCriterion: options?.hasNextCriterion ?? true,
       isDecisionDisabled: false,
+      onAdvanceToNext,
       onCommentChange: setComment,
+      onCompleteAllCriteria,
       onConfirmAccept,
       onConfirmNotPass,
+      savedComment: options?.savedComment,
     });
   }
 
@@ -53,7 +64,7 @@ function mountInteractivePanel(options?: {
     root?.render(createElement(Wrapper));
   });
 
-  return { onConfirmAccept, onConfirmNotPass };
+  return { onAdvanceToNext, onCompleteAllCriteria, onConfirmAccept, onConfirmNotPass };
 }
 
 describe('criterion decision panel', () => {
@@ -81,12 +92,12 @@ describe('criterion decision panel', () => {
     expect(document.body.textContent).not.toContain('Sinh viên sẽ không thể nộp lại');
 
     const saveBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Lưu kết quả'),
+      b.textContent?.includes('Lưu & Tiếp theo'),
     );
     act(() => {
       saveBtn?.click();
     });
-    expect(onConfirmNotPass).toHaveBeenCalledWith(true, false);
+    expect(onConfirmNotPass).toHaveBeenCalledWith(true, true);
 
     act(() => {
       checkbox?.click();
@@ -98,7 +109,7 @@ describe('criterion decision panel', () => {
     act(() => {
       saveBtn?.click();
     });
-    expect(onConfirmNotPass).toHaveBeenCalledWith(false, false);
+    expect(onConfirmNotPass).toHaveBeenCalledWith(false, true);
   });
 
   it('clears failure reason when switching from a failed criterion to Đạt', () => {
@@ -116,5 +127,111 @@ describe('criterion decision panel', () => {
 
     const passNoteInput = document.body.querySelector<HTMLInputElement>('#criterion-pass-note');
     expect(passNoteInput?.value).toBe('');
+  });
+
+  it('shows Lưu & Tiếp theo as the bottom action while criteria remain pending and saves with saveAndNext=true', () => {
+    const { onConfirmAccept } = mountInteractivePanel({
+      allCriteriaReviewed: false,
+      hasNextCriterion: false,
+    });
+
+    const passBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Đạt'),
+    );
+    act(() => {
+      passBtn?.click();
+    });
+
+    const nextBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Lưu & Tiếp theo'),
+    );
+    expect(nextBtn).toBeDefined();
+    expect(nextBtn?.disabled).toBe(false);
+
+    act(() => {
+      nextBtn?.click();
+    });
+    expect(onConfirmAccept).toHaveBeenCalledWith(true);
+  });
+
+  it('advances directly without re-saving when criterion is already saved and unmodified', () => {
+    const { onAdvanceToNext, onConfirmAccept } = mountInteractivePanel({
+      allCriteriaReviewed: false,
+      currentReviewStatus: 'APPROVED',
+      hasNextCriterion: true,
+      initialComment: 'Đủ minh chứng',
+      savedComment: 'Đủ minh chứng',
+    });
+
+    const nextBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Lưu & Tiếp theo'),
+    );
+    expect(nextBtn?.disabled).toBe(false);
+
+    act(() => {
+      nextBtn?.click();
+    });
+    expect(onAdvanceToNext).toHaveBeenCalledTimes(1);
+    expect(onConfirmAccept).not.toHaveBeenCalled();
+  });
+
+  it('switches bottom action to Xong when all criteria are reviewed and completes directly if unmodified', async () => {
+    const { onCompleteAllCriteria, onConfirmAccept } = mountInteractivePanel({
+      allCriteriaReviewed: true,
+      currentReviewStatus: 'APPROVED',
+      initialComment: 'Hợp lệ',
+      savedComment: 'Hợp lệ',
+    });
+
+    const doneBtn = Array.from(document.body.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Xong',
+    );
+    expect(doneBtn).toBeDefined();
+    expect(doneBtn?.disabled).toBe(false);
+
+    await act(async () => {
+      doneBtn?.click();
+    });
+    expect(onCompleteAllCriteria).toHaveBeenCalledTimes(1);
+    expect(onConfirmAccept).not.toHaveBeenCalled();
+  });
+
+  it('saves modified decision before triggering completion when clicking Xong', async () => {
+    const onConfirmNotPass = vi.fn().mockResolvedValue(true);
+    const { onCompleteAllCriteria } = mountInteractivePanel({
+      allCriteriaReviewed: true,
+      currentReviewStatus: 'APPROVED',
+      initialComment: '',
+      onConfirmNotPass,
+      savedComment: '',
+    });
+
+    const failBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Không đạt'),
+    );
+    act(() => {
+      failBtn?.click();
+    });
+
+    const doneBtn = Array.from(document.body.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Xong',
+    );
+    expect(doneBtn?.disabled).toBe(true);
+
+    const textarea = document.body.querySelector<HTMLTextAreaElement>('#criterion-fail-reason');
+    act(() => {
+      if (textarea) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+        setter?.call(textarea, 'Thiếu dấu mộc');
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+
+    expect(doneBtn?.disabled).toBe(false);
+    await act(async () => {
+      doneBtn?.click();
+    });
+    expect(onConfirmNotPass).toHaveBeenCalledWith(true, false);
+    expect(onCompleteAllCriteria).toHaveBeenCalledTimes(1);
   });
 });

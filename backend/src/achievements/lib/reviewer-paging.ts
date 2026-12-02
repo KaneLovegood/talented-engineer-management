@@ -1,5 +1,11 @@
-/** Các trạng thái đã có quyết định (tab "Đã duyệt"), đồng bộ với frontend. */
+/**
+ * Các trạng thái đã có quyết định từ lần duyệt hiện tại (tab "Đã duyệt").
+ * NEEDS_SUPPLEMENT chuyển sang tab "Đã duyệt" với nhãn "Cần bổ sung" sau khi
+ * giảng viên bấm Duyệt xong và tự quay lại "Chưa duyệt" (PENDING) khi sinh viên
+ * nộp lại. Đóng đợt vẫn dùng riêng PENDING_SUBMITTED_APPLICATION_STATUSES.
+ */
 export const DECIDED_APPLICATION_STATUSES = [
+  'NEEDS_SUPPLEMENT',
   'APPROVED',
   'REJECTED',
   'CLASS_ASSIGNED',
