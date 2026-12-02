@@ -1,11 +1,17 @@
 'use client';
 
-import { ChevronDown, ChevronUp, Lock, RefreshCw } from 'lucide-react';
 import { useMemo } from 'react';
 
 import { CopyButton } from '@/components/ui/copy-button';
+import {
+  MaterialExpandLessIcon,
+  MaterialExpandMoreIcon,
+  MaterialLockIcon,
+  MaterialRefreshIcon,
+} from '@/components/ui/material-icons';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { CycleFormBand } from '@/features/admission-cycles/components/shared/cycle-f-band';
 import { SuggestionBulb } from '@/features/programs/components/program-detail/ui/suggestion-bulb';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { useNumberInputWheel } from '@/lib/number-input-wheel';
@@ -105,318 +111,321 @@ export function ProgramEditAttributeTiles({
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-y-6 sm:grid-cols-2 sm:gap-x-12">
-        {/* Khoa */}
-        <div>
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
-            <span>Khoa</span>
-            {isSystemAdmin && !hasEnrolledStudents && <span className="text-rose-500">*</span>}
-            {isFacultyLocked && (
-              <SimpleTooltip
-                content={
-                  hasEnrolledStudents
-                    ? 'Không thể chỉnh sửa khoa vì chương trình đã có sinh viên vào lớp'
-                    : 'Chỉ Quản trị viên mới có thể thay đổi khoa'
-                }
-                side="top"
-              >
-                <span className="inline-flex items-center gap-1 text-slate-400">
-                  <Lock className="size-3" />
-                  <span className="text-[11px] italic">
-                    {hasEnrolledStudents ? '(Đã có SV vào lớp)' : '(Cần quyền Quản trị viên)'}
-                  </span>
-                </span>
-              </SimpleTooltip>
-            )}
-          </div>
-
-          {isFacultyLocked ? (
-            <>
-              <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
-                {program.facultyName?.replace(/^Khoa\s+/i, '') || program.facultyName || '—'}
-              </p>
-              {program.facultyCode && (
-                <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
-                  {program.facultyCode}
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="mt-1">
-                <SearchableSelect
-                  options={facultyOptions}
-                  value={selectedFacultyCode}
-                  onChange={(val) => {
-                    onFacultyChange(val);
-                    onFormErrorClear();
-                  }}
-                  placeholder="Chọn khoa / viện"
-                  searchPlaceholder="Tìm kiếm khoa / viện..."
-                  variant="plain"
-                  formatSelectedLabel={(opt) => opt.label.replace(/^Khoa\s+/i, '')}
-                  required
-                />
-                {optionsError ? (
-                  <p className="mt-1 text-xs text-rose-500">{getApiErrorMessage(optionsError)}</p>
-                ) : null}
-              </div>
-              {selectedFacultyCode && (
-                <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
-                  {selectedFacultyCode}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Ngành */}
-        <div>
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
-            <span>Ngành</span>
-            {isSystemAdmin && !hasEnrolledStudents && <span className="text-rose-500">*</span>}
-            {isMajorLocked && (
-              <SimpleTooltip
-                content={
-                  hasEnrolledStudents
-                    ? 'Không thể chỉnh sửa ngành vì chương trình đã có sinh viên vào lớp'
-                    : 'Chỉ Quản trị viên mới có thể thay đổi ngành'
-                }
-                side="top"
-              >
-                <span className="inline-flex items-center gap-1 text-slate-400">
-                  <Lock className="size-3" />
-                  <span className="text-[11px] italic">
-                    {hasEnrolledStudents ? '(Đã có SV vào lớp)' : '(Cần quyền Quản trị viên)'}
-                  </span>
-                </span>
-              </SimpleTooltip>
-            )}
-          </div>
-
-          {isMajorLocked ? (
-            <>
-              <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
-                {program.majorName || '—'}
-              </p>
-              {program.majorCode && (
-                <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
-                  {program.majorCode}
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="mt-1">
-                <SearchableSelect
-                  options={majorOptions}
-                  value={selectedMajorCode}
-                  onChange={(val) => {
-                    onMajorChange(val);
-                    onFormErrorClear();
-                  }}
-                  disabled={!selectedFacultyCode || availableMajors.length === 0}
-                  placeholder={
-                    !selectedFacultyCode
-                      ? 'Vui lòng chọn khoa trước'
-                      : availableMajors.length === 0
-                        ? 'Không có ngành thuộc khoa này'
-                        : 'Chọn ngành'
-                  }
-                  searchPlaceholder="Tìm kiếm ngành..."
-                  variant="plain"
-                  required
-                />
-              </div>
-              {selectedMajorCode && (
-                <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
-                  {selectedMajorCode}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Khóa tuyển sinh */}
-        <div>
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
-            <span>Khóa tuyển sinh</span>
-            {!isCohortLocked && <span className="text-rose-500">*</span>}
-            {isCohortLocked && (
-              <SimpleTooltip
-                content="Không thể chỉnh sửa khóa vì chương trình đã có sinh viên vào lớp"
-                side="top"
-              >
-                <span className="inline-flex items-center gap-1 text-slate-400">
-                  <Lock className="size-3" />
-                  <span className="text-[11px] italic">(Đã có SV vào lớp)</span>
-                </span>
-              </SimpleTooltip>
-            )}
-          </div>
-
-          {isCohortLocked ? (
-            <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
-              {formatCohortDisplay(program.entryCohortCode, program.entryCohortNumber)}
-            </p>
-          ) : (
-            <div className="relative mt-1">
-              <div ref={cohortInputRef} className="group inline-flex items-center">
-                <span className="mr-1.5 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
-                  K:
-                </span>
-                <input
-                  id="program-cohort-input"
-                  type="number"
-                  min="1"
-                  required
-                  value={entryCohortNumber}
-                  onChange={(e) => {
-                    onEntryCohortChange(e.target.value);
-                    onFormErrorClear();
-                  }}
-                  placeholder=""
-                  aria-label="Khóa tuyển sinh"
-                  className={`focus:border-drive-blue dark:focus:border-drive-blue w-12 [appearance:textfield] border-0 border-b border-slate-300 bg-transparent pb-0.5 text-center font-bold text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-lg dark:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
-                    suggestions.suggestedCohort && suggestions.suggestedCohort !== entryCohortNumber
-                      ? 'pr-5'
-                      : ''
-                  }`}
-                />
-                <div className="ml-1 flex flex-col opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    onClick={() => stepCohort(1)}
-                    aria-label="Tăng khóa tuyển sinh"
-                    className="flex h-3.5 w-4 cursor-pointer items-center justify-center rounded-xs text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200"
-                  >
-                    <ChevronUp className="size-3" />
-                  </button>
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    onClick={() => stepCohort(-1)}
-                    aria-label="Giảm khóa tuyển sinh"
-                    className="flex h-3.5 w-4 cursor-pointer items-center justify-center rounded-xs text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200"
-                  >
-                    <ChevronDown className="size-3" />
-                  </button>
-                </div>
-              </div>
-              {suggestions.suggestedCohort && suggestions.suggestedCohort !== entryCohortNumber && (
-                <div className="absolute top-1/2 right-1.5 z-20 -translate-y-1/2">
-                  <SuggestionBulb
-                    title="Xem gợi ý khóa áp dụng"
-                    label={
-                      <>
-                        Gợi ý:{' '}
-                        <strong className="font-semibold text-slate-900">
-                          Khóa K{suggestions.suggestedCohort}
-                        </strong>
-                      </>
+      <CycleFormBand title="Thông tin chung" caption="Đơn vị quản lý & mã chương trình">
+        <div className="bg-drive-card/60 rounded-2xl p-4 sm:p-5 dark:bg-neutral-800/60">
+          <div className="grid grid-cols-1 gap-y-6 sm:grid-cols-2 sm:gap-x-10">
+            {/* Khoa */}
+            <div>
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+                <span>Khoa</span>
+                {isSystemAdmin && !hasEnrolledStudents && <span className="text-rose-500">*</span>}
+                {isFacultyLocked && (
+                  <SimpleTooltip
+                    content={
+                      hasEnrolledStudents
+                        ? 'Không thể chỉnh sửa khoa vì chương trình đã có sinh viên vào lớp'
+                        : 'Chỉ Quản trị viên mới có thể thay đổi khoa'
                     }
-                    onApply={() => {
-                      if (suggestions.suggestedCohort) {
-                        onEntryCohortChange(suggestions.suggestedCohort);
-                        onFormErrorClear();
-                      }
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Mã chương trình */}
-        <div>
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
-            <span>Mã chương trình</span>
-            {!isCodeLocked && <span className="text-rose-500">*</span>}
-            {isCodeLocked && (
-              <SimpleTooltip
-                content="Không thể chỉnh sửa mã vì chương trình đã có sinh viên vào lớp"
-                side="top"
-              >
-                <span className="inline-flex items-center gap-1 text-slate-400">
-                  <Lock className="size-3" />
-                  <span className="text-[11px] italic">(Đã có SV vào lớp)</span>
-                </span>
-              </SimpleTooltip>
-            )}
-          </div>
-
-          {isCodeLocked ? (
-            <div className="mt-1 flex items-center gap-2">
-              <span className="font-mono text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
-                {program.code}
-              </span>
-              <CopyButton value={program.code} label="Sao chép mã chương trình" />
-            </div>
-          ) : (
-            <div className="relative mt-1">
-              <div className="flex items-center gap-2">
-                <input
-                  id="program-code-input"
-                  type="text"
-                  required
-                  value={code}
-                  onChange={(e) => {
-                    onCodeChange(e.target.value.toUpperCase().replace(/\s+/g, '_'));
-                    onFormErrorClear();
-                  }}
-                  placeholder="Tự sinh khi đủ thông tin"
-                  aria-label="Mã chương trình"
-                  className={`focus:border-drive-blue dark:focus:border-drive-blue border-0 border-b border-slate-300 bg-transparent pb-0.5 font-mono text-base font-bold tracking-wider text-slate-900 transition-colors placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-lg dark:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 ${
-                    code ? 'w-auto max-w-[280px] min-w-[160px]' : 'w-full max-w-[260px]'
-                  }`}
-                />
-                {code && <CopyButton value={code} label="Sao chép mã chương trình" />}
-                {code !== autoGeneratedCode && autoGeneratedCode && (
-                  <SimpleTooltip content="Đặt lại mã tự động sinh (Khoa_Ngành_K)" side="top">
-                    <button
-                      type="button"
-                      onClick={onResetToAutoCode}
-                      className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
-                    >
-                      <RefreshCw className="size-3.5" />
-                    </button>
+                    side="top"
+                  >
+                    <span className="inline-flex items-center gap-1 text-slate-400">
+                      <MaterialLockIcon className="size-3" />
+                      <span className="text-[11px] italic">
+                        {hasEnrolledStudents ? '(Đã có SV vào lớp)' : '(Cần quyền Quản trị viên)'}
+                      </span>
+                    </span>
                   </SimpleTooltip>
                 )}
-                {suggestions.suggestedCode && suggestions.suggestedCode !== code && (
-                  <SuggestionBulb
-                    title="Xem gợi ý mã chương trình"
-                    minWidth="min-w-[240px]"
-                    label={
-                      <>
-                        Gợi ý:{' '}
-                        <strong className="font-mono font-semibold text-slate-900">
-                          {suggestions.suggestedCode}
-                        </strong>
-                      </>
-                    }
-                    onApply={() => {
-                      if (suggestions.suggestedCode) {
-                        onCodeChange(suggestions.suggestedCode);
+              </div>
+
+              {isFacultyLocked ? (
+                <>
+                  <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
+                    {program.facultyName?.replace(/^Khoa\s+/i, '') || program.facultyName || '—'}
+                  </p>
+                  {program.facultyCode && (
+                    <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
+                      {program.facultyCode}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="mt-1">
+                    <SearchableSelect
+                      options={facultyOptions}
+                      value={selectedFacultyCode}
+                      onChange={(val) => {
+                        onFacultyChange(val);
                         onFormErrorClear();
-                      }
-                    }}
-                  />
+                      }}
+                      placeholder="Chọn khoa / viện"
+                      searchPlaceholder="Tìm kiếm khoa / viện..."
+                      variant="plain"
+                      formatSelectedLabel={(opt) => opt.label.replace(/^Khoa\s+/i, '')}
+                      required
+                    />
+                    {optionsError ? (
+                      <p className="mt-1 text-xs text-rose-500">
+                        {getApiErrorMessage(optionsError)}
+                      </p>
+                    ) : null}
+                  </div>
+                  {selectedFacultyCode && (
+                    <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
+                      {selectedFacultyCode}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Ngành */}
+            <div>
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+                <span>Ngành</span>
+                {isSystemAdmin && !hasEnrolledStudents && <span className="text-rose-500">*</span>}
+                {isMajorLocked && (
+                  <SimpleTooltip
+                    content={
+                      hasEnrolledStudents
+                        ? 'Không thể chỉnh sửa ngành vì chương trình đã có sinh viên vào lớp'
+                        : 'Chỉ Quản trị viên mới có thể thay đổi ngành'
+                    }
+                    side="top"
+                  >
+                    <span className="inline-flex items-center gap-1 text-slate-400">
+                      <MaterialLockIcon className="size-3" />
+                      <span className="text-[11px] italic">
+                        {hasEnrolledStudents ? '(Đã có SV vào lớp)' : '(Cần quyền Quản trị viên)'}
+                      </span>
+                    </span>
+                  </SimpleTooltip>
                 )}
               </div>
+
+              {isMajorLocked ? (
+                <>
+                  <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
+                    {program.majorName || '—'}
+                  </p>
+                  {program.majorCode && (
+                    <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
+                      {program.majorCode}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="mt-1">
+                    <SearchableSelect
+                      options={majorOptions}
+                      value={selectedMajorCode}
+                      onChange={(val) => {
+                        onMajorChange(val);
+                        onFormErrorClear();
+                      }}
+                      disabled={!selectedFacultyCode || availableMajors.length === 0}
+                      placeholder={
+                        !selectedFacultyCode
+                          ? 'Vui lòng chọn khoa trước'
+                          : availableMajors.length === 0
+                            ? 'Không có ngành thuộc khoa này'
+                            : 'Chọn ngành'
+                      }
+                      searchPlaceholder="Tìm kiếm ngành..."
+                      variant="plain"
+                      required
+                    />
+                  </div>
+                  {selectedMajorCode && (
+                    <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
+                      {selectedMajorCode}
+                    </p>
+                  )}
+                </>
+              )}
             </div>
-          )}
+
+            {/* Khóa tuyển sinh */}
+            <div>
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+                <span>Khóa tuyển sinh</span>
+                {!isCohortLocked && <span className="text-rose-500">*</span>}
+                {isCohortLocked && (
+                  <SimpleTooltip
+                    content="Không thể chỉnh sửa khóa vì chương trình đã có sinh viên vào lớp"
+                    side="top"
+                  >
+                    <span className="inline-flex items-center gap-1 text-slate-400">
+                      <MaterialLockIcon className="size-3" />
+                      <span className="text-[11px] italic">(Đã có SV vào lớp)</span>
+                    </span>
+                  </SimpleTooltip>
+                )}
+              </div>
+
+              {isCohortLocked ? (
+                <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
+                  {formatCohortDisplay(program.entryCohortCode, program.entryCohortNumber)}
+                </p>
+              ) : (
+                <div className="relative mt-1">
+                  <div ref={cohortInputRef} className="group inline-flex items-center">
+                    <span className="mr-1.5 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
+                      K:
+                    </span>
+                    <input
+                      id="program-cohort-input"
+                      type="number"
+                      min="1"
+                      required
+                      value={entryCohortNumber}
+                      onChange={(e) => {
+                        onEntryCohortChange(e.target.value);
+                        onFormErrorClear();
+                      }}
+                      placeholder=""
+                      aria-label="Khóa tuyển sinh"
+                      className={`focus:border-drive-blue dark:focus:border-drive-blue w-12 [appearance:textfield] border-0 border-b border-slate-300 bg-transparent pb-0.5 text-center font-bold text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-lg dark:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+                        suggestions.suggestedCohort &&
+                        suggestions.suggestedCohort !== entryCohortNumber
+                          ? 'pr-5'
+                          : ''
+                      }`}
+                    />
+                    <div className="ml-1 flex flex-col opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={() => stepCohort(1)}
+                        aria-label="Tăng khóa tuyển sinh"
+                        className="flex h-3.5 w-4 cursor-pointer items-center justify-center rounded-xs text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                      >
+                        <MaterialExpandLessIcon className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        onClick={() => stepCohort(-1)}
+                        aria-label="Giảm khóa tuyển sinh"
+                        className="flex h-3.5 w-4 cursor-pointer items-center justify-center rounded-xs text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                      >
+                        <MaterialExpandMoreIcon className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  {suggestions.suggestedCohort &&
+                    suggestions.suggestedCohort !== entryCohortNumber && (
+                      <div className="absolute top-1/2 right-1.5 z-20 -translate-y-1/2">
+                        <SuggestionBulb
+                          title="Xem gợi ý khóa áp dụng"
+                          label={
+                            <>
+                              Gợi ý:{' '}
+                              <strong className="font-semibold text-slate-900">
+                                Khóa K{suggestions.suggestedCohort}
+                              </strong>
+                            </>
+                          }
+                          onApply={() => {
+                            if (suggestions.suggestedCohort) {
+                              onEntryCohortChange(suggestions.suggestedCohort);
+                              onFormErrorClear();
+                            }
+                          }}
+                        />
+                      </div>
+                    )}
+                </div>
+              )}
+            </div>
+
+            {/* Mã chương trình */}
+            <div>
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+                <span>Mã chương trình</span>
+                {!isCodeLocked && <span className="text-rose-500">*</span>}
+                {isCodeLocked && (
+                  <SimpleTooltip
+                    content="Không thể chỉnh sửa mã vì chương trình đã có sinh viên vào lớp"
+                    side="top"
+                  >
+                    <span className="inline-flex items-center gap-1 text-slate-400">
+                      <MaterialLockIcon className="size-3" />
+                      <span className="text-[11px] italic">(Đã có SV vào lớp)</span>
+                    </span>
+                  </SimpleTooltip>
+                )}
+              </div>
+
+              {isCodeLocked ? (
+                <div className="mt-1 flex items-center gap-2">
+                  <span className="font-mono text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
+                    {program.code}
+                  </span>
+                  <CopyButton value={program.code} label="Sao chép mã chương trình" />
+                </div>
+              ) : (
+                <div className="relative mt-1">
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="program-code-input"
+                      type="text"
+                      required
+                      value={code}
+                      onChange={(e) => {
+                        onCodeChange(e.target.value.toUpperCase().replace(/\s+/g, '_'));
+                        onFormErrorClear();
+                      }}
+                      placeholder="Tự sinh khi đủ thông tin"
+                      aria-label="Mã chương trình"
+                      className={`focus:border-drive-blue dark:focus:border-drive-blue border-0 border-b border-slate-300 bg-transparent pb-0.5 font-mono text-base font-bold tracking-wider text-slate-900 transition-colors placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-lg dark:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 ${
+                        code ? 'w-auto max-w-[280px] min-w-[160px]' : 'w-full max-w-[260px]'
+                      }`}
+                    />
+                    {code && <CopyButton value={code} label="Sao chép mã chương trình" />}
+                    {code !== autoGeneratedCode && autoGeneratedCode && (
+                      <SimpleTooltip content="Đặt lại mã tự động sinh (Khoa_Ngành_K)" side="top">
+                        <button
+                          type="button"
+                          onClick={onResetToAutoCode}
+                          className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                        >
+                          <MaterialRefreshIcon className="size-3.5" />
+                        </button>
+                      </SimpleTooltip>
+                    )}
+                    {suggestions.suggestedCode && suggestions.suggestedCode !== code && (
+                      <SuggestionBulb
+                        title="Xem gợi ý mã chương trình"
+                        minWidth="min-w-[240px]"
+                        label={
+                          <>
+                            Gợi ý:{' '}
+                            <strong className="font-mono font-semibold text-slate-900">
+                              {suggestions.suggestedCode}
+                            </strong>
+                          </>
+                        }
+                        onApply={() => {
+                          if (suggestions.suggestedCode) {
+                            onCodeChange(suggestions.suggestedCode);
+                            onFormErrorClear();
+                          }
+                        }}
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      </CycleFormBand>
 
-      {/* Đường phân cách */}
-      <div className="my-6 border-t border-slate-200/70" />
-
-      {/* Mô tả */}
-      <div>
-        <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Mô tả</p>
-        <div className="mt-2">
+      <CycleFormBand title="Mô tả" caption="Mục tiêu & định hướng đào tạo">
+        <div className="bg-drive-card/55 rounded-2xl p-4 transition-colors focus-within:bg-white focus-within:shadow-xs dark:bg-neutral-800/50 dark:focus-within:bg-neutral-900">
           <textarea
             id="program-description-textarea"
             rows={3}
@@ -426,7 +435,7 @@ export function ProgramEditAttributeTiles({
             className="min-h-[60px] w-full resize-none border-0 bg-transparent p-0 text-sm leading-relaxed text-slate-700 placeholder:text-slate-400 placeholder:italic focus:ring-0 focus:outline-none dark:text-slate-300 dark:placeholder:text-slate-500"
           />
         </div>
-      </div>
+      </CycleFormBand>
     </>
   );
 }

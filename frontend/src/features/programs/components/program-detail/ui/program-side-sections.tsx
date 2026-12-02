@@ -1,22 +1,11 @@
 'use client';
 
-import {
-  ArrowUpRight,
-  Calendar,
-  Copy,
-  ExternalLink,
-  Eye,
-  Info,
-  MoreVertical,
-  Plus,
-} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { DriveAddButton } from '@/components/ui/drive-add-button';
-import { DriveSurface } from '@/components/ui/drive-surface';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,6 +13,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  MaterialAddIcon,
+  MaterialContentCopyIcon,
+  MaterialEventIcon,
+  MaterialInfoIcon,
+  MaterialMoreVertIcon,
+  MaterialOpenInNewIcon,
+  MaterialVisibilityIcon,
+} from '@/components/ui/material-icons';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { usePersistentViewMode, ViewModeSwitch } from '@/components/ui/view-mode-switch';
 import { getCycleStatusMeta } from '@/features/admission-cycles/components/admission-cycles-view/lib/admission-cycles-view-constants';
@@ -128,7 +126,7 @@ export function ProgramSideSections({
         }}
         className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 data-[popup-open]:bg-slate-200/80 data-[popup-open]:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white dark:data-[popup-open]:bg-neutral-700"
       >
-        <MoreVertical className="size-4" />
+        <MaterialMoreVertIcon className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="bottom" align="end" className="min-w-[190px]">
         <DropdownMenuItem
@@ -137,12 +135,12 @@ export function ProgramSideSections({
             router.push(`/dashboard/admission-cycles/${cycle.id}`);
           }}
         >
-          <ExternalLink className="size-4 text-slate-500" />
+          <MaterialOpenInNewIcon className="size-4 text-slate-500" />
           <span>Xem chi tiết đợt xét tuyển</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={(e) => handleCopyCycleLink(e, cycle.id)}>
-          <Copy className="size-4 text-slate-500" />
+          <MaterialContentCopyIcon className="size-4 text-slate-500" />
           <span>Sao chép liên kết</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -151,12 +149,15 @@ export function ProgramSideSections({
 
   return (
     <div id="program-side-sections" className="flex w-full scroll-mt-20 flex-col gap-6">
-      {/* KHỐI 1: DANH SÁCH LỚP HỌC (Zone container chuẩn Google Drive M3) */}
-      <DriveSurface as="section" className="shadow-2xs sm:p-6">
+      {/* KHỐI 1: DANH SÁCH LỚP HỌC (Hairline band, không bao bởi khung viền ngoài) */}
+      <section
+        aria-labelledby="program-classes-heading"
+        className="space-y-4 border-t border-slate-200/80 pt-5 dark:border-neutral-800"
+      >
         {/* Thông báo sinh viên nếu chưa xếp lớp */}
         {isStudent && classes.length === 0 && (
-          <div className="mb-5 flex items-start gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-4 text-xs text-amber-900 shadow-2xs">
-            <Info className="mt-0.5 size-5 shrink-0 text-amber-700" />
+          <div className="flex items-start gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-4 text-xs text-amber-900 shadow-2xs dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+            <MaterialInfoIcon className="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-300" />
             <div>
               <p className="text-sm font-bold">Thông báo xếp lớp:</p>
               <p className="mt-1 leading-relaxed font-medium">
@@ -167,9 +168,12 @@ export function ProgramSideSections({
           </div>
         )}
 
-        {/* Header Danh sách lớp học chuẩn Google Drive M3 */}
-        <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-200/70 pb-3.5">
-          <h2 className="flex items-center gap-2 text-sm font-bold tracking-wider text-slate-800 uppercase">
+        {/* Header Danh sách lớp học */}
+        <div className="flex items-center justify-between gap-3">
+          <h2
+            id="program-classes-heading"
+            className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-neutral-100"
+          >
             <span>Danh sách lớp học</span>
             <span
               title={`${classes.length} lớp học`}
@@ -211,13 +215,19 @@ export function ProgramSideSections({
           programId={programId}
           viewMode={viewMode}
         />
-      </DriveSurface>
+      </section>
 
-      {/* KHỐI 2: CÁC ĐỢT XÉT DUYỆT (Zone container chuẩn Google Drive M3) */}
+      {/* KHỐI 2: CÁC ĐỢT XÉT DUYỆT (Hairline band, không bao bởi khung viền ngoài) */}
       {!isEditing && (
-        <DriveSurface as="section" className="shadow-2xs sm:p-6">
-          <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-200/70 pb-3.5">
-            <h2 className="flex items-center gap-2 text-sm font-bold tracking-wider text-slate-800 uppercase">
+        <section
+          aria-labelledby="program-cycles-heading"
+          className="space-y-4 border-t border-slate-200/80 pt-5 dark:border-neutral-800"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h2
+              id="program-cycles-heading"
+              className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-neutral-100"
+            >
               <span>Các đợt xét duyệt</span>
               <span
                 title={`${programCycles.length} đợt xét tuyển`}
@@ -251,9 +261,9 @@ export function ProgramSideSections({
           )}
 
           {!cyclesLoading && programCycles.length === 0 && (
-            <div className="border-line-strong/80 bg-drive-surface/70 flex flex-col items-center justify-center rounded-2xl border border-dashed p-8 text-center sm:p-12">
+            <div className="bg-drive-card/55 flex flex-col items-center justify-center rounded-2xl p-8 text-center sm:p-12 dark:bg-neutral-800/40">
               <div className="bg-drive-blue-container text-drive-blue mb-3 flex size-14 items-center justify-center rounded-2xl shadow-2xs">
-                <Calendar className="size-7" />
+                <MaterialEventIcon className="size-7" />
               </div>
               <p className="text-fg text-base font-bold">Chưa có đợt xét duyệt nào đang diễn ra</p>
               <p className="text-fg-muted mt-1 max-w-md text-xs leading-relaxed sm:text-sm">
@@ -272,7 +282,7 @@ export function ProgramSideSections({
                     size="sm"
                     className="h-9 px-4.5 text-xs font-semibold shadow-xs"
                   >
-                    <Plus className="mr-1.5 size-4" /> Tạo đợt xét tuyển
+                    <MaterialAddIcon className="mr-1.5 size-4" /> Tạo đợt xét tuyển
                   </Button>
                 </Link>
               )}
@@ -307,7 +317,7 @@ export function ProgramSideSections({
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 flex-1 items-start gap-3">
                         <div className="text-accent flex size-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-2xs dark:bg-neutral-700/70">
-                          <Calendar className="size-5" />
+                          <MaterialEventIcon className="size-5" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <p
@@ -335,7 +345,7 @@ export function ProgramSideSections({
                       className="text-accent mt-3.5 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold transition-colors dark:border-neutral-700/70"
                     >
                       <span className="group-hover:underline">Xem chi tiết đợt</span>
-                      <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      <MaterialOpenInNewIcon className="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </Link>
                   </div>
                 );
@@ -451,7 +461,7 @@ export function ProgramSideSections({
                                 aria-label="Xem chi tiết đợt"
                                 className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
                               >
-                                <Eye className="size-4" />
+                                <MaterialVisibilityIcon className="size-4" />
                               </button>
                             </SimpleTooltip>
                             <SimpleTooltip content="Sao chép liên kết">
@@ -461,7 +471,7 @@ export function ProgramSideSections({
                                 aria-label="Sao chép liên kết đợt xét tuyển"
                                 className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
                               >
-                                <Copy className="size-4" />
+                                <MaterialContentCopyIcon className="size-4" />
                               </button>
                             </SimpleTooltip>
                           </div>
@@ -474,7 +484,7 @@ export function ProgramSideSections({
               </div>
             </div>
           )}
-        </DriveSurface>
+        </section>
       )}
 
       {/* Gợi ý cuộn xuống động (Google Drive M3 floating scroll hint) */}

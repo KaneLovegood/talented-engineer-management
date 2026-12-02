@@ -97,14 +97,8 @@ export function StudentAcademicOverview({
 
           <SegmentedRow
             icon={<Layers className="size-5" />}
-            label="Khóa tuyển & Tiến trình"
-            value={
-              cohort
-                ? `${cohort}${kstnYear ? ` • Năm thứ ${kstnYear}` : ''}`
-                : kstnYear
-                  ? `Năm thứ ${kstnYear}`
-                  : 'Chưa cập nhật'
-            }
+            label="Khóa"
+            value={cohort || 'Chưa cập nhật'}
           />
 
           <SegmentedRow
@@ -115,7 +109,7 @@ export function StudentAcademicOverview({
                 <GraduationCap className="size-5" />
               )
             }
-            label="Chuyên ngành / Lớp học phần"
+            label="Chuyên ngành"
             value={specialization || studentProfile?.className || 'Chưa cập nhật'}
           />
         </>

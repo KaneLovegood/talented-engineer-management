@@ -1,10 +1,9 @@
 'use client';
 
-import { AlertCircle, Clock } from 'lucide-react';
-
 import { CopyButton } from '@/components/ui/copy-button';
-import { DriveSurface } from '@/components/ui/drive-surface';
+import { CycleFormBand } from '@/features/admission-cycles/components/shared/cycle-f-band';
 import { ProgramStatusSelector } from '@/features/programs/components/program-detail/ui/program-status-selector';
+import { cn } from '@/lib/utils';
 
 interface ProgramInfoTilesProps {
   program: any;
@@ -29,7 +28,38 @@ function formatCohortDisplay(code?: string | null, number?: number | string | nu
       : `K${cleaned}`;
 }
 
-// Khối hiển thị thông tin chương trình chuẩn Google Workspace / Drive M3
+function getProposalStatusChip(proposalStatus?: string) {
+  switch (proposalStatus) {
+    case 'SUBMITTED_TO_ACADEMIC_AFFAIRS':
+      return {
+        label: 'Chờ PĐT duyệt',
+        badgeClass: 'border-amber-300/80 bg-drive-yellow-container text-drive-yellow-on-container',
+        dotClass: 'bg-amber-600',
+      };
+    case 'SUBMITTED_TO_RECTOR':
+      return {
+        label: 'Chờ BGH phê duyệt',
+        badgeClass: 'border-drive-blue/30 bg-drive-blue-container/60 text-drive-blue-on-container',
+        dotClass: 'bg-drive-blue',
+      };
+    case 'REJECTED':
+      return {
+        label: 'Yêu cầu điều chỉnh',
+        badgeClass: 'border-rose-300 bg-rose-50 text-rose-900',
+        dotClass: 'bg-rose-600',
+      };
+    case 'DRAFT':
+      return {
+        label: 'Đang tuyển sinh',
+        badgeClass: 'border-drive-blue/20 bg-drive-blue-container/40 text-drive-blue-on-container',
+        dotClass: 'bg-drive-blue',
+      };
+    default:
+      return null;
+  }
+}
+
+// Khối hiển thị thông tin chương trình theo F-pattern Google Workspace / Drive M3 (không khung viền)
 export function ProgramInfoTiles({
   program,
   activeAdmissionCycle,
@@ -39,20 +69,23 @@ export function ProgramInfoTiles({
   proposalStatus,
   statusPending,
 }: ProgramInfoTilesProps) {
+  const statusChip =
+    activeAdmissionCycle && proposalDetail ? getProposalStatusChip(proposalStatus) : null;
+
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div className="flex flex-1 flex-col gap-5">
       {/* 1. Header Hero chương trình chuẩn Drive M3 */}
       <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-lg font-bold tracking-tight break-words text-slate-900 sm:text-xl lg:text-2xl">
+          <h1 className="text-lg font-bold tracking-tight break-words text-slate-900 sm:text-xl lg:text-2xl dark:text-neutral-100">
             {program.name}
           </h1>
-          <span className="text-drive-blue inline-flex items-center rounded-full border border-blue-200/80 bg-blue-50/80 px-2.5 py-0.5 text-xs font-bold">
+          <span className="text-drive-blue inline-flex items-center rounded-full border border-blue-200/80 bg-blue-50/80 px-2.5 py-0.5 text-xs font-bold dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-200">
             Năm {program.talentedEngineerYear ?? 1}
           </span>
         </div>
 
-        {/* Cụm trạng thái dạng Google M3 Tonal Chips */}
+        {/* Cụm trạng thái dạng Google M3 Tonal Chips (dùng status dot thay icon trang trí) */}
         <div className="flex flex-wrap items-center gap-2">
           <ProgramStatusSelector
             status={program.status}
@@ -60,101 +93,94 @@ export function ProgramInfoTiles({
             onStatusChange={onStatusChange}
             statusPending={statusPending}
           />
-          {activeAdmissionCycle && proposalDetail && (
-            <>
-              {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' && (
-                <span className="bg-drive-yellow-container text-drive-yellow-on-container inline-flex h-8 items-center gap-1.5 rounded-full border border-amber-300/80 px-3.5 text-xs font-medium">
-                  <Clock className="text-drive-yellow-on-container size-3.5" />
-                  <span>Chờ PĐT duyệt</span>
-                </span>
+          {statusChip ? (
+            <span
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium',
+                statusChip.badgeClass,
               )}
-              {proposalStatus === 'SUBMITTED_TO_RECTOR' && (
-                <span className="border-drive-blue/30 bg-drive-blue-container/60 text-drive-blue-on-container inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium">
-                  <Clock className="text-drive-blue size-3.5" />
-                  <span>Chờ BGH phê duyệt</span>
-                </span>
-              )}
-              {proposalStatus === 'REJECTED' && (
-                <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-3.5 text-xs font-medium text-rose-900">
-                  <AlertCircle className="size-3.5 text-rose-700" />
-                  <span>Yêu cầu điều chỉnh</span>
-                </span>
-              )}
-              {proposalStatus === 'DRAFT' && (
-                <span className="border-drive-blue/20 bg-drive-blue-container/40 text-drive-blue-on-container inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium">
-                  <Clock className="text-drive-blue size-3.5" />
-                  <span>Đang tuyển sinh</span>
-                </span>
-              )}
-            </>
-          )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn('size-2 shrink-0 rounded-full', statusChip.dotClass)}
+              />
+              <span>{statusChip.label}</span>
+            </span>
+          ) : null}
         </div>
       </div>
 
-      {/* 2. Khối thông tin chi tiết chương trình */}
-      <DriveSurface className="p-5 shadow-2xs sm:p-7">
-        <div className="grid grid-cols-1 gap-y-6 sm:grid-cols-2 sm:gap-x-12">
-          {/* Khoa */}
-          <div>
-            <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Khoa</p>
-            <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
-              {program.facultyName?.replace(/^Khoa\s+/i, '') || program.facultyName || '—'}
-            </p>
-            {program.facultyCode && (
-              <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
-                {program.facultyCode}
-              </p>
-            )}
+      {/* 2. Khối thông tin chi tiết chương trình dạng hairline F-pattern bands (không viền ngoài) */}
+      <div>
+        <CycleFormBand title="Thông tin chung" caption="Đơn vị quản lý & mã chương trình">
+          <div className="bg-drive-card/60 rounded-2xl p-4 sm:p-5 dark:bg-neutral-800/60">
+            <dl className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+              {/* Khoa */}
+              <div>
+                <dt className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">Khoa</dt>
+                <dd className="mt-1">
+                  <p className="text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+                    {program.facultyName?.replace(/^Khoa\s+/i, '') || program.facultyName || '—'}
+                  </p>
+                  {program.facultyCode ? (
+                    <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-neutral-500">
+                      {program.facultyCode}
+                    </p>
+                  ) : null}
+                </dd>
+              </div>
+
+              {/* Ngành */}
+              <div>
+                <dt className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">Ngành</dt>
+                <dd className="mt-1">
+                  <p className="text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+                    {program.majorName || '—'}
+                  </p>
+                  {program.majorCode ? (
+                    <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-neutral-500">
+                      {program.majorCode}
+                    </p>
+                  ) : null}
+                </dd>
+              </div>
+
+              {/* Khóa tuyển sinh */}
+              <div>
+                <dt className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+                  Khóa tuyển sinh
+                </dt>
+                <dd className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+                  {formatCohortDisplay(program.entryCohortCode, program.entryCohortNumber)}
+                </dd>
+              </div>
+
+              {/* Mã chương trình */}
+              <div>
+                <dt className="text-xs text-slate-500 sm:text-sm dark:text-neutral-400">
+                  Mã chương trình
+                </dt>
+                <dd className="mt-1 flex items-center gap-2">
+                  <span className="font-mono text-base font-bold text-slate-900 sm:text-lg dark:text-neutral-100">
+                    {program.code}
+                  </span>
+                  <CopyButton value={program.code} label="Sao chép mã chương trình" />
+                </dd>
+              </div>
+            </dl>
           </div>
+        </CycleFormBand>
 
-          {/* Ngành */}
-          <div>
-            <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Ngành</p>
-            <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
-              {program.majorName || '—'}
-            </p>
-            {program.majorCode && (
-              <p className="mt-0.5 font-mono text-xs text-slate-400 sm:text-sm dark:text-slate-500">
-                {program.majorCode}
-              </p>
-            )}
-          </div>
-
-          {/* Khóa tuyển sinh */}
-          <div>
-            <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Khóa tuyển sinh</p>
-            <p className="mt-1 text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
-              {formatCohortDisplay(program.entryCohortCode, program.entryCohortNumber)}
-            </p>
-          </div>
-
-          {/* Mã chương trình */}
-          <div>
-            <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Mã chương trình</p>
-            <div className="mt-1 flex items-center gap-2">
-              <span className="font-mono text-base font-bold text-slate-900 sm:text-lg dark:text-slate-100">
-                {program.code}
-              </span>
-              <CopyButton value={program.code} label="Sao chép mã chương trình" />
-            </div>
-          </div>
-        </div>
-
-        {/* Đường phân cách */}
-        <div className="my-6 border-t border-slate-200/70" />
-
-        {/* Mô tả */}
-        <div>
-          <p className="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Mô tả</p>
-          <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-slate-700 dark:text-slate-300">
+        <CycleFormBand title="Mô tả" caption="Mục tiêu & định hướng đào tạo">
+          <p className="text-sm leading-relaxed whitespace-pre-line text-slate-700 dark:text-neutral-300">
             {program.description || (
-              <span className="text-slate-400 italic dark:text-slate-500">
+              <span className="text-slate-400 italic dark:text-neutral-500">
                 Chưa có mô tả cho chương trình này.
               </span>
             )}
           </p>
-        </div>
-      </DriveSurface>
+        </CycleFormBand>
+      </div>
     </div>
   );
 }
