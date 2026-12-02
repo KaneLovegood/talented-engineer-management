@@ -4,6 +4,7 @@ import { Calendar as CalendarIcon, X } from 'lucide-react';
 import React, { forwardRef, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useIsMobileViewport } from '@/hooks/use-is-mobile-viewport';
 import { cn } from '@/lib/utils';
 
 import { AnchoredFloatingPortal } from './anchored-floating-portal';
@@ -23,7 +24,6 @@ export interface DateInputProps extends Omit<
   containerClassName?: string;
 }
 
-const MOBILE_MEDIA_QUERY = '(max-width: 639px)';
 const subscribeNoop = () => () => {};
 
 function useIsClient(): boolean {
@@ -32,26 +32,6 @@ function useIsClient(): boolean {
     () => true,
     () => false,
   );
-}
-
-function subscribeMobileViewport(onStoreChange: () => void): () => void {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return () => {};
-  }
-  const mediaQueryList = window.matchMedia(MOBILE_MEDIA_QUERY);
-  mediaQueryList.addEventListener('change', onStoreChange);
-  return () => mediaQueryList.removeEventListener('change', onStoreChange);
-}
-
-function getMobileViewportSnapshot(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
-  }
-  return window.matchMedia(MOBILE_MEDIA_QUERY).matches;
-}
-
-function useIsMobileViewport(): boolean {
-  return useSyncExternalStore(subscribeMobileViewport, getMobileViewportSnapshot, () => false);
 }
 
 export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(

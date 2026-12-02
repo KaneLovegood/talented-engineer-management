@@ -201,7 +201,7 @@ describe('ReviewerApplicationsService list pagination', () => {
       expect(result.items[0].studentName).toBe('Student app-1');
     });
 
-    it('maps PENDING decision group to a $nin status filter', async () => {
+    it('maps PENDING decision group to a $nin status filter excluding decided and supplement statuses', async () => {
       const captured = mockListModels({ docs: [], total: 0 });
 
       await service.listApplicationsForReviewer(systemAdmin, {
@@ -211,7 +211,21 @@ describe('ReviewerApplicationsService list pagination', () => {
       });
 
       expect(captured.filter.status).toEqual({
-        $nin: expect.arrayContaining(['APPROVED', 'REJECTED', 'DRAFT']),
+        $nin: expect.arrayContaining(['APPROVED', 'REJECTED', 'NEEDS_SUPPLEMENT', 'DRAFT']),
+      });
+    });
+
+    it('maps DECIDED decision group to include APPROVED, REJECTED, and NEEDS_SUPPLEMENT', async () => {
+      const captured = mockListModels({ docs: [], total: 0 });
+
+      await service.listApplicationsForReviewer(systemAdmin, {
+        cycleId: 'cycle-1',
+        decisionGroup: 'DECIDED',
+        limit: 20,
+      });
+
+      expect(captured.filter.status).toEqual({
+        $in: expect.arrayContaining(['APPROVED', 'REJECTED', 'NEEDS_SUPPLEMENT']),
       });
     });
 

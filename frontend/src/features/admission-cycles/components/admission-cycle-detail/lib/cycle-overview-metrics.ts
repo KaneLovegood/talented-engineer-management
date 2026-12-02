@@ -330,7 +330,7 @@ export function buildCycleReviewChartModel(
       label: 'Cần bổ sung',
       count: supplement,
       color: '#F59E0B',
-      targetTab: 'PENDING',
+      targetTab: 'DECIDED',
     },
     { key: 'pending', label: 'Chờ duyệt', count: pending, color: '#64748B', targetTab: 'PENDING' },
   ];

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileCode2, RotateCcw, Save, Search, Share2 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 
+import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
 import { type DrivePillTab, DrivePillTabs } from '@/components/ui/drive-toolbar';
 import { FormSkeleton } from '@/components/ui/skeleton';
@@ -119,6 +120,12 @@ function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
     >
       <div className="mx-auto w-full max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
         <h1 className="sr-only">Quản lý SEO</h1>
+        <BreadcrumbBack
+          href="/dashboard/system-config"
+          parentLabel="Thông tin hệ thống"
+          currentLabel="Quản lý SEO"
+          backLabel="Quay lại thông tin hệ thống"
+        />
         <form id="seo-config-form" onSubmit={handleSave} className="space-y-5">
           {/* Pill Tabs & Save Actions cùng hàng chuẩn Google Drive */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
