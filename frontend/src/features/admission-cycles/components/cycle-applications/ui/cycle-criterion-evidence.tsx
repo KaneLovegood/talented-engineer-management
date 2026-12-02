@@ -51,8 +51,10 @@ export function CycleCriterionEvidence({
       previewUrl.current = URL.createObjectURL(response.data);
       setPreview({
         fileId,
+        mimeType: response.data.type || undefined,
         originalName:
           file.originalName || file.originalFileName || file.fileName || file.name || 'Minh chứng',
+        sizeBytes: response.data.size || undefined,
         url: previewUrl.current,
       });
     } catch {

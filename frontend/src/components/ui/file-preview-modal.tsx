@@ -1,15 +1,26 @@
 'use client';
 
-import { Download, FileText, Printer, RotateCcw, RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
+import {
+  MaterialCloseIcon,
+  MaterialDescriptionIcon,
+  MaterialDownloadIcon,
+  MaterialPrintIcon,
+  MaterialReplayIcon,
+  MaterialRotateRightIcon,
+  MaterialZoomInIcon,
+  MaterialZoomOutIcon,
+} from '@/components/ui/material-icons';
 import { isCompanionFullViewOverlayOpen } from '@/features/companion-panel/lib/companion-full-view';
 
 export interface PreviewFile {
   fileId?: string;
+  mimeType?: string;
   originalName: string;
-  url: string;
   sizeBytes?: number;
+  url: string;
 }
 
 interface FilePreviewModalProps {
@@ -17,25 +28,29 @@ interface FilePreviewModalProps {
   onClose: () => void;
 }
 
-export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
+function detectFilePreviewKind(file: PreviewFile): { isImage: boolean; isPdf: boolean } {
+  const mime = (file.mimeType ?? '').toLowerCase();
+  const isImage =
+    mime.startsWith('image/') || /\.(png|jpe?g|webp|svg|gif|bmp)$/i.test(file.originalName);
+  const isPdf = mime === 'application/pdf' || /\.pdf$/i.test(file.originalName);
+  return { isImage, isPdf };
+}
+
+function FilePreviewLightboxContent({ file, onClose }: { file: PreviewFile; onClose: () => void }) {
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const dragStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const imagePosStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const didDragRef = useRef(false);
 
-  const isImage = file ? /\.(png|jpe?g|webp|svg|gif|bmp)$/i.test(file.originalName) : false;
-  const isPdf = file ? /\.pdf$/i.test(file.originalName) : false;
+  const uid = useId().replace(/[:]/g, '_');
+  const modalId = `file-preview-modal-${uid}`;
+  const printZoneId = `file-preview-print-${uid}`;
 
-  // Reset zoom & rotation when file changes
-  useEffect(() => {
-    if (file) {
-      setZoom(1);
-      setRotation(0);
-      setPosition({ x: 0, y: 0 });
-    }
-  }, [file?.url]);
+  const { isImage, isPdf } = detectFilePreviewKind(file);
+  const isTransformed = zoom !== 1 || rotation !== 0 || position.x !== 0 || position.y !== 0;
 
   const handleZoomIn = useCallback(() => {
     setZoom((prev) => Math.min(Number((prev + 0.25).toFixed(2)), 4));
@@ -55,229 +70,246 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
     setRotation((prev) => (prev + 90) % 360);
   }, []);
 
-  // Keyboard navigation
-  useEffect(() => {
-    if (!file) {
+  const handleToggleDoubleClickZoom = useCallback(() => {
+    if (!isImage) {
       return;
     }
+    if (zoom > 1) {
+      setZoom(1);
+      setPosition({ x: 0, y: 0 });
+    } else {
+      setZoom(2);
+    }
+  }, [isImage, zoom]);
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || isCompanionFullViewOverlayOpen()) {
-        return;
-      }
-      if (e.key === 'Escape') {
-        onClose();
-      } else if (isImage) {
-        if (e.key === '+' || e.key === '=') {
-          e.preventDefault();
-          handleZoomIn();
-        } else if (e.key === '-' || e.key === '_') {
-          e.preventDefault();
-          handleZoomOut();
-        } else if (e.key === '0' || e.key.toLowerCase() === 'r') {
-          e.preventDefault();
-          handleReset();
-        }
-      }
-    };
-
+  // Capture-phase keyboard handling + scroll lock matching full-viewport lightbox overlays
+  useEffect(() => {
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
 
-    window.addEventListener('keydown', handleKeyDown);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || isCompanionFullViewOverlayOpen()) {
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      } else if (isImage) {
+        if (event.key === '+' || event.key === '=') {
+          event.preventDefault();
+          handleZoomIn();
+        } else if (event.key === '-' || event.key === '_') {
+          event.preventDefault();
+          handleZoomOut();
+        } else if (event.key === '0') {
+          event.preventDefault();
+          handleReset();
+        } else if (event.key.toLowerCase() === 'r') {
+          event.preventDefault();
+          handleRotateCw();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.body.style.overflow = prevBodyOverflow;
       document.documentElement.style.overflow = prevHtmlOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [file, isImage, onClose, handleZoomIn, handleZoomOut, handleReset]);
+  }, [isImage, onClose, handleZoomIn, handleZoomOut, handleReset, handleRotateCw]);
 
-  // Pointer drag (mouse + touch) to pan when zoomed in
-  const handlePointerDown = (e: React.PointerEvent) => {
+  const handlePointerDown = (event: React.PointerEvent) => {
+    didDragRef.current = false;
     if (!isImage || zoom <= 1) {
       return;
     }
     setIsDragging(true);
-    dragStartRef.current = { x: e.clientX, y: e.clientY };
+    dragStartRef.current = { x: event.clientX, y: event.clientY };
     imagePosStartRef.current = { ...position };
     try {
-      e.currentTarget.setPointerCapture(e.pointerId);
+      event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
-      // ignore
+      // ignore pointer capture error on detached targets
     }
   };
 
-  const handlePointerMove = (e: React.PointerEvent) => {
+  const handlePointerMove = (event: React.PointerEvent) => {
     if (!isDragging) {
       return;
     }
-    const deltaX = e.clientX - dragStartRef.current.x;
-    const deltaY = e.clientY - dragStartRef.current.y;
+    const deltaX = event.clientX - dragStartRef.current.x;
+    const deltaY = event.clientY - dragStartRef.current.y;
+    if (Math.abs(deltaX) > 3 || Math.abs(deltaY) > 3) {
+      didDragRef.current = true;
+    }
     setPosition({
       x: imagePosStartRef.current.x + deltaX,
       y: imagePosStartRef.current.y + deltaY,
     });
   };
 
-  const handlePointerUp = (e: React.PointerEvent) => {
-    if (isDragging) {
-      setIsDragging(false);
-      try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      } catch {
-        // ignore
-      }
+  const handlePointerUp = (event: React.PointerEvent) => {
+    if (!isDragging) {
+      return;
+    }
+    setIsDragging(false);
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // ignore
     }
   };
 
-  if (!file) {
-    return null;
-  }
+  const fileTypeLabel = isImage
+    ? 'Tệp hình ảnh minh chứng'
+    : isPdf
+      ? 'Tài liệu PDF minh chứng'
+      : 'Tệp đính kèm';
+
+  const renderImageControls = (compactMobile: boolean) => (
+    <div
+      className={
+        compactMobile
+          ? 'pointer-events-auto inline-flex items-center gap-0.5 rounded-full border border-white/15 bg-slate-900/90 px-1.5 py-1 text-xs text-slate-200 shadow-lg backdrop-blur-xs'
+          : 'hidden items-center gap-0.5 rounded-full border border-white/15 bg-white/10 px-1.5 py-0.5 text-xs text-slate-200 sm:inline-flex'
+      }
+    >
+      <button
+        type="button"
+        onClick={handleZoomOut}
+        disabled={zoom <= 0.25}
+        title="Thu nhỏ (-)"
+        aria-label="Thu nhỏ"
+        className="grid size-7 cursor-pointer place-items-center rounded-full text-slate-200 transition-colors hover:bg-white/15 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+      >
+        <MaterialZoomOutIcon className="size-4" />
+      </button>
+
+      <button
+        type="button"
+        onClick={handleReset}
+        title="Nhấp để đặt lại 100% (Phím 0)"
+        aria-label="Đặt lại phóng to 100%"
+        className="min-w-[44px] cursor-pointer rounded-full px-1.5 py-0.5 text-center font-mono text-xs font-semibold text-slate-100 tabular-nums transition-colors hover:bg-white/10"
+      >
+        {Math.round(zoom * 100)}%
+      </button>
+
+      <button
+        type="button"
+        onClick={handleZoomIn}
+        disabled={zoom >= 4}
+        title="Phóng to (+)"
+        aria-label="Phóng to"
+        className="grid size-7 cursor-pointer place-items-center rounded-full text-slate-200 transition-colors hover:bg-white/15 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+      >
+        <MaterialZoomInIcon className="size-4" />
+      </button>
+
+      <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-white/15" />
+
+      <button
+        type="button"
+        onClick={handleRotateCw}
+        title="Xoay 90° (Phím R)"
+        aria-label="Xoay 90 độ"
+        className="grid size-7 cursor-pointer place-items-center rounded-full text-slate-200 transition-colors hover:bg-white/15 hover:text-white"
+      >
+        <MaterialRotateRightIcon className="size-4" />
+      </button>
+
+      {isTransformed ? (
+        <button
+          type="button"
+          onClick={handleReset}
+          title="Đặt lại góc và kích thước (Phím 0)"
+          aria-label="Đặt lại về mặc định"
+          className="grid size-7 cursor-pointer place-items-center rounded-full text-slate-200 transition-colors hover:bg-white/15 hover:text-white"
+        >
+          <MaterialReplayIcon className="size-3.5" />
+        </button>
+      ) : null}
+    </div>
+  );
 
   return (
     <div
+      id={modalId}
       role="dialog"
       aria-modal="true"
+      aria-label={`Xem trước ${file.originalName}`}
       data-companion-full-view=""
-      className="fixed inset-0 z-60 flex flex-col bg-slate-900/90 backdrop-blur-xs transition-opacity duration-200 select-none"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
+      className="fixed inset-0 z-[155] flex flex-col bg-slate-950/85 backdrop-blur-[2px] select-none"
     >
-      {/* Header Toolbar */}
-      <header
-        className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3 text-white sm:px-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-600/20 text-rose-400">
-            <FileText className="size-5" />
-          </div>
+      {/* Slim Google Drive Top Bar (56px), matching TemplatePreviewLightbox */}
+      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-slate-950/75 px-3 text-white sm:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng xem trước"
+            title="Đóng (Esc)"
+            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-200 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+          >
+            <MaterialCloseIcon className="size-5" />
+          </button>
+
           <div className="min-w-0">
             <h2
-              className="truncate text-sm font-bold text-white sm:text-base"
               title={file.originalName}
+              className="truncate text-sm leading-tight font-semibold text-white"
             >
               {file.originalName}
             </h2>
-            <p className="truncate text-xs text-slate-400">
-              {isImage
-                ? 'Tệp hình ảnh minh chứng'
-                : isPdf
-                  ? 'Tài liệu PDF minh chứng'
-                  : 'Tệp đính kèm'}
+            <p className="mt-0.5 truncate text-xs leading-tight text-slate-400">
+              {fileTypeLabel}
               {file.sizeBytes ? ` • ${(file.sizeBytes / 1024).toFixed(1)} KB` : ''}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Image specific zoom and rotation controls */}
-          {isImage && (
-            <div className="flex items-center rounded-lg border border-slate-700 bg-slate-800 p-0.5 text-xs text-slate-300">
-              <button
-                type="button"
-                onClick={handleZoomOut}
-                disabled={zoom <= 0.25}
-                className="grid size-7 cursor-pointer place-items-center rounded text-slate-300 transition-colors hover:bg-slate-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
-                title="Thu nhỏ (-)"
-                aria-label="Thu nhỏ"
-              >
-                <ZoomOut className="size-3.5" />
-              </button>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {isImage ? renderImageControls(false) : null}
 
-              <button
-                type="button"
-                onClick={handleReset}
-                className="min-w-[44px] px-1 text-center font-mono text-xs font-semibold text-slate-200 transition-colors hover:text-white"
-                title="Nhấp để đặt lại về 100% (Phím 0)"
-                aria-label="Đặt lại phóng to 100%"
-              >
-                {Math.round(zoom * 100)}%
-              </button>
+          {isImage ? (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              title="In tệp"
+              aria-label="In trang"
+              className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/15 hover:text-white sm:px-3"
+            >
+              <MaterialPrintIcon className="size-4 shrink-0" />
+              <span className="hidden sm:inline">In trang</span>
+            </button>
+          ) : null}
 
-              <button
-                type="button"
-                onClick={handleZoomIn}
-                disabled={zoom >= 4}
-                className="grid size-7 cursor-pointer place-items-center rounded text-slate-300 transition-colors hover:bg-slate-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
-                title="Phóng to (+)"
-                aria-label="Phóng to"
-              >
-                <ZoomIn className="size-3.5" />
-              </button>
-
-              <div className="mx-0.5 h-4 w-px bg-slate-700" />
-
-              <button
-                type="button"
-                onClick={handleRotateCw}
-                className="grid size-7 cursor-pointer place-items-center rounded text-slate-300 transition-colors hover:bg-slate-700 hover:text-white"
-                title="Xoay 90° (Phím R)"
-                aria-label="Xoay 90 độ"
-              >
-                <RotateCw className="size-3.5" />
-              </button>
-
-              {(zoom !== 1 || rotation !== 0 || position.x !== 0 || position.y !== 0) && (
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="grid size-7 cursor-pointer place-items-center rounded text-slate-300 transition-colors hover:bg-slate-700 hover:text-white"
-                  title="Đặt lại góc và kích thước"
-                  aria-label="Đặt lại về mặc định"
-                >
-                  <RotateCcw className="size-3.5" />
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* Nút In */}
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800 px-3 text-xs font-semibold text-slate-200 transition-colors hover:bg-slate-700 hover:text-white"
-            title="In tệp"
-          >
-            <Printer className="size-3.5" />
-            <span className="hidden sm:inline">In trang</span>
-          </button>
-
-          {/* Download Link */}
           <a
             href={file.url}
             download={file.originalName}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-rose-600 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-rose-500"
             title="Tải tệp về máy"
+            className="bg-drive-blue hover:bg-drive-blue-hover inline-flex h-8.5 items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition-colors sm:px-4"
           >
-            <Download className="size-3.5" />
+            <MaterialDownloadIcon className="size-4 shrink-0" />
             <span>Tải về</span>
           </a>
-
-          {/* Close Button */}
-          <button
-            type="button"
-            onClick={onClose}
-            className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
-            title="Đóng (Esc)"
-            aria-label="Đóng"
-          >
-            <X className="size-5" />
-          </button>
         </div>
       </header>
 
-      {/* Content Viewer Area */}
+      {/* Full-Viewport Content Stage */}
       <div
-        className={`relative flex flex-1 items-center justify-center overflow-auto bg-slate-950 p-4 sm:p-6 ${
+        className={`relative flex min-h-0 flex-1 items-center justify-center overflow-auto p-3 sm:p-6 ${
           isImage && zoom > 1 ? `touch-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}` : ''
         }`}
-        onClick={(e) => e.stopPropagation()}
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !didDragRef.current) {
+            onClose();
+          }
+        }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -285,6 +317,8 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
       >
         {isImage ? (
           <div
+            id={printZoneId}
+            onDoubleClick={handleToggleDoubleClickZoom}
             className="flex items-center justify-center transition-transform duration-100 ease-out select-none"
             style={{
               transform: `translate(${position.x}px, ${position.y}px) scale(${zoom}) rotate(${rotation}deg)`,
@@ -295,21 +329,21 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
               src={file.url}
               alt={file.originalName}
               draggable={false}
-              className="max-h-[82vh] w-auto max-w-full rounded-lg object-contain shadow-2xl transition-all"
+              className="max-h-[calc(100dvh-7.5rem)] w-auto max-w-full rounded-xl object-contain shadow-2xl sm:max-h-[calc(100dvh-6.5rem)]"
             />
           </div>
         ) : isPdf ? (
-          <div className="mx-auto flex h-full max-h-[88vh] w-full max-w-6xl flex-col overflow-hidden rounded-lg border border-slate-800 bg-slate-900 shadow-2xl">
+          <div className="flex h-[calc(100dvh-5.5rem)] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900 shadow-2xl">
             <iframe
               src={file.url}
               title={file.originalName}
-              className="h-full min-h-[80vh] w-full border-0 bg-white"
+              className="h-full w-full flex-1 border-0 bg-white"
             />
           </div>
         ) : (
-          <div className="rounded-2xl border border-slate-700/50 bg-slate-900 p-8 text-center text-white shadow-xl">
-            <FileText className="mx-auto mb-3 size-14 text-slate-400" />
-            <p className="text-sm font-semibold text-slate-200">
+          <div className="max-w-md rounded-2xl border border-white/15 bg-slate-900/95 p-8 text-center text-white shadow-2xl">
+            <MaterialDescriptionIcon className="mx-auto mb-3 size-14 text-slate-400" />
+            <p className="text-sm font-semibold text-slate-100">
               Định dạng tệp này không hỗ trợ xem trước trực tiếp.
             </p>
             <p className="mt-1 text-xs text-slate-400">
@@ -318,20 +352,83 @@ export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
             <a
               href={file.url}
               download={file.originalName}
-              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-md transition-colors hover:bg-rose-500"
+              className="bg-drive-blue hover:bg-drive-blue-hover mt-4 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
             >
-              <Download className="size-4" /> Tải về máy
+              <MaterialDownloadIcon className="size-4" />
+              <span>Tải về máy</span>
             </a>
           </div>
         )}
-
-        {/* Quick Helper Floating Tip when Zoomed in */}
-        {isImage && zoom > 1 && (
-          <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-slate-900/90 px-3 py-1 text-[11px] font-medium text-slate-300 shadow-md backdrop-blur-xs">
-            Kéo chuột để di chuyển ảnh • Phím 0 để đặt lại
-          </div>
-        )}
       </div>
+
+      {/* Floating Mobile Image Controls Bar (matches Google Docs / TemplatePreviewLightbox) */}
+      {isImage ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-10 flex justify-center px-3 sm:hidden print:hidden">
+          {renderImageControls(true)}
+        </div>
+      ) : null}
+
+      {/* Desktop zoomed pan hint */}
+      {isImage && zoom > 1 ? (
+        <div className="pointer-events-none fixed bottom-4 left-1/2 hidden -translate-x-1/2 rounded-full border border-white/10 bg-slate-950/85 px-3.5 py-1 text-[11px] font-medium text-slate-300 shadow-md backdrop-blur-xs sm:block print:hidden">
+          Kéo chuột để di chuyển ảnh • Nhấn đúp hoặc phím 0 để đặt lại
+        </div>
+      ) : null}
+
+      {/* Scoped print styling so Print prints only the image full-page */}
+      {isImage ? (
+        <style>{`
+          @media print {
+            body * {
+              visibility: hidden !important;
+            }
+            #${printZoneId},
+            #${printZoneId} * {
+              visibility: visible !important;
+            }
+            #${modalId} {
+              position: absolute !important;
+              inset: 0 !important;
+              background: #ffffff !important;
+              display: block !important;
+              backdrop-filter: none !important;
+            }
+            #${modalId} header {
+              display: none !important;
+            }
+            #${printZoneId} {
+              transform: none !important;
+              display: flex !important;
+              justify-content: center !important;
+              align-items: center !important;
+              width: 100% !important;
+              height: auto !important;
+              padding: 0 !important;
+            }
+            #${printZoneId} img {
+              max-width: 100% !important;
+              max-height: 100vh !important;
+              box-shadow: none !important;
+              border-radius: 0 !important;
+            }
+          }
+        `}</style>
+      ) : null}
     </div>
+  );
+}
+
+/**
+ * Full-viewport Google Drive-style Lightbox for student evidence files (images, PDFs,
+ * attachments), rendered via React Portal to `document.body` so ancestor sheet clipping never traps it.
+ */
+export function FilePreviewModal({ file, onClose }: FilePreviewModalProps) {
+  if (!file || typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(
+    <FilePreviewLightboxContent key={file.url} file={file} onClose={onClose} />,
+    document.body,
   );
 }
