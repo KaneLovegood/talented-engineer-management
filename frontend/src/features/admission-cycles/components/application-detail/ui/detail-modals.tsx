@@ -2,19 +2,22 @@
 
 import { FileText, GraduationCap } from 'lucide-react';
 
-import {
-  ConfirmationModal,
-  type ConfirmationModalVariant,
-} from '@/components/ui/confirmation-modal';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
 import type { StudyPlanData } from '@/features/achievements/types/achievement.types';
+import {
+  applicationStatusLabel,
+  criterionReviewStatusLabel,
+} from '@/features/admission-cycles/lib/review-status-vocabulary';
 import { DocumentPreviewModal } from '@/features/admission-cycles/ui/document-preview-modal';
 
 interface DetailModalsProps {
   cycle: any;
   detail: any;
+  earlyRejectPendingCount?: number;
+  finishBlocked?: boolean;
   finishPending: boolean;
   fullName: string;
   letterAchievements: any[];
@@ -29,46 +32,22 @@ interface DetailModalsProps {
   rejectedOptionalList: Array<{ code: string; name: string }>;
   reviewDecision: string;
   reviewOutcomeReason?: string;
+  reviewedCriteriaCount: number;
   selections: Record<string, string[]>;
   sendEmail?: boolean;
   showFinishModal: boolean;
   showLetter: boolean;
   showPlan: boolean;
-  supplementList: Array<{ code: string; name: string }>;
+  supplementList: Array<{ code: string; name: string; comment: string }>;
   validTotalScore?: number;
-}
-
-function getFinishModalMeta(
-  reviewDecision: string,
-  fullName: string,
-  rejectedMandatoryCount: number,
-  supplementCount: number,
-): { description: string; outcomeLabel: string; variant: ConfirmationModalVariant } {
-  if (reviewDecision === 'REJECTED') {
-    return {
-      description: `Có ${rejectedMandatoryCount} tiêu chí bắt buộc không đạt. Kết luận hồ sơ Không đạt và gửi kết quả đến ${fullName}.`,
-      outcomeLabel: 'Không đạt',
-      variant: 'danger',
-    };
-  }
-  if (reviewDecision === 'NEEDS_SUPPLEMENT') {
-    return {
-      description: `Có ${supplementCount} tiêu chí yêu cầu nộp lại. Gửi kết quả và lý do đến ${fullName}.`,
-      outcomeLabel: `Yêu cầu nộp lại (${supplementCount} tiêu chí)`,
-      variant: 'warning',
-    };
-  }
-  return {
-    description: `Xác nhận hoàn tất thẩm định và gửi kết quả Đạt đến ${fullName}.`,
-    outcomeLabel: 'Đạt hồ sơ',
-    variant: 'success',
-  };
 }
 
 /** Modal xác nhận Duyệt xong (kèm tùy chọn gửi email) và xem tài liệu đính kèm. */
 export function DetailModals({
   cycle,
   detail,
+  earlyRejectPendingCount,
+  finishBlocked = false,
   finishPending,
   fullName,
   letterAchievements,
@@ -83,6 +62,7 @@ export function DetailModals({
   rejectedOptionalList,
   reviewDecision,
   reviewOutcomeReason,
+  reviewedCriteriaCount,
   selections,
   sendEmail = true,
   showFinishModal,
@@ -91,13 +71,17 @@ export function DetailModals({
   supplementList,
   validTotalScore,
 }: DetailModalsProps) {
-  const modalMeta = getFinishModalMeta(
-    reviewDecision,
-    fullName,
-    rejectedMandatoryList.length,
-    supplementList.length,
-  );
-  const issueItems = reviewDecision === 'REJECTED' ? rejectedMandatoryList : supplementList;
+  const isEarlyRejection = earlyRejectPendingCount !== undefined;
+  const displayedDecision = isEarlyRejection ? 'REJECTED' : reviewDecision;
+  const needsSupplement = displayedDecision === 'NEEDS_SUPPLEMENT';
+  const rejectedCount = rejectedMandatoryList.length + rejectedOptionalList.length;
+  const criterionResults = [
+    { status: 'APPROVED', count: reviewedCriteriaCount - supplementList.length - rejectedCount },
+    { status: 'NEEDS_SUPPLEMENT', count: supplementList.length },
+    { status: 'REJECTED', count: rejectedCount },
+  ];
+  const variant =
+    displayedDecision === 'REJECTED' ? 'danger' : needsSupplement ? 'warning' : 'success';
 
   return (
     <>
@@ -105,35 +89,81 @@ export function DetailModals({
         isOpen={showFinishModal}
         onClose={onCloseFinish}
         onConfirm={onConfirmFinish}
-        variant={modalMeta.variant}
-        title="Xác nhận duyệt xong hồ sơ"
-        description={modalMeta.description}
-        confirmText="Duyệt xong & Gửi kết quả"
-        confirmDisabled={reviewDecision !== 'APPROVED' && !reviewOutcomeReason?.trim()}
+        variant={variant}
+        title={isEarlyRejection ? 'Xác nhận chốt không đạt' : 'Duyệt xong hồ sơ'}
+        description={
+          isEarlyRejection
+            ? 'Chỉ chốt sớm khi tiêu chí bắt buộc không đạt và sinh viên không thể khắc phục bằng cách bổ sung minh chứng.'
+            : `Kết quả sẽ được gửi đến ${fullName} qua thông báo trên hệ thống.`
+        }
+        cancelText="Quay lại"
+        confirmText={isEarlyRejection ? 'Chốt không đạt' : 'Gửi kết quả'}
+        confirmDisabled={
+          finishBlocked || (displayedDecision !== 'APPROVED' && !reviewOutcomeReason?.trim())
+        }
         isLoading={finishPending}
-        maxWidth="lg"
+        maxWidth="md"
       >
         <div className="space-y-3">
-          <div className="bg-drive-bg space-y-2 rounded-xl border border-slate-200/80 px-3.5 py-3 text-xs dark:border-neutral-800 dark:bg-neutral-800/60">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500 dark:text-neutral-400">Kết quả hồ sơ</span>
-              <span className="font-semibold text-slate-900 dark:text-neutral-100">
-                {modalMeta.outcomeLabel}
-              </span>
-            </div>
-            {validTotalScore !== undefined && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-500 dark:text-neutral-400">Tổng điểm đạt</span>
-                <span className="text-drive-blue font-mono font-bold tabular-nums dark:text-blue-300">
-                  {Number(validTotalScore).toFixed(2)}đ
-                </span>
+          <section
+            aria-label="Tổng quan kết quả duyệt"
+            className="bg-drive-card rounded-xl px-3.5 py-3"
+          >
+            <dl className="space-y-2 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <dt className="text-fg-muted">Kết quả hồ sơ</dt>
+                <dd className="text-fg font-semibold">
+                  {applicationStatusLabel(displayedDecision)}
+                </dd>
               </div>
+              {!isEarlyRejection && validTotalScore !== undefined && (
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <dt className="text-fg-muted">Điểm đã duyệt</dt>
+                  <dd className="text-fg font-semibold tabular-nums">
+                    {validTotalScore.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} điểm
+                  </dd>
+                </div>
+              )}
+            </dl>
+            <dl
+              aria-label="Tiêu chí đã chấm"
+              className="border-line/70 mt-3 grid grid-cols-3 gap-x-2 border-t pt-2.5"
+            >
+              {criterionResults.map(({ status, count }) => (
+                <div key={status} className="flex min-w-0 flex-col-reverse">
+                  <dt className="text-fg-muted text-xs">{criterionReviewStatusLabel(status)}</dt>
+                  <dd className="text-fg text-base font-semibold tabular-nums">{count}</dd>
+                </div>
+              ))}
+            </dl>
+            {isEarlyRejection && (
+              <p className="text-fg-muted mt-2 text-xs">
+                Còn {earlyRejectPendingCount} tiêu chí chưa chấm.
+              </p>
             )}
-          </div>
+          </section>
 
-          {reviewDecision !== 'APPROVED' && issueItems.length > 0 && (
+          {needsSupplement && supplementList.length > 0 && (
+            <div className="px-1">
+              <h3 className="text-fg-muted text-xs font-semibold">
+                Ghi chú cho tiêu chí cần bổ sung
+              </h3>
+              <ul className="divide-line/70 mt-1 max-h-[min(25dvh,14rem)] divide-y overflow-y-auto">
+                {supplementList.map((item) => (
+                  <li key={item.code} className="py-2.5 last:pb-0">
+                    <p className="text-fg text-sm font-semibold wrap-break-word">{item.name}</p>
+                    <p className="text-fg-muted mt-1 text-sm leading-snug wrap-break-word whitespace-pre-wrap">
+                      {item.comment || 'Chưa có ghi chú bổ sung.'}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {displayedDecision === 'REJECTED' && rejectedMandatoryList.length > 0 && (
             <div className="space-y-1.5">
-              {issueItems.map((item) => (
+              {rejectedMandatoryList.map((item) => (
                 <div
                   key={item.code}
                   className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-800/60"
@@ -142,37 +172,52 @@ export function DetailModals({
                     {item.name}
                   </span>
                   <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
-                    {reviewDecision === 'REJECTED' ? 'Bắt buộc · Không đạt' : 'Yêu cầu nộp lại'}
+                    Bắt buộc · Không đạt
                   </span>
                 </div>
               ))}
             </div>
           )}
 
-          {rejectedOptionalList.length > 0 && reviewDecision !== 'NEEDS_SUPPLEMENT' && (
-            <p className="text-[11px] text-slate-500 dark:text-neutral-400">
-              {reviewDecision === 'APPROVED'
-                ? `Lưu ý: có ${rejectedOptionalList.length} tiêu chí tùy chọn không đạt (${rejectedOptionalList.map((item) => item.name).join(', ')}) đã bị trừ điểm (0đ).`
-                : `Ngoài ra có ${rejectedOptionalList.length} tiêu chí tùy chọn không đạt (${rejectedOptionalList.map((item) => item.name).join(', ')}) chỉ bị trừ điểm.`}
+          {isEarlyRejection && !finishBlocked && (
+            <dl className="space-y-1 text-xs">
+              <dt className="text-fg font-semibold">Lý do không đạt</dt>
+              <dd className="text-fg-muted wrap-break-word whitespace-pre-wrap">
+                {reviewOutcomeReason?.trim() ||
+                  'Ghi lý do Không đạt ở tiêu chí bắt buộc trước khi chốt hồ sơ.'}
+              </dd>
+            </dl>
+          )}
+          {finishBlocked && (
+            <p role="status" className="text-destructive text-xs">
+              Hồ sơ đã thay đổi. Đóng hộp thoại để kiểm tra lại kết quả thẩm định.
+            </p>
+          )}
+          {needsSupplement && !finishBlocked && !reviewOutcomeReason?.trim() && (
+            <p className="text-destructive text-sm">
+              Quay lại tiêu chí để ghi rõ nội dung sinh viên cần bổ sung.
             </p>
           )}
 
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-3 text-sm select-none dark:border-neutral-700 dark:bg-neutral-900">
+          {!isEarlyRejection &&
+            rejectedOptionalList.length > 0 &&
+            reviewDecision !== 'NEEDS_SUPPLEMENT' && (
+              <p className="text-[11px] text-slate-500 dark:text-neutral-400">
+                {reviewDecision === 'APPROVED'
+                  ? `Lưu ý: có ${rejectedOptionalList.length} tiêu chí tùy chọn không đạt (${rejectedOptionalList.map((item) => item.name).join(', ')}) đã bị trừ điểm (0đ).`
+                  : `Ngoài ra có ${rejectedOptionalList.length} tiêu chí tùy chọn không đạt (${rejectedOptionalList.map((item) => item.name).join(', ')}) chỉ bị trừ điểm.`}
+              </p>
+            )}
+
+          <label className="text-fg flex min-h-10 cursor-pointer items-center gap-2.5 px-1 text-sm select-none">
             <input
               type="checkbox"
               checked={sendEmail}
               disabled={finishPending}
               onChange={(e) => onSendEmailChange?.(e.target.checked)}
-              className="accent-drive-blue mt-0.5 size-4 shrink-0 cursor-pointer rounded"
+              className="accent-drive-blue size-4 shrink-0 cursor-pointer rounded"
             />
-            <span className="space-y-0.5">
-              <span className="block font-semibold text-slate-900 dark:text-neutral-100">
-                Gửi kèm email thông báo cho sinh viên
-              </span>
-              <span className="block text-xs text-slate-500 dark:text-neutral-400">
-                Tùy chọn: Bỏ chọn nếu chỉ lưu kết quả và thông báo trong hệ thống.
-              </span>
-            </span>
+            <span>Gửi thêm qua email</span>
           </label>
         </div>
       </ConfirmationModal>

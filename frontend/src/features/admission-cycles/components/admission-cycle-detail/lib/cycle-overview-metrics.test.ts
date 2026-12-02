@@ -113,6 +113,7 @@ describe('cycle-overview-metrics', () => {
         'Cần bổ sung',
         'Chờ duyệt',
       ]);
+      expect(model.slices.find((s) => s.key === 'supplement')?.targetTab).toBe('DECIDED');
       expect(model.slices.some((s) => s.label.toLowerCase().includes('thẩm định'))).toBe(false);
     });
 

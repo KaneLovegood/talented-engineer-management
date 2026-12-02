@@ -14,7 +14,10 @@ import {
 } from '@/features/achievements/api/achievements.api';
 import { admissionCycleErrorMessage } from '@/features/admission-cycles/api/admission-cycles.api';
 import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
-import type { ApplicationReviewDecision } from '@/features/admission-cycles/lib/application-review-outcome';
+import type {
+  ApplicationReviewDecision,
+  ApplicationReviewOutcome,
+} from '@/features/admission-cycles/lib/application-review-outcome';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
@@ -27,9 +30,8 @@ interface UseReviewActionsArgs {
   detail: any;
   isStaleRevision: boolean;
   maxScore: number;
-  needsSupplementFinish: boolean;
   rejectedOptionalList: Array<{ code: string; name: string }>;
-  reviewOutcome: { canFinish: boolean; decision: ApplicationReviewDecision; reason?: string };
+  reviewOutcome: ApplicationReviewOutcome;
   revisionQuery: { refetch: () => void };
   selectedAch: any;
   selectedCode: string | null;
@@ -41,13 +43,12 @@ interface UseReviewActionsArgs {
 
 function resolveFinishSuccessMessage(
   decision: ApplicationReviewDecision,
-  needsSupplementFinish: boolean,
   rejectedOptionalCount: number,
 ): string {
   if (decision === 'REJECTED') {
     return 'Đã kết luận hồ sơ Không đạt do có tiêu chí bắt buộc không đạt.';
   }
-  if (needsSupplementFinish) {
+  if (decision === 'NEEDS_SUPPLEMENT') {
     return 'Đã gửi yêu cầu nộp lại cho sinh viên.';
   }
   if (rejectedOptionalCount > 0) {
@@ -65,7 +66,6 @@ export function useReviewActions({
   detail,
   isStaleRevision,
   maxScore,
-  needsSupplementFinish,
   rejectedOptionalList,
   reviewOutcome,
   revisionQuery,
@@ -87,7 +87,10 @@ export function useReviewActions({
     return typeof activeScore === 'number' ? activeScore : autoScore;
   });
   const [sendEmail, setSendEmail] = useState(true);
-  const [showFinishModal, setShowFinishModal] = useState(false);
+  const [finishMode, setFinishMode] = useState<'complete' | 'early-rejection' | null>(null);
+  const isEarlyRejection = finishMode === 'early-rejection';
+  const canConfirmFinish =
+    !isStaleRevision && (isEarlyRejection ? reviewOutcome.canRejectEarly : reviewOutcome.canFinish);
   const lastCommentSyncKeyRef = useRef<string | null>(null);
 
   const commentSyncKey = selectedMatchedAch
@@ -108,16 +111,20 @@ export function useReviewActions({
     setAcceptScore(typeof activeScore === 'number' ? activeScore : autoScore);
   }, [selectedCode, activeScore, autoScore]);
 
-  const invalidateDetail = () => {
-    void queryClient.invalidateQueries({
-      queryKey: ['reviewer', 'application-detail', applicationId],
-    });
+  const invalidateDetail = async () => {
     void queryClient.invalidateQueries({
       queryKey: ['reviewer', 'applications', cycleId],
     });
     void queryClient.invalidateQueries({
       queryKey: admissionCycleQueryKeys.applications(cycleId),
     });
+    try {
+      await queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'application-detail', applicationId],
+      });
+    } catch {
+      // Giữ kết quả lưu thành công ngay cả khi refetch nền gặp lỗi tạm thời.
+    }
   };
 
   /** Revision client đã xem, gửi kèm mọi thao tác duyệt/chốt để chống ghi đè. */
@@ -191,20 +198,23 @@ export function useReviewActions({
   };
 
   const finishReviewMutation = useMutation({
-    mutationFn: async (vars?: { sendEmail?: boolean }) => {
+    mutationFn: async ({
+      decision,
+      reason,
+    }: Pick<ApplicationReviewOutcome, 'decision' | 'reason'>) => {
       const guard = revisionGuard();
       return updateReviewerApplicationStatus(
         applicationId,
-        reviewOutcome.decision,
+        decision,
         undefined,
         undefined,
-        reviewOutcome.reason || undefined,
+        reason || undefined,
         guard,
-        { sendEmail: vars?.sendEmail ?? sendEmail },
+        { sendEmail },
       );
     },
-    onSuccess: () => {
-      setShowFinishModal(false);
+    onSuccess: (_, { decision }) => {
+      setFinishMode(null);
       void queryClient.invalidateQueries({
         queryKey: ['reviewer', 'application-detail', applicationId],
       });
@@ -212,15 +222,15 @@ export function useReviewActions({
         queryKey: ['reviewer', 'applications', cycleId],
       });
       void queryClient.invalidateQueries({
+        queryKey: ['reviewer', 'cycle-criteria-appraisal', cycleId],
+      });
+      void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.applications(cycleId),
       });
-      notification.success(
-        resolveFinishSuccessMessage(
-          reviewOutcome.decision,
-          needsSupplementFinish,
-          rejectedOptionalList.length,
-        ),
-      );
+      void queryClient.invalidateQueries({
+        queryKey: admissionCycleQueryKeys.endSummary(cycleId),
+      });
+      notification.success(resolveFinishSuccessMessage(decision, rejectedOptionalList.length));
       router.push(`/dashboard/admission-cycles/${cycleId}/applications?appTab=decided`);
     },
     onError: (err) => {
@@ -238,7 +248,7 @@ export function useReviewActions({
       return undoReviewerApplicationTransition(applicationId, detail?.undoableTransition?.id);
     },
     onSuccess: () => {
-      invalidateDetail();
+      void invalidateDetail();
       notification.success('Đã mở lại hồ sơ để chấm điểm.');
     },
     onError: (err) => {
@@ -262,7 +272,7 @@ export function useReviewActions({
       } else {
         notification.success('Đã lưu điểm tự chấm thành công.');
       }
-      invalidateDetail();
+      void invalidateDetail();
     },
     onError: (err) => {
       notification.error(
@@ -286,10 +296,31 @@ export function useReviewActions({
   };
 
   const handleFinishClick = () => {
-    if (guardStaleRevision()) {
+    if (!guardStaleRevision() && reviewOutcome.canFinish) {
+      setFinishMode('complete');
+    }
+  };
+
+  const handleRejectEarlyClick = () => {
+    if (!guardStaleRevision() && reviewOutcome.canRejectEarly) {
+      setFinishMode('early-rejection');
+    }
+  };
+
+  const handleCloseFinish = () => {
+    if (!finishReviewMutation.isPending) {
+      setFinishMode(null);
+    }
+  };
+
+  const handleConfirmFinish = () => {
+    if (!finishMode || !canConfirmFinish || finishReviewMutation.isPending) {
       return;
     }
-    setShowFinishModal(true);
+    const { decision, reason } = reviewOutcome;
+    if (decision === 'APPROVED' || reason) {
+      finishReviewMutation.mutate({ decision, reason });
+    }
   };
 
   const handleConfirmAccept = async (
@@ -322,7 +353,7 @@ export function useReviewActions({
         revisionGuard(),
       );
       notification.success('Đã duyệt minh chứng Đạt.');
-      invalidateDetail();
+      await invalidateDetail();
       return true;
     } catch (err) {
       if (isRevisionConflict(err)) {
@@ -360,7 +391,7 @@ export function useReviewActions({
           ? 'Đã yêu cầu sinh viên nộp lại minh chứng.'
           : 'Đã đánh dấu minh chứng Không đạt.',
       );
-      invalidateDetail();
+      await invalidateDetail();
       return true;
     } catch (err) {
       if (isRevisionConflict(err)) {
@@ -423,19 +454,24 @@ export function useReviewActions({
     acceptScore,
     comment,
     decisionBusy,
-    finishReviewMutation,
+    canConfirmFinish,
+    finishPending: finishReviewMutation.isPending,
     reopenReviewMutation,
     guardStaleRevision,
+    handleCloseFinish,
     handleConfirmAccept,
+    handleConfirmFinish,
     handleConfirmNotPass,
     handleDownloadFile,
     handleFinishClick,
     handlePreviewFile,
+    handleRejectEarlyClick,
     handleRestoreAutoScore,
     handleRevisionConflict,
     handleSaveManualScore,
     invalidateDetail,
     isLoadingFileId,
+    isEarlyRejection,
     isUpdatingScore: updateScoreMutation.isPending,
     isRevisionConflict,
     previewFile,
@@ -446,8 +482,7 @@ export function useReviewActions({
     setComment,
     setPreviewFile,
     setSendEmail,
-    showFinishModal,
-    setShowFinishModal,
+    showFinishModal: finishMode !== null,
   };
 }
 

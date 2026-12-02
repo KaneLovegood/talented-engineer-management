@@ -259,7 +259,7 @@ export function CriterionDetail({
               return (
                 <div
                   key={fileId}
-                  className="bg-drive-bg flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 px-3 py-2 text-xs transition-colors hover:bg-slate-100/70 dark:border-neutral-800 dark:bg-neutral-800/60 dark:hover:bg-neutral-800"
+                  className="bg-drive-bg flex min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200/80 px-3 py-2 text-xs transition-colors hover:bg-slate-100/70 dark:border-neutral-800 dark:bg-neutral-800/60 dark:hover:bg-neutral-800"
                 >
                   <button
                     type="button"

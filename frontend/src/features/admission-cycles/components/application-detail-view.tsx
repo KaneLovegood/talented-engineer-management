@@ -13,6 +13,8 @@ import { useDetailQueries } from '@/features/admission-cycles/components/applica
 import { useReviewActions } from '@/features/admission-cycles/components/application-detail/hooks/use-review-actions';
 import { useReviewDerived } from '@/features/admission-cycles/components/application-detail/hooks/use-review-derived';
 import { useSelectedCriterion } from '@/features/admission-cycles/components/application-detail/hooks/use-selected-criterion';
+import { findNextPendingCriterionCode } from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
+import { CriteriaCompleteModal } from '@/features/admission-cycles/components/application-detail/ui/criteria-complete-modal';
 import { CriteriaList } from '@/features/admission-cycles/components/application-detail/ui/criteria-list';
 import { CriterionDetail } from '@/features/admission-cycles/components/application-detail/ui/criterion-detail';
 import { DecisionPanel } from '@/features/admission-cycles/components/application-detail/ui/decision-panel';
@@ -49,6 +51,7 @@ export function ApplicationDetailView() {
 
   const [showLetter, setShowLetter] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
+  const [showCriteriaCompleteModal, setShowCriteriaCompleteModal] = useState(false);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [viewStage, setViewStage] = useState<'overview' | 'form'>('overview');
   const initializedEntryRef = useRef<string | null>(null);
@@ -83,7 +86,6 @@ export function ApplicationDetailView() {
     detail,
     isStaleRevision,
     maxScore,
-    needsSupplementFinish: derived.needsSupplementFinish,
     rejectedOptionalList: derived.rejectedOptionalList,
     reviewOutcome: derived.reviewOutcome,
     revisionQuery,
@@ -197,6 +199,11 @@ export function ApplicationDetailView() {
     derived.submittedCriteria.findIndex((item: any) => item.criterion.code === selectedCode),
   );
   const hasNextCriterion = activeIndex < derived.submittedCriteria.length - 1;
+  const allCriteriaReviewed = derived.canFinishReview;
+  const nextPendingCriterionCode = findNextPendingCriterionCode(
+    derived.submittedCriteria,
+    selectedCode,
+  );
 
   const scrollToTop = () => {
     const scrollContainer = topAnchorRef.current?.closest('.drive-sheet-scroll');
@@ -232,10 +239,31 @@ export function ApplicationDetailView() {
     }
   };
 
-  const advanceAfterSave = (saveAndNext?: boolean) => {
-    if (saveAndNext && hasNextCriterion) {
-      handleNextCriterion();
+  const handleAdvanceToNextPending = () => {
+    if (nextPendingCriterionCode) {
+      setSelectedCode(nextPendingCriterionCode);
+      scrollToTop();
     }
+  };
+
+  const advanceAfterSave = (saveAndNext?: boolean) => {
+    if (saveAndNext && nextPendingCriterionCode) {
+      setSelectedCode(nextPendingCriterionCode);
+      scrollToTop();
+    }
+  };
+
+  const handleCompleteAllCriteria = () => {
+    if (actions.guardStaleRevision()) {
+      return;
+    }
+    setShowCriteriaCompleteModal(true);
+  };
+
+  const handleReturnToOverviewAfterComplete = () => {
+    setShowCriteriaCompleteModal(false);
+    overviewScrollTopRef.current = 0;
+    setViewStage('overview');
   };
 
   const decisionPanelKey = selectedCriterion
@@ -256,7 +284,7 @@ export function ApplicationDetailView() {
               criterionTitle={selectedCriterion?.name || 'Biểu mẫu tiêu chí'}
               cycleId={cycleId}
               detail={detail}
-              finishPending={actions.finishReviewMutation.isPending}
+              finishPending={actions.finishPending}
               fromCriterionFilter={fromCriterionFilter}
               isStaleRevision={isStaleRevision}
               onBackToOverview={() => {
@@ -265,9 +293,17 @@ export function ApplicationDetailView() {
               onFinishClick={actions.handleFinishClick}
               onNextCriterion={handleNextCriterion}
               onPrevCriterion={handlePrevCriterion}
+              onRejectEarly={
+                canApprove && derived.reviewOutcome.canRejectEarly
+                  ? actions.handleRejectEarlyClick
+                  : undefined
+              }
               onReopenReview={() => actions.reopenReviewMutation.mutate()}
               onShowLetter={() => setShowLetter(true)}
               onShowPlan={() => setShowPlan(true)}
+              pendingCriterionNames={derived.pendingCriteria.map(
+                (item: any) => item.criterion.name as string,
+              )}
               reopenPending={actions.reopenReviewMutation.isPending}
               studentCode={detail.studentCode}
               totalCriteriaCount={derived.submittedCount}
@@ -311,26 +347,32 @@ export function ApplicationDetailView() {
             {!isClassAssigned && selectedCriterion && (
               <DecisionPanel
                 key={decisionPanelKey}
+                allCriteriaReviewed={allCriteriaReviewed}
                 comment={actions.comment}
                 currentReviewStatus={
                   selectedItem?.reviewStatus ?? selected.selectedAch?.reviewStatus ?? null
                 }
                 decisionBusy={actions.decisionBusy}
-                hasNextCriterion={hasNextCriterion}
+                hasNextCriterion={nextPendingCriterionCode !== null}
                 isDecisionDisabled={isDecisionDisabled}
+                onAdvanceToNext={handleAdvanceToNextPending}
                 onCommentChange={actions.setComment}
+                onCompleteAllCriteria={handleCompleteAllCriteria}
                 onConfirmAccept={async (saveAndNext) => {
                   const ok = await actions.handleConfirmAccept();
                   if (ok) {
                     advanceAfterSave(saveAndNext);
                   }
+                  return ok;
                 }}
                 onConfirmNotPass={async (requireResubmit, saveAndNext) => {
                   const ok = await actions.handleConfirmNotPass(requireResubmit);
                   if (ok) {
                     advanceAfterSave(saveAndNext);
                   }
+                  return ok;
                 }}
+                savedComment={selected.selectedAch?.reviewerComment ?? ''}
               />
             )}
           </div>
@@ -375,29 +417,34 @@ export function ApplicationDetailView() {
         </div>
       )}
 
+      <CriteriaCompleteModal
+        isOpen={showCriteriaCompleteModal}
+        onReturnToOverview={handleReturnToOverviewAfterComplete}
+        totalCriteriaCount={derived.submittedCount}
+      />
+
       <DetailModals
         cycle={cycle}
         detail={detail}
-        finishPending={actions.finishReviewMutation.isPending}
+        earlyRejectPendingCount={
+          actions.isEarlyRejection ? derived.pendingCriteria.length : undefined
+        }
+        finishBlocked={!actions.canConfirmFinish}
+        finishPending={actions.finishPending}
         fullName={fullName}
         letterAchievements={derived.letterAchievements}
-        onCloseFinish={() => {
-          if (!actions.finishReviewMutation.isPending) {
-            actions.setShowFinishModal(false);
-          }
-        }}
+        onCloseFinish={actions.handleCloseFinish}
         onCloseLetter={() => setShowLetter(false)}
         onClosePlan={() => setShowPlan(false)}
         onClosePreview={() => actions.setPreviewFile(null)}
-        onConfirmFinish={() =>
-          actions.finishReviewMutation.mutate({ sendEmail: actions.sendEmail })
-        }
+        onConfirmFinish={actions.handleConfirmFinish}
         onSendEmailChange={actions.setSendEmail}
         previewFile={actions.previewFile}
         rejectedMandatoryList={derived.rejectedMandatoryList}
         rejectedOptionalList={derived.rejectedOptionalList}
         reviewDecision={derived.reviewOutcome.decision}
         reviewOutcomeReason={derived.reviewOutcome.reason}
+        reviewedCriteriaCount={derived.doneCount}
         selections={derived.selections}
         sendEmail={actions.sendEmail}
         showFinishModal={actions.showFinishModal}

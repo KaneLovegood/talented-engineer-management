@@ -143,6 +143,115 @@ describe('AchievementsService - review decisions', () => {
     expect(application.status).toBe('REJECTED');
   });
 
+  it.each([false, true])('guards early rejection (has supplement: %s)', async (hasSupplement) => {
+    const query = (result: unknown) => ({
+      select: jest.fn().mockReturnThis(),
+      session: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(result),
+    });
+    const application = {
+      attachedAchievements: [
+        { criterionCode: 'GPA', reviewStatus: 'REJECTED', reviewerComment: 'Không đạt' },
+        { criterionCode: 'LANG', reviewStatus: 'PENDING' },
+      ],
+      evaluationCycleId: 'cycle-1',
+      status: 'PENDING',
+    };
+    if (hasSupplement) {
+      application.attachedAchievements.push({
+        criterionCode: 'CONDUCT',
+        reviewStatus: 'NEEDS_SUPPLEMENT',
+        reviewerComment: 'Thiếu minh chứng',
+      });
+    }
+    (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+    applicationModel.findById.mockReturnValue(query(application));
+    evaluationCycleModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        programId: 'program-1',
+        scoringRuleSetVersionId: 'version-1',
+        status: 'IN_PROGRESS',
+      }),
+    });
+    (service as any).ruleSetVersionModel = {
+      findById: jest
+        .fn()
+        .mockReturnValue(
+          query({ _id: 'version-1', criteria: [{ code: 'GPA', isMandatory: true, name: 'GPA' }] }),
+        ),
+    };
+    jest
+      .spyOn(ReviewerApplicationsService.prototype as any, 'getApplicationDetails')
+      .mockResolvedValue({});
+    jest
+      .spyOn(ReviewScoringService.prototype as any, 'calculateCriterionScores')
+      .mockResolvedValue([]);
+
+    const decision = service.updateApplicationStatus(systemAdmin, 'application-1', {
+      status: 'REJECTED',
+      reason: 'Không đạt',
+    });
+
+    if (hasSupplement) {
+      await expect(decision).rejects.toMatchObject({
+        response: { code: 'APPLICATION_REVIEW_INCOMPLETE' },
+      });
+      expect(applicationModel.updateOne).not.toHaveBeenCalled();
+      return;
+    }
+
+    await decision;
+    expect(applicationModel.updateOne).toHaveBeenCalled();
+    expect(application.status).toBe('REJECTED');
+  });
+
+  it.each(['PENDING', 'APPROVED'])('guards supplement requests (%s)', async (otherStatus) => {
+    const query = (result: unknown) => ({
+      select: jest.fn().mockReturnThis(),
+      session: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(result),
+    });
+    const application = {
+      attachedAchievements: [
+        {
+          criterionCode: 'GPA',
+          reviewStatus: 'NEEDS_SUPPLEMENT',
+          reviewerComment: 'Thiếu bảng điểm',
+        },
+        { criterionCode: 'LANG', reviewStatus: otherStatus },
+      ],
+      evaluationCycleId: 'cycle-1',
+      status: 'PENDING',
+    };
+    (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+    applicationModel.findById.mockReturnValue(query(application));
+    evaluationCycleModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({ programId: 'program-1', status: 'IN_PROGRESS' }),
+    });
+    jest
+      .spyOn(ReviewerApplicationsService.prototype as any, 'getApplicationDetails')
+      .mockResolvedValue({});
+
+    const decision = service.updateApplicationStatus(systemAdmin, 'application-1', {
+      status: 'NEEDS_SUPPLEMENT',
+      reason: 'Thiếu bảng điểm',
+    });
+
+    if (otherStatus === 'PENDING') {
+      await expect(decision).rejects.toMatchObject({
+        response: { code: 'APPLICATION_REVIEW_INCOMPLETE' },
+      });
+      expect(applicationModel.updateOne).not.toHaveBeenCalled();
+      return;
+    }
+
+    await decision;
+    expect(applicationModel.updateOne).toHaveBeenCalled();
+    expect(application.status).toBe('NEEDS_SUPPLEMENT');
+  });
+
   it('audits each matched achievement review with its prior state', async () => {
     const auditModel = { create: jest.fn().mockResolvedValue(undefined) };
     const achievements = [

@@ -11,17 +11,20 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import Link from 'next/link';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 
 import { BreadcrumbBack, type BreadcrumbItem } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 import { clearCycleApplicationsReturnState } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
+import { useIsMobileViewport } from '@/hooks/use-is-mobile-viewport';
 import { cn } from '@/lib/utils';
 
 interface DetailHeaderProps {
@@ -40,9 +43,11 @@ interface DetailHeaderProps {
   onFinishClick: () => void;
   onNextCriterion?: () => void;
   onPrevCriterion?: () => void;
+  onRejectEarly?: () => void;
   onReopenReview?: () => void;
   onShowLetter: () => void;
   onShowPlan: () => void;
+  pendingCriterionNames?: string[];
   reopenPending?: boolean;
   studentCode?: string | null;
   totalCriteriaCount?: number;
@@ -63,14 +68,44 @@ export function DetailHeader({
   onFinishClick,
   onNextCriterion,
   onPrevCriterion,
+  onRejectEarly,
   onReopenReview,
   onShowLetter,
   onShowPlan,
+  pendingCriterionNames = [],
   reopenPending,
   studentCode,
   totalCriteriaCount = 0,
   viewStage = 'overview',
 }: DetailHeaderProps) {
+  const isMobileViewport = useIsMobileViewport();
+  const [showFinishBlockedModal, setShowFinishBlockedModal] = useState(false);
+  const pendingCriterionCount = pendingCriterionNames.length;
+  const finishBlocked = !canFinishReview && !isStaleRevision && !finishPending;
+  const finishBlockedMessage =
+    pendingCriterionCount > 0
+      ? `Còn ${pendingCriterionCount} tiêu chí chưa chấm. Chấm hết các tiêu chí đã nộp để duyệt xong.`
+      : 'Chấm hết các tiêu chí đã nộp để duyệt xong.';
+  let finishTooltip = 'Hoàn tất duyệt và gửi kết quả cho sinh viên';
+  if (isStaleRevision) {
+    finishTooltip = 'Sinh viên đã cập nhật hồ sơ. Tải bản mới để tiếp tục duyệt.';
+  } else if (finishBlocked) {
+    finishTooltip = finishBlockedMessage;
+  }
+
+  const handleFinishButtonClick = () => {
+    if (isStaleRevision || finishPending) {
+      return;
+    }
+    if (!canFinishReview) {
+      if (isMobileViewport) {
+        setShowFinishBlockedModal(true);
+      }
+      return;
+    }
+    onFinishClick();
+  };
+
   const isClassAssigned =
     detail?.outcomeStatus === 'CLASS_ASSIGNED' || detail?.status === 'CLASS_ASSIGNED';
   const isDecided =
@@ -96,25 +131,32 @@ export function DetailHeader({
 
   let primaryAction = null;
   if (!isDecided) {
+    // Giữ nút có thể nhận hover/tap khi chưa đủ điều kiện: PC hiện tooltip,
+    // mobile mở modal giải thích. Vì vậy dùng aria-disabled thay vì disabled.
     primaryAction = (
-      <Button
-        type="button"
-        variant="drive-primary"
-        shape="pill"
-        size="pill"
-        disabled={!canFinishReview || isStaleRevision || finishPending}
-        onClick={onFinishClick}
-        className={viewStage === 'overview' ? 'max-sm:h-10 max-sm:flex-1' : undefined}
-        title={
-          isStaleRevision
-            ? 'Sinh viên đã cập nhật hồ sơ. Tải bản mới để tiếp tục duyệt.'
-            : canFinishReview
-              ? 'Hoàn tất duyệt và gửi kết quả cho sinh viên'
-              : 'Cần chấm toàn bộ tiêu chí trước khi duyệt xong'
-        }
+      <SimpleTooltip
+        content={finishTooltip}
+        side="bottom"
+        align="end"
+        contentClassName="max-w-64 whitespace-normal leading-relaxed"
       >
-        {finishPending ? 'Đang xử lý...' : 'Duyệt xong'}
-      </Button>
+        <Button
+          type="button"
+          variant="drive-primary"
+          shape="pill"
+          size="pill"
+          disabled={isStaleRevision || finishPending}
+          aria-disabled={!canFinishReview || undefined}
+          onClick={handleFinishButtonClick}
+          className={cn(
+            viewStage === 'overview' ? 'max-sm:h-10 max-sm:flex-1' : undefined,
+            !canFinishReview &&
+              'cursor-not-allowed opacity-50 hover:bg-(--theme-button-bg) active:translate-y-0',
+          )}
+        >
+          {finishPending ? 'Đang xử lý...' : 'Duyệt xong'}
+        </Button>
+      </SimpleTooltip>
     );
   } else if (!isClassAssigned && onReopenReview) {
     primaryAction = (
@@ -324,6 +366,57 @@ export function DetailHeader({
           {primaryAction}
         </div>
       </div>
+
+      {!isDecided && pendingCriterionCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+          <p role="status" className="text-fg-muted text-xs tabular-nums">
+            Đã chấm {totalCriteriaCount - pendingCriterionCount}/{totalCriteriaCount}
+            {' · '}Còn {pendingCriterionCount} tiêu chí
+          </p>
+          {onRejectEarly && (
+            <Button
+              type="button"
+              variant="drive-outline"
+              shape="pill"
+              size="pill"
+              className="max-sm:h-10"
+              disabled={isStaleRevision || finishPending}
+              onClick={onRejectEarly}
+            >
+              Chốt không đạt
+            </Button>
+          )}
+        </div>
+      )}
+
+      <ConfirmationModal
+        isOpen={showFinishBlockedModal}
+        onClose={() => setShowFinishBlockedModal(false)}
+        onConfirm={() => setShowFinishBlockedModal(false)}
+        variant="warning"
+        title="Chưa thể duyệt xong"
+        description="Chấm hết các tiêu chí đã nộp để duyệt xong."
+        confirmText="Đã hiểu"
+        showCancel={false}
+        closeOnBackdropClick
+        maxWidth="md"
+      >
+        {pendingCriterionCount > 0 && (
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 px-3.5 py-3 text-xs dark:border-amber-900/60 dark:bg-amber-950/40">
+            <p className="font-semibold text-amber-900 dark:text-amber-100">
+              Còn {pendingCriterionCount} tiêu chí chưa chấm
+            </p>
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-amber-800 dark:text-amber-200">
+              {pendingCriterionNames.slice(0, 5).map((name, index) => (
+                <li key={`${name}-${index}`}>{name}</li>
+              ))}
+              {pendingCriterionCount > 5 && (
+                <li>... và {pendingCriterionCount - 5} tiêu chí khác</li>
+              )}
+            </ul>
+          </div>
+        )}
+      </ConfirmationModal>
     </div>
   );
 }
