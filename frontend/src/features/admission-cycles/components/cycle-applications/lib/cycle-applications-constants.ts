@@ -16,8 +16,8 @@ export const statusClassNames: Record<string, string> = {
   REJECTED: 'bg-rose-50 text-rose-800 border border-rose-200',
 };
 
-// Tab con trong danh sách hồ sơ: chờ duyệt + đã duyệt (gộp toàn bộ hồ sơ
-// đã có quyết định/xác nhận).
-export type AppListTab = 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
+// Tab con trong danh sách hồ sơ: tất cả + chờ duyệt + đã duyệt (gộp toàn bộ
+// hồ sơ đã có quyết định/xác nhận) + chưa nộp (với đợt roster).
+export type AppListTab = 'ALL' | 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
 
 export const REVIEWER_PAGE_SIZE = 20;

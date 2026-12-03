@@ -10,13 +10,17 @@ import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../../auth/auth.types';
 import { fromDecimal128 } from '../../scoring/decimal-score.util';
+import type { AchievementAttributeField } from '../achievement.types';
 import { hasSubmittedSuccessfully } from '../application-workflow';
 import type {
   CheckCriterionCompatibilityDto,
   CreateCriterionDeclarationDto,
 } from '../dto/criterion-declaration.dto';
 import { assertStudent } from '../lib/achievement-utils';
-import { evaluateCriterionCompatibility } from '../lib/criterion-achievement-compatibility';
+import {
+  type CompatibilityEvidence,
+  evaluateCriterionCompatibility,
+} from '../lib/criterion-achievement-compatibility';
 import { type FileDocument, FileEntity } from '../schemas/file.schema';
 import {
   getActiveAchievementFiles,
@@ -28,6 +32,23 @@ import { AchievementWarehouseService } from './achievement-warehouse.service';
 import { ApplicationLockService } from './application-lock.service';
 import { ApplicationLookupService } from './application-lookup.service';
 import { StudentAchievementService } from './student-achievement.service';
+
+function projectSourceEvidence(
+  schema: AchievementAttributeField[],
+  evidence: CompatibilityEvidence[],
+) {
+  const fileFields = schema.filter((field) => field.type === 'file');
+  const pooledField =
+    fileFields.length === 1 && !evidence.some((file) => file.fieldKey)
+      ? fileFields[0].key
+      : undefined;
+  return evidence.map((file) => ({
+    ...file,
+    fieldKey: fileFields.some((field) => field.key === file.fieldKey)
+      ? file.fieldKey
+      : (pooledField ?? '__UNBOUND__'),
+  }));
+}
 
 @Injectable()
 export class CriterionDeclarationService {
@@ -74,7 +95,12 @@ export class CriterionDeclarationService {
     assertStudent(user);
     const { cycle, criterion } = await this.context(user, cycleId, code);
     const { source, evidence, schema } = await this.source(user.id, dto.sourceAchievementId);
-    const result = evaluateCriterionCompatibility(criterion, { ...source, evidence }, schema);
+    const projected = projectSourceEvidence(criterion.inputSchema ?? [], evidence);
+    const result = evaluateCriterionCompatibility(
+      criterion,
+      { ...source, evidence: projected },
+      schema,
+    );
     return {
       ...result,
       cycleId,
@@ -92,7 +118,7 @@ export class CriterionDeclarationService {
             .filter((field) => field.type === 'file')
             .map((field) => [
               field.key,
-              evidence.filter((file) => file.fieldKey === field.key).map((file) => file.fileId),
+              projected.filter((file) => file.fieldKey === field.key).map((file) => file.fileId),
             ]),
         ),
       },
@@ -101,6 +127,9 @@ export class CriterionDeclarationService {
 
   async create(user: AuthUser, cycleId: string, code: string, dto: CreateCriterionDeclarationDto) {
     assertStudent(user);
+    if (dto.replaceSourceInWarehouse && !dto.sourceAchievementId) {
+      throw new BadRequestException('Vui lòng chọn thành tích trong kho cần ghi đè.');
+    }
     // Authorize before opening a transaction; repeat after the serialization gate.
     await this.context(user, cycleId, code);
     const session = await this.connection.startSession();
@@ -138,10 +167,12 @@ export class CriterionDeclarationService {
         const original = dto.sourceAchievementId
           ? await this.source(user.id, dto.sourceAchievementId, session)
           : null;
+        const inputSchema = criterion.inputSchema ?? [];
+        const projected = projectSourceEvidence(inputSchema, original?.evidence ?? []);
         const suggested = original
           ? evaluateCriterionCompatibility(
               criterion,
-              { ...original.source, evidence: original.evidence },
+              { ...original.source, evidence: projected },
               original.schema,
             ).prefill.attributes
           : {};
@@ -160,11 +191,11 @@ export class CriterionDeclarationService {
           dto.fileBindings ??
           (original
             ? Object.fromEntries(
-                (criterion.inputSchema ?? [])
+                inputSchema
                   .filter((field) => field.type === 'file')
                   .map((field) => [
                     field.key,
-                    original.evidence
+                    projected
                       .filter(
                         (file) => file.fieldKey === field.key && fileIds.includes(file.fileId),
                       )
@@ -219,7 +250,19 @@ export class CriterionDeclarationService {
             issues: validation.issues,
           });
         }
-        if (dto.saveToWarehouse) {
+        if (original && dto.replaceSourceInWarehouse) {
+          const replacement = await this.achievements.updateOne(
+            { _id: original.source._id, studentId: user.id, inWarehouse: { $ne: false } },
+            { $set: { inWarehouse: false } },
+            { session },
+          );
+          if (replacement.matchedCount !== 1) {
+            throw new ConflictException({
+              code: 'WAREHOUSE_ACHIEVEMENT_NOT_FOUND',
+              message: 'Mục gốc đã thay đổi trong kho. Vui lòng chọn lại.',
+            });
+          }
+        } else if (dto.saveToWarehouse) {
           await this.warehouse.assertCapacity(user.id, session);
         }
         await this.achievements.create(
@@ -240,7 +283,7 @@ export class CriterionDeclarationService {
               attributes: validation.prefill.attributes,
               attributesSchemaVersion: type.currentSchemaVersion ?? 1,
               status: 'DRAFT',
-              inWarehouse: dto.saveToWarehouse === true,
+              inWarehouse: dto.saveToWarehouse === true || dto.replaceSourceInWarehouse === true,
               declarationCycleId: cycleId,
               declarationCriterionCode: criterion.code,
               declarationInputSchema: criterion.inputSchema ?? [],

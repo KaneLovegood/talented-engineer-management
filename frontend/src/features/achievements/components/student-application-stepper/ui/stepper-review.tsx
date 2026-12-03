@@ -17,6 +17,7 @@ import { AchievementSelector } from '@/features/achievements/components/achievem
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
 import { SubmittedReviewPanel } from '@/features/achievements/components/student-application-stepper/ui/submitted-review-panel';
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
+import type { StudentApplicationSelection } from '@/features/achievements/types/achievement.types';
 
 interface StepperReviewProps {
   application: any;
@@ -185,8 +186,7 @@ export function StepperReview({
               Có thành tích mới muốn thêm vào hồ sơ?
             </p>
             <p className="mt-1 leading-relaxed text-blue-800">
-              Bạn có thể chỉnh sửa hồ sơ đã nộp rồi nộp lại để giảng viên duyệt bản mới nhất. Hồ sơ
-              nộp lại sẽ hiện nhãn "Nộp lại" phía giảng viên.
+              Bạn có thể chỉnh sửa hồ sơ đã nộp, sau đó nộp lại để giảng viên duyệt bản mới nhất.
               {(application?.resubmitCount ?? 0) > 0 && (
                 <span className="mt-1 block font-semibold text-blue-950">
                   Hồ sơ này đã nộp lại {application?.resubmitCount} lần
@@ -250,7 +250,7 @@ export function StepperReview({
       >
         <div className="border-b border-slate-100 px-4 py-3">
           <h4 id="review-criteria-heading" className="text-sm font-bold text-slate-900">
-            1. Minh chứng đã khai báo ({reviewCriteria.length})
+            1. Minh chứng trong hồ sơ ({reviewCriteria.length})
           </h4>
           <p className="mt-0.5 text-xs text-slate-500">
             Xem lại các minh chứng đã chọn cho từng tiêu chí trước khi nộp cho giảng viên duyệt.
@@ -260,7 +260,7 @@ export function StepperReview({
         <div className="p-3 sm:p-4">
           {reviewCriteria.length === 0 ? (
             <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">
-              Chưa khai báo tiêu chí nào. Vui lòng quay lại bước Chọn thành tích để chọn minh chứng.
+              Chưa có minh chứng trong hồ sơ. Quay lại bước Chọn thành tích để thêm minh chứng.
             </p>
           ) : (
             <div className="grid gap-2.5">
@@ -272,6 +272,14 @@ export function StepperReview({
                   achievements={effectiveAchievements}
                   disabled
                   selectedIds={selections[criterion.code] ?? []}
+                  submittedIds={
+                    submitted
+                      ? application?.selections?.find(
+                          (selection: StudentApplicationSelection) =>
+                            selection.criterionCode === criterion.code,
+                        )?.achievementIds
+                      : undefined
+                  }
                   onChange={() => undefined}
                 />
               ))}

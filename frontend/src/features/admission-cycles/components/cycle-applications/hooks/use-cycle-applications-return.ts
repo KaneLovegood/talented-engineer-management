@@ -13,6 +13,7 @@ import {
 import type { CycleTab } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-header';
 
 export const APP_TAB_BY_PARAM: Record<string, AppListTab> = {
+  all: 'ALL',
   approved: 'DECIDED',
   confirmed: 'DECIDED',
   decided: 'DECIDED',

@@ -9,6 +9,7 @@ import {
   combineLocalDateAndTime,
   extractLocalTime,
   formatDayKey,
+  getCycleScheduleError,
   parseDayKey,
 } from '@/features/admission-cycles/components/admission-cycle-detail/lib/cycle-schedule-calendar';
 import type { AdmissionCycleStatus } from '@/features/admission-cycles/types/admission-cycle.types';
@@ -31,9 +32,6 @@ function getNextDayKey(dayKey: string): string | null {
 interface CycleScheduleFormCardProps {
   cycleName?: string;
   endDate: string;
-  isEndBeforeStart?: boolean;
-  isStartInPast?: boolean;
-  minStartDate?: string;
   onEndDateChange: (value: string) => void;
   onStartDateChange: (value: string) => void;
   startDate: string;
@@ -47,8 +45,6 @@ interface CycleScheduleFormCardProps {
  */
 export function CycleScheduleFormCard({
   endDate,
-  isEndBeforeStart: externalEndBeforeStart,
-  isStartInPast = false,
   onEndDateChange,
   onStartDateChange,
   startDate,
@@ -62,14 +58,12 @@ export function CycleScheduleFormCard({
   const startDayKey = toDayKeyOrNull(startDate);
   const endDayKey = toDayKeyOrNull(endDate);
 
-  const { durationDays, isEndBeforeStart } = useMemo(() => {
+  const durationDays = useMemo(() => {
     const startObj = startDate ? new Date(startDate) : null;
     const endObj = endDate ? new Date(endDate) : null;
     const startMs = startObj ? startObj.getTime() : Number.NaN;
     const endMs = endObj ? endObj.getTime() : Number.NaN;
     const validDates = Number.isFinite(startMs) && Number.isFinite(endMs);
-    const computedEndBeforeStart = validDates && endMs <= startMs;
-    let days: number | null = null;
     if (validDates && endMs > startMs && startObj && endObj) {
       const startDayMs = new Date(
         startObj.getFullYear(),
@@ -81,19 +75,20 @@ export function CycleScheduleFormCard({
         endObj.getMonth(),
         endObj.getDate(),
       ).getTime();
-      days = Math.max(1, Math.round((endDayMs - startDayMs) / DAY_MS));
+      return Math.max(1, Math.round((endDayMs - startDayMs) / DAY_MS));
     }
-    return {
-      durationDays: days,
-      isEndBeforeStart: externalEndBeforeStart ?? computedEndBeforeStart,
-    };
-  }, [endDate, externalEndBeforeStart, startDate]);
+    return null;
+  }, [endDate, startDate]);
 
   const isStartInvalid = !startParts;
-  const isEndInvalid = isEndBeforeStart || !endParts;
+  const scheduleError = getCycleScheduleError(startDate, endDate);
+  const hasInvalidRange = Boolean(startParts && endParts && scheduleError);
+  const isEndInvalid = hasInvalidRange || !endParts;
 
-  const minEndDayKey =
+  const firstEndDayKey =
     startDayKey && startTime === '23:59' ? getNextDayKey(startDayKey) : startDayKey;
+  const todayKey = formatDayKey(new Date());
+  const minEndDayKey = firstEndDayKey && firstEndDayKey > todayKey ? firstEndDayKey : todayKey;
 
   const handleCalendarDaySelect = (dayKey: string) => {
     if (activeRole === 'start') {
@@ -150,25 +145,21 @@ export function CycleScheduleFormCard({
     }
   };
 
-  let scheduleErrorMessage: string | null = null;
+  let scheduleErrorMessage: string | null;
   if (isStartInvalid) {
     scheduleErrorMessage = 'Vui lòng chọn ngày bắt đầu nhận hồ sơ.';
   } else if (!endParts) {
     scheduleErrorMessage = 'Vui lòng chọn ngày kết thúc nhận hồ sơ.';
-  } else if (isEndBeforeStart) {
-    scheduleErrorMessage = 'Thời gian kết thúc phải sau thời gian bắt đầu.';
+  } else {
+    scheduleErrorMessage = scheduleError;
   }
 
   let badgeLabel = 'Chưa chọn';
   let badgeClassName = 'bg-drive-card text-slate-600 dark:bg-neutral-800 dark:text-neutral-300';
-  if (isEndBeforeStart) {
+  if (hasInvalidRange) {
     badgeLabel = 'Lịch chưa hợp lệ';
     badgeClassName =
       'border border-rose-200/80 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200';
-  } else if (isStartInPast) {
-    badgeLabel = 'Bắt đầu đã qua';
-    badgeClassName =
-      'border border-amber-200/80 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-200';
   } else if (durationDays !== null) {
     badgeLabel = `${durationDays} ngày`;
     badgeClassName =
@@ -296,7 +287,7 @@ export function CycleScheduleFormCard({
                   <DateInput
                     id="cycle-end-date"
                     value={endDayKey ?? ''}
-                    min={minEndDayKey ?? undefined}
+                    min={minEndDayKey}
                     error={isEndInvalid}
                     onFocus={() => setActiveRole('end')}
                     onChange={(dayKey) => handleDateInputChange('end', dayKey)}
@@ -346,7 +337,7 @@ export function CycleScheduleFormCard({
                 Chọn nhanh:
               </span>
               {DURATION_PRESETS.map((days) => {
-                const isActivePreset = !isEndBeforeStart && durationDays === days;
+                const isActivePreset = !scheduleError && durationDays === days;
                 return (
                   <button
                     key={days}

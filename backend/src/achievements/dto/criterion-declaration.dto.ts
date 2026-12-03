@@ -31,6 +31,10 @@ export class CreateCriterionDeclarationDto extends OmitType(CreateAchievementDto
   saveToWarehouse?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  replaceSourceInWarehouse?: boolean;
+
+  @IsOptional()
   @IsArray()
   @ArrayMaxSize(5)
   @ArrayUnique()

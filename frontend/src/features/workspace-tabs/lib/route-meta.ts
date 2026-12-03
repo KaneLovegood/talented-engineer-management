@@ -154,6 +154,14 @@ const DYNAMIC_ROUTE_META: Array<{ pattern: RegExp; meta: WorkspaceRouteMeta }> =
     pattern: /^\/dashboard\/admission-cycles\/[^/]+$/,
     meta: { title: 'Chi tiết đợt xét duyệt', iconKey: 'calendar-days', formKey: null },
   },
+  {
+    pattern: /^\/dashboard\/achievements\/[^/]+\/edit$/,
+    meta: { title: 'Chỉnh sửa thành tích', iconKey: 'file-badge', formKey: null },
+  },
+  {
+    pattern: /^\/dashboard\/achievements\/[^/]+$/,
+    meta: { title: 'Chi tiết thành tích', iconKey: 'file-badge', formKey: null },
+  },
 ];
 
 const TEMPLATE_TYPE_TITLES: Record<string, string> = {

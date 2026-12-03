@@ -33,7 +33,11 @@ describe('criterion declarations', () => {
 
   beforeEach(() => {
     session = { withTransaction: jest.fn(async (work) => work()), endSession: jest.fn() };
-    achievements = { findOne: jest.fn(() => chain(source)), create: jest.fn() };
+    achievements = {
+      findOne: jest.fn(() => chain(source)),
+      create: jest.fn(),
+      updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+    };
     files = { find: jest.fn(() => chain([])) };
     lookups = {
       loadCycleForStudent: jest
@@ -115,6 +119,63 @@ describe('criterion declarations', () => {
       { session },
     );
     expect(warehouse.assertCapacity).not.toHaveBeenCalled();
+  });
+
+  it('keeps the source in the warehouse when adding the edited declaration as a new item', async () => {
+    await service.create(user, 'cycle', 'ENG', {
+      expectedCriteriaVersionId: 'version',
+      sourceAchievementId: source._id,
+      attributes: { SCORE: 7 },
+      saveToWarehouse: true,
+    });
+
+    expect(warehouse.assertCapacity).toHaveBeenCalledWith('student', session);
+    expect(achievements.updateOne).not.toHaveBeenCalled();
+    expect(achievements.create).toHaveBeenCalledWith(
+      [expect.objectContaining({ inWarehouse: true, declarationCycleId: 'cycle' })],
+      { session },
+    );
+  });
+
+  it('replaces only the source warehouse membership in the declaration transaction', async () => {
+    await service.create(user, 'cycle', 'ENG', {
+      expectedCriteriaVersionId: 'version',
+      sourceAchievementId: source._id,
+      attributes: { SCORE: 7 },
+      replaceSourceInWarehouse: true,
+    });
+
+    expect(warehouse.assertCapacity).not.toHaveBeenCalled();
+    expect(achievements.updateOne).toHaveBeenCalledWith(
+      { _id: source._id, studentId: 'student', inWarehouse: { $ne: false } },
+      { $set: { inWarehouse: false } },
+      { session },
+    );
+    expect(achievements.create).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          _id: expect.not.stringMatching(/^source$/),
+          inWarehouse: true,
+          declarationCycleId: 'cycle',
+          attributes: { SCORE: 7 },
+        }),
+      ],
+      { session },
+    );
+  });
+
+  it('keeps the source in the warehouse when its replacement fails form validation', async () => {
+    await expect(
+      service.create(user, 'cycle', 'ENG', {
+        expectedCriteriaVersionId: 'version',
+        sourceAchievementId: source._id,
+        attributes: {},
+        replaceSourceInWarehouse: true,
+      }),
+    ).rejects.toThrow();
+
+    expect(achievements.updateOne).not.toHaveBeenCalled();
+    expect(achievements.create).not.toHaveBeenCalled();
   });
 
   it('uses valid defaults for optional metadata left blank by the form', async () => {

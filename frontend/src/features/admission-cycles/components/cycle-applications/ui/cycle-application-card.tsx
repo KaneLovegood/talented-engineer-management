@@ -98,7 +98,7 @@ export function CycleApplicationCard({
           <div className="flex items-center gap-2">
             <span
               className={`block size-2 shrink-0 rounded-full ${state.dotClass}`}
-              aria-label={state.statusLabel}
+              aria-label={state.dotLabel}
             />
             <h3 className="group-hover:text-accent truncate text-sm leading-snug font-semibold text-slate-900 transition-colors dark:text-neutral-100">
               {app.studentName || 'Sinh viên'}
@@ -198,7 +198,7 @@ export function CycleApplicationCard({
       )}
 
       {/* Footer: Hình thức + Thời điểm nộp | Trạng thái & Thao tác duyệt tiêu chí */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 text-xs dark:border-neutral-700/70">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 text-xs dark:border-neutral-700/70">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-slate-500 dark:text-neutral-400">
           {state.isPaper ? (
             <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">

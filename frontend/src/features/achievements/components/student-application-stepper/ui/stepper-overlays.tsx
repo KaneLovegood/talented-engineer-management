@@ -6,13 +6,17 @@ import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
 import {
+  addedImpactLines,
   invalidatedImpactLines,
   type ResubmissionImpactLine,
 } from '@/features/achievements/lib/application-resubmission';
+import type { StudentApplicationSelection } from '@/features/achievements/types/achievement.types';
 
 interface StepperOverlaysProps {
   busy: boolean;
-  confirmImpact: ResubmissionImpactLine[];
+  confirmImpact?: ResubmissionImpactLine[];
+  draftSelections: Array<Pick<StudentApplicationSelection, 'criterionCode'>>;
+  invalidatesReview: boolean;
   isSubmitting: boolean;
   isWithdrawPending: boolean;
   onClosePreview: () => void;
@@ -21,8 +25,8 @@ interface StepperOverlaysProps {
   onConfirmResubmit: () => void;
   onConfirmWithdraw: () => void;
   pdfPreviewFile: PreviewFile | null;
-  showResubmitConfirm: boolean;
   showWithdrawConfirm: boolean;
+  submittedSelections: StudentApplicationSelection[];
 }
 
 // Modal hủy nháp + xem PDF + xác nhận nộp lại, tách từ
@@ -30,6 +34,8 @@ interface StepperOverlaysProps {
 export function StepperOverlays({
   busy,
   confirmImpact,
+  draftSelections,
+  invalidatesReview,
   isSubmitting,
   isWithdrawPending,
   onClosePreview,
@@ -38,9 +44,37 @@ export function StepperOverlays({
   onConfirmResubmit,
   onConfirmWithdraw,
   pdfPreviewFile,
-  showResubmitConfirm,
   showWithdrawConfirm,
+  submittedSelections,
 }: StepperOverlaysProps) {
+  const draftCodes = new Set(
+    draftSelections.map(({ criterionCode }) => criterionCode.trim().toUpperCase()),
+  );
+  const submittedCodes = new Set(
+    submittedSelections.map(({ criterionCode }) => criterionCode.trim().toUpperCase()),
+  );
+  const added = addedImpactLines(confirmImpact ?? []);
+  const invalidated = invalidatedImpactLines(confirmImpact ?? []);
+  const criterionGroups = [
+    {
+      label: 'Tiêu chí nộp lại',
+      lines: [
+        ...invalidated.filter((line) => draftCodes.has(line.criterionCode)),
+        ...added.filter((line) => submittedCodes.has(line.criterionCode)),
+      ],
+    },
+    {
+      label: 'Tiêu chí nộp thêm',
+      lines: added.filter((line) => !submittedCodes.has(line.criterionCode)),
+    },
+    {
+      label: 'Tiêu chí không nộp lại',
+      lines: (confirmImpact ?? []).filter(
+        (line) => !draftCodes.has(line.criterionCode) && submittedCodes.has(line.criterionCode),
+      ),
+    },
+  ].filter(({ lines }) => lines.length > 0);
+
   return (
     <>
       {/* Confirmation Modal for Withdrawing Draft */}
@@ -59,8 +93,7 @@ export function StepperOverlays({
       {/* File Preview Modal for PDF */}
       <FilePreviewModal file={pdfPreviewFile} onClose={onClosePreview} />
 
-      {/* Modal xác nhận nộp lại: liệt kê tiêu chí sẽ gửi chấm lại */}
-      {showResubmitConfirm && (
+      {confirmImpact && (
         <div
           role="dialog"
           aria-modal="true"
@@ -73,31 +106,27 @@ export function StepperOverlays({
             onClick={(event) => event.stopPropagation()}
           >
             <h3 className="text-base font-bold text-slate-900">Xác nhận nộp lại hồ sơ</h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-700">
-              Bạn đã bổ sung minh chứng theo yêu cầu. Các tiêu chí dưới đây sẽ được gửi lại cho
-              giảng viên chấm.
-            </p>
-            <ul className="mt-3 max-h-56 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
-              {invalidatedImpactLines(confirmImpact).map((line) => (
-                <li
-                  key={`${line.criterionCode}::${line.sourceAchievementId}`}
-                  className="flex items-start justify-between gap-2"
-                >
-                  <span className="font-medium text-slate-800">
-                    {line.title ?? line.sourceAchievementId}
-                    <span className="ml-1.5 text-xs font-normal text-slate-500">
-                      ({line.criterionName ?? line.criterionCode})
-                    </span>
-                  </span>
-                  <span className="shrink-0 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-800">
-                    Nộp lại
-                  </span>
-                </li>
-              ))}
-              {invalidatedImpactLines(confirmImpact).length === 0 && (
-                <li className="text-xs text-slate-500">Không có tiêu chí nào thay đổi.</li>
-              )}
-            </ul>
+            {criterionGroups.length > 0 && (
+              <div className="mt-3 max-h-56 divide-y divide-slate-200 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm">
+                {criterionGroups.map(({ label, lines }) => {
+                  const namesByCode = new Map(
+                    lines.map(({ criterionCode, criterionName }) => [criterionCode, criterionName]),
+                  );
+                  return (
+                    <div key={label} className="space-y-1 py-3">
+                      <h4 className="text-xs font-semibold text-slate-600">
+                        {label} ({namesByCode.size})
+                      </h4>
+                      <ul className="space-y-1 font-medium break-words text-slate-800">
+                        {[...namesByCode].map(([code, name]) => (
+                          <li key={code}>{name ?? 'Không rõ tên tiêu chí'}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button
                 type="button"
@@ -118,7 +147,7 @@ export function StepperOverlays({
                 ) : (
                   <Send className="mr-1.5 size-4" />
                 )}
-                Nộp lại
+                Nộp lại hồ sơ
               </Button>
             </div>
           </div>

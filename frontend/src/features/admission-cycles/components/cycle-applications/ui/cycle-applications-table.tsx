@@ -5,16 +5,20 @@ import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 import { PinnedPaginationFooter } from '@/components/ui/pagination';
-import { TableRowsSkeleton } from '@/components/ui/skeleton';
+import type { ViewMode } from '@/components/ui/view-mode-switch';
 import type { SortDimension } from '@/features/admission-cycles/components/applications-filter-card';
 import type { CycleTableSortColumn } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-filters';
 import type { CycleApplicationItemProps } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-application-item';
-import { REVIEWER_PAGE_SIZE } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
+import {
+  type AppListTab,
+  REVIEWER_PAGE_SIZE,
+} from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import { CycleApplicationCard } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-card';
 import { CycleApplicationRow } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-row';
+import { CycleApplicationsSkeleton } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-skeleton';
 
 interface CycleApplicationsTableProps {
-  appListTab: 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
+  appListTab: AppListTab;
   isCycleEnded?: boolean;
   onOpenRemindModal?: (app: any) => void;
   bulkConfirmTargets: any[];
@@ -61,6 +65,7 @@ interface CycleApplicationsTableProps {
   ) => 'student' | 'submittedAt' | 'score' | 'status' | null;
   tabTotal: number;
   tableScrollRef?: RefObject<HTMLDivElement | null>;
+  viewMode?: ViewMode;
   visibleApps: any[];
   cycleId: string;
 }
@@ -113,6 +118,7 @@ export function CycleApplicationsTable({
   tableColumnOf,
   tabTotal,
   tableScrollRef,
+  viewMode = 'list',
   visibleApps,
 }: CycleApplicationsTableProps) {
   const effectivePageSize = pageSize ?? REVIEWER_PAGE_SIZE;
@@ -145,15 +151,17 @@ export function CycleApplicationsTable({
 
   const emptyTitle =
     tabTotal === 0
-      ? appListTab === 'UNSUBMITTED'
-        ? 'Không có sinh viên nào chưa nộp hồ sơ'
-        : appListTab === 'PENDING'
-          ? isCycleEnded
-            ? 'Chưa có hồ sơ nào không đạt'
-            : 'Chưa có hồ sơ nào chờ duyệt'
-          : isCycleEnded
-            ? 'Chưa có hồ sơ nào đạt'
-            : 'Chưa có hồ sơ nào đã duyệt'
+      ? appListTab === 'ALL'
+        ? 'Chưa có hồ sơ nào'
+        : appListTab === 'UNSUBMITTED'
+          ? 'Không có sinh viên nào chưa nộp hồ sơ'
+          : appListTab === 'PENDING'
+            ? isCycleEnded
+              ? 'Chưa có hồ sơ nào không đạt'
+              : 'Chưa có hồ sơ nào chờ duyệt'
+            : isCycleEnded
+              ? 'Chưa có hồ sơ nào đạt'
+              : 'Chưa có hồ sơ nào đã duyệt'
       : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại';
 
   const emptySubtitle =
@@ -166,7 +174,10 @@ export function CycleApplicationsTable({
     canApprove,
     canConfirmApp,
     canReviewCriterion:
-      canApprove && appListTab === 'PENDING' && !isCriteriaError && !isCriteriaLoading,
+      canApprove &&
+      (appListTab === 'PENDING' || appListTab === 'ALL') &&
+      !isCriteriaError &&
+      !isCriteriaLoading,
     confirmActionLabel,
     criterionDisplayFields,
     criterionSubmissionByAppId,
@@ -258,35 +269,11 @@ export function CycleApplicationsTable({
         )}
 
       {isInitialLoading ? (
-        <>
-          <div className="space-y-2.5 md:hidden">
-            {[1, 2, 3, 4].map((index) => (
-              <div
-                key={index}
-                className="bg-drive-card animate-pulse space-y-3 rounded-2xl p-4 dark:bg-neutral-800/70"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1.5">
-                    <div className="h-4 w-40 rounded bg-slate-200 dark:bg-neutral-700" />
-                    <div className="h-3 w-24 rounded bg-slate-200/80 dark:bg-neutral-700/80" />
-                  </div>
-                  <div className="h-6 w-14 rounded-lg bg-slate-200 dark:bg-neutral-700" />
-                </div>
-                <div className="flex items-center justify-between border-t border-slate-200/70 pt-2.5 dark:border-neutral-700/70">
-                  <div className="h-3 w-36 rounded bg-slate-200/80 dark:bg-neutral-700/80" />
-                  <div className="h-5 w-20 rounded-full bg-slate-200 dark:bg-neutral-700" />
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="bg-drive-surface/60 hidden rounded-2xl p-2 md:block dark:bg-neutral-900/50">
-            <table className="w-full border-collapse">
-              <tbody>
-                <TableRowsSkeleton columns={skeletonColumns} rows={effectivePageSize} />
-              </tbody>
-            </table>
-          </div>
-        </>
+        <CycleApplicationsSkeleton
+          rows={effectivePageSize}
+          skeletonColumns={skeletonColumns}
+          viewMode={viewMode}
+        />
       ) : visibleApps.length === 0 ? (
         <div className="flex flex-col gap-3">
           <div className="border-line-strong/70 bg-drive-surface/50 flex flex-col items-center justify-center rounded-2xl border border-dashed p-8 text-center sm:p-12 dark:bg-neutral-900/40">
@@ -306,15 +293,22 @@ export function CycleApplicationsTable({
         </div>
       ) : (
         <div aria-busy={isUpdating} className="flex min-h-0 flex-1 flex-col gap-3">
-          {/* Mobile: ưu tiên hiển thị danh sách dạng thẻ thay vì bảng ngang */}
+          {/* Mobile luôn hiển thị dạng thẻ; Desktop hiển thị dạng thẻ khi chọn chế độ lưới */}
           <div
+            ref={viewMode === 'grid' ? tableScrollRef : undefined}
             className={
               isFullViewport
-                ? 'min-h-0 w-full flex-1 overflow-y-auto overscroll-contain md:hidden'
-                : 'w-full md:hidden'
+                ? `min-h-0 w-full flex-1 overflow-y-auto overscroll-contain ${viewMode === 'list' ? 'md:hidden' : ''}`
+                : `w-full ${viewMode === 'list' ? 'md:hidden' : ''}`
             }
           >
-            <div className="space-y-2.5 pb-1">
+            <div
+              className={
+                viewMode === 'grid'
+                  ? 'grid grid-cols-1 gap-3 pb-1 md:grid-cols-2 xl:grid-cols-3'
+                  : 'space-y-2.5 pb-1'
+              }
+            >
               {visibleApps.map((app: any) => (
                 <CycleApplicationCard key={app.id} {...buildItemProps(app)} />
               ))}
@@ -322,155 +316,157 @@ export function CycleApplicationsTable({
           </div>
 
           {/* Desktop: bảng dữ liệu chuẩn Google Drive */}
-          <div className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl md:flex">
-            <div
-              ref={tableScrollRef}
-              className={
-                isFullViewport
-                  ? 'min-h-0 w-full flex-1 overflow-auto overscroll-contain'
-                  : 'w-full overflow-x-auto'
-              }
-            >
-              <table className="w-full min-w-[900px] border-collapse text-left text-sm">
-                <thead className="table-header-brand sticky top-0 z-10 border-b text-xs font-semibold select-none sm:text-sm">
-                  <tr>
-                    <th scope="col" className="min-w-max px-4 py-2.5 text-left whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onSort('student')}
-                        className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
-                      >
-                        <span className="whitespace-nowrap">Sinh viên</span>
-                        {renderTableSortIcon('student')}
-                      </button>
-                    </th>
-                    <th
-                      scope="col"
-                      className="w-36 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
-                    >
-                      Hình thức nộp
-                    </th>
-                    <th
-                      scope="col"
-                      className="w-40 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onSort('submittedAt')}
-                        className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
-                      >
-                        <span className="whitespace-nowrap">Thời điểm nộp</span>
-                        {renderTableSortIcon('submittedAt')}
-                      </button>
-                    </th>
-                    {isCriterionMode && (
+          {viewMode === 'list' && (
+            <div className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl md:flex">
+              <div
+                ref={tableScrollRef}
+                className={
+                  isFullViewport
+                    ? 'min-h-0 w-full flex-1 overflow-auto overscroll-contain'
+                    : 'w-full overflow-x-auto'
+                }
+              >
+                <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+                  <thead className="table-header-brand sticky top-0 z-10 border-b text-xs font-semibold select-none sm:text-sm">
+                    <tr>
+                      <th scope="col" className="min-w-max px-4 py-2.5 text-left whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => onSort('student')}
+                          className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
+                        >
+                          <span className="whitespace-nowrap">Sinh viên</span>
+                          {renderTableSortIcon('student')}
+                        </button>
+                      </th>
                       <th
                         scope="col"
-                        className="w-28 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                        className="w-36 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
                       >
-                        Minh chứng
+                        Hình thức nộp
                       </th>
-                    )}
-                    {isCriterionMode &&
-                      (criterionDisplayFields.length > 0 ? (
-                        criterionDisplayFields.map((field: any) => {
-                          const label = String(field?.label || field?.code || field?.key || '')
-                            .replace(/\s*\(\s*\*\s*\)\s*/g, '')
-                            .replace(/\s*\*\s*/g, '')
-                            .trim();
-                          const attrKey = String(field?.code || field?.key || '');
-                          const attrColumn = `attr:${attrKey}` as const;
-                          return (
-                            <th
-                              key={field?.code || field?.key}
-                              scope="col"
-                              className="min-w-max px-4 py-2.5 text-left whitespace-nowrap"
-                              title={selectedCriterion?.name}
-                            >
-                              {attrKey ? (
-                                <button
-                                  type="button"
-                                  onClick={() => onSort(attrColumn)}
-                                  className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-left text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
-                                  title={`Sắp xếp theo ${label || 'nội dung nộp'}`}
-                                >
-                                  <span className="whitespace-nowrap">
-                                    {label || 'Nội dung nộp'}
-                                  </span>
-                                  <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap">
-                                    {field.required && <span className="text-rose-500">*</span>}
-                                    {renderTableSortIcon(attrColumn)}
-                                  </span>
-                                </button>
-                              ) : (
-                                <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
-                                  <span>{label || 'Nội dung nộp'}</span>
-                                  {field.required && (
-                                    <span className="ml-0.5 text-rose-500">*</span>
-                                  )}
-                                </span>
-                              )}
-                            </th>
-                          );
-                        })
-                      ) : (
-                        <th
-                          scope="col"
-                          className="min-w-max px-4 py-2.5 text-left whitespace-nowrap"
-                        >
-                          Nội dung nộp
-                        </th>
-                      ))}
-                    <th
-                      scope="col"
-                      className="w-32 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onSort('score')}
-                        className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
-                        title={
-                          isCriterionMode && selectedCriterion
-                            ? `Tổng điểm (tiêu chí: ${selectedCriterion.name})`
-                            : 'Điểm tổng hệ thống'
-                        }
-                      >
-                        <span className="whitespace-nowrap">Tổng điểm</span>
-                        {renderTableSortIcon('score')}
-                      </button>
-                    </th>
-                    {appListTab !== 'PENDING' && (
                       <th
                         scope="col"
                         className="w-40 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
                       >
                         <button
                           type="button"
-                          onClick={() => onSort('status')}
+                          onClick={() => onSort('submittedAt')}
                           className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
-                          title="Sắp xếp theo trạng thái"
                         >
-                          <span className="whitespace-nowrap">Trạng thái</span>
-                          {renderTableSortIcon('status')}
+                          <span className="whitespace-nowrap">Thời điểm nộp</span>
+                          {renderTableSortIcon('submittedAt')}
                         </button>
                       </th>
-                    )}
-                    <th
-                      scope="col"
-                      className="w-32 min-w-[120px] px-4 py-2.5 text-right whitespace-nowrap"
-                    >
-                      Thao tác
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="w-full">
-                  {visibleApps.map((app: any) => (
-                    <CycleApplicationRow key={app.id} {...buildItemProps(app)} />
-                  ))}
-                </tbody>
-              </table>
+                      {isCriterionMode && (
+                        <th
+                          scope="col"
+                          className="w-28 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                        >
+                          Minh chứng
+                        </th>
+                      )}
+                      {isCriterionMode &&
+                        (criterionDisplayFields.length > 0 ? (
+                          criterionDisplayFields.map((field: any) => {
+                            const label = String(field?.label || field?.code || field?.key || '')
+                              .replace(/\s*\(\s*\*\s*\)\s*/g, '')
+                              .replace(/\s*\*\s*/g, '')
+                              .trim();
+                            const attrKey = String(field?.code || field?.key || '');
+                            const attrColumn = `attr:${attrKey}` as const;
+                            return (
+                              <th
+                                key={field?.code || field?.key}
+                                scope="col"
+                                className="min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                                title={selectedCriterion?.name}
+                              >
+                                {attrKey ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onSort(attrColumn)}
+                                    className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-left text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
+                                    title={`Sắp xếp theo ${label || 'nội dung nộp'}`}
+                                  >
+                                    <span className="whitespace-nowrap">
+                                      {label || 'Nội dung nộp'}
+                                    </span>
+                                    <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap">
+                                      {field.required && <span className="text-rose-500">*</span>}
+                                      {renderTableSortIcon(attrColumn)}
+                                    </span>
+                                  </button>
+                                ) : (
+                                  <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
+                                    <span>{label || 'Nội dung nộp'}</span>
+                                    {field.required && (
+                                      <span className="ml-0.5 text-rose-500">*</span>
+                                    )}
+                                  </span>
+                                )}
+                              </th>
+                            );
+                          })
+                        ) : (
+                          <th
+                            scope="col"
+                            className="min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                          >
+                            Nội dung nộp
+                          </th>
+                        ))}
+                      <th
+                        scope="col"
+                        className="w-32 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onSort('score')}
+                          className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
+                          title={
+                            isCriterionMode && selectedCriterion
+                              ? `Tổng điểm (tiêu chí: ${selectedCriterion.name})`
+                              : 'Điểm tổng hệ thống'
+                          }
+                        >
+                          <span className="whitespace-nowrap">Tổng điểm</span>
+                          {renderTableSortIcon('score')}
+                        </button>
+                      </th>
+                      {appListTab !== 'PENDING' && (
+                        <th
+                          scope="col"
+                          className="w-40 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onSort('status')}
+                            className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
+                            title="Sắp xếp theo trạng thái"
+                          >
+                            <span className="whitespace-nowrap">Trạng thái</span>
+                            {renderTableSortIcon('status')}
+                          </button>
+                        </th>
+                      )}
+                      <th
+                        scope="col"
+                        className="min-w-[212px] px-4 py-2.5 text-right whitespace-nowrap"
+                      >
+                        Thao tác
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="w-full">
+                    {visibleApps.map((app: any) => (
+                      <CycleApplicationRow key={app.id} {...buildItemProps(app)} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>

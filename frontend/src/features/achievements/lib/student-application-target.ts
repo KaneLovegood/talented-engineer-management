@@ -10,7 +10,14 @@ export function studentApplicationCurrentHref(cycleId: string): string {
 }
 
 export function resolveStudentApplicationTarget(input: {
-  applications: Array<{ cycleId: string; id: string | null; status?: string }>;
+  applications: Array<{
+    attemptNumber?: number;
+    canEdit?: boolean;
+    cycleId: string;
+    id: string | null;
+    requiresCriteriaResubmission?: boolean;
+    status?: string;
+  }>;
   cycleId: string | null;
   id: string | null;
   isPending: boolean;
@@ -28,7 +35,19 @@ export function resolveStudentApplicationTarget(input: {
     if (!match?.id && !match?.cycleId) {
       return { kind: 'NOT_FOUND' };
     }
-    if (match.status === 'DRAFT') {
+    const isCurrentAttempt = !input.applications.some(
+      (other) =>
+        other.cycleId === match.cycleId &&
+        other !== match &&
+        (other.attemptNumber ?? 0) > (match.attemptNumber ?? 0),
+    );
+    const isEditableCurrent =
+      match.status === 'DRAFT' ||
+      (isCurrentAttempt &&
+        (match.status === 'NEEDS_SUPPLEMENT' ||
+          match.requiresCriteriaResubmission === true ||
+          match.canEdit === true));
+    if (isEditableCurrent) {
       return { cycleId: match.cycleId, kind: 'CURRENT' };
     }
     return { applicationId: match.id || match.cycleId, cycleId: match.cycleId, kind: 'HISTORY' };

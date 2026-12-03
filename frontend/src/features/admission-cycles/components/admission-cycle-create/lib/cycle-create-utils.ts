@@ -1,3 +1,4 @@
+import { getCycleScheduleError } from '@/features/admission-cycles/components/admission-cycle-detail/lib/cycle-schedule-calendar';
 import {
   type AdmissionCycleType,
   type CreateAdmissionCycleInput,
@@ -151,17 +152,9 @@ export function buildCreateCyclePayload(
     return { error: 'Vui lòng nhập tên đợt xét duyệt.' };
   }
 
-  const start = new Date(startDate).getTime();
-  const end = new Date(endDate).getTime();
-  if (!startDate || !endDate || Number.isNaN(start) || Number.isNaN(end)) {
-    return { error: 'Vui lòng kiểm tra lại khung thời gian.' };
-  }
-
-  if (start >= end) {
-    return {
-      error: 'Thời gian kết thúc không được trước hoặc trùng với thời gian bắt đầu.',
-      notifyError: true,
-    };
+  const scheduleError = getCycleScheduleError(startDate, endDate);
+  if (scheduleError) {
+    return { error: scheduleError, notifyError: true };
   }
   if (sourceCycleId && !rosterEnrollmentIds.length) {
     return { error: 'Vui lòng chọn sinh viên cần xét bổ sung.' };

@@ -4,6 +4,7 @@ import { Mail, RotateCcw, Search, X } from 'lucide-react';
 import React, { useMemo } from 'react';
 
 import { DriveFilterDropdown, type DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
+import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import { cn } from '@/lib/utils';
 
 export type SortDimension =
@@ -18,12 +19,13 @@ export interface CriterionFilterItem {
 export interface ApplicationsFilterCardProps {
   isCycleEnded?: boolean;
   activeCycleTab?: 'APPLICATIONS' | 'CRITERIA_APPRAISAL';
-  appListTab?: 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
+  appListTab?: AppListTab;
+  allCount?: number;
   pendingCount?: number;
   decidedCount?: number;
   unsubmittedCount?: number;
   onActiveCycleTabChange?: (tab: 'APPLICATIONS' | 'CRITERIA_APPRAISAL') => void;
-  onAppListTabChange?: (tab: 'PENDING' | 'DECIDED' | 'UNSUBMITTED') => void;
+  onAppListTabChange?: (tab: AppListTab) => void;
   onOpenRemindAll?: () => void;
 
   searchQuery: string;
@@ -54,14 +56,15 @@ export interface ApplicationsFilterCardProps {
 
 export interface ApplicationsStatusTabsBarProps {
   activeCycleTab?: 'APPLICATIONS' | 'CRITERIA_APPRAISAL';
-  appListTab?: 'PENDING' | 'DECIDED' | 'UNSUBMITTED';
+  allCount?: number;
+  appListTab?: AppListTab;
   criterionFilterCode?: string;
   criteria?: CriterionFilterItem[];
   decidedCount?: number;
   isCriteriaLoading?: boolean;
   isCycleEnded?: boolean;
   onActiveCycleTabChange?: (tab: 'APPLICATIONS' | 'CRITERIA_APPRAISAL') => void;
-  onAppListTabChange?: (tab: 'PENDING' | 'DECIDED' | 'UNSUBMITTED') => void;
+  onAppListTabChange?: (tab: AppListTab) => void;
   onClearCriterionSelection?: () => void;
   pendingCount?: number;
   unsubmittedCount?: number;
@@ -74,11 +77,12 @@ const METHOD_FILTER_OPTIONS: DriveFilterOption[] = [
 
 /**
  * Gmail-style attached status tabs bar sitting flush on the top edge of the applications table
- * (`Chưa duyệt` | `Đã duyệt` [| `Chưa nộp`]) with an active criterion scope indicator on the right.
+ * (`Tất cả` | `Chưa duyệt` | `Đã duyệt` [| `Chưa nộp`]) with an active criterion scope indicator on the right.
  */
 export function ApplicationsStatusTabsBar({
   activeCycleTab = 'APPLICATIONS',
-  appListTab = 'PENDING',
+  allCount,
+  appListTab = 'ALL',
   criteria = [],
   criterionFilterCode = 'ALL',
   decidedCount,
@@ -90,6 +94,7 @@ export function ApplicationsStatusTabsBar({
   pendingCount,
   unsubmittedCount,
 }: ApplicationsStatusTabsBarProps) {
+  const isAllTabSelected = activeCycleTab === 'APPLICATIONS' && appListTab === 'ALL';
   const isPendingTabSelected = activeCycleTab === 'APPLICATIONS' && appListTab === 'PENDING';
   const isDecidedTabSelected = activeCycleTab === 'APPLICATIONS' && appListTab === 'DECIDED';
   const isUnsubmittedTabSelected =
@@ -103,6 +108,13 @@ export function ApplicationsStatusTabsBar({
       : null;
 
   const tabs = [
+    {
+      count: allCount ?? 0,
+      dotClass: null as string | null,
+      isSelected: isAllTabSelected,
+      key: 'ALL' as const,
+      label: 'Tất cả',
+    },
     {
       count: pendingCount ?? 0,
       dotClass: isCycleEnded ? 'bg-rose-500' : 'bg-amber-500',
@@ -154,7 +166,12 @@ export function ApplicationsStatusTabsBar({
                 : 'text-slate-600 after:bg-transparent hover:text-slate-900 dark:text-neutral-400 dark:hover:text-neutral-100',
             )}
           >
-            <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tab.dotClass)} />
+            {tab.dotClass && (
+              <span
+                aria-hidden="true"
+                className={cn('size-2 shrink-0 rounded-full', tab.dotClass)}
+              />
+            )}
             <span>{tab.label}</span>
             <span
               className={cn(
@@ -210,7 +227,7 @@ export function ApplicationsStatusTabsBar({
 export function ApplicationsFilterCard({
   isCycleEnded = false,
   activeCycleTab = 'APPLICATIONS',
-  appListTab = 'PENDING',
+  appListTab = 'ALL',
   unsubmittedCount,
   onOpenRemindAll,
   onActiveCycleTabChange,
@@ -248,7 +265,7 @@ export function ApplicationsFilterCard({
   const showRemindAll =
     activeCycleTab === 'APPLICATIONS' &&
     !isCycleEnded &&
-    (appListTab === 'PENDING' || appListTab === 'UNSUBMITTED') &&
+    (appListTab === 'ALL' || appListTab === 'PENDING' || appListTab === 'UNSUBMITTED') &&
     typeof unsubmittedCount === 'number' &&
     unsubmittedCount > 0 &&
     Boolean(onOpenRemindAll);

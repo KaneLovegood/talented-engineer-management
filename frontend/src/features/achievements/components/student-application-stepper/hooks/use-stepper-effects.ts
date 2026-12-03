@@ -3,12 +3,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type Dispatch, type SetStateAction, useEffect, useRef } from 'react';
 
-import { isAchievementMatchingCriterion } from '@/features/achievements/components/achievement-selector';
 import type { ApplicationFormData } from '@/features/achievements/components/application-form-fields';
 import { STEP_NUMBER_BY_ID } from '@/features/achievements/components/student-application-stepper/lib/stepper-constants';
 import { restoreCachedApplicationDraft } from '@/features/achievements/components/student-application-stepper/lib/stepper-draft-cache';
 import {
   adoptDeclaredDraftRevision,
+  buildSupplementGroups,
   collectPrefillDefaults,
 } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
 import type {
@@ -20,10 +20,8 @@ import { achievementQueryKeys } from '@/features/achievements/hooks/achievements
 import { criterionHasApprovedDeclaration } from '@/features/achievements/lib/criterion-declaration-limit';
 import type {
   ApplicationFormPrefillResponse,
-  StudentAchievement,
   StudyPlanData,
 } from '@/features/achievements/types/achievement.types';
-import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import {
   consumePendingCriterionSelections,
   CRITERION_PENDING_SELECTION_KEY,
@@ -67,8 +65,6 @@ interface UseStepperEffectsArgs {
   submissionMethod: 'ONLINE' | 'PAPER';
   viewInitialStep?: ApplicationStep;
   viewProfileBlocked?: boolean;
-  effectiveAchievements: StudentAchievement[];
-  applicationCriteria: any[];
   explicitResubmitIds: string[];
   setExplicitResubmitIds: Dispatch<SetStateAction<string[]>>;
 }
@@ -79,7 +75,6 @@ export function useStepperEffects(args: UseStepperEffectsArgs) {
   const {
     activeTab,
     application,
-    applicationCriteria,
     applicationForm,
     applicationQueryIsSuccess,
     canEditSubmitted,
@@ -89,7 +84,6 @@ export function useStepperEffects(args: UseStepperEffectsArgs) {
     draftCacheKey,
     draftRevision,
     editingSubmitted,
-    effectiveAchievements,
     explicitResubmitIds,
     isHistory,
     prefill,
@@ -142,6 +136,7 @@ export function useStepperEffects(args: UseStepperEffectsArgs) {
       application,
       applicationQueryIsSuccess,
       canEditSubmitted,
+      cycle,
       cycleId,
       draftCacheKey,
       isHistory,
@@ -232,13 +227,9 @@ export function useStepperEffects(args: UseStepperEffectsArgs) {
     // Hồ sơ cần bổ sung mở sẵn các tiêu chí bị giảng viên đánh dấu để sinh
     // viên thấy ngay nhận xét và nộp lại minh chứng mới.
     if (!isHistory && application.status === 'NEEDS_SUPPLEMENT') {
-      const supplementCodes = (application.selections ?? [])
-        .filter((selection: any) =>
-          ((selection.items ?? []) as Array<Record<string, unknown>>).some(
-            (item) => item.reviewStatus === 'NEEDS_SUPPLEMENT',
-          ),
-        )
-        .map((selection: any): string => selection.criterionCode);
+      const supplementCodes = buildSupplementGroups(application, cycle?.criteria ?? []).map(
+        ({ criterionCode }) => criterionCode,
+      );
       if (supplementCodes.length > 0) {
         setExpandedCriteria((previous) => {
           const next = { ...previous };
@@ -263,72 +254,6 @@ export function useStepperEffects(args: UseStepperEffectsArgs) {
     setExplicitResubmitIds,
   ]);
 
-  // Tiêu chí cần bổ sung chỉ giữ đúng 1 minh chứng và tự động tick minh
-  // chứng mới nhất: khi chưa chọn gì, hoặc khi sinh viên vừa khai báo thêm
-  // minh chứng mới (lựa chọn thủ công của sinh viên được tôn trọng).
-  const seenSupplementCandidateIds = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    if (!screenInitialized || isHistory || readOnly) {
-      return;
-    }
-    if (application?.status !== 'NEEDS_SUPPLEMENT' || effectiveAchievements.length === 0) {
-      return;
-    }
-    const toTime = (value?: string | null): number => {
-      const time = new Date(value ?? '').getTime();
-      return Number.isNaN(time) ? 0 : time;
-    };
-    const supplementCodes = new Set<string>(
-      (application?.selections ?? [])
-        .filter((selection: any) =>
-          ((selection.items ?? []) as Array<Record<string, unknown>>).some(
-            (item) => item.reviewStatus === 'NEEDS_SUPPLEMENT',
-          ),
-        )
-        .map((selection: any): string => selection.criterionCode),
-    );
-    if (supplementCodes.size === 0) {
-      return;
-    }
-    for (const code of supplementCodes) {
-      const criterion = applicationCriteria.find((item) => item.code === code);
-      if (!criterion) {
-        continue;
-      }
-      const current = selections[code] ?? [];
-      const candidates = effectiveAchievements
-        .filter(
-          (achievement) =>
-            isAchievementMatchingCriterion(code, achievement, criterion.achievementTypeId) ||
-            current.includes(achievement.id),
-        )
-        .filter((achievement) => !isAchievementBelowFloor(achievement, criterion).isBelow)
-        .sort((a, b) => toTime(b.createdAt) - toTime(a.createdAt));
-      if (candidates.length === 0) {
-        continue;
-      }
-      const newestId = candidates[0].id;
-      const hasNewArrival = candidates.some(
-        (achievement) => !seenSupplementCandidateIds.current.has(achievement.id),
-      );
-      if (current.length === 0 || (hasNewArrival && !current.includes(newestId))) {
-        dispatch({ criterionCode: code, ids: [newestId], type: 'select' });
-      }
-      for (const achievement of candidates) {
-        seenSupplementCandidateIds.current.add(achievement.id);
-      }
-    }
-  }, [
-    application,
-    applicationCriteria,
-    dispatch,
-    effectiveAchievements,
-    isHistory,
-    readOnly,
-    screenInitialized,
-    selections,
-  ]);
-
   // Tự động lưu cache nháp trên trình duyệt (client-side cache) khi người dùng đang điền hồ sơ.
   // Giúp bảo lưu thông tin khi chuyển tab, chuyển trang hoặc vô tình reload mà chưa bấm Lưu nháp.
   useEffect(() => {
@@ -338,7 +263,7 @@ export function useStepperEffects(args: UseStepperEffectsArgs) {
     if (
       application?.status &&
       application.status !== 'DRAFT' &&
-      !(canEditSubmitted && editingSubmitted)
+      !(canEditSubmitted && (editingSubmitted || application.status === 'NEEDS_SUPPLEMENT'))
     ) {
       try {
         localStorage.removeItem(draftCacheKey);

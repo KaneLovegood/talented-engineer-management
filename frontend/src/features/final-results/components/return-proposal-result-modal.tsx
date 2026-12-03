@@ -1,9 +1,65 @@
 'use client';
 
 import { Send, X } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { type ReactNode, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
+
+/** Shared portal backdrop so proposal modals render above DriveSheetMain clipping containers. */
+export function ProposalModalPortal({
+  children,
+  disabled = false,
+  isOpen,
+  maxWidthClassName = 'max-w-lg',
+  onClose,
+}: {
+  children: ReactNode;
+  disabled?: boolean;
+  isOpen: boolean;
+  maxWidthClassName?: string;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !disabled && !event.defaultPrevented) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [disabled, isOpen, onClose]);
+
+  if (!isOpen || typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      onClick={() => {
+        if (!disabled) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+    >
+      <div onClick={(event) => event.stopPropagation()} className={`w-full ${maxWidthClassName}`}>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 export interface ReturnProposalResultModalProps {
   isOpen: boolean;
@@ -33,8 +89,8 @@ export function ReturnProposalResultModal({
   const isApproved = rectorDecision === 'APPROVED';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+    <ProposalModalPortal isOpen={isOpen} disabled={isPending} onClose={onClose}>
+      <div className="w-full rounded-2xl bg-white p-6 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <div className="flex items-center gap-2.5">
             <Send className="size-5 text-purple-600" />
@@ -90,6 +146,6 @@ export function ReturnProposalResultModal({
           </Button>
         </div>
       </div>
-    </div>
+    </ProposalModalPortal>
   );
 }

@@ -42,6 +42,7 @@ export async function seedMandatoryRosterForCycle(
     if (
       !source ||
       source.status !== 'ENDED' ||
+      source.endReason === 'CANCELLED' ||
       source.type !== cycle.type ||
       source.programId !== cycle.programId ||
       !selectedIds.length

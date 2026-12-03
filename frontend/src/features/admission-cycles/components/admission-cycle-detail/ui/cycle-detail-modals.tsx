@@ -1,13 +1,15 @@
 'use client';
 
 import { ArrowRight, Check, StopCircle, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { Textarea } from '@/components/ui/textarea';
 import type { AdmissionCycleDetailVM } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
 import { ADMISSION_CYCLE_STATUS_LABELS } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import { CycleEndSummaryPanel } from '@/features/admission-cycles/components/cycle-end-summary-panel';
+import { PromotionDeleteOptions } from '@/features/admission-cycles/components/shared/promotion-delete-options';
 import { notification } from '@/lib/notification';
-import { formatDateTime } from '@/lib/utils';
 
 interface CycleDetailModalsProps {
   vm: AdmissionCycleDetailVM;
@@ -61,6 +63,7 @@ function DeleteCycleFlowStepper({ activeStep }: { activeStep: 1 | 2 }) {
 }
 
 export function CycleDetailModals({ vm }: CycleDetailModalsProps) {
+  const [finalizePromotion, setFinalizePromotion] = useState(false);
   const {
     applicationCount,
     cycle,
@@ -69,8 +72,8 @@ export function CycleDetailModals({ vm }: CycleDetailModalsProps) {
     deleteMutation,
     editMutation,
     endSummaryQuery,
+    hasUpdatePermission,
     isDeleteModalOpen,
-    isDraftStartPast,
     isEndModalOpen,
     isSystemAdmin,
     pendingEditPayload,
@@ -90,6 +93,13 @@ export function CycleDetailModals({ vm }: CycleDetailModalsProps) {
 
   const isEndBeforeDelete = deleteFlowMode === 'end-before-delete';
   const isDeleteAfterEnd = deleteFlowMode === 'delete-after-end';
+  const isOutcomeChoiceType = cycle.type === 'PROMOTION' || cycle.type === 'ADMISSION';
+  const isCancellingOutcomeCycle = isOutcomeChoiceType && cycle.status !== 'ENDED';
+  const isActiveOutcomeCycle = isOutcomeChoiceType && cycle.status === 'IN_PROGRESS';
+  const canChooseDeleteOutcome = isActiveOutcomeCycle && hasUpdatePermission;
+  const finalizeWithDelete = canChooseDeleteOutcome && finalizePromotion;
+  const deleteOutcomeTitle =
+    cycle.type === 'PROMOTION' ? 'Xóa đợt xét lên lớp' : 'Xóa đợt xét đầu vào';
 
   return (
     <>
@@ -117,9 +127,7 @@ export function CycleDetailModals({ vm }: CycleDetailModalsProps) {
         description={
           pendingEditPayload
             ? `Trạng thái: ${ADMISSION_CYCLE_STATUS_LABELS[cycle.status]} → ${ADMISSION_CYCLE_STATUS_LABELS[statusTarget!]}. Các thay đổi khác của đợt cũng sẽ được lưu cùng lúc.`
-            : statusTarget === 'IN_PROGRESS' && isDraftStartPast
-              ? `Thời gian bắt đầu dự kiến của đợt đã qua (${formatDateTime(cycle.applicationStartAt)}). Bạn có chắc chắn muốn kích hoạt bắt đầu đợt ngay bây giờ không? Khung thời gian có thể cần được cập nhật lại.`
-              : `Bạn có chắc chắn muốn chuyển trạng thái đợt xét tuyển sang "${ADMISSION_CYCLE_STATUS_LABELS[statusTarget!] || statusTarget}"?`
+            : `Bạn có chắc chắn muốn chuyển trạng thái đợt xét tuyển sang "${ADMISSION_CYCLE_STATUS_LABELS[statusTarget!] || statusTarget}"?`
         }
         confirmText={pendingEditPayload ? 'Lưu thay đổi' : 'Xác nhận chuyển'}
         cancelText="Hủy"
@@ -169,54 +177,89 @@ export function CycleDetailModals({ vm }: CycleDetailModalsProps) {
         onClose={() => {
           setIsDeleteModalOpen(false);
           setDeleteFlowMode('none');
+          setFinalizePromotion(false);
         }}
         onConfirm={() => {
           if (isSystemAdmin && !deleteAdminReason.trim()) {
             notification.error('Vui lòng nhập lý do xóa đợt xét tuyển.');
             return;
           }
-          deleteMutation.mutate(deleteAdminReason.trim() || undefined);
+          deleteMutation.mutate(
+            {
+              finalizePromotion: isActiveOutcomeCycle ? finalizeWithDelete : undefined,
+              reason: deleteAdminReason.trim() || undefined,
+            },
+            { onSettled: () => setFinalizePromotion(false) },
+          );
         }}
         isLoading={deleteMutation.isPending}
         confirmDisabled={isSystemAdmin && !deleteAdminReason.trim()}
         variant="danger"
         icon={<Trash2 className="size-5 stroke-[2]" />}
-        title="Xác nhận xóa đợt xét tuyển"
-        description={`Bạn có chắc chắn muốn xóa đợt "${cycle.name}"? Đợt sẽ được ẩn khỏi giao diện và bảo toàn dữ liệu lịch sử.`}
-        confirmText="Xóa đợt xét tuyển"
+        title={canChooseDeleteOutcome ? deleteOutcomeTitle : 'Xác nhận xóa đợt xét tuyển'}
+        description={
+          canChooseDeleteOutcome
+            ? 'Đợt sẽ bị xóa khỏi danh sách quản lý. Chọn cách xử lý hồ sơ hiện có trước khi xóa.'
+            : `Bạn có chắc chắn muốn xóa đợt "${cycle.name}"? Đợt sẽ được ẩn khỏi giao diện và bảo toàn dữ liệu lịch sử.`
+        }
+        confirmText={
+          canChooseDeleteOutcome
+            ? finalizeWithDelete
+              ? 'Chốt & xóa đợt'
+              : 'Hủy kết quả & xóa'
+            : 'Xóa đợt xét tuyển'
+        }
         cancelText="Hủy"
       >
-        <div className="space-y-3 pt-1">
+        <div className="space-y-4">
           {isDeleteAfterEnd && <DeleteCycleFlowStepper activeStep={2} />}
 
-          <div className="rounded-2xl border border-slate-200/80 bg-[#F8FAFD] p-4 text-xs text-slate-700 dark:border-neutral-800 dark:bg-neutral-950/50 dark:text-neutral-300">
-            <p className="font-semibold text-slate-800 dark:text-neutral-100">
-              {applicationCount > 0
-                ? `Đợt xét tuyển này hiện có ${applicationCount} hồ sơ sẽ bị xóa cùng với đợt.`
-                : 'Đợt xét tuyển này hiện chưa có hồ sơ nào.'}
-            </p>
-            <p className="mt-1 leading-relaxed text-slate-600 dark:text-neutral-400">
-              Thành tích gốc và minh chứng của sinh viên vẫn được bảo lưu an toàn trong hệ thống,
-              nhưng sinh viên sẽ phải nộp lại hồ sơ mới nếu tham gia xét tuyển đợt khác.
-            </p>
-          </div>
+          {canChooseDeleteOutcome ? (
+            <PromotionDeleteOptions
+              cycleType={cycle.type}
+              disabled={deleteMutation.isPending}
+              finalizePromotion={finalizePromotion}
+              onChange={setFinalizePromotion}
+            />
+          ) : (
+            <div className="rounded-2xl border border-slate-200/80 bg-[#F8FAFD] p-4 text-xs text-slate-700 dark:border-neutral-800 dark:bg-neutral-950/50 dark:text-neutral-300">
+              <p className="font-semibold text-slate-800 dark:text-neutral-100">
+                {isCancellingOutcomeCycle
+                  ? 'Toàn bộ hồ sơ của đợt sẽ bị hủy.'
+                  : applicationCount > 0
+                    ? `Đợt này có ${applicationCount} hồ sơ.`
+                    : 'Đợt này chưa có hồ sơ nào.'}
+              </p>
+              <p className="mt-1 leading-relaxed text-slate-600 dark:text-neutral-400">
+                {isCancellingOutcomeCycle
+                  ? cycle.type === 'PROMOTION'
+                    ? 'Sinh viên cần nộp hồ sơ mới khi đợt xét lên lớp tiếp theo mở.'
+                    : 'Kết quả xét duyệt của đợt sẽ bị hủy và ẩn khỏi sinh viên.'
+                  : 'Thành tích và minh chứng của sinh viên được giữ để sử dụng trong các đợt khác.'}
+              </p>
+            </div>
+          )}
 
           {isSystemAdmin && (
             <div className="space-y-1.5">
               <label
                 htmlFor="delete-cycle-admin-reason"
-                className="block text-xs font-semibold text-slate-700 dark:text-neutral-300"
+                className="block text-xs font-semibold text-slate-600 dark:text-neutral-300"
               >
-                Lý do xóa (bắt buộc đối với Quản trị hệ thống){' '}
-                <span className="text-rose-600">*</span>
+                Lý do xóa{' '}
+                <span className="text-danger" aria-hidden="true">
+                  *
+                </span>
               </label>
-              <textarea
+              <Textarea
                 id="delete-cycle-admin-reason"
-                rows={3}
+                rows={2}
+                required
+                disabled={deleteMutation.isPending}
                 value={deleteAdminReason}
                 onChange={(e) => setDeleteAdminReason(e.target.value)}
-                placeholder="Nhập lý do xóa đợt xét tuyển..."
-                className="focus:border-accent focus:ring-accent/20 w-full rounded-xl border border-slate-300/80 bg-white p-3 text-xs text-slate-900 transition-colors outline-none placeholder:text-slate-400 focus:ring-2 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
+                placeholder="Nhập lý do xóa đợt..."
+                className="bg-drive-card/55 focus:border-drive-blue block resize-none rounded-2xl border-slate-200/80 px-3.5 py-2.5 focus:bg-white focus:ring-2 focus:ring-blue-500/15 dark:border-neutral-700 dark:bg-neutral-800/50 dark:focus:bg-neutral-900"
               />
             </div>
           )}

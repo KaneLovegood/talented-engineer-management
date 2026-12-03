@@ -56,7 +56,6 @@ export function AdmissionCyclesActionMenu({
   const isDraft = cycle.status === 'DRAFT';
   const isInProgress = cycle.status === 'IN_PROGRESS';
   const isEnded = cycle.status === 'ENDED' || cycle.status === 'PUBLISHED';
-  const canEditCycle = canUpdatePermission && isDraft;
 
   return (
     <DropdownMenu open={isOpen} onOpenChange={onOpenChange}>
@@ -121,18 +120,6 @@ export function AdmissionCyclesActionMenu({
                       : 'Bắt đầu đợt (Đang diễn ra)'}
                   </span>
                 </DropdownMenuItem>
-                {canEditCycle && (
-                  <DropdownMenuItem
-                    disabled={isBusy}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      router.push(`/dashboard/admission-cycles/${cycle.id}/edit`);
-                    }}
-                  >
-                    <Edit className="size-4 text-slate-500" aria-hidden="true" />
-                    <span>Chỉnh sửa thông tin đợt</span>
-                  </DropdownMenuItem>
-                )}
                 {hasDeletePermission && (
                   <DropdownMenuItem
                     destructive
@@ -197,6 +184,19 @@ export function AdmissionCyclesActionMenu({
               </>
             )}
 
+            {(isDraft || isInProgress) && (
+              <DropdownMenuItem
+                disabled={isBusy}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  router.push(`/dashboard/admission-cycles/${cycle.id}/edit`);
+                }}
+              >
+                <Edit className="size-4 text-slate-500" aria-hidden="true" />
+                <span>Chỉnh sửa thông tin đợt</span>
+              </DropdownMenuItem>
+            )}
+
             {isEnded && (
               <>
                 {(cycle.type === 'PROMOTION' || cycle.type === 'COMPLETION') && (
@@ -232,6 +232,25 @@ export function AdmissionCyclesActionMenu({
             <DropdownMenuSeparator className="-mx-1.5 my-1.5 h-px bg-slate-100 dark:bg-neutral-800" />
           </>
         )}
+
+        {isInProgress &&
+          (cycle.type === 'PROMOTION' || cycle.type === 'ADMISSION') &&
+          hasDeletePermission && (
+            <DropdownMenuItem
+              destructive
+              disabled={isBusy}
+              onClick={(e) => {
+                e.stopPropagation();
+                setTargetCycle(cycle);
+                setIsDeleteModalOpen(true);
+              }}
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              <span>
+                {cycle.type === 'PROMOTION' ? 'Xóa đợt xét lên lớp' : 'Xóa đợt xét đầu vào'}
+              </span>
+            </DropdownMenuItem>
+          )}
 
         <DropdownMenuItem
           onClick={(e) => {

@@ -64,7 +64,7 @@ export interface AdmissionCycle {
   intakePaused?: boolean;
   pausedForRuleSetEditVersionId?: string | null;
   endedAt?: string | null;
-  endReason?: 'MANUAL' | 'DEADLINE' | null;
+  endReason?: 'MANUAL' | 'DEADLINE' | 'CANCELLED' | null;
 }
 
 export interface CycleCriteriaVersionOption {

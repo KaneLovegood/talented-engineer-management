@@ -394,8 +394,15 @@ export class CycleLifecycle {
     if (input.quota !== undefined && input.quota !== null && input.quota < 1) {
       throw new BadRequestException('Chỉ tiêu của đợt xét tuyển phải lớn hơn 0.');
     }
-    if (applicationStartAt >= applicationEndAt || reviewStartAt > reviewEndAt) {
+    if (
+      !Number.isFinite(applicationEndAt) ||
+      applicationStartAt >= applicationEndAt ||
+      reviewStartAt > reviewEndAt
+    ) {
       throw new BadRequestException('Khung thời gian của đợt xét tuyển không hợp lệ.');
+    }
+    if (applicationEndAt < Date.now()) {
+      throw new BadRequestException('Thời gian kết thúc không được ở trong quá khứ.');
     }
   }
 
@@ -404,6 +411,13 @@ export class CycleLifecycle {
     delete update.status;
     delete update.currentScoringRuleSetVersionId;
     delete update.replacementReason;
+    if (dto.name !== undefined) {
+      const name = dto.name?.trim();
+      if (!name) {
+        throw new BadRequestException('Vui lòng nhập tên đợt xét duyệt.');
+      }
+      update.name = name;
+    }
     for (const key of ['applicationStartAt', 'applicationEndAt', 'reviewStartAt', 'reviewEndAt']) {
       if (typeof update[key] === 'string') {
         update[key] = new Date(update[key] as string);

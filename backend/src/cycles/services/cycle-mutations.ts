@@ -26,6 +26,11 @@ import type { CycleCriteriaScope } from './cycle-criteria-scope';
 import type { CycleLifecycle } from './cycle-lifecycle';
 import { mapCycle } from './cycle-mapper';
 
+const ACTIVE_CYCLE_EDITABLE_FIELDS = new Set(['applicationEndAt', 'description', 'name']);
+const ACTIVE_CYCLE_EDIT_MESSAGE =
+  'Đợt đang diễn ra chỉ có thể sửa tên, mô tả và thời gian kết thúc.';
+type ClosedOutcomes = Awaited<ReturnType<CycleLifecycle['finalizeCycleOutcomes']>>;
+
 /** Tạo / sửa / xóa đợt xét tuyển, tách từ program-cycles.service.ts (không đổi logic). */
 export class CycleMutations {
   private readonly logger = new Logger(CycleMutations.name);
@@ -73,6 +78,7 @@ export class CycleMutations {
           if (
             !source ||
             source.status !== 'ENDED' ||
+            source.endReason === 'CANCELLED' ||
             source.programId !== program._id ||
             source.type !== type ||
             !dto.rosterEnrollmentIds?.length
@@ -153,6 +159,8 @@ export class CycleMutations {
     const isReplacingCriteria =
       Boolean(dto.scoringRuleSetVersionId) &&
       dto.scoringRuleSetVersionId !== cycle.scoringRuleSetVersionId;
+    const canExtendExpiredCycle =
+      cycle.status === 'IN_PROGRESS' && typeof dto.applicationEndAt === 'string';
     if (isReplacingCriteria && cycle.status !== 'DRAFT') {
       throw new ConflictException({
         code: 'CYCLE_CRITERIA_LOCKED',
@@ -160,7 +168,10 @@ export class CycleMutations {
           'Không thể đổi bộ tiêu chí vì đợt đã hoạt động. Hãy dừng đợt và tạo lại với bộ tiêu chí mới.',
       });
     }
-    if (cycle.status === 'ENDED' || cycle.applicationEndAt.getTime() <= Date.now()) {
+    if (
+      cycle.status === 'ENDED' ||
+      (!canExtendExpiredCycle && cycle.applicationEndAt.getTime() <= Date.now())
+    ) {
       throw new ConflictException('Không thể chỉnh sửa đợt đã công bố.');
     }
     if (dto.programId && dto.programId !== cycle.programId) {
@@ -194,27 +205,23 @@ export class CycleMutations {
     delete update.type;
     if (
       cycle.status === 'IN_PROGRESS' &&
-      Object.keys(update).some((key) => key !== 'description')
+      Object.keys(update).some((key) => !ACTIVE_CYCLE_EDITABLE_FIELDS.has(key))
     ) {
-      throw new ConflictException('Đợt đang diễn ra chỉ có thể sửa mô tả.');
+      throw new ConflictException(ACTIVE_CYCLE_EDIT_MESSAGE);
     }
     if (!this.criteriaScope.isAdmissionLikeType(cycle.type)) {
       delete update.eligibleUniversityYear;
     }
     const session = await this.connection.startSession();
     let updated: EvaluationCycleDocument | null = null;
-    let closedRejectedNotifications: Array<{
-      applicationId: string;
-      reason: string | null;
-      studentId: string;
-    }> = [];
+    let closedRejectedNotifications: ClosedOutcomes = [];
     try {
       await session.withTransaction(async () => {
         const currentCycle = await this.cycleModel.findById(cycleId).session(session).exec();
-        if (!currentCycle) {
+        if (!currentCycle || currentCycle.deletedAt) {
           throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
         }
-        if (currentCycle.applicationEndAt.getTime() <= Date.now()) {
+        if (!canExtendExpiredCycle && currentCycle.applicationEndAt.getTime() <= Date.now()) {
           throw new ConflictException({ code: 'CYCLE_DEADLINE_PASSED' });
         }
         if (dto.programId && dto.programId !== currentCycle.programId) {
@@ -239,9 +246,9 @@ export class CycleMutations {
         }
         if (
           currentCycle.status === 'IN_PROGRESS' &&
-          Object.keys(update).some((key) => key !== 'description')
+          Object.keys(update).some((key) => !ACTIVE_CYCLE_EDITABLE_FIELDS.has(key))
         ) {
-          throw new ConflictException('Đợt đang diễn ra chỉ có thể sửa mô tả.');
+          throw new ConflictException(ACTIVE_CYCLE_EDIT_MESSAGE);
         }
         if (
           isReplacingCriteria &&
@@ -274,11 +281,18 @@ export class CycleMutations {
           );
         }
 
-        this.lifecycle.assertSchedule({ ...currentCycle.toObject(), ...dto });
+        const followsApplicationEnd =
+          currentCycle.status === 'IN_PROGRESS' &&
+          update.applicationEndAt instanceof Date &&
+          currentCycle.reviewEndAt?.getTime() === currentCycle.applicationEndAt.getTime();
+        const scheduleUpdate = followsApplicationEnd
+          ? { ...update, reviewEndAt: update.applicationEndAt }
+          : update;
+        this.lifecycle.assertSchedule({ ...currentCycle.toObject(), ...dto, ...scheduleUpdate });
 
         updated = currentCycle;
         if (Object.keys(update).length > 0 || isReplacingCriteria) {
-          const cycleUpdate: Record<string, unknown> = { $set: update };
+          const cycleUpdate: Record<string, unknown> = { $set: scheduleUpdate };
           if (isReplacingCriteria) {
             cycleUpdate.$push = {
               scoringRuleSetVersionHistory: {
@@ -290,7 +304,11 @@ export class CycleMutations {
             };
           }
           updated = await this.cycleModel.findOneAndUpdate(
-            { _id: cycleId, status: currentCycle.status, applicationEndAt: { $gt: new Date() } },
+            {
+              _id: cycleId,
+              status: currentCycle.status,
+              ...(canExtendExpiredCycle ? {} : { applicationEndAt: { $gt: new Date() } }),
+            },
             cycleUpdate,
             { returnDocument: 'after', session },
           );
@@ -340,19 +358,16 @@ export class CycleMutations {
         .notifyCycleOpened(cycleId)
         .catch((err) => this.logger.error(`notifyCycleOpened failed for ${cycleId}`, err));
     }
-    if (
-      requestedStatus === 'ENDED' &&
-      closedRejectedNotifications.length > 0 &&
-      typeof this.notificationsService?.notifyCycleClosedOutcomes === 'function'
-    ) {
-      void this.notificationsService
-        .notifyCycleClosedOutcomes(cycleId, closedRejectedNotifications)
-        .catch((err) => this.logger.error(`notifyCycleClosedOutcomes failed for ${cycleId}`, err));
-    }
+    this.notifyClosedOutcomes(cycleId, closedRejectedNotifications);
     return mapCycle(updated!);
   }
 
-  async deleteCycle(user: AuthUser, cycleId: string, adminReason?: string) {
+  async deleteCycle(
+    user: AuthUser,
+    cycleId: string,
+    adminReason?: string,
+    finalizePromotion?: boolean,
+  ) {
     await this.access.requireManagedCycle(user, cycleId);
     if (!user.roleCodes.some((role) => role === 'MAJOR_HEAD' || role === 'SYSTEM_ADMINISTRATOR')) {
       throw new ForbiddenException('Bạn không có quyền xóa đợt xét tuyển này.');
@@ -362,26 +377,57 @@ export class CycleMutations {
     }
     const session = await this.connection.startSession();
     let paperFormFileIds: string[] = [];
+    let closedOutcomes: ClosedOutcomes = [];
     try {
       await session.withTransaction(async () => {
+        closedOutcomes = [];
         const currentCycle = await this.cycleModel.findById(cycleId).session(session).exec();
         if (!currentCycle || currentCycle.deletedAt) {
           throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
         }
+        const supportsDeleteOutcomeChoice =
+          currentCycle.type === 'PROMOTION' || currentCycle.type === 'ADMISSION';
+        if (
+          finalizePromotion !== undefined &&
+          (!supportsDeleteOutcomeChoice || currentCycle.status !== 'IN_PROGRESS')
+        ) {
+          throw new ConflictException('Đợt xét duyệt không còn đang diễn ra. Vui lòng tải lại.');
+        }
+        if (finalizePromotion) {
+          closedOutcomes = await this.lifecycle.finalizeCycleOutcomes(
+            currentCycle,
+            session,
+            user.id,
+          );
+        }
 
-        // Đợt đã kết thúc: thực hiện xóa mềm để bảo toàn lịch sử và ẩn khỏi giao diện
-        if (currentCycle.status === 'ENDED') {
+        if (
+          currentCycle.status === 'ENDED' ||
+          currentCycle.type === 'PROMOTION' ||
+          (currentCycle.type === 'ADMISSION' && currentCycle.status === 'IN_PROGRESS')
+        ) {
+          const now = new Date();
+          const closure =
+            currentCycle.status === 'ENDED'
+              ? {}
+              : {
+                  endReason: finalizePromotion ? 'MANUAL' : 'CANCELLED',
+                  endedAt: now,
+                  intakePaused: false,
+                  status: 'ENDED',
+                };
+          const beforeState = mapCycle(currentCycle);
           await this.cycleModel.findByIdAndUpdate(
             cycleId,
-            { $set: { deletedAt: new Date(), rosterLockKey: null } },
+            { $set: { deletedAt: now, rosterLockKey: null, ...closure } },
             { session },
           );
           await this.audit.createAudit(
             user,
             'DELETE',
             cycleId,
-            mapCycle(currentCycle),
-            null,
+            beforeState,
+            closure.endReason ? { ...closure, deletedAt: now } : null,
             adminReason?.trim() || null,
             session,
           );
@@ -443,6 +489,18 @@ export class CycleMutations {
     if (paperFormFileIds.length > 0) {
       await this.fileStorage.removeUnreferencedFiles(paperFormFileIds);
     }
+    this.notifyClosedOutcomes(cycleId, closedOutcomes);
     return null;
+  }
+
+  private notifyClosedOutcomes(cycleId: string, outcomes: ClosedOutcomes) {
+    if (
+      outcomes.length > 0 &&
+      typeof this.notificationsService?.notifyCycleClosedOutcomes === 'function'
+    ) {
+      void this.notificationsService
+        .notifyCycleClosedOutcomes(cycleId, outcomes)
+        .catch((err) => this.logger.error(`notifyCycleClosedOutcomes failed for ${cycleId}`, err));
+    }
   }
 }

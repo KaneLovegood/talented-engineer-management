@@ -136,7 +136,7 @@ export function AchievementSuggestionList({
             className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:outline-none active:scale-95 active:bg-blue-800"
           >
             <Plus className="size-3.5" strokeWidth={2.5} />
-            <span>Khai báo mới</span>
+            <span>Nộp minh chứng mới</span>
           </button>
         </div>
       )}

@@ -284,9 +284,10 @@ export function ProgramDetailView() {
           <ProgramSideSections
             canCreateCycle={data.canCreateCycle}
             canManageClasses={data.canManageClasses}
+            canViewCycleHistory={data.canViewCycleHistory}
             classes={data.classes}
             classesLoading={data.classesQuery.isLoading}
-            cyclesLoading={data.cyclesQuery.isLoading}
+            cyclesLoading={data.cyclesQuery.isLoading || data.cyclesQuery.isPlaceholderData}
             isEditing={form.isEditing}
             isStudent={data.isStudent}
             mismatchedClasses={form.suggestions.mismatchedClasses ?? []}
@@ -303,7 +304,7 @@ export function ProgramDetailView() {
             onDeleteClass={(cls) => mutations.setClassToDelete(cls)}
             onEditClass={(cls) => save.openEditClassModal(cls)}
             onOpenAddClass={save.handleOpenAddClassModal}
-            programCycles={data.activeProgramCycles}
+            programCycles={data.programCycles}
             programId={programId}
           />
         </form>

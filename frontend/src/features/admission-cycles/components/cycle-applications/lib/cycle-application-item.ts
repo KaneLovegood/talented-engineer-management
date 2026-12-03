@@ -53,6 +53,7 @@ export interface DerivedCycleApplicationState {
   detailHref: string;
   displayStatus: string;
   dotClass: string;
+  dotLabel: string;
   formattedSubmittedAt: string;
   hasActionMenu: boolean;
   isClassAssigned: boolean;
@@ -68,22 +69,38 @@ export interface DerivedCycleApplicationState {
   submittedTime: string;
 }
 
-function getApplicationDotClass(status: string): string {
-  switch (status) {
-    case 'APPROVED':
-    case 'CLASS_ASSIGNED':
-    case 'COMPLETED':
-    case 'CONTINUED':
-      return 'bg-emerald-500';
-    case 'PENDING':
-    case 'NEEDS_SUPPLEMENT':
-      return 'bg-amber-500';
-    case 'REJECTED':
-      return 'bg-rose-500';
-    case 'DRAFT':
-    default:
-      return 'bg-slate-400';
+const DECIDED_DOT_STATUSES = new Set([
+  'APPROVED',
+  'CLASS_ASSIGNED',
+  'COMPLETED',
+  'CONTINUED',
+  'NEEDS_SUPPLEMENT',
+  'REJECTED',
+]);
+
+const PASSED_DOT_STATUSES = new Set(['APPROVED', 'CLASS_ASSIGNED', 'COMPLETED', 'CONTINUED']);
+
+function getApplicationDotPresentation(
+  displayStatus: string,
+  statusLabel: string,
+  isCycleEnded: boolean,
+): { dotClass: string; dotLabel: string } {
+  if (displayStatus === 'DRAFT') {
+    return { dotClass: 'bg-slate-400', dotLabel: 'Chưa nộp' };
   }
+  if (isCycleEnded) {
+    if (PASSED_DOT_STATUSES.has(displayStatus)) {
+      return { dotClass: 'bg-emerald-500', dotLabel: statusLabel };
+    }
+    if (displayStatus === 'REJECTED') {
+      return { dotClass: 'bg-rose-500', dotLabel: statusLabel };
+    }
+    return { dotClass: 'bg-amber-500', dotLabel: statusLabel };
+  }
+  if (DECIDED_DOT_STATUSES.has(displayStatus)) {
+    return { dotClass: 'bg-emerald-500', dotLabel: `Đã duyệt (${statusLabel})` };
+  }
+  return { dotClass: 'bg-amber-500', dotLabel: 'Chờ duyệt' };
 }
 
 function getCriterionBadgeClass(status: string): string {
@@ -222,6 +239,9 @@ export function deriveCycleApplicationState({
       ? `${baseDetailHref}?criterion=${encodeURIComponent(criterionCode)}&from=filter`
       : baseDetailHref;
 
+  const statusLabel = statusDisplayNames[displayStatus] || displayStatus;
+  const dot = getApplicationDotPresentation(displayStatus, statusLabel, isCycleEnded);
+
   return {
     canOpenDetail,
     criterionReviewStatusClass: getCriterionBadgeClass(criterionReviewRaw),
@@ -229,7 +249,8 @@ export function deriveCycleApplicationState({
     criterionSubmission,
     detailHref,
     displayStatus,
-    dotClass: getApplicationDotClass(displayStatus),
+    dotClass: dot.dotClass,
+    dotLabel: dot.dotLabel,
     formattedSubmittedAt,
     hasActionMenu: Boolean(
       canOpenDetail ||
@@ -248,7 +269,7 @@ export function deriveCycleApplicationState({
     scoreValue,
     statusBadgeClass:
       statusClassNames[displayStatus] || 'border border-slate-200 bg-slate-100 text-slate-600',
-    statusLabel: statusDisplayNames[displayStatus] || displayStatus,
+    statusLabel,
     studentIdentifier:
       app.studentCode && app.studentCode !== '—'
         ? `MSSV: ${app.studentCode}`

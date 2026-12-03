@@ -43,8 +43,8 @@ export function restoreCachedApplicationDraft(input: {
       application.status === 'DRAFT' ||
       !application.status ||
       (canEditSubmitted &&
-        parsed.editingSubmitted &&
-        parsed.applicationStatus === application.status);
+        parsed.applicationStatus === application.status &&
+        (parsed.editingSubmitted || application.status === 'NEEDS_SUPPLEMENT'));
     const serverSavedTime = application.lastSavedAt
       ? new Date(application.lastSavedAt).getTime()
       : 0;

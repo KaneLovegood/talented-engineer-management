@@ -8,6 +8,10 @@ import { KstnApplicationLetterPreview } from '@/features/achievements/components
 import { StudyPlanDocument } from '@/features/achievements/components/study-plan-document';
 import type { StudyPlanData } from '@/features/achievements/types/achievement.types';
 import {
+  reviewStatusClass,
+  reviewStatusDotClass,
+} from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
+import {
   applicationStatusLabel,
   criterionReviewStatusLabel,
 } from '@/features/admission-cycles/lib/review-status-vocabulary';
@@ -109,37 +113,52 @@ export function DetailModals({
             aria-label="Tổng quan kết quả duyệt"
             className="bg-drive-card rounded-xl px-3.5 py-3"
           >
-            <dl className="space-y-2 text-sm">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <dt className="text-fg-muted">Kết quả hồ sơ</dt>
-                <dd className="text-fg font-semibold">
+            <dl className="text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <dt className="text-fg-muted font-medium">Kết quả hồ sơ</dt>
+                <dd
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${reviewStatusClass(displayedDecision)}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`size-1.5 shrink-0 rounded-full ${reviewStatusDotClass(displayedDecision)}`}
+                  />
                   {applicationStatusLabel(displayedDecision)}
                 </dd>
               </div>
-              {!isEarlyRejection && validTotalScore !== undefined && (
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <dt className="text-fg-muted">Điểm đã duyệt</dt>
-                  <dd className="text-fg font-semibold tabular-nums">
-                    {validTotalScore.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} điểm
-                  </dd>
-                </div>
-              )}
             </dl>
-            <dl
-              aria-label="Tiêu chí đã chấm"
-              className="border-line/70 mt-3 grid grid-cols-3 gap-x-2 border-t pt-2.5"
-            >
-              {criterionResults.map(({ status, count }) => (
-                <div key={status} className="flex min-w-0 flex-col-reverse">
-                  <dt className="text-fg-muted text-xs">{criterionReviewStatusLabel(status)}</dt>
-                  <dd className="text-fg text-base font-semibold tabular-nums">{count}</dd>
-                </div>
-              ))}
-            </dl>
+
+            <div className="border-line/70 mt-3 border-t pt-2.5">
+              <p className="text-fg-muted mb-2 text-xs font-medium">Tiêu chí đã chấm</p>
+              <dl aria-label="Tiêu chí đã chấm" className="grid grid-cols-3 gap-x-2">
+                {criterionResults.map(({ status, count }) => (
+                  <div key={status} className="flex min-w-0 flex-col-reverse gap-0.5">
+                    <dt className="text-fg-muted flex items-center gap-1.5 text-xs">
+                      <span
+                        aria-hidden="true"
+                        className={`size-1.5 shrink-0 rounded-full ${reviewStatusDotClass(status)}`}
+                      />
+                      <span className="truncate">{criterionReviewStatusLabel(status)}</span>
+                    </dt>
+                    <dd className="text-fg text-base font-semibold tabular-nums">{count}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
             {isEarlyRejection && (
               <p className="text-fg-muted mt-2 text-xs">
                 Còn {earlyRejectPendingCount} tiêu chí chưa chấm.
               </p>
+            )}
+
+            {!isEarlyRejection && validTotalScore !== undefined && (
+              <div className="border-line/70 mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t pt-2.5 text-sm">
+                <span className="text-fg-muted">Điểm đạt</span>
+                <span className="text-fg font-semibold tabular-nums">
+                  {validTotalScore.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} điểm
+                </span>
+              </div>
             )}
           </section>
 

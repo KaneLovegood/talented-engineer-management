@@ -14,7 +14,6 @@ import { useReviewActions } from '@/features/admission-cycles/components/applica
 import { useReviewDerived } from '@/features/admission-cycles/components/application-detail/hooks/use-review-derived';
 import { useSelectedCriterion } from '@/features/admission-cycles/components/application-detail/hooks/use-selected-criterion';
 import { findNextPendingCriterionCode } from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
-import { CriteriaCompleteModal } from '@/features/admission-cycles/components/application-detail/ui/criteria-complete-modal';
 import { CriteriaList } from '@/features/admission-cycles/components/application-detail/ui/criteria-list';
 import { CriterionDetail } from '@/features/admission-cycles/components/application-detail/ui/criterion-detail';
 import { DecisionPanel } from '@/features/admission-cycles/components/application-detail/ui/decision-panel';
@@ -51,7 +50,6 @@ export function ApplicationDetailView() {
 
   const [showLetter, setShowLetter] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
-  const [showCriteriaCompleteModal, setShowCriteriaCompleteModal] = useState(false);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [viewStage, setViewStage] = useState<'overview' | 'form'>('overview');
   const initializedEntryRef = useRef<string | null>(null);
@@ -200,6 +198,8 @@ export function ApplicationDetailView() {
   );
   const hasNextCriterion = activeIndex < derived.submittedCriteria.length - 1;
   const allCriteriaReviewed = derived.canFinishReview;
+  const isLastPendingCriterion =
+    derived.pendingCriteria.length === 1 && selectedItem?.reviewStatus === 'PENDING';
   const nextPendingCriterionCode = findNextPendingCriterionCode(
     derived.submittedCriteria,
     selectedCode,
@@ -254,16 +254,7 @@ export function ApplicationDetailView() {
   };
 
   const handleCompleteAllCriteria = () => {
-    if (actions.guardStaleRevision()) {
-      return;
-    }
-    setShowCriteriaCompleteModal(true);
-  };
-
-  const handleReturnToOverviewAfterComplete = () => {
-    setShowCriteriaCompleteModal(false);
-    overviewScrollTopRef.current = 0;
-    setViewStage('overview');
+    actions.handleFinishClick(true);
   };
 
   const decisionPanelKey = selectedCriterion
@@ -355,6 +346,7 @@ export function ApplicationDetailView() {
                 decisionBusy={actions.decisionBusy}
                 hasNextCriterion={nextPendingCriterionCode !== null}
                 isDecisionDisabled={isDecisionDisabled}
+                isLastPendingCriterion={isLastPendingCriterion}
                 onAdvanceToNext={handleAdvanceToNextPending}
                 onCommentChange={actions.setComment}
                 onCompleteAllCriteria={handleCompleteAllCriteria}
@@ -416,12 +408,6 @@ export function ApplicationDetailView() {
           )}
         </div>
       )}
-
-      <CriteriaCompleteModal
-        isOpen={showCriteriaCompleteModal}
-        onReturnToOverview={handleReturnToOverviewAfterComplete}
-        totalCriteriaCount={derived.submittedCount}
-      />
 
       <DetailModals
         cycle={cycle}

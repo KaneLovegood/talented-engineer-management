@@ -60,7 +60,7 @@ export function GoogleCriteriaRichTooltipContent({
       {/* Footer gợi ý thao tác */}
       <div className="mt-2.5 flex items-center gap-1.5 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
         <Sparkles className="size-3 shrink-0 text-blue-500" />
-        <span>Bấm vào tiêu chí bên dưới để chọn minh chứng từ kho hoặc khai báo mới.</span>
+        <span>Bấm vào tiêu chí để chọn minh chứng từ kho hoặc nộp minh chứng mới.</span>
       </div>
     </div>
   );

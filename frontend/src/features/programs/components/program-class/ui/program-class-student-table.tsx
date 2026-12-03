@@ -98,7 +98,7 @@ export function ProgramClassStudentTable({
                   {renderSortIndicator('studentCode', sortColumn, sortDirection)}
                 </button>
               </th>
-              <th scope="col" className="min-w-[220px] px-4 py-2.5">
+              <th scope="col" className="min-w-[240px] px-4 py-2.5">
                 <button
                   type="button"
                   onClick={() => onSort('name')}
@@ -199,37 +199,49 @@ export function ProgramClassStudentTable({
                   </td>
 
                   <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-3">
                       <StudentAvatar avatarUrl={student.avatarUrl} name={student.name} size="sm" />
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'size-2 shrink-0 rounded-full',
-                            evalChip ? evalChip.dotClass : 'bg-emerald-500',
-                          )}
-                        />
-                        <span className="group-hover:text-drive-blue truncate font-semibold text-slate-900 transition-colors dark:text-neutral-100 dark:group-hover:text-blue-300">
-                          {student.name}
-                        </span>
-                        {typeof student.currentKstnYear === 'number' ? (
-                          <span className="inline-flex items-center rounded-full border border-slate-200/90 bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
-                            Năm {student.currentKstnYear}
-                          </span>
-                        ) : null}
-                        {evalChip ? (
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-center gap-1.5">
                           <span
+                            aria-hidden="true"
                             className={cn(
-                              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
-                              evalChip.badgeClass,
+                              'size-2 shrink-0 rounded-full',
+                              evalChip ? evalChip.dotClass : 'bg-emerald-500',
                             )}
+                          />
+                          <span
+                            title={student.name}
+                            className="group-hover:text-drive-blue truncate font-semibold text-slate-900 transition-colors dark:text-neutral-100 dark:group-hover:text-blue-300"
                           >
-                            <span
-                              aria-hidden="true"
-                              className={cn('size-1.5 shrink-0 rounded-full', evalChip.dotClass)}
-                            />
-                            <span>{evalChip.label}</span>
+                            {student.name}
                           </span>
+                        </div>
+                        {typeof student.currentKstnYear === 'number' || evalChip ? (
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            {typeof student.currentKstnYear === 'number' ? (
+                              <span className="inline-flex items-center rounded-full border border-slate-200/90 bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                                Năm {student.currentKstnYear}
+                              </span>
+                            ) : null}
+                            {evalChip ? (
+                              <span
+                                className={cn(
+                                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
+                                  evalChip.badgeClass,
+                                )}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={cn(
+                                    'size-1.5 shrink-0 rounded-full',
+                                    evalChip.dotClass,
+                                  )}
+                                />
+                                <span>{evalChip.label}</span>
+                              </span>
+                            ) : null}
+                          </div>
                         ) : null}
                       </div>
                     </div>

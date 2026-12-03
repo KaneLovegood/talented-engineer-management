@@ -130,11 +130,12 @@ export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
   }
 
   const isEnded = cycle.status === 'ENDED' || cycle.status === 'PUBLISHED';
-  const canDeleteNow = canDeleteCycle && (cycle.status !== 'IN_PROGRESS' || hasUpdatePermission);
+  const mustEndBeforeDelete =
+    cycle.status === 'IN_PROGRESS' && cycle.type !== 'PROMOTION' && cycle.type !== 'ADMISSION';
+  const canDeleteNow = canDeleteCycle && (!mustEndBeforeDelete || hasUpdatePermission);
   const canCreateSupplementary =
     canManageCycle && isEnded && (cycle.type === 'PROMOTION' || cycle.type === 'COMPLETION');
-  const deleteTitle =
-    cycle.status === 'IN_PROGRESS' ? 'Dừng và xóa đợt xét tuyển' : 'Xóa đợt xét tuyển';
+  const deleteTitle = mustEndBeforeDelete ? 'Dừng và xóa đợt xét tuyển' : 'Xóa đợt xét tuyển';
   const hasProposalBadge =
     proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' ||
     proposalStatus === 'SUBMITTED_TO_RECTOR' ||
@@ -260,11 +261,7 @@ export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
                   shape="pill"
                   size="pill"
                   onClick={() => setIsEditing(true)}
-                  title={
-                    cycle.status === 'IN_PROGRESS'
-                      ? 'Chỉnh sửa mô tả đợt xét tuyển'
-                      : 'Chỉnh sửa thông tin đợt xét tuyển'
-                  }
+                  title="Chỉnh sửa thông tin đợt xét tuyển"
                   className="gap-1 px-2.5 sm:gap-1.5 sm:px-5"
                 >
                   <Edit3 className="size-3.5 sm:size-4" aria-hidden="true" />

@@ -187,10 +187,11 @@ export function WizardCriteriaStep({
         targetRuleSetId={ruleSetId}
         targetVersionId={versionId}
         onExit={() => setShowReuseView(false)}
-        onCopied={async (copiedCount) => {
-          await Promise.all([invalidateCriterionQueries(), onFormTemplateCopied?.()]);
+        onCopied={async (formTemplateCopied) => {
+          if (formTemplateCopied) {
+            await onFormTemplateCopied?.();
+          }
           setShowReuseView(false);
-          notification.success(`Đã sao chép ${copiedCount} tiêu chí vào phiên bản nháp.`);
         }}
       />
     );

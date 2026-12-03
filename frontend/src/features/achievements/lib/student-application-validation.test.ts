@@ -259,6 +259,19 @@ describe('findFirstBlockingIssue', () => {
 });
 
 describe('findBlockingIssueForStep', () => {
+  it('blocks keeping returned evidence but lets the student omit an optional criterion', () => {
+    const input = {
+      achievements: [achievement()],
+      criteria: [gpaCriterion({ isMandatory: false })],
+      returnedCriteria: [{ criterionCode: 'GPA', returnedIds: ['ach-1'] }],
+    };
+
+    expect(
+      findBlockingIssueForStep(validate({ ...input, selections: { GPA: ['ach-1'] } }), 2),
+    ).toMatchObject({ criterionCode: 'GPA', step: 2 });
+    expect(findBlockingIssueForStep(validate({ ...input, selections: { GPA: [] } }), 2)).toBeNull();
+  });
+
   it('only checks the step being left', () => {
     // A missing study plan must not block leaving step 1.
     expect(findBlockingIssueForStep(validate({ studyPlan: { items: [] } }), 1)).toBeNull();

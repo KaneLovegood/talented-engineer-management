@@ -57,7 +57,7 @@ export function ReuseSourceRowActions({
             </button>
           </SimpleTooltip>
 
-          <SimpleTooltip content="Dùng trọn bộ (tiêu chí + mẫu đơn)">
+          <SimpleTooltip content="Sao chép toàn bộ, kèm mẫu đơn nếu có">
             <button
               type="button"
               disabled={disabled}
@@ -98,7 +98,7 @@ export function ReuseSourceRowActions({
           </DropdownMenuItem>
           <DropdownMenuItem disabled={disabled} onClick={() => onQuickCopyAll(source)}>
             <Copy className="size-4" aria-hidden="true" />
-            Dùng trọn bộ (kèm mẫu đơn)
+            Dùng trọn bộ
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

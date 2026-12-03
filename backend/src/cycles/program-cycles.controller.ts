@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   ParseUUIDPipe,
@@ -14,6 +15,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import { type AuthUser } from '../auth/auth.types';
+import { AuthorizationEngineService } from '../auth/authorization-engine.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequireAnyPermission, RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -26,6 +28,7 @@ import {
   ReturnCycleProposalResultDto,
   SubmitCycleProposalDto,
 } from './dto/cycle-proposal.dto';
+import { DeleteCycleDto } from './dto/delete-cycle.dto';
 import { ListCyclesQueryDto } from './dto/list-cycles-query.dto';
 import {
   ConfirmPaperApplicationDto,
@@ -42,7 +45,10 @@ import { ProgramCyclesService } from './program-cycles.service';
 @Controller('program-cycles')
 @Roles(...ADMIN_ROLE_CODES)
 export class ProgramCyclesController {
-  constructor(private readonly cyclesService: ProgramCyclesService) {}
+  constructor(
+    private readonly cyclesService: ProgramCyclesService,
+    private readonly authorization: AuthorizationEngineService,
+  ) {}
 
   @Get('creation-programs')
   @RequirePermission('PROGRAM_CYCLE_READ')
@@ -121,12 +127,18 @@ export class ProgramCyclesController {
 
   @Delete(':id')
   @RequirePermission('PROGRAM_CYCLE_DELETE')
-  remove(
+  async remove(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
-    @Body('adminReason') adminReason?: string,
+    @Body() dto?: DeleteCycleDto,
   ) {
-    return this.cyclesService.deleteCycle(user, id, adminReason);
+    if (
+      dto?.finalizePromotion &&
+      !(await this.authorization.checkAccess(user, 'PROGRAM_CYCLE_UPDATE'))
+    ) {
+      throw new ForbiddenException('Bạn không có quyền chốt kết quả đợt xét duyệt.');
+    }
+    return this.cyclesService.deleteCycle(user, id, dto?.adminReason, dto?.finalizePromotion);
   }
 
   @Get(':id/applications')

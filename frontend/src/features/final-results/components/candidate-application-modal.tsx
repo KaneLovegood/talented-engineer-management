@@ -1,21 +1,15 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import {
-  AlertCircle,
-  Clock,
-  Download,
-  FileText,
-  GraduationCap,
-  ListChecks,
-  LoaderCircle,
-  Printer,
-  X,
-} from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import { AlertCircle, FileText, GraduationCap, ListChecks } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { FilePreviewModal, type PreviewFile } from '@/components/ui/file-preview-modal';
+import {
+  FullscreenA4Stage,
+  FullscreenDocumentModal,
+  type FullscreenDocumentTab,
+} from '@/components/ui/fullscreen-document-modal';
 import { DocumentSkeleton } from '@/components/ui/skeleton';
 import { getReviewerApplicationDetails } from '@/features/achievements/api/achievements.api';
 import { KstnApplicationLetterPreview } from '@/features/achievements/components/kstn-application-letter-preview';
@@ -24,6 +18,8 @@ import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/
 import { apiClient } from '@/features/auth/api/auth.api';
 import { CandidateCriteriaTab } from '@/features/final-results/components/candidate-criteria-tab';
 import { useCandidateApplicationModalData } from '@/features/final-results/hooks/use-candidate-application-modal-data';
+import { A4_WIDTH_PX, useA4MobileZoom } from '@/hooks/use-a4-mobile-zoom';
+import { useKeepPaperWhite } from '@/hooks/use-keep-paper-white';
 import { notification } from '@/lib/notification';
 import { formatDateTime } from '@/lib/utils';
 
@@ -44,32 +40,19 @@ export function CandidateApplicationModal({
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
   const [isLoadingFileId, setIsLoadingFileId] = useState<string | null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [keepPaperWhite, setKeepPaperWhite] = useKeepPaperWhite();
+  const viewportRef = useRef<HTMLDivElement | null>(null);
 
-  // Sync activeTab when initialTab or modal open changes
   useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab);
     }
   }, [isOpen, initialTab]);
 
-  // Handle ESC key to close
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !previewFile) {
-        onClose();
-      }
-    };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
-    };
-  }, [isOpen, onClose, previewFile]);
+    viewportRef.current?.scrollTo({ top: 0 });
+  }, [activeTab, candidateId]);
 
-  // Query details of student's application
   const detailQuery = useQuery({
     enabled: isOpen && Boolean(candidateId),
     queryKey: ['reviewer', 'application-detail', candidateId],
@@ -80,6 +63,23 @@ export function CandidateApplicationModal({
 
   const { mappedAchievements, selections, cycleForPreview, submittedCriteriaItems } =
     useCandidateApplicationModalData(detail);
+
+  const hasStudyPlan = Boolean(
+    detail?.studyPlan &&
+    (detail.studyPlan.studyGoals ||
+      (Array.isArray(detail.studyPlan.items) && detail.studyPlan.items.length > 0)),
+  );
+
+  const isA4View = Boolean(
+    detail && !detailQuery.isLoading && !detailQuery.isError && activeTab !== 'CRITERIA',
+  );
+
+  const zoom = useA4MobileZoom({
+    documentWidth: A4_WIDTH_PX,
+    enabled: isOpen && isA4View,
+    resetKey: `${candidateId ?? ''}-${activeTab}-${isOpen}`,
+    viewportRef,
+  });
 
   const handlePreviewFile = async (file: {
     fileId?: string;
@@ -162,282 +162,126 @@ export function CandidateApplicationModal({
     window.print();
   };
 
-  if (!isOpen) {
-    return null;
-  }
+  const tabs = useMemo<FullscreenDocumentTab[]>(() => {
+    const items: FullscreenDocumentTab[] = [
+      { id: 'LETTER', label: 'Đơn xét tuyển', icon: <FileText className="size-3.5 shrink-0" /> },
+      {
+        id: 'CRITERIA',
+        label: 'Tiêu chí & Minh chứng',
+        icon: <ListChecks className="size-3.5 shrink-0" />,
+        count: submittedCriteriaItems.length,
+      },
+    ];
+    if (hasStudyPlan) {
+      items.push({
+        id: 'STUDY_PLAN',
+        label: 'Kế hoạch học tập',
+        icon: <GraduationCap className="size-3.5 shrink-0" />,
+      });
+    }
+    return items;
+  }, [hasStudyPlan, submittedCriteriaItems.length]);
 
-  const hasStudyPlan = Boolean(
-    detail?.studyPlan &&
-    (detail.studyPlan.studyGoals ||
-      (Array.isArray(detail.studyPlan.items) && detail.studyPlan.items.length > 0)),
-  );
+  const subtitle = detail
+    ? [
+        `MSSV: ${detail.studentCode}`,
+        detail.applicationForm?.className ? `Lớp: ${detail.applicationForm.className}` : null,
+        detail.submittedAt ? `Nộp lúc: ${formatDateTime(detail.submittedAt)}` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : undefined;
+
+  const letterDocument = detail ? (
+    <div id="candidate-modal-application-letter">
+      <KstnApplicationLetterPreview
+        achievements={mappedAchievements}
+        applicationForm={detail.applicationForm || {}}
+        cycle={cycleForPreview}
+        selections={selections}
+        submittedAt={detail.submittedAt}
+        readOnly
+      />
+    </div>
+  ) : null;
+
+  const studyPlanDocument =
+    detail && hasStudyPlan ? (
+      <div id="candidate-modal-study-plan">
+        <StudyPlanDocument
+          studyPlan={detail.studyPlan}
+          studentName={detail.studentName}
+          studentCode={detail.studentCode}
+          submittedAt={detail.submittedAt}
+          defaultProgramName={detail.cycleName}
+        />
+      </div>
+    ) : null;
 
   return (
-    <div
-      id="candidate-application-modal"
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex flex-col bg-slate-900/80 backdrop-blur-xs transition-opacity duration-200"
+    <FullscreenDocumentModal
+      activeTab={activeTab}
+      exportDisabled={!detail}
+      extraOverlays={
+        previewFile ? (
+          <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
+        ) : null
+      }
+      isExportingPdf={isExportingPdf}
+      isOpen={isOpen}
+      keepPaperWhite={keepPaperWhite}
+      modalId="candidate-application-modal"
+      onClose={onClose}
+      onExportPdf={handleExportPdf}
+      onKeepPaperWhiteChange={isA4View ? setKeepPaperWhite : undefined}
+      onPrint={handlePrint}
+      onTabChange={(tabId) => setActiveTab(tabId as 'LETTER' | 'CRITERIA' | 'STUDY_PLAN')}
+      subtitle={subtitle}
+      suppressEscapeClose={Boolean(previewFile)}
+      tabs={tabs}
+      title={detail ? `Hồ sơ đăng ký: ${detail.studentName}` : 'Đang tải hồ sơ...'}
+      viewportRef={viewportRef}
+      zoom={isA4View ? zoom : undefined}
     >
-      {/* Top Header */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-700 bg-slate-900 px-4 py-3 text-white sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-600/20 text-rose-400">
-            <FileText className="size-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold text-white sm:text-base">
-              {detail ? `Hồ sơ đăng ký: ${detail.studentName}` : 'Đang tải hồ sơ...'}
-            </h2>
-            {detail && (
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-400">
-                <span>
-                  MSSV: <strong className="font-mono text-white">{detail.studentCode}</strong>
-                </span>
-                {detail.applicationForm?.className && (
-                  <span>
-                    • Lớp:{' '}
-                    <strong className="text-white">{detail.applicationForm.className}</strong>
-                  </span>
-                )}
-                {detail.submittedAt && (
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="size-3 text-slate-400" />
-                    Nộp lúc: {formatDateTime(detail.submittedAt)}
-                  </span>
-                )}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Tab Navigation in Header */}
-          <div className="flex rounded-lg bg-slate-800 p-1 text-xs">
-            <button
-              type="button"
-              onClick={() => setActiveTab('LETTER')}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors ${
-                activeTab === 'LETTER'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <FileText className="size-3.5" /> Đơn xét tuyển
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('CRITERIA')}
-              className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors ${
-                activeTab === 'CRITERIA'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              <ListChecks className="size-3.5" /> Tiêu chí & Minh chứng
-              {submittedCriteriaItems.length > 0 && (
-                <span className="py-0.2 rounded-full bg-slate-700 px-1.5 text-[10px] font-bold text-slate-200">
-                  {submittedCriteriaItems.length}
-                </span>
-              )}
-            </button>
-
-            {hasStudyPlan && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('STUDY_PLAN')}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors ${
-                  activeTab === 'STUDY_PLAN'
-                    ? 'bg-rose-600 text-white shadow-xs'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <GraduationCap className="size-3.5" /> Kế hoạch học tập
-              </button>
-            )}
-          </div>
-
-          {/* In trang button */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handlePrint}
-            className="h-9 border-slate-700 bg-slate-800 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white"
-          >
-            <Printer className="mr-1.5 size-3.5" /> In trang
-          </Button>
-
-          {/* Tải PDF button */}
-          <Button
-            type="button"
-            size="sm"
-            disabled={isExportingPdf || !detail}
-            onClick={handleExportPdf}
-            className="h-9 bg-rose-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-rose-500"
-          >
-            {isExportingPdf ? (
-              <>
-                <LoaderCircle className="mr-1.5 size-3.5 animate-spin" /> Đang tạo PDF...
-              </>
-            ) : (
-              <>
-                <Download className="mr-1.5 size-3.5" /> Tải file PDF
-              </>
-            )}
-          </Button>
-
-          {/* Close button */}
-          <button
-            type="button"
-            onClick={onClose}
-            className="ml-1 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
-            title="Đóng (Esc)"
-            aria-label="Đóng"
-          >
-            <X className="size-5" />
-          </button>
-        </div>
-      </header>
-
-      {/* Modal Body */}
-      <div className="flex-1 overflow-y-auto bg-slate-200/80 p-4 sm:p-8 dark:bg-slate-950">
-        {detailQuery.isLoading ? (
+      {detailQuery.isLoading ? (
+        <div className="mx-auto max-w-[850px]">
           <DocumentSkeleton label="Đang tải hồ sơ ứng tuyển..." />
-        ) : detailQuery.isError || !detail ? (
-          <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-rose-300 bg-white p-12 text-center">
-            <AlertCircle className="mx-auto size-10 text-rose-500" />
-            <h3 className="mt-3 text-base font-bold text-slate-800">
-              Không thể tải thông tin hồ sơ
-            </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau.
-            </p>
-          </div>
-        ) : (
-          <>
-            {/* TAB 1: ĐƠN XIN XÉT TUYỂN (PHỤ LỤC 1) */}
-            {activeTab === 'LETTER' && (
-              <div
-                id="candidate-modal-application-letter"
-                className="mx-auto min-h-[1100px] max-w-[850px] rounded-xs bg-white p-8 text-black shadow-xl sm:p-12"
-              >
-                <KstnApplicationLetterPreview
-                  achievements={mappedAchievements}
-                  applicationForm={detail.applicationForm || {}}
-                  cycle={cycleForPreview}
-                  selections={selections}
-                  submittedAt={detail.submittedAt}
-                  readOnly
-                />
-              </div>
-            )}
+        </div>
+      ) : detailQuery.isError || !detail ? (
+        <div className="border-line bg-drive-surface mx-auto max-w-lg rounded-2xl border border-dashed p-12 text-center">
+          <AlertCircle className="text-danger mx-auto size-10" />
+          <h3 className="text-fg mt-3 text-base font-bold">Không thể tải thông tin hồ sơ</h3>
+          <p className="text-fg-muted mt-1 text-xs">
+            Vui lòng kiểm tra lại kết nối mạng hoặc thử lại sau.
+          </p>
+        </div>
+      ) : (
+        <>
+          {isA4View ? (
+            <FullscreenA4Stage zoom={zoom} keepPaperWhite={keepPaperWhite}>
+              {activeTab === 'LETTER' ? letterDocument : null}
+              {activeTab === 'STUDY_PLAN' ? studyPlanDocument : null}
+            </FullscreenA4Stage>
+          ) : null}
 
-            {/* TAB 2: BIỂU MẪU TIÊU CHÍ & MINH CHỨNG */}
-            {activeTab === 'CRITERIA' && (
-              <CandidateCriteriaTab
-                isLoadingFileId={isLoadingFileId}
-                onDownloadFile={handleDownloadFile}
-                onPreviewFile={handlePreviewFile}
-                submittedCriteriaItems={submittedCriteriaItems}
-              />
-            )}
+          {activeTab === 'CRITERIA' ? (
+            <CandidateCriteriaTab
+              isLoadingFileId={isLoadingFileId}
+              onDownloadFile={handleDownloadFile}
+              onPreviewFile={handlePreviewFile}
+              submittedCriteriaItems={submittedCriteriaItems}
+            />
+          ) : null}
 
-            {/* TAB 3: KẾ HOẠCH HỌC TẬP */}
-            {activeTab === 'STUDY_PLAN' && hasStudyPlan && (
-              <div
-                id="candidate-modal-study-plan"
-                className="mx-auto min-h-[1100px] max-w-[850px] rounded-xs bg-white p-8 text-black shadow-xl sm:p-12"
-              >
-                <StudyPlanDocument
-                  studyPlan={detail.studyPlan}
-                  studentName={detail.studentName}
-                  studentCode={detail.studentCode}
-                  submittedAt={detail.submittedAt}
-                  defaultProgramName={detail.cycleName}
-                />
-              </div>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* Lightbox File Preview Modal */}
-      {previewFile && <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />}
-
-      <style jsx global>{`
-        @media print {
-          @page {
-            size: A4 portrait;
-            margin: 0;
-          }
-          *,
-          *::before,
-          *::after {
-            scrollbar-width: none !important;
-            -ms-overflow-style: none !important;
-          }
-          ::-webkit-scrollbar {
-            display: none !important;
-            width: 0 !important;
-            height: 0 !important;
-          }
-          html,
-          body {
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #fff !important;
-            overflow: visible !important;
-          }
-          body * {
-            visibility: hidden !important;
-          }
-          #candidate-application-modal,
-          #candidate-application-modal * {
-            visibility: visible !important;
-          }
-          #candidate-application-modal {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            background: #fff !important;
-            overflow: visible !important;
-            display: block !important;
-          }
-          #candidate-application-modal header,
-          #candidate-application-modal button,
-          #candidate-application-modal nav {
-            display: none !important;
-          }
-          #candidate-application-modal > div {
-            overflow: visible !important;
-            max-height: none !important;
-            height: auto !important;
-            background: #ffffff !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            transform: none !important;
-            box-shadow: none !important;
-          }
-          #candidate-application-modal article,
-          #candidate-application-modal .kstn-a4-paper {
-            width: 210mm !important;
-            max-width: 210mm !important;
-            min-height: auto !important;
-            margin: 0 auto !important;
-            padding: 12mm 16mm !important;
-            box-sizing: border-box !important;
-            border: none !important;
-            box-shadow: none !important;
-            page-break-inside: auto !important;
-            break-inside: auto !important;
-            page-break-after: avoid !important;
-            break-after: avoid !important;
-          }
-        }
-      `}</style>
-    </div>
+          {/* Keep inactive printable docs mounted offscreen so PDF export works from every tab */}
+          {(activeTab !== 'LETTER' || hasStudyPlan) && (
+            <div aria-hidden="true" className="hidden print:hidden">
+              {activeTab !== 'LETTER' ? letterDocument : null}
+              {hasStudyPlan && activeTab !== 'STUDY_PLAN' ? studyPlanDocument : null}
+            </div>
+          )}
+        </>
+      )}
+    </FullscreenDocumentModal>
   );
 }

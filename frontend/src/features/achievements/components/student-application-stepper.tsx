@@ -25,7 +25,6 @@ import { StepperPageHead } from '@/features/achievements/components/student-appl
 import { StepperReview } from '@/features/achievements/components/student-application-stepper/ui/stepper-review';
 import { StepperTopActions } from '@/features/achievements/components/student-application-stepper/ui/stepper-top-actions';
 import { achievementQueryKeys } from '@/features/achievements/hooks/achievements.queries';
-import type { ResubmissionImpactLine } from '@/features/achievements/lib/application-resubmission';
 import { blockedReasonMessage } from '@/features/achievements/lib/student-application-state';
 import { shouldShowApplicationCriteriaPanel } from '@/features/achievements/lib/student-application-view-policy';
 import type { StudentAchievement } from '@/features/achievements/types/achievement.types';
@@ -75,9 +74,6 @@ export function StudentApplicationStepper({
   const [editingSubmitted, setEditingSubmitted] = useState(false);
   // Thành tích đã có kết quả được chủ động chọn duyệt lại (kể cả không sửa).
   const [explicitResubmitIds, setExplicitResubmitIds] = useState<string[]>([]);
-  // Modal xác nhận trước nộp khi có kết quả duyệt bị mất hiệu lực.
-  const [showResubmitConfirm, setShowResubmitConfirm] = useState(false);
-  const [confirmImpact, setConfirmImpact] = useState<ResubmissionImpactLine[]>([]);
   const [showWithdrawConfirm, setShowWithdrawConfirm] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfPreviewFile, setPdfPreviewFile] = useState<PreviewFile | null>(null);
@@ -127,7 +123,7 @@ export function StudentApplicationStepper({
     cycleId,
     dispatch,
     draftRevision,
-    editingSubmitted,
+    effectiveAchievements: data.effectiveAchievements,
     explicitResubmitIds,
     isIntakeBlocked: data.isIntakeBlocked,
     isSubmittingApplication,
@@ -137,14 +133,13 @@ export function StudentApplicationStepper({
     refreshAfterIntakePause: mutations.refreshAfterIntakePause,
     refreshAfterSubmitConflict: mutations.refreshAfterSubmitConflict,
     saveDraftPending: mutations.saveDraftMutation.isPending,
-    setConfirmImpact,
+    selectedEvidencePending: data.selectedEvidencePending,
     setEditingSubmitted,
     setExpandedCriteria,
     setExplicitResubmitIds,
     setIsExportingPdf,
     setIsSubmittingApplication,
     setShowFormErrors,
-    setShowResubmitConfirm,
     step,
     submitMutation: mutations.submitMutation,
     submitted: data.submitted,
@@ -154,7 +149,6 @@ export function StudentApplicationStepper({
   useStepperEffects({
     activeTab,
     application: data.application,
-    applicationCriteria: data.applicationCriteria,
     applicationForm,
     applicationQueryIsSuccess: data.applicationQuery.isSuccess,
     canEditSubmitted: data.canEditSubmitted,
@@ -164,7 +158,6 @@ export function StudentApplicationStepper({
     draftCacheKey: data.draftCacheKey,
     draftRevision,
     editingSubmitted,
-    effectiveAchievements: data.effectiveAchievements,
     explicitResubmitIds,
     setExplicitResubmitIds,
     isHistory: data.isHistory,
@@ -444,17 +437,19 @@ export function StudentApplicationStepper({
 
         <StepperOverlays
           busy={submit.busy}
-          confirmImpact={confirmImpact}
+          confirmImpact={submit.resubmitConfirmation?.impact}
+          draftSelections={data.payloadSelections}
+          invalidatesReview={submit.resubmitConfirmation?.acknowledgeInvalidation ?? false}
           isSubmitting={submit.isSubmitting}
           isWithdrawPending={mutations.withdrawMutation.isPending}
           onClosePreview={() => setPdfPreviewFile(null)}
-          onCloseResubmitConfirm={() => setShowResubmitConfirm(false)}
+          onCloseResubmitConfirm={submit.closeResubmitConfirmation}
           onCloseWithdraw={() => setShowWithdrawConfirm(false)}
-          onConfirmResubmit={() => void submit.runSubmit(true)}
+          onConfirmResubmit={submit.confirmResubmit}
           onConfirmWithdraw={() => mutations.withdrawMutation.mutate()}
           pdfPreviewFile={pdfPreviewFile}
-          showResubmitConfirm={showResubmitConfirm}
           showWithdrawConfirm={showWithdrawConfirm}
+          submittedSelections={data.application?.selections ?? []}
         />
       </div>
     </div>

@@ -1,10 +1,14 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, Eye, Send, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { SelectionCard } from '@/components/ui/selection-card';
+import { WarehouseSaveOptions } from '@/features/achievements/components/warehouse-save-options';
+import { achievementWarehouseSummaryQueryOptions } from '@/features/achievements/hooks/achievement-warehouse.queries';
 import { CriterionFormHeader } from '@/features/scoring/components/scoring-criteria/criterion/criterion-form-header';
 import { CriterionFormRenderer } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/criterion-form-renderer';
 import { useCriterionOfficialSubmit } from '@/features/scoring/hooks/use-criterion-official-submit';
@@ -20,19 +24,24 @@ export default function CriterionPreviewPage() {
   const { draft, isLoading } = useCriterionPreviewDraft();
   const official = draft?.official ?? null;
 
-  const [formValues, setFormValues] = useState<Record<string, unknown>>({});
+  const [formEdits, setFormEdits] = useState<Record<string, unknown>>({});
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
+  const [excludedFileIds, setExcludedFileIds] = useState<string[]>([]);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const isWarehouseReuse = Boolean(official?.warehouseSaveMode);
+  const warehouseSummary = useQuery(achievementWarehouseSummaryQueryOptions(isWarehouseReuse));
+  const canAddToWarehouse = warehouseSummary.data?.canStore !== false;
 
-  // Initialize prefilled attributes if arriving with prefill data
-  useEffect(() => {
-    if (official?.prefill?.attributes) {
-      setFormValues((prev) => ({
-        ...official.prefill?.attributes,
-        ...prev,
-      }));
-    }
-  }, [official]);
+  const prefill = official?.prefill;
+  const formValues = useMemo(
+    () => ({ ...prefill?.attributes, ...prefill?.fileBindings, ...formEdits }),
+    [formEdits, prefill],
+  );
+  const boundFileIds = new Set(Object.values(prefill?.fileBindings ?? {}).flat());
+  const unboundFileIds = prefill?.fileIds.filter((fileId) => !boundFileIds.has(fileId)) ?? [];
+  const retainedUnboundFileIds = unboundFileIds.filter(
+    (fileId) => !excludedFileIds.includes(fileId),
+  );
 
   const returnToApplication = () => {
     const fallback = `/dashboard/cycles?cycleId=${encodeURIComponent(official?.cycleId ?? '')}`;
@@ -43,9 +52,9 @@ export default function CriterionPreviewPage() {
   const {
     isSubmittingOfficial,
     officialNote,
-    saveToWarehouse,
+    warehouseSaveMode,
     serverFileErrors,
-    setSaveToWarehouse,
+    setWarehouseSaveMode,
     submitOfficialDeclaration,
     validateBeforeSubmit,
   } = useCriterionOfficialSubmit({
@@ -53,21 +62,23 @@ export default function CriterionPreviewPage() {
     evidenceFiles,
     formValues,
     official,
+    retainedUnboundFileIds,
     onSuccess: () => {
       setIsSubmitted(true);
     },
   });
 
   const handleFieldChange = (key: string, val: unknown) => {
-    setFormValues((prev) => ({ ...prev, [key]: val }));
+    setFormEdits((prev) => ({ ...prev, [key]: val }));
   };
 
   const handleResetForm = () => {
     if (official && isSubmitted) {
       return;
     }
-    setFormValues({});
+    setFormEdits({});
     setEvidenceFiles([]);
+    setExcludedFileIds([]);
     setIsSubmitted(false);
     notification.info('Đã đặt lại các trường nhập liệu.');
   };
@@ -229,7 +240,7 @@ export default function CriterionPreviewPage() {
             <CriterionFormRenderer
               fields={draft.fields}
               layout={draft.layout}
-              mode="preview"
+              mode={official ? 'submission' : 'preview'}
               showHeader={false}
               values={formValues}
               onChange={handleFieldChange}
@@ -238,42 +249,73 @@ export default function CriterionPreviewPage() {
               evidenceFiles={evidenceFiles}
               onEvidenceFilesChange={setEvidenceFiles}
               fieldScores={fieldScores}
+              retainedFileNames={official?.warehouseFileNames}
               scoringConfig={draft.scoring}
               serverFileErrors={serverFileErrors}
             />
 
-            {official && (
-              <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-3.5 text-xs text-blue-900">
-                <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={saveToWarehouse}
-                    onChange={(e) => {
-                      setSaveToWarehouse(e.target.checked);
-                    }}
-                    className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            {unboundFileIds.length > 0 && (
+              <fieldset className="space-y-2" disabled={isSubmittingOfficial}>
+                <legend className="text-fg mb-2 text-sm font-semibold">Tệp đính kèm từ kho</legend>
+                {unboundFileIds.map((fileId) => (
+                  <SelectionCard
+                    key={fileId}
+                    title={official?.warehouseFileNames?.[fileId] ?? 'Tệp minh chứng'}
+                    checked={!excludedFileIds.includes(fileId)}
+                    onCheckedChange={(checked) =>
+                      setExcludedFileIds((current) =>
+                        checked ? current.filter((id) => id !== fileId) : [...current, fileId],
+                      )
+                    }
                   />
-                  <span>Lưu thêm vào kho cá nhân</span>
-                </label>
-                <p className="mt-1 pl-6 text-[11px] text-slate-500">
-                  Bản khai này luôn được gắn với hồ sơ xét tuyển. Đánh dấu để lưu thêm một bản sao
-                  vào Kho thành tích để tái sử dụng cho các đợt sau.
-                </p>
-              </div>
+                ))}
+              </fieldset>
+            )}
+
+            {isWarehouseReuse ? (
+              <WarehouseSaveOptions
+                value={warehouseSaveMode === 'none' ? null : warehouseSaveMode}
+                onChange={setWarehouseSaveMode}
+                canAdd={canAddToWarehouse}
+                disabled={isSubmittingOfficial}
+              />
+            ) : (
+              official && (
+                <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-3.5 text-xs text-blue-900">
+                  <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-800">
+                    <input
+                      type="checkbox"
+                      checked={warehouseSaveMode === 'add'}
+                      onChange={(e) => {
+                        setWarehouseSaveMode(e.target.checked ? 'add' : 'none');
+                      }}
+                      className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span>Lưu thêm vào kho cá nhân</span>
+                  </label>
+                  <p className="mt-1 pl-6 text-[11px] text-slate-500">
+                    Đánh dấu để dùng lại bản khai và tệp minh chứng trong các đợt sau.
+                  </p>
+                </div>
+              )
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
               <button
                 type="button"
                 onClick={handleResetForm}
-                className="cursor-pointer text-xs font-medium text-slate-500 transition hover:text-slate-800"
+                disabled={isSubmittingOfficial}
+                className="cursor-pointer text-xs font-medium text-slate-500 transition hover:text-slate-800 disabled:opacity-60"
               >
-                Xóa hết câu trả lời
+                {isWarehouseReuse ? 'Khôi phục dữ liệu từ kho' : 'Xóa hết câu trả lời'}
               </button>
 
               <button
                 type="submit"
-                disabled={isSubmittingOfficial}
+                disabled={
+                  isSubmittingOfficial ||
+                  (isWarehouseReuse && warehouseSaveMode === 'add' && !canAddToWarehouse)
+                }
                 className="bg-accent hover:bg-accent-strong flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-6 py-2.5 text-xs font-semibold text-white shadow-xs transition active:scale-98 disabled:opacity-60"
               >
                 {isSubmittingOfficial ? (

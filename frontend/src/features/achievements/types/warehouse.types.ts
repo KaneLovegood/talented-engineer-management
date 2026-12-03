@@ -32,6 +32,8 @@ export interface CriterionCompatibilityPrefill {
   fileBindings: Record<string, string[]>;
 }
 
+export type WarehouseReuseSaveMode = 'add' | 'replace';
+
 export interface CriterionCompatibilityResponse {
   cycleId: string;
   criterionCode: string;
@@ -68,6 +70,7 @@ export interface CreateCriterionDeclarationDto {
   fileIds?: string[];
   fileBindings?: Record<string, string[]>;
   saveToWarehouse?: boolean;
+  replaceSourceInWarehouse?: boolean;
   title?: string;
   issuer?: string;
   issuedDate?: string;

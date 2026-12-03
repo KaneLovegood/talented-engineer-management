@@ -16,9 +16,7 @@ import {
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import {
   buildCriteriaSummaryByAppId,
-  compareByName,
-  compareByStatus,
-  sortByReadyForClass,
+  sliceVisibleCycleApplications,
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
 import { programsQueryOptions } from '@/features/programs/hooks/programs.queries';
 import { useDebounce } from '@/hooks/use-debounce';
@@ -38,6 +36,53 @@ interface UseCycleApplicationsListArgs {
   sortAttrKey: string | null;
   sortDimension: SortDimension;
   sortDirection: 'asc' | 'desc';
+}
+
+interface UseTabCountQueryArgs {
+  cacheGroup: string;
+  cycleId: string;
+  decisionGroup?: ReviewerApplicationsPageQuery['decisionGroup'];
+  enabled: boolean;
+  methodFilter: string;
+  q: string;
+  serverCriterionCode?: string;
+}
+
+function useTabCountQuery({
+  cacheGroup,
+  cycleId,
+  decisionGroup,
+  enabled,
+  methodFilter,
+  q,
+  serverCriterionCode,
+}: UseTabCountQueryArgs) {
+  return useQuery({
+    enabled,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[2] === cycleId ? previousData : undefined,
+    queryFn: () =>
+      getReviewerApplicationsPage({
+        criterionCode: serverCriterionCode,
+        cycleId,
+        decisionGroup,
+        limit: 1,
+        q: q || undefined,
+        submissionMethod: methodFilter !== 'ALL' ? methodFilter : undefined,
+      }),
+    queryKey: [
+      'reviewer',
+      'applications',
+      cycleId,
+      'count',
+      {
+        decisionGroup: cacheGroup,
+        method: methodFilter,
+        q,
+        criterionCode: serverCriterionCode ?? null,
+      },
+    ],
+  });
 }
 
 // Queries + dữ liệu dẫn xuất của danh sách hồ sơ, tách từ
@@ -61,11 +106,13 @@ export function useCycleApplicationsList({
   const pendingGroup = isCycleEnded ? 'FAILED' : 'PENDING';
   const decidedGroup = isCycleEnded ? 'PASSED' : 'DECIDED';
   const decisionGroup =
-    appListTab === 'UNSUBMITTED'
-      ? 'UNSUBMITTED'
-      : appListTab === 'DECIDED'
-        ? decidedGroup
-        : pendingGroup;
+    appListTab === 'ALL'
+      ? undefined
+      : appListTab === 'UNSUBMITTED'
+        ? 'UNSUBMITTED'
+        : appListTab === 'DECIDED'
+          ? decidedGroup
+          : pendingGroup;
   const effectivePageSize = pageSize ?? REVIEWER_PAGE_SIZE;
   // Queries. Nguồn danh sách duy nhất là API phân trang cursor server-side
   // (không tải full-list fallback) để danh sách 1.000+ hồ sơ không lag client.
@@ -120,59 +167,34 @@ export function useCycleApplicationsList({
       }),
     queryKey: ['reviewer', 'applications', cycleId, 'paged', reviewerListFilter],
   });
+  const trimmedSearch = debouncedSearch.trim();
   // Đếm số lượng hồ sơ cho từng tab khi server đang phân trang theo tab hiện tại.
-  const pendingCountQuery = useQuery({
-    enabled: hasReadPermission && Boolean(cycleId) && appListTab !== 'PENDING',
-    placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[2] === cycleId ? previousData : undefined,
-    queryFn: () =>
-      getReviewerApplicationsPage({
-        criterionCode: serverCriterionCode,
-        cycleId,
-        decisionGroup: pendingGroup,
-        limit: 1,
-        q: debouncedSearch.trim() || undefined,
-        submissionMethod: methodFilter !== 'ALL' ? methodFilter : undefined,
-      }),
-    queryKey: [
-      'reviewer',
-      'applications',
-      cycleId,
-      'count',
-      {
-        decisionGroup: pendingGroup,
-        method: methodFilter,
-        q: debouncedSearch.trim(),
-        criterionCode: serverCriterionCode ?? null,
-      },
-    ],
+  const canQueryCounts = hasReadPermission && Boolean(cycleId);
+  const allCountQuery = useTabCountQuery({
+    cacheGroup: 'ALL',
+    cycleId,
+    enabled: canQueryCounts && appListTab !== 'ALL',
+    methodFilter,
+    q: trimmedSearch,
+    serverCriterionCode,
   });
-
-  const decidedCountQuery = useQuery({
-    enabled: hasReadPermission && Boolean(cycleId) && appListTab !== 'DECIDED',
-    placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[2] === cycleId ? previousData : undefined,
-    queryFn: () =>
-      getReviewerApplicationsPage({
-        criterionCode: serverCriterionCode,
-        cycleId,
-        decisionGroup: decidedGroup,
-        limit: 1,
-        q: debouncedSearch.trim() || undefined,
-        submissionMethod: methodFilter !== 'ALL' ? methodFilter : undefined,
-      }),
-    queryKey: [
-      'reviewer',
-      'applications',
-      cycleId,
-      'count',
-      {
-        decisionGroup: decidedGroup,
-        method: methodFilter,
-        q: debouncedSearch.trim(),
-        criterionCode: serverCriterionCode ?? null,
-      },
-    ],
+  const pendingCountQuery = useTabCountQuery({
+    cacheGroup: pendingGroup,
+    cycleId,
+    decisionGroup: pendingGroup,
+    enabled: canQueryCounts && appListTab !== 'PENDING',
+    methodFilter,
+    q: trimmedSearch,
+    serverCriterionCode,
+  });
+  const decidedCountQuery = useTabCountQuery({
+    cacheGroup: decidedGroup,
+    cycleId,
+    decisionGroup: decidedGroup,
+    enabled: canQueryCounts && appListTab !== 'DECIDED',
+    methodFilter,
+    q: trimmedSearch,
+    serverCriterionCode,
   });
   const programsQuery = useQuery(programsQueryOptions());
   // Dữ liệu thẩm định theo tiêu chí (chung cache với tab thẩm định) để biết
@@ -350,90 +372,31 @@ export function useCycleApplicationsList({
   }, [loadedPages, page, reviewerAppsQuery]);
   const isPageLoading =
     reviewerAppsQuery.isPending || (loadedPages < page && reviewerAppsQuery.hasNextPage);
-  const visibleApps = useMemo(() => {
-    const baseList = [...applications];
-    let ordered: any[];
-    // Mọi lọc/sort (kể cả theo từng tiêu chí) đã thực hiện ở server qua API
-    // phân trang cursor — client chỉ sắp lại các trang ĐÃ TẢI để hiển thị ổn
-    // định, không bao giờ filter()/sort() trên full dataset. Riêng sort theo
-    // điểm tiêu chí thì giữ nguyên thứ tự server (keyset đã đúng toàn cục).
-    if (sortDimension === 'criterion') {
-      // Lọc an toàn ở client: ẩn hồ sơ chưa nộp tiêu chí đang chọn (server đã
-      // lọc submittedOnly, đây là lớp phòng thủ khi appraisal đã tải xong).
-      if (criterionFilterCode !== 'ALL' && criterionSubmissionByAppId.size > 0) {
-        ordered = baseList.filter((app: any) => {
-          const submission = criterionSubmissionByAppId.get(String(app.id));
-          // Chỉ loại khi biết chắc chưa nộp; chưa có dữ liệu thì giữ lại để
-          // server là nguồn lọc chính (tránh danh sách rỗng oan).
-          if (submission) {
-            return Boolean(submission.hasSubmission);
-          }
-          if ((app as any).criterionHasSubmission !== undefined) {
-            return Boolean((app as any).criterionHasSubmission);
-          }
-          return true;
-        });
-      } else {
-        ordered = baseList;
-      }
-    } else if (!sortDimension) {
-      ordered = sortByReadyForClass(baseList, readyForClassIds);
-    } else {
-      const dir = sortDirection === 'asc' ? 1 : -1;
-      ordered = [...baseList].sort((a: any, b: any) => {
-        if (sortDimension === 'name') {
-          return compareByName(a, b) * dir;
-        }
-        if (sortDimension === 'submittedAt') {
-          const timeA = a.submittedAt ? new Date(a.submittedAt).getTime() : 0;
-          const timeB = b.submittedAt ? new Date(b.submittedAt).getTime() : 0;
-          return (timeA - timeB) * dir;
-        }
-        if (sortDimension === 'score') {
-          const rawA = a.score ?? a.totalScore;
-          const rawB = b.score ?? b.totalScore;
-          const hasScoreA =
-            rawA !== null && rawA !== undefined && !isNaN(Number(rawA)) && Number(rawA) > 0;
-          const hasScoreB =
-            rawB !== null && rawB !== undefined && !isNaN(Number(rawB)) && Number(rawB) > 0;
-          if (!hasScoreA && !hasScoreB) {
-            return 0;
-          }
-          if (!hasScoreA) {
-            return 1;
-          }
-          if (!hasScoreB) {
-            return -1;
-          }
-          const scoreA = Number(rawA);
-          const scoreB = Number(rawB);
-          return (scoreA - scoreB) * dir;
-        }
-        if (sortDimension === 'status') {
-          return (
-            compareByStatus(a, b, {
-              criterionSubmissionByAppId,
-              isCriterionMode,
-            }) * dir
-          );
-        }
-        return 0;
-      });
-    }
-    // Chỉ hiện lát cắt của trang đang xem.
-    const start = (page - 1) * effectivePageSize;
-    return ordered.slice(start, start + effectivePageSize);
-  }, [
-    applications,
-    criterionFilterCode,
-    criterionSubmissionByAppId,
-    effectivePageSize,
-    isCriterionMode,
-    page,
-    readyForClassIds,
-    sortDimension,
-    sortDirection,
-  ]);
+  const visibleApps = useMemo(
+    () =>
+      sliceVisibleCycleApplications({
+        applications,
+        criterionFilterCode,
+        criterionSubmissionByAppId,
+        isCriterionMode,
+        page,
+        pageSize: effectivePageSize,
+        readyForClassIds,
+        sortDimension,
+        sortDirection,
+      }),
+    [
+      applications,
+      criterionFilterCode,
+      criterionSubmissionByAppId,
+      effectivePageSize,
+      isCriterionMode,
+      page,
+      readyForClassIds,
+      sortDimension,
+      sortDirection,
+    ],
+  );
 
   // Xác nhận là bước riêng sau duyệt đạt: hồ sơ APPROVED đủ điều kiện
   // (mọi tiêu chí đã nộp đều Đạt + đủ tiêu chí bắt buộc).
@@ -461,10 +424,14 @@ export function useCycleApplicationsList({
   const tabTotal = serverTotal ?? 0;
   const pendingCount = appListTab === 'PENDING' ? tabTotal : (pendingCountQuery.data?.total ?? 0);
   const decidedCount = appListTab === 'DECIDED' ? tabTotal : (decidedCountQuery.data?.total ?? 0);
+  const allCount =
+    appListTab === 'ALL' ? tabTotal : (allCountQuery.data?.total ?? pendingCount + decidedCount);
   const hasNextPage = reviewerAppsQuery.hasNextPage ?? false;
   const remainingCount = Math.max(tabTotal - applications.length, 0);
 
   return {
+    allCount,
+    allCountQuery,
     appraisalCriteria,
     applications,
     bulkConfirmTargets,

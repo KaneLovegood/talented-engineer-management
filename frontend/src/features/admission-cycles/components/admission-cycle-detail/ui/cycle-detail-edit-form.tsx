@@ -1,16 +1,14 @@
 'use client';
 
-import { AlertCircle, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 
 import { CopyButton } from '@/components/ui/copy-button';
+import { Input } from '@/components/ui/input';
 import type { AdmissionCycleDetailVM } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
+import { getCycleScheduleError } from '@/features/admission-cycles/components/admission-cycle-detail/lib/cycle-schedule-calendar';
 import { CycleDetailCriteriaField } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-criteria-field';
 import { CycleDetailHero } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-hero';
-import {
-  CycleDetailScheduleBadge,
-  CycleDetailScheduleCard,
-} from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-schedule-card';
 import { CycleFormBand } from '@/features/admission-cycles/components/shared/cycle-f-band';
 import { CycleOverviewLayout } from '@/features/admission-cycles/components/shared/cycle-overview-layout';
 import { CycleScheduleFormCard } from '@/features/admission-cycles/components/shared/cycle-schedule-form-card';
@@ -18,7 +16,7 @@ import {
   type AdmissionCycleStatus,
   REVIEW_CYCLE_TYPE_LABELS,
 } from '@/features/admission-cycles/types/admission-cycle.types';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime, toLocalDatetimeString } from '@/lib/utils';
 
 interface CycleDetailEditFormProps {
   endParts: { date: string; time: string };
@@ -30,7 +28,7 @@ interface CycleDetailEditFormProps {
 
 /**
  * Concept G — Direct inline Edit form synchronized 1:1 with View (`CycleOverviewLayout`) & Create:
- * - `IN_PROGRESS`: renders `CycleOverviewLayout` identically to View with editable `Mô tả`.
+ * - `IN_PROGRESS`: allows editing name, intake deadline and description.
  * - `DRAFT`: matching 4 hairline-divided F-pattern bands with shared `CycleScheduleFormCard`.
  */
 export function CycleDetailEditForm({
@@ -45,7 +43,6 @@ export function CycleDetailEditForm({
     eligibleUniversityYear,
     endDate,
     handleSaveEdit,
-    isDraftStartPast,
     isRosterCycle,
     name,
     primaryClass,
@@ -98,12 +95,34 @@ export function CycleDetailEditForm({
     ? 'Trực tuyến & bản giấy'
     : 'Chỉ trực tuyến';
 
-  // Restricted IN_PROGRESS edit: 100% identical to View except editable Description
   if (!canEditFull) {
+    const savedEnd = toLocalDatetimeString(cycle.applicationEndAt);
+    const deadlineError = getCycleScheduleError(
+      cycle.applicationStartAt,
+      endDate === savedEnd ? cycle.applicationEndAt : endDate,
+    );
+    const minEndDate = toLocalDatetimeString(
+      new Date(Math.max(Date.now(), new Date(cycle.applicationStartAt).getTime())),
+    );
+
     return (
       <form id="detail-cycle-form" onSubmit={handleSaveEdit} className="flex flex-1 flex-col">
         <CycleOverviewLayout
-          heroSlot={!hideHeroHeader ? <CycleDetailHero vm={vm} /> : undefined}
+          heroSlot={
+            <>
+              {!hideHeroHeader && <CycleDetailHero vm={vm} />}
+              <CycleFormBand title="Tên đợt xét duyệt" required labelFor="cycle-name">
+                <Input
+                  id="cycle-name"
+                  className="max-w-lg"
+                  required
+                  maxLength={200}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </CycleFormBand>
+            </>
+          }
           programCardProps={{
             academicYear: cycle.academicYear || null,
             cycleTypeLabel,
@@ -123,14 +142,35 @@ export function CycleDetailEditForm({
             roundLabel,
             submissionMethodLabel,
           }}
-          scheduleBadgeSlot={<CycleDetailScheduleBadge cycle={cycle} />}
-          scheduleCardSlot={<CycleDetailScheduleCard cycle={cycle} wide />}
-          criteriaSlot={<CycleDetailCriteriaField vm={vm} embeddedInProgramSection />}
-          descriptionHeaderActionSlot={
-            <span className="bg-drive-blue-container text-drive-blue-on-container inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium dark:bg-blue-950/70 dark:text-blue-200">
-              Chỉ cập nhật được mô tả
-            </span>
+          scheduleCardSlot={
+            <div className="space-y-3">
+              <p className="text-fg-muted text-sm">
+                Bắt đầu lúc {formatDateTime(cycle.applicationStartAt)}
+              </p>
+              <div className="space-y-1.5">
+                <label htmlFor="cycle-end-datetime" className="text-fg text-sm font-medium">
+                  Kết thúc nhận hồ sơ
+                </label>
+                <Input
+                  id="cycle-end-datetime"
+                  type="datetime-local"
+                  required
+                  min={minEndDate}
+                  value={endDate}
+                  error={Boolean(deadlineError)}
+                  aria-invalid={Boolean(deadlineError)}
+                  aria-describedby={deadlineError ? 'cycle-end-error' : undefined}
+                  onChange={(event) => setEndDate(event.target.value)}
+                />
+                {deadlineError && (
+                  <p id="cycle-end-error" className="text-danger text-xs">
+                    {deadlineError}
+                  </p>
+                )}
+              </div>
+            </div>
           }
+          criteriaSlot={<CycleDetailCriteriaField vm={vm} embeddedInProgramSection />}
           descriptionSlot={
             <textarea
               id="cycle-note"
@@ -182,16 +222,6 @@ export function CycleDetailEditForm({
               className="focus:border-drive-blue dark:focus:border-drive-blue w-full border-0 border-b border-slate-300 bg-transparent px-0 pt-1 pb-1.5 text-lg font-bold tracking-tight text-slate-900 transition-colors placeholder:font-normal placeholder:text-slate-400 hover:border-slate-400 focus:ring-0 focus:outline-none sm:text-xl lg:text-2xl dark:border-slate-600 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500"
             />
           </div>
-        </div>
-      )}
-
-      {isDraftStartPast && (
-        <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-          <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>
-            Thời gian bắt đầu dự kiến đã qua ({formatDateTime(cycle.applicationStartAt)}). Bạn vẫn
-            có thể lưu bản nháp hoặc cập nhật lại ngày mới trên lịch trước khi kích hoạt đợt.
-          </span>
         </div>
       )}
 
@@ -295,7 +325,6 @@ export function CycleDetailEditForm({
           cycleName={name || cycle.name}
           startDate={startDate}
           endDate={endDate}
-          isStartInPast={isDraftStartPast}
           status={status}
           onStartDateChange={setStartDate}
           onEndDateChange={setEndDate}

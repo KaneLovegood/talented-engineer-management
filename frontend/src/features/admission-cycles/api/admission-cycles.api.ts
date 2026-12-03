@@ -148,11 +148,18 @@ export async function updateAdmissionCycleIntakePaused(
   ).data;
 }
 
-export async function deleteAdmissionCycle(id: string, adminReason?: string): Promise<null> {
+export async function deleteAdmissionCycle(
+  id: string,
+  adminReason?: string,
+  finalizePromotion?: boolean,
+): Promise<null> {
   const trimmedReason = adminReason?.trim();
   return (
     await apiClient.delete<null>(`/program-cycles/${id}`, {
-      data: trimmedReason ? { adminReason: trimmedReason } : undefined,
+      data: {
+        ...(trimmedReason ? { adminReason: trimmedReason } : {}),
+        ...(finalizePromotion !== undefined ? { finalizePromotion } : {}),
+      },
     })
   ).data;
 }

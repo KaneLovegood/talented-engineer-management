@@ -62,6 +62,33 @@ describe('supplementing selected criteria and adding undeclared criteria', () =>
     expect(diff.affectedKeys.has('GPA::approved')).toBe(false);
   });
 
+  it('requires changed evidence even when the returned evidence is copied to a new ID', () => {
+    expect(() =>
+      computeResubmissionDiff({
+        ...input,
+        submissionLines: submissionLines.map((line) =>
+          line.criterionCode === 'ENG' ? { ...line, contentFingerprint: 'old-v1' } : line,
+        ),
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'RETURNED_CRITERION_UNCHANGED',
+          criterionCode: 'ENG',
+        }),
+      }),
+    );
+  });
+
+  it('allows omitting a returned line after required criteria have been validated', () => {
+    const diff = computeResubmissionDiff({
+      ...input,
+      submissionLines: submissionLines.filter((line) => line.criterionCode !== 'ENG'),
+    });
+    expect(diff.removedLinks).toEqual([supplement]);
+    expect([...diff.changedKeys]).toEqual(['NEW::new']);
+  });
+
   it.each(['PENDING', 'REJECTED', 'NEEDS_SUPPLEMENT'])(
     'allows replacing %s evidence while retaining approved evidence',
     (reviewStatus) => {

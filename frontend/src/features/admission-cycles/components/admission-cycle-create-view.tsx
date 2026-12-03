@@ -17,6 +17,7 @@ import { CycleCreateDetailsSurface } from './admission-cycle-create/ui/cycle-cre
 import { CycleCreateProgramScopeCard } from './admission-cycle-create/ui/cycle-create-program-scope-card';
 import { CycleCreateSupplementaryCard } from './admission-cycle-create/ui/cycle-create-supplementary-card';
 import { CycleCreatedModal } from './admission-cycle-create/ui/cycle-created-modal';
+import { getCycleScheduleError } from './admission-cycle-detail/lib/cycle-schedule-calendar';
 import { CycleScheduleFormCard } from './shared/cycle-schedule-form-card';
 
 /**
@@ -43,22 +44,11 @@ export function AdmissionCycleCreateView() {
     [form.selectedProgram, form.type],
   );
 
-  const isEndBeforeStart = useMemo(() => {
-    if (!form.startDate || !form.endDate) {
-      return false;
-    }
-    const startTime = new Date(form.startDate).getTime();
-    const endTime = new Date(form.endDate).getTime();
-    return !Number.isNaN(startTime) && !Number.isNaN(endTime) && endTime <= startTime;
-  }, [form.startDate, form.endDate]);
-
   const canSubmit = Boolean(
     form.programId &&
     form.scoringRuleSetVersionId &&
     form.name.trim() &&
-    form.startDate &&
-    form.endDate &&
-    !isEndBeforeStart &&
+    !getCycleScheduleError(form.startDate, form.endDate) &&
     (!form.sourceCycleId || form.rosterEnrollmentIds.length > 0),
   );
 
@@ -248,7 +238,6 @@ export function AdmissionCycleCreateView() {
               {/* Band 2: Thời gian nhận hồ sơ (Google Calendar) */}
               <CycleScheduleFormCard
                 endDate={form.endDate}
-                isEndBeforeStart={isEndBeforeStart}
                 onEndDateChange={form.setEndDate}
                 onStartDateChange={form.setStartDate}
                 startDate={form.startDate}

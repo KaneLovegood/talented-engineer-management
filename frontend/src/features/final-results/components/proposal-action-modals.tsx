@@ -4,6 +4,7 @@ import { FileCheck, Send, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { ProposalModalPortal } from '@/features/final-results/components/return-proposal-result-modal';
 
 interface SubmitProposalModalProps {
   candidateCount: number;
@@ -27,8 +28,8 @@ export function SubmitProposalModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+    <ProposalModalPortal isOpen={isOpen} disabled={isPending} onClose={onClose}>
+      <div className="w-full rounded-2xl bg-white p-6 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <div className="flex items-center gap-2.5">
             <Send className="text-accent size-5" />
@@ -81,7 +82,7 @@ export function SubmitProposalModal({
           </Button>
         </div>
       </div>
-    </div>
+    </ProposalModalPortal>
   );
 }
 
@@ -107,8 +108,8 @@ export function ForwardProposalModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+    <ProposalModalPortal isOpen={isOpen} disabled={isPending} onClose={onClose}>
+      <div className="w-full rounded-2xl bg-white p-6 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <div className="flex items-center gap-2.5">
             <FileCheck className="size-5 text-indigo-600" />
@@ -155,7 +156,7 @@ export function ForwardProposalModal({
           </Button>
         </div>
       </div>
-    </div>
+    </ProposalModalPortal>
   );
 }
 
@@ -191,8 +192,13 @@ export function RectorDecisionModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
+    <ProposalModalPortal
+      isOpen={isOpen}
+      disabled={isPending}
+      maxWidthClassName="max-w-xl"
+      onClose={onClose}
+    >
+      <div className="w-full rounded-2xl bg-white p-6 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <div className="flex items-center gap-2.5">
             {action === 'APPROVE' ? (
@@ -344,7 +350,7 @@ export function RectorDecisionModal({
           </Button>
         </div>
       </div>
-    </div>
+    </ProposalModalPortal>
   );
 }
 
@@ -370,8 +376,8 @@ export function RejectProposalModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+    <ProposalModalPortal isOpen={isOpen} disabled={isPending} onClose={onClose}>
+      <div className="w-full rounded-2xl bg-white p-6 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <div className="flex items-center gap-2.5">
             <ShieldAlert className="size-5 text-rose-600" />
@@ -418,7 +424,7 @@ export function RejectProposalModal({
           </Button>
         </div>
       </div>
-    </div>
+    </ProposalModalPortal>
   );
 }
 

@@ -240,8 +240,8 @@ export class ProgramCyclesService {
     return this.lifecycle.updateStatus(user, cycleId, status, applicationEndAt, reviewEndAt);
   }
 
-  deleteCycle(user: AuthUser, cycleId: string, adminReason?: string) {
-    return this.mutations.deleteCycle(user, cycleId, adminReason);
+  deleteCycle(user: AuthUser, cycleId: string, adminReason?: string, finalizePromotion?: boolean) {
+    return this.mutations.deleteCycle(user, cycleId, adminReason, finalizePromotion);
   }
 
   listApplications(user: AuthUser, cycleId: string) {
