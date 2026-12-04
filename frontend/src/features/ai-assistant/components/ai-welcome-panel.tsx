@@ -64,16 +64,18 @@ export function AiWelcomePanel({
   const firstName = extractFirstName(userName);
 
   return (
-    <div className="ai-msg-enter flex flex-col gap-5 px-1 pt-4 pb-2">
+    <div className="ai-msg-enter flex flex-col gap-4 pt-3 pb-1">
       {/* Clean Editorial Greeting */}
       <div className="space-y-2.5">
         <div className="flex items-center gap-3">
-          <div className="bg-drive-bg border-line/70 flex size-11 shrink-0 items-center justify-center rounded-2xl border shadow-2xs">
-            <AssistantRobotIcon className="size-8" />
+          <div className="bg-surface-2/85 flex size-10 shrink-0 items-center justify-center rounded-2xl">
+            <AssistantRobotIcon className="size-7.5" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-fg text-lg font-bold tracking-tight">Xin chào, {firstName}</h3>
-            <p className="text-fg-subtle text-xs font-medium">
+            <h3 className="text-fg text-[17px] leading-snug font-semibold tracking-tight">
+              Xin chào, {firstName}
+            </h3>
+            <p className="text-fg-subtle text-xs">
               {isStudent ? 'Trợ lý học vụ & xét tuyển KSTN' : 'Trợ lý điều phối & thẩm định KSTN'}
             </p>
           </div>
@@ -83,19 +85,15 @@ export function AiWelcomePanel({
           {customGreeting?.trim() ||
             (isStudent
               ? 'Hỏi nhanh về đợt tuyển đang mở, tiêu chí & ước tính điểm, trạng thái hồ sơ hay lịch nộp sắp tới.'
-              : 'Tra cứu nhanh hàng đợi hồ sơ chờ duyệt, thống kê phạm vi phụ trách, tiêu chí chấm điểm và quy trình.')}
+              : 'Tra cứu nhanh hồ sơ chờ duyệt, thống kê phạm vi phụ trách, tiêu chí chấm điểm và hướng dẫn thao tác.')}
         </p>
 
-        {/* Active Page Context Chip */}
-        <div className="bg-drive-bg border-line/70 flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <Compass className="text-drive-blue size-4 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-fg-subtle text-[10px] font-semibold tracking-wide uppercase">
-                Ngữ cảnh trang hiện tại
-              </p>
-              <p className="text-fg truncate text-xs font-semibold">{pageContextLabel}</p>
-            </div>
+        {/* Compact Single-Row Page Context Strip */}
+        <div className="bg-surface-2/70 flex items-center justify-between gap-2 rounded-xl px-3 py-2">
+          <div className="flex min-w-0 items-center gap-1.5 text-xs">
+            <Compass className="text-drive-blue size-3.5 shrink-0" />
+            <span className="text-fg-subtle shrink-0">Đang xem:</span>
+            <span className="text-fg truncate font-semibold">{pageContextLabel}</span>
           </div>
           <button
             type="button"
@@ -103,7 +101,7 @@ export function AiWelcomePanel({
             onClick={() =>
               onSelectPrompt(`Hướng dẫn thao tác chính trên trang "${pageContextLabel}"`)
             }
-            className="text-drive-blue hover:bg-drive-blue-container/60 focus-visible:ring-surface-tint/40 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors outline-none focus-visible:ring-2 disabled:opacity-50"
+            className="text-drive-blue hover:bg-drive-blue-container/60 focus-visible:ring-surface-tint/40 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors outline-none focus-visible:ring-2 disabled:opacity-50"
           >
             <span>Chỉ đường</span>
             <ArrowUpRight className="size-3" />
@@ -111,11 +109,11 @@ export function AiWelcomePanel({
         </div>
       </div>
 
-      {/* Starter Prompt Cards */}
+      {/* Starter Prompt Rows */}
       {quickPrompts.length > 0 && (
-        <div className="space-y-2.5">
-          <p className="text-fg-subtle px-0.5 text-[11px] font-semibold">Bắt đầu nhanh</p>
-          <div className={cn('grid gap-2', isExpanded ? 'grid-cols-2' : 'grid-cols-1')}>
+        <div className="space-y-2">
+          <p className="text-fg-subtle text-[11px] font-semibold">Gợi ý bắt đầu nhanh</p>
+          <div className={cn('grid gap-1.5', isExpanded ? 'grid-cols-2' : 'grid-cols-1')}>
             {quickPrompts.map((prompt) => {
               const Icon = getPromptIcon(prompt);
               return (
@@ -124,12 +122,12 @@ export function AiWelcomePanel({
                   type="button"
                   onClick={() => onSelectPrompt(prompt)}
                   disabled={disabled}
-                  className="group border-line/70 bg-surface hover:border-drive-blue/40 hover:bg-drive-bg focus-visible:ring-surface-tint/40 flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left transition-all duration-150 outline-none focus-visible:ring-2 disabled:opacity-50"
+                  className="group bg-surface-2/55 hover:bg-surface-2 focus-visible:ring-surface-tint/40 flex w-full cursor-pointer items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-colors duration-150 outline-none focus-visible:ring-2 disabled:opacity-50"
                 >
-                  <span className="bg-drive-blue-container/55 text-drive-blue group-hover:bg-drive-blue flex size-8 shrink-0 items-center justify-center rounded-xl transition-colors group-hover:text-white">
-                    <Icon className="size-4" />
+                  <span className="bg-surface text-drive-blue group-hover:bg-drive-blue flex size-7.5 shrink-0 items-center justify-center rounded-xl shadow-2xs transition-colors group-hover:text-white">
+                    <Icon className="size-3.5" />
                   </span>
-                  <span className="text-fg min-w-0 flex-1 text-xs leading-snug font-medium">
+                  <span className="text-fg min-w-0 flex-1 text-[12.5px] leading-snug font-medium">
                     {prompt}
                   </span>
                   <ChevronRight className="text-fg-subtle group-hover:text-drive-blue size-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
@@ -140,14 +138,14 @@ export function AiWelcomePanel({
         </div>
       )}
 
-      {/* Subtle Keyboard & Slash Tip */}
-      <p className="text-fg-subtle px-1 text-[11px] leading-relaxed">
+      {/* Subtle Keyboard Tip */}
+      <p className="text-fg-subtle text-[11px] leading-relaxed">
         Mẹo: Gõ{' '}
-        <kbd className="border-line bg-surface-2 text-fg rounded border px-1 py-0.5 font-mono text-[10px]">
+        <kbd className="bg-surface-2 text-fg rounded border border-black/10 px-1 py-0.5 font-mono text-[10px] dark:border-white/12">
           /
         </kbd>{' '}
         để mở lệnh nhanh, nhấn{' '}
-        <kbd className="border-line bg-surface-2 text-fg rounded border px-1 py-0.5 font-mono text-[10px]">
+        <kbd className="bg-surface-2 text-fg rounded border border-black/10 px-1 py-0.5 font-mono text-[10px] dark:border-white/12">
           ↑
         </kbd>{' '}
         để sửa lại câu vừa hỏi.

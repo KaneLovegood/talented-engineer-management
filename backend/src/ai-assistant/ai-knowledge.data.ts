@@ -138,28 +138,47 @@ export function normalizeVietnameseText(text: string): string {
 
 export function isGreetingOrIdentityQuery(message: string): boolean {
   const clean = normalizeVietnameseText(message)
-    .replaceAll(/[?!.,]+$/g, '')
+    .replaceAll(/[^a-z0-9\s]+/g, ' ')
+    .replaceAll(/\s+/g, ' ')
     .trim();
 
-  const directPhrases = [
+  if (!clean) {
+    return false;
+  }
+
+  // Spotlight tour step questions and multi-clause prompts are never pure greetings
+  if (clean.startsWith('ve buoc ') || clean.startsWith('giai thich chi tiet ')) {
+    return false;
+  }
+
+  const words = clean.split(' ');
+  if (words.length > 9) {
+    return false;
+  }
+
+  const pureGreetings = new Set([
     'xin chao',
+    'xin chao ban',
+    'xin chao tro ly',
     'chao',
+    'chao ban',
+    'chao tro ly',
+    'chao tro ly ao',
     'hello',
     'hi',
     'hey',
     'bat dau',
-    'ban la ai',
-    'ban ten gi',
-    'ban ten la gi',
-    'ten gi',
-    'gioi thieu',
-  ];
-  if (directPhrases.some((phrase) => clean === phrase || clean.startsWith(`${phrase} `))) {
+  ]);
+  if (pureGreetings.has(clean)) {
     return true;
   }
-  return ['la ai', 'lam duoc gi', 'giup duoc gi', 'ho tro gi', 'giup gi'].some((kw) =>
-    clean.includes(kw),
-  );
+
+  const identityPatterns = [
+    /\b(ban|tro ly|tro ly ao|bot|ai)\s+(la ai|ten gi|ten la gi)\b/,
+    /\b(ban|tro ly|tro ly ao|bot)\s+(co the\s+)?(lam duoc gi|giup duoc gi|ho tro duoc gi|ho tro gi|giup gi)\b/,
+    /\bgioi thieu\s+(ve\s+)?(ban|ban than|tro ly)\b/,
+  ];
+  return identityPatterns.some((pattern) => pattern.test(clean));
 }
 
 const GUIDE_MATCH_STOP_WORDS = new Set([

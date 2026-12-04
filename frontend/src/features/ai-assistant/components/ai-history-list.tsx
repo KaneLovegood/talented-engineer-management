@@ -82,8 +82,8 @@ export function AiHistoryList({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {conversations.length > 0 && (
-        <div className="border-line/60 bg-surface shrink-0 border-b px-3.5 py-2.5">
-          <div className="border-line/80 bg-drive-bg focus-within:border-drive-blue focus-within:bg-surface flex items-center gap-2 rounded-full border px-3 py-1.5 transition-colors">
+        <div className="bg-surface shrink-0 border-b border-black/6 px-3.5 py-2.5 dark:border-white/8">
+          <div className="bg-surface-2/75 focus-within:border-drive-blue/70 focus-within:bg-surface focus-within:ring-drive-blue/12 flex items-center gap-2 rounded-full border border-black/8 px-3 py-1.5 transition-all focus-within:ring-2 dark:border-white/10">
             <Search className="text-fg-subtle size-3.5 shrink-0" />
             <input
               type="search"
@@ -108,7 +108,7 @@ export function AiHistoryList({
 
         {!isLoading && grouped.length === 0 && (
           <div className="flex flex-col items-center py-12 text-center">
-            <span className="bg-drive-bg border-line/70 text-fg-subtle mb-3 flex size-11 items-center justify-center rounded-2xl border">
+            <span className="bg-surface-2/80 text-fg-subtle mb-3 flex size-11 items-center justify-center rounded-2xl">
               <MessageSquare className="size-5" />
             </span>
             <p className="text-fg text-sm font-semibold">
@@ -148,10 +148,10 @@ export function AiHistoryList({
                   <div
                     key={conv.conversationId}
                     className={cn(
-                      'group flex items-center justify-between gap-2 rounded-2xl border p-3 transition-all duration-150',
+                      'group flex items-center justify-between gap-2 rounded-2xl px-3 py-2.5 transition-colors duration-150',
                       isActive
-                        ? 'bg-drive-blue-container/45 border-drive-blue/30'
-                        : 'border-line/70 bg-surface hover:bg-drive-bg hover:border-line-strong/60',
+                        ? 'bg-drive-blue-container/50 ring-drive-blue/20 ring-1'
+                        : 'bg-surface-2/50 hover:bg-surface-2',
                     )}
                   >
                     <button
