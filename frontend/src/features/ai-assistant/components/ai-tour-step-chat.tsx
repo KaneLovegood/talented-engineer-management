@@ -10,6 +10,7 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { useAiAssistantStore } from '../ai-assistant.store';
 import type { AiSuggestedAction, AiVisualGuide, AiVisualStep } from '../types';
 import { useSendAiMessage } from '../use-ai-assistant';
+import { useSmoothStreamText } from '../use-smooth-stream';
 import { AiMarkdownContent } from './ai-markdown-content';
 import { AssistantRobotIcon } from './assistant-robot-icon';
 
@@ -45,12 +46,12 @@ export function AiTourStepChat({
 
   const [stepQuestion, setStepQuestion] = useState('');
   const [messages, setMessages] = useState<InlineTourMessage[]>([]);
-  const [streamingContent, setStreamingContent] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [failedRequest, setFailedRequest] = useState<FailedTourRequest | null>(null);
 
   const mountedRef = useRef(true);
   const threadRef = useRef<HTMLDivElement>(null);
+  const { appendDelta, displayedText: streamingContent, flushAndClear } = useSmoothStreamText();
 
   useEffect(() => {
     mountedRef.current = true;
@@ -63,7 +64,7 @@ export function AiTourStepChat({
     if (!mountedRef.current) {
       return;
     }
-    setStreamingContent((prev) => (prev ?? '') + delta);
+    appendDelta(delta);
   });
 
   const hasThread = messages.length > 0 || sendMutation.isPending || Boolean(errorText);
@@ -93,7 +94,7 @@ export function AiTourStepChat({
 
     setErrorText(null);
     setFailedRequest(null);
-    setStreamingContent(null);
+    flushAndClear();
     onHasMessagesChange?.(true);
 
     if (!retry) {
@@ -133,7 +134,7 @@ export function AiTourStepChat({
       );
     } finally {
       if (mountedRef.current) {
-        setStreamingContent(null);
+        flushAndClear();
       }
     }
   };

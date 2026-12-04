@@ -44,13 +44,13 @@ export function AiAssistantLauncher() {
         onClick={toggleAi}
         aria-label={isOpen ? `Đóng ${assistantName}` : `Mở ${assistantName}`}
         aria-pressed={isOpen}
-        className={`focus-visible:ring-surface-tint/40 flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2 sm:px-3 ${
+        className={`group focus-visible:ring-surface-tint/40 flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-all duration-200 outline-none focus-visible:ring-2 sm:px-3.5 ${
           isOpen
-            ? 'bg-accent-soft text-accent ring-accent/30 shadow-2xs ring-1'
-            : 'text-accent hover:bg-surface-3'
+            ? 'bg-drive-blue-container text-drive-blue-on-container ring-drive-blue/25 shadow-2xs ring-1'
+            : 'text-drive-blue hover:bg-drive-blue-container/45'
         }`}
       >
-        <AssistantRobotIcon className="size-5 shrink-0" />
+        <AssistantRobotIcon className="size-5 shrink-0 transition-transform duration-200 group-hover:scale-105" />
         <span className="hidden sm:inline">Trợ lý ảo</span>
       </button>
     </SimpleTooltip>

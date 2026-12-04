@@ -17,6 +17,7 @@ import {
   submitAiMessageFeedback,
 } from './ai-assistant.api';
 import { useAiAssistantStore } from './ai-assistant.store';
+import type { AiChatMessage, AiHistoryResponse } from './types';
 
 export function useAiStatus(currentPath?: string, forceEnabled = false) {
   const userId = useAuthSessionStore((state) => state.user?.id);
@@ -65,6 +66,22 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
+function appendUniqueMessages(
+  existing: AiChatMessage[],
+  incoming: AiChatMessage[],
+): AiChatMessage[] {
+  const result = [...existing];
+  for (const msg of incoming) {
+    const idx = result.findIndex((item) => item.id === msg.id);
+    if (idx >= 0) {
+      result[idx] = msg;
+    } else {
+      result.push(msg);
+    }
+  }
+  return result;
+}
+
 export function useSendAiMessage(
   callbacksOrOnDelta?: StreamAiCallbacks | ((delta: string) => void),
 ) {
@@ -89,8 +106,27 @@ export function useSendAiMessage(
     },
     networkMode: 'always',
     onSuccess: (data) => {
+      const incoming = [data.userMessage, data.assistantMessage];
+      const convKey = ['ai-assistant', userId, 'history', data.conversationId];
+      const latestKey = ['ai-assistant', userId, 'history', 'latest'];
+
+      const mergeHistory = (prev: AiHistoryResponse | undefined): AiHistoryResponse => {
+        const baseMessages =
+          prev && prev.conversationId === data.conversationId ? prev.messages : [];
+        return {
+          conversationId: data.conversationId,
+          messages: appendUniqueMessages(baseMessages, incoming),
+        };
+      };
+
+      // Synchronously inject finalized messages BEFORE clearing optimistic/streaming UI -> zero flicker!
+      queryClient.setQueryData<AiHistoryResponse>(convKey, mergeHistory);
+      queryClient.setQueryData<AiHistoryResponse>(latestKey, mergeHistory);
+
       useAiAssistantStore.getState().setActiveConversationId(data.conversationId);
-      void queryClient.invalidateQueries({ queryKey: ['ai-assistant', userId] });
+      void queryClient.invalidateQueries({
+        queryKey: ['ai-assistant', userId, 'conversations'],
+      });
     },
   });
 }
@@ -105,8 +141,40 @@ export function useSubmitAiFeedback() {
         comment: input.comment,
         rating: input.rating,
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['ai-assistant', userId, 'history'] });
+    onMutate: async (input) => {
+      const optimisticFeedback = {
+        comment: input.comment ?? null,
+        rating: input.rating,
+        updatedAt: new Date().toISOString(),
+      };
+      queryClient.setQueriesData<AiHistoryResponse>(
+        { queryKey: ['ai-assistant', userId, 'history'] },
+        (prev) => {
+          if (!prev) {
+            return prev;
+          }
+          return {
+            ...prev,
+            messages: prev.messages.map((msg) =>
+              msg.id === input.messageId ? { ...msg, feedback: optimisticFeedback } : msg,
+            ),
+          };
+        },
+      );
+    },
+    onSuccess: (updatedMsg) => {
+      queryClient.setQueriesData<AiHistoryResponse>(
+        { queryKey: ['ai-assistant', userId, 'history'] },
+        (prev) => {
+          if (!prev) {
+            return prev;
+          }
+          return {
+            ...prev,
+            messages: prev.messages.map((msg) => (msg.id === updatedMsg.id ? updatedMsg : msg)),
+          };
+        },
+      );
     },
   });
 }
