@@ -14,6 +14,8 @@ import { v7 as uuidv7 } from 'uuid';
 import type { AuthUser } from '../auth/auth.types';
 import type { SystemConfigDocument } from '../system-config/schemas/system-config.schema';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { CalendarService } from '../user-workspace/services/calendar.service';
+import { TasksService } from '../user-workspace/services/tasks.service';
 import { AiAgentToolsService } from './ai-agent-tools.service';
 import type {
   AiChatMessageResponse,
@@ -21,6 +23,7 @@ import type {
   AiConversationSummary,
   AiConversationTurn,
   AiHistoryResponse,
+  AiImageAttachmentInput,
   AiStatusResponse,
   AiStreamStatusEvent,
   AiSuggestedAction,
@@ -28,18 +31,12 @@ import type {
   SendAiMessageResponse,
 } from './ai-assistant.types';
 import {
-  buildAssistantSystemPrompt,
-  buildContextAwareSearchQuery,
   buildFollowUpPrompts,
   buildSystemFallbackReply,
-  compactConversationTurns,
   mapAiChatMessage,
-  mergeCitations,
   mergePermittedActions,
-  resolveToolStatusEvent,
 } from './ai-assistant-prompt.helper';
 import { AiCacheService } from './ai-cache.service';
-import { buildGroundedSnapshotContext } from './ai-grounded-snapshot.helper';
 import {
   buildQuickPrompts,
   filterPermittedGuides,
@@ -49,9 +46,11 @@ import { AiLocalFallbackService } from './ai-local-fallback.service';
 import {
   createAssistantMessageRecord,
   createUserMessageDocSafe,
+  executeConfirmedPersonalAction,
   listUserConversations,
   loadRecentConversationTurns,
 } from './ai-message-store.helper';
+import { polishGroundedOutput, runOrchestratedLlmTurn } from './ai-orchestrator.helper';
 import { AiProviderClient } from './ai-provider.client';
 import {
   computeScopeCacheFingerprint,
@@ -61,6 +60,7 @@ import {
 } from './ai-security-guard';
 import type {
   AiHistoryQueryDto,
+  ConfirmAiPersonalActionDto,
   SendAiMessageDto,
   SubmitAiFeedbackDto,
 } from './dto/ai-assistant.dto';
@@ -90,6 +90,8 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
     private readonly fallbackService: AiLocalFallbackService,
     private readonly systemConfigService: SystemConfigService,
     @Optional() private readonly cacheService?: AiCacheService,
+    @Optional() private readonly tasksService?: TasksService,
+    @Optional() private readonly calendarService?: CalendarService,
   ) {}
 
   onModuleInit(): void {
@@ -106,7 +108,7 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
   }
 
   getStatus(user: AuthUser, currentPath?: string): AiStatusResponse {
-    const providerInfo = this.providerClient.getStatusInfo();
+    const providerInfo = this.providerClient.getStatusInfo(this.cachedConfig?.assistantConfig);
     const isStudent = user.roleCodes.includes('STUDENT');
 
     return {
@@ -186,6 +188,19 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
     return mapMessage(updated);
   }
 
+  async confirmPersonalAction(
+    user: AuthUser,
+    dto: ConfirmAiPersonalActionDto,
+  ): Promise<{ createdId: string; message: AiChatMessageResponse; type: string }> {
+    return executeConfirmedPersonalAction({
+      calendarService: this.calendarService,
+      dto,
+      messageModel: this.messageModel,
+      tasksService: this.tasksService,
+      user,
+    });
+  }
+
   async sendMessage(user: AuthUser, dto: SendAiMessageDto): Promise<SendAiMessageResponse> {
     return this.sendMessageStream(user, dto, {});
   }
@@ -225,6 +240,7 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
       recentHistory,
       dto.currentPath,
       callbacks,
+      dto.attachment,
     );
     const assistantDoc = await createAssistantMessageRecord(
       this.messageModel,
@@ -316,6 +332,7 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
     history: AiConversationTurn[],
     currentPath: string | undefined,
     callbacks: StreamCallbacks,
+    attachment?: AiImageAttachmentInput,
   ) {
     const { onDelta, onStatus, signal } = callbacks;
     const violation = detectSecurityViolation(user, userMessage);
@@ -335,7 +352,8 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
     const permittedHrefs = new Set(filterPermittedGuides(user).map((g) => g.href));
     const scopeCacheKey = computeScopeCacheFingerprint(user);
     const isCacheableStatic =
-      this.cacheService?.isStaticCacheableQuery(userMessage, history.length) ?? false;
+      !attachment &&
+      (this.cacheService?.isStaticCacheableQuery(userMessage, history.length) ?? false);
 
     const [config, cached] = await Promise.all([
       this.getCachedSystemConfig(),
@@ -353,7 +371,7 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
       return disabledMsg;
     }
 
-    if (isGreetingOrIdentityQuery(userMessage)) {
+    if (!attachment && isGreetingOrIdentityQuery(userMessage)) {
       const fb = await this.fallbackService.answer(
         user,
         userMessage,
@@ -374,11 +392,6 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
       };
     }
 
-    const systemPrompt = buildAssistantSystemPrompt(user, currentPath, config?.assistantConfig);
-    const toolDeclarations = this.toolsService.getScopedDeclarations(user, userMessage, history);
-    const compactHistory = compactConversationTurns(history);
-    const contextSearchQuery = buildContextAwareSearchQuery(userMessage, history);
-
     let streamedAnything = false;
     const wrappedOnDelta = onDelta
       ? (delta: string) => {
@@ -387,49 +400,30 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
         }
       : undefined;
 
-    const llmResult = await this.providerClient.runWithFallback({
-      customInstructions: config?.assistantConfig?.systemInstructions,
-      history: compactHistory,
-      modelOverride: config?.assistantConfig?.modelOverride,
+    const orchestrated = await runOrchestratedLlmTurn({
+      assistantConfig: config?.assistantConfig,
+      attachment,
+      collectedActions,
+      collectedCitations,
+      currentPath,
+      history,
       onDelta: wrappedOnDelta,
       onStatus,
-      onToolCall: async (name, args) => {
-        onStatus?.(resolveToolStatusEvent(name));
-        toolsUsed.add(name);
-        const result = await this.toolsService.executeTool(user, name, args, currentPath);
-        mergePermittedActions(collectedActions, result.suggestedActions, permittedHrefs);
-        mergeCitations(collectedCitations, result.citations);
-        if (result.visualGuide && !resolvedVisualGuide) {
-          resolvedVisualGuide = result.visualGuide;
-        }
-        return result;
-      },
-      preloadContext: async () => {
-        const snapshot = await buildGroundedSnapshotContext({
-          collectedActions,
-          collectedCitations,
-          currentPath,
-          permittedHrefs,
-          searchQuery: contextSearchQuery,
-          toolsService: this.toolsService,
-          toolsUsed,
-          user,
-          userMessage,
-        });
-        if (snapshot.visualGuide && !resolvedVisualGuide) {
-          resolvedVisualGuide = snapshot.visualGuide;
-        }
-        return snapshot.text;
-      },
+      permittedHrefs,
+      providerClient: this.providerClient,
       signal,
-      systemPrompt,
-      temperature: config?.assistantConfig?.temperature,
-      tools: toolDeclarations,
+      toolsService: this.toolsService,
+      toolsUsed,
+      user,
       userMessage,
     });
+    const llmResult = orchestrated.llmResult;
+    if (orchestrated.visualGuide && !resolvedVisualGuide) {
+      resolvedVisualGuide = orchestrated.visualGuide;
+    }
 
     if (llmResult) {
-      const safeContent = sanitizeAssistantOutput(llmResult.content);
+      const safeContent = polishGroundedOutput(sanitizeAssistantOutput(llmResult.content));
       if (!safeContent) {
         const fb = await this.fallbackService.answer(user, userMessage, undefined, currentPath);
         onDelta?.(fb.content);
@@ -460,12 +454,14 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
         content: safeContent,
         followUpPrompts: buildFollowUpPrompts({ isStudent, toolsUsed: toolsList, userMessage }),
         model: llmResult.model,
+        pendingAction: orchestrated.pendingAction,
         provider: llmResult.provider,
         suggestedActions: collectedActions.slice(0, 3),
+        tokenUsage: llmResult.usage ?? null,
         toolsUsed: toolsList,
         visualGuide: resolvedVisualGuide,
       };
-      if (isCacheableStatic && this.cacheService) {
+      if (isCacheableStatic && !orchestrated.pendingAction && this.cacheService) {
         void this.cacheService.setStaticQaResponse(scopeCacheKey, userMessage, finalResult);
       }
       return finalResult;

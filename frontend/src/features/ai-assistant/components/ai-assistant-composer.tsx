@@ -6,22 +6,38 @@ import {
   CalendarClock,
   ClipboardCheck,
   Compass,
+  ImagePlus,
   Layers,
   Slash,
   Square,
   Trophy,
+  X,
 } from 'lucide-react';
-import { type RefObject, useEffect, useMemo, useState } from 'react';
+import {
+  type ClipboardEvent,
+  type DragEvent,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
 
+import { prepareAiImageAttachment } from '../ai-image-upload.util';
 import { type AiSlashCommand, getSlashCommands } from '../ai-quick-commands.data';
+import type { AiImageAttachmentInput } from '../types';
 
 interface AiAssistantComposerProps {
+  attachment?: AiImageAttachmentInput | null;
   disabled: boolean;
   isStudent: boolean;
   lastUserQuestion?: string | null;
+  onAttachImage?: (attachment: AiImageAttachmentInput) => void;
   onChange: (value: string) => void;
+  onImageError?: (message: string) => void;
+  onRemoveAttachment?: () => void;
   onSelectCommand: (prompt: string) => void;
   onStop?: () => void;
   onSubmit: () => void;
@@ -49,10 +65,14 @@ function CommandIcon({ iconKey }: { iconKey: AiSlashCommand['iconKey'] }) {
 }
 
 export function AiAssistantComposer({
+  attachment = null,
   disabled,
   isStudent,
   lastUserQuestion,
+  onAttachImage,
   onChange,
+  onImageError,
+  onRemoveAttachment,
   onSelectCommand,
   onStop,
   onSubmit,
@@ -61,6 +81,45 @@ export function AiAssistantComposer({
 }: AiAssistantComposerProps) {
   const [manualMenuOpen, setManualMenuOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImageFile = async (file: File | null | undefined) => {
+    if (!file || disabled || !onAttachImage) {
+      return;
+    }
+    try {
+      const prepared = await prepareAiImageAttachment(file);
+      onAttachImage(prepared);
+      textareaRef.current?.focus();
+    } catch (err) {
+      onImageError?.(err instanceof Error ? err.message : 'Không thể đính kèm ảnh này.');
+    }
+  };
+
+  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (disabled || !onAttachImage) {
+      return;
+    }
+    const items = Array.from(e.clipboardData?.items ?? []);
+    const imgItem = items.find((item) => item.type.startsWith('image/'));
+    if (imgItem) {
+      const file = imgItem.getAsFile();
+      if (file) {
+        e.preventDefault();
+        void handleImageFile(file);
+      }
+    }
+  };
+
+  const handleDrop = (e: DragEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setIsDraggingImage(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file && file.type.startsWith('image/')) {
+      void handleImageFile(file);
+    }
+  };
 
   const allCommands = useMemo(() => getSlashCommands(isStudent), [isStudent]);
   const slashFilter = value.startsWith('/') ? value.slice(1).trim().toLowerCase() : null;
@@ -144,6 +203,14 @@ export function AiAssistantComposer({
       )}
 
       <form
+        onDragOver={(e) => {
+          if (e.dataTransfer?.types?.includes('Files') && onAttachImage && !disabled) {
+            e.preventDefault();
+            setIsDraggingImage(true);
+          }
+        }}
+        onDragLeave={() => setIsDraggingImage(false)}
+        onDrop={handleDrop}
         onSubmit={(event) => {
           event.preventDefault();
           if (!disabled) {
@@ -152,7 +219,55 @@ export function AiAssistantComposer({
           }
         }}
       >
-        <div className="bg-surface-2/75 focus-within:border-drive-blue/70 focus-within:bg-surface focus-within:ring-drive-blue/12 flex items-end gap-1.5 rounded-[22px] border border-black/8 px-2 py-1.5 transition-all duration-150 focus-within:shadow-xs focus-within:ring-3 dark:border-white/10">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            void handleImageFile(file);
+          }}
+        />
+
+        {attachment && (
+          <div className="bg-surface-2/80 mb-2 flex items-center gap-2.5 rounded-2xl border border-black/8 px-2.5 py-1.5 dark:border-white/10">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={attachment.dataUrl}
+              alt={attachment.name ?? 'Ảnh đính kèm'}
+              className="size-10 shrink-0 rounded-lg border border-black/8 object-cover dark:border-white/10"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-fg truncate text-xs font-semibold">
+                {attachment.name || 'Ảnh minh chứng'}
+              </p>
+              <p className="text-fg-subtle text-[10.5px]">
+                AI sẽ đọc nội dung ảnh (bảng điểm, chứng chỉ, minh chứng)
+              </p>
+            </div>
+            {onRemoveAttachment && (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={onRemoveAttachment}
+                aria-label="Gỡ ảnh đính kèm"
+                className="text-fg-subtle hover:bg-surface-3 hover:text-fg flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:opacity-40"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
+        <div
+          className={`bg-surface-2/75 focus-within:border-drive-blue/70 focus-within:bg-surface focus-within:ring-drive-blue/12 flex items-end gap-1 rounded-[22px] border px-2 py-1.5 transition-all duration-150 focus-within:shadow-xs focus-within:ring-3 ${
+            isDraggingImage
+              ? 'border-drive-blue bg-drive-blue-container/25'
+              : 'border-black/8 dark:border-white/10'
+          }`}
+        >
           <SimpleTooltip side="top" content="Lệnh nhanh (/)">
             <button
               type="button"
@@ -173,11 +288,30 @@ export function AiAssistantComposer({
             </button>
           </SimpleTooltip>
 
+          {onAttachImage && (
+            <SimpleTooltip side="top" content="Đính kèm ảnh minh chứng (hoặc dán Ctrl+V)">
+              <button
+                type="button"
+                disabled={disabled}
+                aria-label="Đính kèm ảnh minh chứng"
+                onClick={() => fileInputRef.current?.click()}
+                className={`focus-visible:ring-surface-tint/40 mb-0.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 disabled:opacity-40 ${
+                  attachment
+                    ? 'bg-drive-blue-container text-drive-blue-on-container'
+                    : 'text-fg-subtle hover:bg-surface-3/60 hover:text-drive-blue'
+                }`}
+              >
+                <ImagePlus className="size-3.5" />
+              </button>
+            </SimpleTooltip>
+          )}
+
           <textarea
             ref={textareaRef}
             aria-label="Nhập câu hỏi cho Trợ lý ảo"
             aria-busy={disabled}
             value={value}
+            onPaste={handlePaste}
             onChange={(e) => {
               setSelectedIndex(0);
               onChange(e.target.value);
@@ -254,7 +388,7 @@ export function AiAssistantComposer({
             <button
               type="submit"
               aria-label="Gửi câu hỏi"
-              disabled={!value.trim() || disabled}
+              disabled={(!value.trim() && !attachment) || disabled}
               className="bg-drive-blue text-drive-blue-on hover:bg-drive-blue-hover disabled:bg-surface-3/85 disabled:text-fg-subtle focus-visible:ring-surface-tint/40 mb-0.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full shadow-2xs transition-all outline-none focus-visible:ring-2 active:scale-95 disabled:cursor-not-allowed disabled:shadow-none"
             >
               <ArrowUp className="size-4" />

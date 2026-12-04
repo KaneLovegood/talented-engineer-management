@@ -1,11 +1,21 @@
 import { apiClient } from '@/features/auth/api/auth.api';
+import type {
+  AssistantOrchestrationConfig,
+  AssistantProviderConfig,
+  AssistantProviderKind,
+} from '@/features/system-config/types/system-config.types';
 
 import type {
   AiAdminAnalyticsResponse,
+  AiAgentHealthCheckResponse,
   AiChatMessage,
   AiConversationSummary,
+  AiDiscoveredModel,
+  AiEvalRunResponse,
   AiHistoryResponse,
+  AiImageAttachmentInput,
   AiPlaygroundResponse,
+  AiProviderTestResult,
   AiStatusResponse,
   AiStreamStatusEvent,
   SendAiMessageResponse,
@@ -22,6 +32,7 @@ export class AiStreamHttpError extends Error {
 }
 
 export interface SendAiMessageInput {
+  attachment?: AiImageAttachmentInput;
   clientMessageId: string;
   content: string;
   conversationId?: string | null;
@@ -58,6 +69,7 @@ export async function sendAiMessage(input: SendAiMessageInput): Promise<SendAiMe
     await apiClient.post<SendAiMessageResponse>(
       '/ai-assistant/messages',
       {
+        ...(input.attachment ? { attachment: input.attachment } : {}),
         clientMessageId: input.clientMessageId,
         content: input.content,
         ...(input.conversationId ? { conversationId: input.conversationId } : {}),
@@ -75,6 +87,7 @@ async function openAiStreamFetch(
   const doFetch = () =>
     fetch('/api/ai-assistant/messages/stream', {
       body: JSON.stringify({
+        ...(input.attachment ? { attachment: input.attachment } : {}),
         clientMessageId: input.clientMessageId,
         content: input.content,
         ...(input.conversationId ? { conversationId: input.conversationId } : {}),
@@ -223,6 +236,79 @@ export async function runAiAdminPlayground(payload: {
   return (
     await apiClient.post<AiPlaygroundResponse>('/ai-assistant/admin/playground', payload, {
       timeout: 65_000,
+    })
+  ).data;
+}
+
+export async function testAiAdminProvider(payload: {
+  apiKey?: string;
+  baseUrl: string;
+  existingProviderId?: string;
+  model: string;
+  provider: AssistantProviderKind;
+}): Promise<AiProviderTestResult> {
+  return (
+    await apiClient.post<AiProviderTestResult>('/ai-assistant/admin/providers/test', payload, {
+      timeout: 25_000,
+    })
+  ).data;
+}
+
+export async function listAiAdminProviderModels(payload: {
+  apiKey?: string;
+  baseUrl?: string;
+  existingProviderId?: string;
+  provider: AssistantProviderKind;
+}): Promise<{ models: AiDiscoveredModel[]; provider: string }> {
+  return (
+    await apiClient.post<{ models: AiDiscoveredModel[]; provider: string }>(
+      '/ai-assistant/admin/providers/models',
+      payload,
+      { timeout: 20_000 },
+    )
+  ).data;
+}
+
+export async function runAiAdminHealthCheck(payload?: {
+  draftOrchestration?: Partial<AssistantOrchestrationConfig>;
+  draftProviders?: AssistantProviderConfig[];
+}): Promise<AiAgentHealthCheckResponse> {
+  return (
+    await apiClient.post<AiAgentHealthCheckResponse>(
+      '/ai-assistant/admin/health-check',
+      payload ?? {},
+      { timeout: 35_000 },
+    )
+  ).data;
+}
+
+export interface ConfirmAiPersonalActionInput {
+  dueDate?: string;
+  endTime?: string;
+  location?: string;
+  messageId: string;
+  startTime?: string;
+  title: string;
+  type: 'CREATE_TASK' | 'CREATE_CALENDAR_EVENT';
+}
+
+export async function confirmAiPersonalAction(
+  payload: ConfirmAiPersonalActionInput,
+): Promise<{ createdId: string; message: AiChatMessage; type: string }> {
+  return (
+    await apiClient.post<{ createdId: string; message: AiChatMessage; type: string }>(
+      '/ai-assistant/actions/confirm',
+      payload,
+    )
+  ).data;
+}
+
+export async function runAiAdminEvalSuite(payload?: {
+  runLlm?: boolean;
+}): Promise<AiEvalRunResponse> {
+  return (
+    await apiClient.post<AiEvalRunResponse>('/ai-assistant/admin/eval', payload ?? {}, {
+      timeout: 180_000,
     })
   ).data;
 }

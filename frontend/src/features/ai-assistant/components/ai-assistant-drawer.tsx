@@ -14,6 +14,27 @@ import { isMobileViewport, subscribeToViewport } from '../use-ai-assistant';
 import { AiAssistantPanel } from './ai-assistant-panel';
 import { AssistantRobotIcon } from './assistant-robot-icon';
 
+const EXTERNAL_MODAL_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [data-slot="dialog-popup"], [data-slot="alert-dialog-popup"], [data-slot="sheet-content"]';
+
+function isExternalModalNode(node: Node, ownPanel: HTMLElement | null): boolean {
+  if (!(node instanceof HTMLElement)) {
+    return false;
+  }
+  if (ownPanel?.contains(node) || node.closest('[data-ai-assistant-overlay="true"]')) {
+    return false;
+  }
+  const isBackdropOverlay =
+    node.classList.contains('fixed') &&
+    node.classList.contains('inset-0') &&
+    !node.classList.contains('pointer-events-none');
+  if (node.matches(EXTERNAL_MODAL_SELECTOR) || isBackdropOverlay) {
+    return true;
+  }
+  const nested = node.querySelector<HTMLElement>(EXTERNAL_MODAL_SELECTOR);
+  return Boolean(nested && !nested.closest('[data-ai-assistant-overlay="true"]'));
+}
+
 export function AiAssistantDrawer() {
   const user = useAuthSessionStore((state) => state.user);
   const isRailHidden = useCompanionPanelStore((state) => state.isRailHidden);
@@ -41,6 +62,25 @@ export function AiAssistantDrawer() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isVisible, closeAi]);
+
+  // Auto-minimize when any other modal/dialog opens so the AI drawer never overlaps it
+  useEffect(() => {
+    if (!isVisible || typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+      return;
+    }
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const added of mutation.addedNodes) {
+          if (isExternalModalNode(added, panelRef.current)) {
+            minimizeAi();
+            return;
+          }
+        }
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [isVisible, minimizeAi]);
 
   useEffect(() => {
     if (!isVisible || !isMobile) {
@@ -91,6 +131,7 @@ export function AiAssistantDrawer() {
     <>
       {isMobile && !isMinimized && (
         <div
+          data-ai-assistant-overlay="true"
           className="bg-fg/25 animate-in fade-in fixed inset-0 z-50 backdrop-blur-[2px] duration-200"
           onClick={closeAi}
           aria-hidden="true"
@@ -103,7 +144,7 @@ export function AiAssistantDrawer() {
           role="region"
           aria-label={`${assistantName} (đang thu nhỏ)`}
           className={cn(
-            'bg-surface ai-msg-enter fixed bottom-3.5 z-40 flex items-center gap-1 rounded-full border border-black/10 py-1.5 pr-1.5 pl-2.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.24)] transition-all duration-200 dark:border-white/12',
+            'bg-surface ai-msg-enter fixed bottom-3.5 z-30 flex items-center gap-1 rounded-full border border-black/10 py-1.5 pr-1.5 pl-2.5 shadow-[0_12px_32px_-8px_rgba(15,23,42,0.24)] transition-all duration-200 dark:border-white/12',
             isMobile ? 'right-3' : isRailHidden ? 'right-4' : 'right-16',
           )}
         >
@@ -166,7 +207,7 @@ export function AiAssistantDrawer() {
           isMinimized && 'hidden',
           isMobile
             ? 'ai-drawer-sheet-enter inset-x-2 top-3 bottom-2 rounded-[24px]'
-            : 'ai-drawer-enter lg:inset-x-auto lg:top-16 lg:bottom-3.5 lg:z-40 lg:rounded-[24px]',
+            : 'ai-drawer-enter lg:inset-x-auto lg:top-16 lg:bottom-3.5 lg:z-30 lg:rounded-[24px]',
           !isMobile && (isRailHidden ? 'lg:right-4' : 'lg:right-16'),
           !isMobile && (isExpanded ? 'max-w-[calc(100vw-5.5rem)] lg:w-[38rem]' : 'lg:w-[26.5rem]'),
         )}

@@ -27,6 +27,10 @@ import {
 } from '../notifications/lib/smtp-config.util';
 import { MinioStorageService } from '../storage/minio-storage.service';
 import { DEFAULT_APPEARANCE_THEME } from './appearance-theme.defaults';
+import {
+  mergeAssistantConfigSecrets,
+  sanitizeAssistantConfigForAdmin,
+} from './assistant-secret.util';
 import { UpdateSystemConfigDto } from './dto/update-system-config.dto';
 import { type SystemConfigDocument, SystemConfigEntity } from './schemas/system-config.schema';
 import { type UploadedAssetFile } from './system-config.types';
@@ -213,6 +217,17 @@ export class SystemConfigService {
       delete cleanedUpdate.smtpUser;
     }
 
+    const secretSeed =
+      this.configService?.get<string>('AI_SECRET_ENCRYPTION_KEY') ||
+      this.configService?.get<string>('JWT_SECRET');
+    if (cleanedUpdate.assistantConfig !== undefined) {
+      cleanedUpdate.assistantConfig = mergeAssistantConfigSecrets(
+        cleanedUpdate.assistantConfig,
+        config?.assistantConfig,
+        secretSeed,
+      );
+    }
+
     if (!config) {
       config = await this.configModel.create(cleanedUpdate);
       this.notifyUpdateListeners();
@@ -220,6 +235,9 @@ export class SystemConfigService {
     }
 
     Object.assign(config, cleanedUpdate);
+    if (cleanedUpdate.assistantConfig !== undefined && typeof config.markModified === 'function') {
+      config.markModified('assistantConfig');
+    }
     await config.save();
     this.notifyUpdateListeners();
     return config;
@@ -545,9 +563,21 @@ export class SystemConfigService {
       );
     }
 
+    const secretSeed =
+      this.configService?.get<string>('AI_SECRET_ENCRYPTION_KEY') ||
+      this.configService?.get<string>('JWT_SECRET');
+
     return {
       ...safeConfig,
       ...(safeConfig.appearance !== undefined ? { appearance: DEFAULT_APPEARANCE_THEME } : {}),
+      ...(safeConfig.assistantConfig !== undefined
+        ? {
+            assistantConfig: sanitizeAssistantConfigForAdmin(
+              safeConfig.assistantConfig,
+              secretSeed,
+            ),
+          }
+        : {}),
       smtpPasswordConfigured: isConfigured,
     };
   }

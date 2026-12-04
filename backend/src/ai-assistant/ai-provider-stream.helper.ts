@@ -1,7 +1,17 @@
+import type { AiTokenUsage } from './ai-assistant.types';
+import {
+  createIdleAbortController,
+  runOllamaNativeChat,
+  type StreamChatMessage,
+  type StreamOllamaParams,
+  warmupOllamaModel,
+} from './ai-ollama-stream.helper';
 import {
   clampTemperature,
+  extractBase64FromDataUrl,
   type GeminiContent,
   type GeminiPart,
+  mergeTokenUsage,
   normalizeChatCompletionsUrl,
   type OpenAiMessage,
   type OpenAiToolCall,
@@ -10,208 +20,12 @@ import {
 import { sanitizeStreamingDelta } from './ai-security-guard';
 
 export {
-  buildConfiguredProviderCandidates,
-  clampTemperature,
-  DEFAULT_AI_MODELS,
-  DEFAULT_PROVIDER_LABEL,
-  type GeminiContent,
-  type GeminiPart,
-  isModelCompatibleWithProvider,
-  normalizeChatCompletionsUrl,
-  type OpenAiMessage,
-  type OpenAiToolCall,
-  type ProviderCandidate,
-  safeJsonParseObject,
-} from './ai-provider-config.helper';
-
-export interface StreamChatMessage {
-  content: string;
-  role: 'system' | 'user' | 'assistant';
-}
-
-export interface StreamOllamaParams {
-  baseUrl: string;
-  maxTokens: number;
-  messages: StreamChatMessage[];
-  model: string;
-  numThread?: number;
-  onDelta?: (delta: string) => void;
-  signal?: AbortSignal;
-  temperature?: number;
-  timeoutMs: number;
-}
-
-export function createIdleAbortController(
-  timeoutMs: number,
-  externalSignal?: AbortSignal,
-): { cleanup: () => void; controller: AbortController; reset: () => void } {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | null = null;
-
-  const abortOnTimeout = () => {
-    controller.abort(new Error('The operation was aborted due to timeout'));
-  };
-
-  const reset = () => {
-    if (timer) {
-      clearTimeout(timer);
-    }
-    timer = setTimeout(abortOnTimeout, timeoutMs);
-  };
-
-  const onExternalAbort = () => {
-    controller.abort(externalSignal?.reason ?? new Error('Client disconnected'));
-  };
-
-  if (externalSignal) {
-    if (externalSignal.aborted) {
-      onExternalAbort();
-    } else {
-      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
-    }
-  }
-
-  reset();
-
-  return {
-    cleanup: () => {
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
-      }
-      if (externalSignal) {
-        externalSignal.removeEventListener('abort', onExternalAbort);
-      }
-    },
-    controller,
-    reset,
-  };
-}
-
-function normalizeOllamaChatUrl(baseUrl: string): string {
-  const trimmed = baseUrl.replace(/\/+$/, '');
-  if (trimmed.endsWith('/api/chat')) {
-    return trimmed;
-  }
-  const withoutV1 = trimmed.replace(/\/v1(\/chat\/completions)?$/, '');
-  return `${withoutV1}/api/chat`;
-}
-
-export async function warmupOllamaModel(params: {
-  baseUrl: string;
-  model: string;
-  timeoutMs?: number;
-}): Promise<boolean> {
-  const url = normalizeOllamaChatUrl(params.baseUrl);
-  try {
-    const res = await fetch(url, {
-      body: JSON.stringify({
-        keep_alive: '60m',
-        messages: [],
-        model: params.model,
-        stream: false,
-      }),
-      headers: { 'Content-Type': 'application/json' },
-      method: 'POST',
-      signal: AbortSignal.timeout(params.timeoutMs ?? 20_000),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-
-export async function runOllamaNativeChat(params: StreamOllamaParams): Promise<string> {
-  const url = normalizeOllamaChatUrl(params.baseUrl);
-  const isStreaming = Boolean(params.onDelta);
-  const { cleanup, controller, reset } = createIdleAbortController(params.timeoutMs, params.signal);
-  const safeTemperature = clampTemperature(params.temperature, 0.15);
-  const safeThreads =
-    typeof params.numThread === 'number' &&
-    Number.isInteger(params.numThread) &&
-    params.numThread > 0
-      ? params.numThread
-      : 2;
-
-  try {
-    const res = await fetch(url, {
-      body: JSON.stringify({
-        keep_alive: '60m',
-        messages: params.messages,
-        model: params.model,
-        options: {
-          num_ctx: 4096,
-          num_predict: params.maxTokens,
-          num_thread: safeThreads,
-          repeat_penalty: 1.08,
-          temperature: safeTemperature,
-          top_k: 25,
-          top_p: 0.85,
-        },
-        stream: isStreaming,
-      }),
-      headers: { 'Content-Type': 'application/json' },
-      method: 'POST',
-      signal: controller.signal,
-    });
-
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`HTTP ${res.status}: ${errText.slice(0, 220)}`);
-    }
-
-    if (!isStreaming) {
-      const json = (await res.json()) as { message?: { content?: string } };
-      return (json.message?.content ?? '').trim();
-    }
-
-    if (!res.body) {
-      throw new Error('Ollama returned an empty stream body');
-    }
-
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let fullContent = '';
-
-    const handleFrame = (rawLine: string) => {
-      const trimmed = rawLine.trim();
-      if (!trimmed) {
-        return;
-      }
-      try {
-        const parsed = JSON.parse(trimmed) as { message?: { content?: string } };
-        const delta = sanitizeStreamingDelta(parsed.message?.content ?? '');
-        if (delta) {
-          fullContent += delta;
-          params.onDelta?.(delta);
-        }
-      } catch {
-        // Ignore partial NDJSON frame
-      }
-    };
-
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      reset();
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-      lines.forEach(handleFrame);
-    }
-
-    if (buffer.trim()) {
-      handleFrame(buffer);
-    }
-
-    return fullContent.trim();
-  } finally {
-    cleanup();
-  }
-}
+  createIdleAbortController,
+  runOllamaNativeChat,
+  type StreamChatMessage,
+  type StreamOllamaParams,
+  warmupOllamaModel,
+};
 
 export async function streamGeminiTurn(params: {
   candidate: ProviderCandidate;
@@ -226,6 +40,7 @@ export async function streamGeminiTurn(params: {
   functionCalls: Array<NonNullable<GeminiPart['functionCall']>>;
   modelParts: GeminiPart[];
   text: string;
+  usage?: AiTokenUsage;
 }> {
   const { candidate, contents, onDelta, signal, systemPrompt, temperature, timeoutMs, tools } =
     params;
@@ -237,7 +52,7 @@ export async function streamGeminiTurn(params: {
       body: JSON.stringify({
         contents,
         generationConfig: {
-          maxOutputTokens: 1600,
+          maxOutputTokens: 1800,
           temperature: clampTemperature(temperature, 0.2),
           topP: 0.85,
         },
@@ -266,6 +81,7 @@ export async function streamGeminiTurn(params: {
     const modelParts: GeminiPart[] = [];
     const functionCalls: Array<NonNullable<GeminiPart['functionCall']>> = [];
     let fullText = '';
+    let usage: AiTokenUsage | undefined;
 
     const processLine = (line: string) => {
       const trimmed = line.trim();
@@ -279,7 +95,21 @@ export async function streamGeminiTurn(params: {
       try {
         const chunk = JSON.parse(jsonStr) as {
           candidates?: Array<{ content?: { parts?: GeminiPart[] } }>;
+          usageMetadata?: {
+            candidatesTokenCount?: number;
+            promptTokenCount?: number;
+            totalTokenCount?: number;
+          };
         };
+        if (chunk.usageMetadata) {
+          const promptTokens = chunk.usageMetadata.promptTokenCount ?? 0;
+          const completionTokens = chunk.usageMetadata.candidatesTokenCount ?? 0;
+          usage = {
+            completionTokens,
+            promptTokens,
+            totalTokens: chunk.usageMetadata.totalTokenCount ?? promptTokens + completionTokens,
+          };
+        }
         const parts = chunk.candidates?.[0]?.content?.parts ?? [];
         for (const part of parts) {
           modelParts.push(part);
@@ -314,7 +144,7 @@ export async function streamGeminiTurn(params: {
       processLine(buffer);
     }
 
-    return { functionCalls, modelParts, text: fullText.trim() };
+    return { functionCalls, modelParts, text: fullText.trim(), usage };
   } finally {
     cleanup();
   }
@@ -330,7 +160,7 @@ export async function streamOpenAiTurn(params: {
   temperature?: number;
   timeoutMs: number;
   tools?: unknown[];
-}): Promise<{ content: string; toolCalls: OpenAiToolCall[] }> {
+}): Promise<{ content: string; toolCalls: OpenAiToolCall[]; usage?: AiTokenUsage }> {
   const {
     candidate,
     headers,
@@ -344,6 +174,8 @@ export async function streamOpenAiTurn(params: {
   } = params;
   const { cleanup, controller, reset } = createIdleAbortController(timeoutMs, signal);
   const url = normalizeChatCompletionsUrl(candidate.baseUrl);
+  const includeUsage =
+    candidate.provider === 'openrouter' || candidate.provider === 'openai-compatible';
 
   try {
     const res = await fetch(url, {
@@ -352,6 +184,7 @@ export async function streamOpenAiTurn(params: {
         messages,
         model: candidate.model,
         stream: true,
+        ...(includeUsage ? { stream_options: { include_usage: true } } : {}),
         temperature: clampTemperature(temperature, 0.2),
         top_p: 0.85,
         ...(tools?.length ? { tool_choice: 'auto', tools } : {}),
@@ -373,6 +206,7 @@ export async function streamOpenAiTurn(params: {
     const decoder = new TextDecoder();
     let buffer = '';
     let fullContent = '';
+    let usage: AiTokenUsage | undefined;
     const toolCallMap = new Map<number, { arguments: string; id: string; name: string }>();
 
     const processLine = (line: string) => {
@@ -396,7 +230,24 @@ export async function streamOpenAiTurn(params: {
               }>;
             };
           }>;
+          usage?: { completion_tokens?: number; prompt_tokens?: number; total_tokens?: number };
+          x_groq?: {
+            usage?: { completion_tokens?: number; prompt_tokens?: number; total_tokens?: number };
+          };
         };
+        const rawUsage = parsed.usage ?? parsed.x_groq?.usage;
+        if (
+          rawUsage &&
+          (rawUsage.total_tokens || rawUsage.prompt_tokens || rawUsage.completion_tokens)
+        ) {
+          const promptTokens = rawUsage.prompt_tokens ?? 0;
+          const completionTokens = rawUsage.completion_tokens ?? 0;
+          usage = {
+            completionTokens,
+            promptTokens,
+            totalTokens: rawUsage.total_tokens ?? promptTokens + completionTokens,
+          };
+        }
         const delta = parsed.choices?.[0]?.delta;
         if (delta?.content) {
           const safeDelta = sanitizeStreamingDelta(delta.content);
@@ -451,8 +302,111 @@ export async function streamOpenAiTurn(params: {
         type: 'function',
       }));
 
-    return { content: fullContent.trim(), toolCalls };
+    return { content: fullContent.trim(), toolCalls, usage };
   } finally {
     cleanup();
   }
+}
+
+export async function runGeminiAgentLoop(params: {
+  attachment?: { dataUrl: string; mimeType: string };
+  candidate: ProviderCandidate;
+  history: Array<{ content: string; role: 'user' | 'assistant' }>;
+  maxSteps: number;
+  onDelta?: (delta: string) => void;
+  onStatus?: (status: { label: string; stage: 'generating' }) => void;
+  onToolCall: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown }>;
+  signal?: AbortSignal;
+  systemPrompt: string;
+  temperature?: number;
+  timeoutMs: number;
+  tools: Array<{ description: string; name: string; parameters: unknown }>;
+  userMessage: string;
+}): Promise<{ content: string; usage?: AiTokenUsage }> {
+  const {
+    candidate,
+    maxSteps,
+    onDelta,
+    onStatus,
+    onToolCall,
+    signal,
+    systemPrompt,
+    temperature,
+    timeoutMs,
+  } = params;
+  const userParts: GeminiPart[] = [{ text: params.userMessage }];
+  if (params.attachment?.dataUrl) {
+    userParts.push({
+      inlineData: {
+        data: extractBase64FromDataUrl(params.attachment.dataUrl),
+        mimeType: params.attachment.mimeType,
+      },
+    });
+  }
+  const contents: GeminiContent[] = [
+    ...params.history.map((turn) => ({
+      parts: [{ text: turn.content }],
+      role: (turn.role === 'assistant' ? 'model' : 'user') as 'user' | 'model',
+    })),
+    { parts: userParts, role: 'user' },
+  ];
+
+  const toolsPayload =
+    candidate.supportsTools && params.tools.length > 0
+      ? [
+          {
+            functionDeclarations: params.tools.map((tool) => ({
+              description: tool.description,
+              name: tool.name,
+              parameters: tool.parameters,
+            })),
+          },
+        ]
+      : undefined;
+
+  let totalUsage: AiTokenUsage | undefined;
+  for (let step = 0; step < maxSteps; step++) {
+    const turn = await streamGeminiTurn({
+      candidate,
+      contents,
+      onDelta,
+      signal,
+      systemPrompt,
+      temperature,
+      timeoutMs,
+      tools: toolsPayload,
+    });
+    totalUsage = mergeTokenUsage(totalUsage, turn.usage);
+
+    if (turn.functionCalls.length === 0) {
+      return { content: turn.text, usage: totalUsage };
+    }
+
+    contents.push({ parts: turn.modelParts, role: 'model' });
+    const toolResponses = await Promise.all(
+      turn.functionCalls.map(async (call) => {
+        const result = await onToolCall(call.name, call.args ?? {});
+        return {
+          functionResponse: {
+            name: call.name,
+            response: { result: result.data },
+          },
+        };
+      }),
+    );
+    contents.push({ parts: toolResponses, role: 'user' });
+    onStatus?.({ label: 'Đang tổng hợp câu trả lời...', stage: 'generating' });
+  }
+
+  const finalTurn = await streamGeminiTurn({
+    candidate,
+    contents,
+    onDelta,
+    signal,
+    systemPrompt,
+    temperature,
+    timeoutMs,
+  });
+  totalUsage = mergeTokenUsage(totalUsage, finalTurn.usage);
+  return { content: finalTurn.text, usage: totalUsage };
 }
