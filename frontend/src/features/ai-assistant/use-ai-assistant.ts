@@ -5,66 +5,176 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthSessionStore } from '@/stores/auth.store';
 
 import {
+  AiStreamHttpError,
   deleteAiConversation,
   getAiAssistantStatus,
   getAiHistory,
   listAiConversations,
   sendAiMessage,
+  type SendAiMessageInput,
+  type StreamAiCallbacks,
   streamAiMessage,
+  submitAiMessageFeedback,
 } from './ai-assistant.api';
 import { useAiAssistantStore } from './ai-assistant.store';
+import type { AiChatMessage, AiHistoryResponse } from './types';
 
-export function useAiStatus() {
+export function useAiStatus(currentPath?: string, forceEnabled = false) {
   const userId = useAuthSessionStore((state) => state.user?.id);
   const isOpen = useAiAssistantStore((state) => state.isOpen);
 
   return useQuery({
-    enabled: Boolean(userId) && isOpen,
-    queryFn: getAiAssistantStatus,
-    queryKey: ['ai-assistant', userId, 'status'],
+    enabled: Boolean(userId) && (isOpen || forceEnabled),
+    queryFn: () => getAiAssistantStatus(currentPath),
+    queryKey: ['ai-assistant', userId, 'status', currentPath ?? ''],
     staleTime: 60_000,
   });
 }
 
-export function useAiConversations() {
+export function useAiConversations(forceEnabled = false) {
   const userId = useAuthSessionStore((state) => state.user?.id);
   const isOpen = useAiAssistantStore((state) => state.isOpen);
 
   return useQuery({
-    enabled: Boolean(userId) && isOpen,
+    enabled: Boolean(userId) && (isOpen || forceEnabled),
     queryFn: listAiConversations,
     queryKey: ['ai-assistant', userId, 'conversations'],
     staleTime: 15_000,
   });
 }
 
-export function useAiHistory(conversationId: string | null, isFreshSession: boolean) {
+export function useAiHistory(
+  conversationId: string | null,
+  isFreshSession: boolean,
+  forceEnabled = false,
+) {
   const userId = useAuthSessionStore((state) => state.user?.id);
   const isOpen = useAiAssistantStore((state) => state.isOpen);
 
   return useQuery({
-    enabled: Boolean(userId) && isOpen && !isFreshSession,
+    enabled: Boolean(userId) && (isOpen || forceEnabled) && !isFreshSession,
     queryFn: () => getAiHistory(conversationId),
     queryKey: ['ai-assistant', userId, 'history', conversationId ?? 'latest'],
     staleTime: 10_000,
   });
 }
 
-export function useSendAiMessage(onDelta?: (delta: string) => void) {
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException && error.name === 'AbortError') ||
+    (error instanceof Error && error.name === 'AbortError')
+  );
+}
+
+function appendUniqueMessages(
+  existing: AiChatMessage[],
+  incoming: AiChatMessage[],
+): AiChatMessage[] {
+  const result = [...existing];
+  for (const msg of incoming) {
+    const idx = result.findIndex((item) => item.id === msg.id);
+    if (idx >= 0) {
+      result[idx] = msg;
+    } else {
+      result.push(msg);
+    }
+  }
+  return result;
+}
+
+export function useSendAiMessage(
+  callbacksOrOnDelta?: StreamAiCallbacks | ((delta: string) => void),
+) {
   const userId = useAuthSessionStore((state) => state.user?.id);
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (input: {
-      clientMessageId: string;
-      content: string;
-      conversationId?: string | null;
-      currentPath?: string;
-    }) => streamAiMessage(input, onDelta).catch(() => sendAiMessage(input)),
+    mutationFn: async (input: SendAiMessageInput & { signal?: AbortSignal }) => {
+      const { signal, ...payload } = input;
+      try {
+        return await streamAiMessage(payload, callbacksOrOnDelta, signal);
+      } catch (error) {
+        if (
+          isAbortError(error) ||
+          signal?.aborted ||
+          (error instanceof AiStreamHttpError && error.status >= 400 && error.status < 500)
+        ) {
+          throw error;
+        }
+        return sendAiMessage(payload);
+      }
+    },
     networkMode: 'always',
     onSuccess: (data) => {
+      const incoming = [data.userMessage, data.assistantMessage];
+      const convKey = ['ai-assistant', userId, 'history', data.conversationId];
+      const latestKey = ['ai-assistant', userId, 'history', 'latest'];
+
+      const mergeHistory = (prev: AiHistoryResponse | undefined): AiHistoryResponse => {
+        const baseMessages =
+          prev && prev.conversationId === data.conversationId ? prev.messages : [];
+        return {
+          conversationId: data.conversationId,
+          messages: appendUniqueMessages(baseMessages, incoming),
+        };
+      };
+
+      // Synchronously inject finalized messages BEFORE clearing optimistic/streaming UI -> zero flicker!
+      queryClient.setQueryData<AiHistoryResponse>(convKey, mergeHistory);
+      queryClient.setQueryData<AiHistoryResponse>(latestKey, mergeHistory);
+
       useAiAssistantStore.getState().setActiveConversationId(data.conversationId);
-      void queryClient.invalidateQueries({ queryKey: ['ai-assistant', userId] });
+      void queryClient.invalidateQueries({
+        queryKey: ['ai-assistant', userId, 'conversations'],
+      });
+    },
+  });
+}
+
+export function useSubmitAiFeedback() {
+  const userId = useAuthSessionStore((state) => state.user?.id);
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: { comment?: string; messageId: string; rating: 'up' | 'down' }) =>
+      submitAiMessageFeedback(input.messageId, {
+        comment: input.comment,
+        rating: input.rating,
+      }),
+    onMutate: async (input) => {
+      const optimisticFeedback = {
+        comment: input.comment ?? null,
+        rating: input.rating,
+        updatedAt: new Date().toISOString(),
+      };
+      queryClient.setQueriesData<AiHistoryResponse>(
+        { queryKey: ['ai-assistant', userId, 'history'] },
+        (prev) => {
+          if (!prev) {
+            return prev;
+          }
+          return {
+            ...prev,
+            messages: prev.messages.map((msg) =>
+              msg.id === input.messageId ? { ...msg, feedback: optimisticFeedback } : msg,
+            ),
+          };
+        },
+      );
+    },
+    onSuccess: (updatedMsg) => {
+      queryClient.setQueriesData<AiHistoryResponse>(
+        { queryKey: ['ai-assistant', userId, 'history'] },
+        (prev) => {
+          if (!prev) {
+            return prev;
+          }
+          return {
+            ...prev,
+            messages: prev.messages.map((msg) => (msg.id === updatedMsg.id ? updatedMsg : msg)),
+          };
+        },
+      );
     },
   });
 }

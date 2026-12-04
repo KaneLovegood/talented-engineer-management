@@ -96,7 +96,8 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
           'Nhấn nút "Khai báo thành tích" ở góc trên khu vực danh sách (kho lưu trữ tối đa 20 thành tích).',
         hotspotLabel: 'Khai báo thành tích',
         href: '/dashboard/achievements',
-        selector: 'button[aria-label="Khai báo thành tích mới"]',
+        selector:
+          'button[aria-label="Khai báo thành tích mới"], a[aria-label="Khai báo thành tích mới"]',
         stepNumber: 2,
         targetArea: 'main',
         textMatch: 'Khai báo thành tích',
@@ -149,26 +150,27 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     steps: [
       {
         description:
-          'Trên thanh tiện ích bên phải màn hình, nhấn biểu tượng "Liên hệ" (hình người) hoặc nút "Mở tin nhắn" ở góc dưới bên phải.',
-        hotspotLabel: 'Bảng Liên hệ / Tin nhắn',
+          'Trên thanh tiện ích bên phải màn hình, nhấn biểu tượng "Tin nhắn" (hình bong bóng chat) để mở danh sách trao đổi với giảng viên.',
+        hotspotLabel: 'Biểu tượng Tin nhắn',
         href: '/dashboard',
-        selector: 'button[aria-label="Liên hệ"]',
+        selector: 'button[aria-label^="Tin nhắn"]',
         stepNumber: 1,
         targetArea: 'companion',
-        title: 'Mở bảng Liên hệ hoặc Tin nhắn',
+        title: 'Mở bảng Tin nhắn trên thanh tiện ích',
       },
       {
         description:
-          'Chọn tên Giảng viên / Điều phối viên phụ trách chương trình của bạn rồi nhấn biểu tượng Nhắn tin để trao đổi 1–1.',
+          'Chọn tên Điều phối viên KSTN phụ trách chương trình của bạn trong danh bạ để nhắn tin trực tiếp 1–1 theo thời gian thực.',
         hotspotLabel: 'Chọn Điều phối viên KSTN',
         href: '/dashboard',
-        selector: 'button[aria-label^="Mở tin nhắn"]',
+        selector: 'button[aria-label^="Tin nhắn"]',
         stepNumber: 2,
         targetArea: 'companion',
+        textMatch: 'Danh bạ',
         title: 'Chọn giảng viên & Gửi tin nhắn',
       },
     ],
-    summary: 'Thanh tiện ích bên phải -> Liên hệ -> Chọn Điều phối viên KSTN -> Nhắn tin.',
+    summary: 'Thanh tiện ích bên phải -> Tin nhắn -> Chọn Điều phối viên KSTN -> Nhắn tin 1–1.',
     title: 'Nhắn tin với Giảng viên phụ trách KSTN',
     topic: 'contact_staff',
   },
@@ -177,7 +179,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     steps: [
       {
         description:
-          'Ở menu bên trái dưới nhóm CHƯƠNG TRÌNH, chọn "Đợt xét duyệt" (hoặc truy cập trực tiếp từ thông báo hồ sơ mới).',
+          'Ở menu bên trái dưới nhóm CHƯƠNG TRÌNH, chọn "Đợt xét duyệt" (KHÔNG bấm nút Tạo đợt mới).',
         hotspotLabel: 'Menu Đợt xét duyệt',
         href: '/dashboard/admission-cycles',
         selector: 'a[href="/dashboard/admission-cycles"]',
@@ -224,10 +226,11 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
       },
       {
         description:
-          'Nhấn nút "Tạo đợt xét tuyển" ở góc trên để thiết lập chương trình, loại đợt (tuyển đầu vào, xét chuyển tiếp hoặc xét hoàn thành), hạn nộp và bộ tiêu chí đánh giá.',
+          'Nhấn nút "Tạo đợt xét tuyển" ở góc trên để thiết lập chương trình, loại đợt, hạn nộp và bộ tiêu chí đánh giá.',
         hotspotLabel: 'Nút Tạo đợt xét tuyển',
         href: '/dashboard/admission-cycles',
-        selector: 'a[aria-label="Tạo đợt xét tuyển mới"]',
+        selector:
+          'a[aria-label="Tạo đợt xét tuyển mới"], button[aria-label="Tạo đợt xét tuyển mới"]',
         stepNumber: 2,
         targetArea: 'main',
         textMatch: 'Tạo đợt xét tuyển',
@@ -237,7 +240,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         description:
           'Sau khi hoàn tất chấm duyệt, vào chi tiết đợt để lập danh sách đề xuất trúng tuyển, trình Phòng Đào tạo -> Ban Giám hiệu và bấm "Công bố kết quả trúng tuyển".',
         hotspotLabel: 'Trình duyệt & Công bố',
-        href: '/dashboard/admission-cycles',
+        href: '/dashboard/final-results',
         stepNumber: 3,
         targetArea: 'main',
         textMatch: 'Công bố kết quả trúng tuyển',
@@ -255,7 +258,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         description: 'Ở menu bên trái nhóm CHƯƠNG TRÌNH, chọn "Danh sách chương trình".',
         hotspotLabel: 'Menu Danh sách chương trình',
         href: '/dashboard/programs',
-        selector: 'aside nav a[href="/dashboard/programs"]',
+        selector: 'aside nav a[href="/dashboard/programs"], a[href="/dashboard/programs"]',
         stepNumber: 1,
         targetArea: 'sidebar',
         title: 'Mở Danh sách chương trình',
@@ -265,7 +268,8 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
           'Chọn chương trình KSTN tương ứng (hoặc bấm nút "Thêm chương trình" ở góc trên) để xem các lớp KSTN và sĩ số.',
         hotspotLabel: 'Thêm / Mở chương trình',
         href: '/dashboard/programs',
-        selector: 'a[aria-label="Thêm chương trình mới"]',
+        selector:
+          'a[aria-label="Thêm chương trình mới"], button[aria-label="Thêm chương trình mới"]',
         stepNumber: 2,
         targetArea: 'main',
         textMatch: 'Thêm chương trình',
@@ -316,17 +320,46 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     title: 'Thiết lập Tiêu chí đánh giá KSTN',
     topic: 'scoring_criteria',
   },
+  staff_departments_staff: {
+    diagramId: 'staff_manage_program',
+    steps: [
+      {
+        description:
+          'Ở menu bên trái nhóm CƠ CẤU TỔ CHỨC, chọn "Quản lý khoa", "Quản lý ngành" hoặc mở mục "Phân công chấm duyệt".',
+        hotspotLabel: 'Menu Cơ cấu tổ chức',
+        href: '/dashboard/departments/faculties',
+        selector:
+          'a[href="/dashboard/departments/faculties"], a[href="/dashboard/reviewer-assignments"]',
+        stepNumber: 1,
+        targetArea: 'sidebar',
+        title: 'Mở Cơ cấu tổ chức / Phân công',
+      },
+      {
+        description:
+          'Xem danh sách Khoa/Ngành, điều phối viên phụ trách hoặc điều chỉnh phân công cán bộ thẩm định hồ sơ.',
+        hotspotLabel: 'Quản lý đơn vị & phân công',
+        href: '/dashboard/reviewer-assignments',
+        stepNumber: 2,
+        targetArea: 'main',
+        title: 'Kiểm tra & cập nhật phân công',
+      },
+    ],
+    summary: 'Cơ cấu tổ chức -> Quản lý khoa/ngành hoặc Phân công chấm duyệt.',
+    title: 'Quản lý Khoa, Ngành & Phân công cán bộ',
+    topic: 'departments_staff',
+  },
   staff_system_config: {
     diagramId: 'staff_system_config',
     steps: [
       {
-        description: 'Ở menu bên trái nhóm CẤU HÌNH HỆ THỐNG, chọn "Thông tin hệ thống".',
-        hotspotLabel: 'Menu Thông tin hệ thống',
+        description:
+          'Ở menu bên trái nhóm CẤU HÌNH HỆ THỐNG, chọn "Thông tin hệ thống" hoặc "Cấu hình trợ lý ảo".',
+        hotspotLabel: 'Menu Cấu hình hệ thống',
         href: '/dashboard/system-config',
         selector: 'a[href="/dashboard/system-config"]',
         stepNumber: 1,
         targetArea: 'sidebar',
-        title: 'Mở Cấu hình Thông tin hệ thống',
+        title: 'Mở Cấu hình hệ thống',
       },
       {
         description:
@@ -343,12 +376,38 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     title: 'Cấu hình hệ thống & Cẩm nang hướng dẫn',
     topic: 'system_config',
   },
+  shared_calendar: {
+    diagramId: 'shared_notifications',
+    steps: [
+      {
+        description:
+          'Nhấn biểu tượng "Lịch" trên thanh tiện ích bên phải (hoặc vào trang Lịch đầy đủ) để xem gộp các mốc đợt xét tuyển và sự kiện cá nhân.',
+        hotspotLabel: 'Biểu tượng Lịch',
+        href: '/dashboard/calendar',
+        selector: 'button[aria-label="Lịch"], a[href="/dashboard/calendar"]',
+        stepNumber: 1,
+        targetArea: 'companion',
+        title: 'Mở Lịch trên thanh tiện ích',
+      },
+      {
+        description:
+          'Xem các hạn nộp hồ sơ, hạn chấm duyệt và thêm sự kiện hoặc nhiệm vụ cá nhân để không bỏ lỡ mốc quan trọng.',
+        hotspotLabel: 'Lịch mốc & Sự kiện',
+        href: '/dashboard/calendar',
+        stepNumber: 2,
+        targetArea: 'main',
+        title: 'Theo dõi mốc thời gian & hạn chót',
+      },
+    ],
+    summary: 'Thanh tiện ích bên phải -> Lịch -> Theo dõi mốc đợt xét tuyển & sự kiện cá nhân.',
+    title: 'Xem Lịch & Mốc thời gian KSTN',
+    topic: 'calendar',
+  },
   shared_profile: {
     diagramId: 'shared_profile',
     steps: [
       {
-        description:
-          'Nhấn vào ảnh đại diện ở góc trên cùng bên phải màn hình để mở bảng tài khoản.',
+        description: 'Nhấn ảnh đại diện góc trên phải để mở bảng tài khoản.',
         hotspotLabel: 'Ảnh đại diện góc phải trên',
         href: '/dashboard',
         selector: 'button[aria-label^="Tài khoản "]',
@@ -357,8 +416,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         title: 'Mở tài khoản ở góc phải',
       },
       {
-        description:
-          'Chọn mục "Trang cá nhân" để xem thông tin chi tiết, đổi ảnh đại diện hoặc đổi mật khẩu.',
+        description: 'Chọn "Trang cá nhân" để xem thông tin, đổi ảnh đại diện hoặc đổi mật khẩu.',
         hotspotLabel: 'Trang cá nhân',
         href: '/dashboard/profile',
         stepNumber: 2,
@@ -374,8 +432,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     diagramId: 'shared_appearance',
     steps: [
       {
-        description:
-          'Nhấn trực tiếp nút chuyển Sáng/Tối ở thanh tiện ích góc trên bên phải, hoặc vào mục "Tùy chỉnh giao diện" ở thanh bên trái.',
+        description: 'Nhấn nút Sáng/Tối góc phải trên hoặc vào "Tùy chỉnh giao diện" ở menu trái.',
         hotspotLabel: 'Menu Tùy chỉnh giao diện',
         href: '/dashboard/system-config/appearance',
         selector: 'a[href="/dashboard/system-config/appearance"]',
@@ -384,8 +441,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         title: 'Mở Tùy chỉnh giao diện',
       },
       {
-        description:
-          'Chọn bảng màu, chế độ Sáng/Tối hoặc cỡ chữ mong muốn để áp dụng ngay cho tài khoản của bạn.',
+        description: 'Chọn bảng màu, chế độ Sáng/Tối hoặc cỡ chữ để áp dụng ngay.',
         hotspotLabel: 'Bảng màu & Chế độ hiển thị',
         href: '/dashboard/system-config/appearance',
         stepNumber: 2,
@@ -393,7 +449,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         title: 'Chọn màu sắc & lưu giao diện',
       },
     ],
-    summary: 'Thanh tiện ích góc phải hoặc Tùy chỉnh giao diện -> Chọn màu sắc & kiểu hiển thị.',
+    summary: 'Tùy chỉnh giao diện -> Chọn màu sắc & kiểu hiển thị.',
     title: 'Tùy chỉnh giao diện Sáng / Tối & Màu sắc',
     topic: 'appearance',
   },
@@ -401,8 +457,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     diagramId: 'shared_notifications',
     steps: [
       {
-        description:
-          'Nhấn biểu tượng cái chuông "Thông báo" trên thanh tiện ích góc trên bên phải để xem nhanh các thông báo mới nhất.',
+        description: 'Nhấn chuông "Thông báo" góc trên phải để xem nhanh các cập nhật mới nhất.',
         hotspotLabel: 'Chuông Thông báo',
         href: '/dashboard/notifications',
         selector: 'button[aria-label="Thông báo"]',
@@ -411,8 +466,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         title: 'Mở chuông Thông báo trên thanh tiêu đề',
       },
       {
-        description:
-          'Nhấn trực tiếp vào từng thông báo để nhảy thẳng tới hồ sơ/đợt liên quan hoặc mở trang Tất cả thông báo.',
+        description: 'Nhấn từng thông báo để đi thẳng tới hồ sơ/đợt liên quan.',
         hotspotLabel: 'Danh sách thông báo',
         href: '/dashboard/notifications',
         stepNumber: 2,
@@ -420,65 +474,34 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         title: 'Xem chi tiết & đi tới mục liên quan',
       },
     ],
-    summary:
-      'Chuông Thông báo ở góc trên phải -> Nhấn vào thông báo để đi thẳng đến màn hình xử lý.',
+    summary: 'Chuông Thông báo -> Nhấn vào thông báo để đi thẳng đến màn hình xử lý.',
     title: 'Xem & xử lý Thông báo hệ thống',
     topic: 'notifications',
   },
 };
 
+const VISUAL_GUIDE_TOPIC_MAP: Record<string, string> = {
+  achievement: 'student_achievement',
+  appearance: 'shared_appearance',
+  apply: 'student_apply',
+  calendar: 'shared_calendar',
+  class: 'student_class',
+  contact_staff: 'student_contact_staff',
+  departments_staff: 'staff_departments_staff',
+  manage_cycle: 'staff_manage_cycle',
+  manage_program: 'staff_manage_program',
+  notifications: 'shared_notifications',
+  profile: 'shared_profile',
+  review_application: 'staff_review_application',
+  scoring_criteria: 'staff_scoring_criteria',
+  supplement: 'student_supplement',
+  system_config: 'staff_system_config',
+};
+
 export function resolveVisualGuideForEntry(
   topic: string,
-  audience: 'STUDENT' | 'STAFF' | 'BOTH',
+  _audience: 'STUDENT' | 'STAFF' | 'BOTH',
 ): AiVisualGuide | null {
-  if (
-    audience === 'STUDENT' ||
-    topic === 'apply' ||
-    topic === 'supplement' ||
-    topic === 'achievement' ||
-    topic === 'class'
-  ) {
-    if (topic === 'apply') {
-      return VISUAL_GUIDES_BY_KEY.student_apply;
-    }
-    if (topic === 'supplement') {
-      return VISUAL_GUIDES_BY_KEY.student_supplement;
-    }
-    if (topic === 'achievement') {
-      return VISUAL_GUIDES_BY_KEY.student_achievement;
-    }
-    if (topic === 'class') {
-      return VISUAL_GUIDES_BY_KEY.student_class;
-    }
-    if (topic === 'contact_staff') {
-      return VISUAL_GUIDES_BY_KEY.student_contact_staff;
-    }
-  }
-
-  if (topic === 'review_application') {
-    return VISUAL_GUIDES_BY_KEY.staff_review_application;
-  }
-  if (topic === 'manage_cycle') {
-    return VISUAL_GUIDES_BY_KEY.staff_manage_cycle;
-  }
-  if (topic === 'manage_program') {
-    return VISUAL_GUIDES_BY_KEY.staff_manage_program;
-  }
-  if (topic === 'scoring_criteria') {
-    return VISUAL_GUIDES_BY_KEY.staff_scoring_criteria;
-  }
-  if (topic === 'system_config') {
-    return VISUAL_GUIDES_BY_KEY.staff_system_config;
-  }
-  if (topic === 'profile') {
-    return VISUAL_GUIDES_BY_KEY.shared_profile;
-  }
-  if (topic === 'appearance') {
-    return VISUAL_GUIDES_BY_KEY.shared_appearance;
-  }
-  if (topic === 'notifications') {
-    return VISUAL_GUIDES_BY_KEY.shared_notifications;
-  }
-
-  return null;
+  const key = VISUAL_GUIDE_TOPIC_MAP[topic];
+  return key ? (VISUAL_GUIDES_BY_KEY[key] ?? null) : null;
 }

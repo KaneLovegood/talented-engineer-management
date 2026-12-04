@@ -367,6 +367,17 @@ export const APP_NAVIGATION_GUIDES: readonly AppGuideEntry[] = [
   },
   {
     audience: 'BOTH',
+    href: '/dashboard/calendar',
+    keywords: ['lich', 'lich ca nhan', 'moc xet tuyen', 'su kien', 'han nop', 'calendar'],
+    label: 'Lịch & Mốc thời gian',
+    steps: [
+      'Nhấn biểu tượng "Lịch" trên thanh tiện ích bên phải (hoặc mở trang Lịch đầy đủ) để xem tự động các mốc đợt xét tuyển gộp cùng sự kiện và nhiệm vụ cá nhân.',
+    ],
+    summary: 'Theo dõi lịch trình đợt xét tuyển, hạn nộp hồ sơ và sự kiện cá nhân.',
+    topic: 'calendar',
+  },
+  {
+    audience: 'BOTH',
     href: '/dashboard/notifications',
     keywords: ['thong bao', 'chuong', 'tin moi'],
     label: 'Thông báo',

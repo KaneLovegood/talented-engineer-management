@@ -42,35 +42,87 @@ export function filterPermittedGuides(user: AuthUser): AppGuideEntry[] {
   });
 }
 
-export function buildQuickPrompts(user: AuthUser): string[] {
+export function buildQuickPrompts(user: AuthUser, currentPath?: string): string[] {
   const isStudent = user.roleCodes.includes('STUDENT');
+  const path = currentPath ?? '';
+
   if (isStudent) {
+    if (path.startsWith('/dashboard/achievements')) {
+      return [
+        'Kho thành tích cá nhân của tôi còn bao nhiêu chỗ và quy định tệp minh chứng?',
+        'Xóa thành tích trong kho có làm mất minh chứng đã nộp không?',
+        'Hướng dẫn khai báo thành tích mới và gắn vào hồ sơ xét tuyển',
+        'Kiểm tra đợt xét tuyển đang mở phù hợp với tôi',
+      ];
+    }
+    if (path.startsWith('/dashboard/applications')) {
+      return [
+        'Kiểm tra chi tiết hồ sơ của tôi: tiêu chí nào cần bổ sung hoặc có nhận xét?',
+        'Hồ sơ báo Yêu cầu bổ sung minh chứng thì xử lý thế nào?',
+        'Lưu nháp sửa hồ sơ nhưng chưa bấm Nộp lại thì giảng viên có thấy không?',
+        'Tuần này tôi có hạn nộp hồ sơ hoặc thông báo nào chưa đọc?',
+      ];
+    }
+    if (path.startsWith('/dashboard/cycles')) {
+      return [
+        'Đợt xét tuyển đang mở yêu cầu những tiêu chí và thang điểm nào?',
+        'Ước tính điểm xét tuyển của tôi nếu nộp hồ sơ đợt này',
+        'Hướng dẫn từng bước nộp hồ sơ KSTN và gắn thành tích cá nhân',
+        'Tuần này tôi có hạn nộp hồ sơ nào sắp tới?',
+      ];
+    }
     return [
       'Kiểm tra đợt xét tuyển đang mở và trạng thái hồ sơ của tôi',
-      'Hướng dẫn nộp hồ sơ KSTN và gắn thành tích cá nhân',
-      'Hồ sơ báo Yêu cầu bổ sung minh chứng thì xử lý thế nào?',
+      'Đợt xét tuyển hiện tại cần những tiêu chí gì và tính điểm ra sao?',
+      'Tuần này tôi có hạn chót, nhiệm vụ hay thông báo nào chưa đọc?',
       'Tôi xem lớp KSTN và nhắn tin giảng viên phụ trách ở đâu?',
     ];
   }
 
   const permSet = new Set(user.permissions ?? []);
-  const prompts: string[] = [
-    'Tóm tắt tình hình chương trình, đợt xét duyệt và hồ sơ trong phạm vi của tôi',
-    'Quy trình thẩm định minh chứng, chấm điểm và yêu cầu sinh viên bổ sung hồ sơ',
-  ];
+  const isSysAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
 
+  if (path.startsWith('/dashboard/scoring') || path.startsWith('/dashboard/templates')) {
+    return [
+      'Hệ thống hỗ trợ 3 phương pháp tính điểm (theo bậc, tuyến tính, ma trận) như thế nào?',
+      'Sửa bộ tiêu chí có làm thay đổi điểm các đợt xét duyệt cũ không?',
+      'Hướng dẫn dùng Thư viện mẫu và chia sẻ bộ tiêu chí',
+      'Tóm tắt tình hình đợt xét duyệt và hồ sơ trong phạm vi của tôi',
+    ];
+  }
   if (
-    user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-    permSet.has('PROGRAM_CYCLE_CREATE') ||
-    permSet.has('PROGRAM_CYCLE_READ')
+    path.startsWith('/dashboard/admission-cycles') ||
+    path.startsWith('/dashboard/applications')
   ) {
-    prompts.push('Cách tạo đợt xét duyệt mới và trình phê duyệt danh sách trúng tuyển');
-  } else {
-    prompts.push('Hướng dẫn các thao tác chính thuộc vai trò của tôi trong hệ thống KSTN');
+    return [
+      'Liệt kê các hồ sơ đang chờ duyệt hoặc sinh viên vừa nộp lại trong phạm vi của tôi',
+      'Quy trình thẩm định minh chứng, chấm điểm và yêu cầu sinh viên bổ sung hồ sơ',
+      'Cách tạm dừng nhận hồ sơ giữa chừng mà vẫn chấm tiếp hồ sơ đã nộp',
+      'Quy trình 4 bước trình phê duyệt danh sách trúng tuyển và công bố kết quả',
+    ];
+  }
+  if (path.startsWith('/dashboard/programs')) {
+    return [
+      'Hướng dẫn tạo lớp, xếp sinh viên trúng tuyển và công bố danh sách lớp KSTN',
+      'Tóm tắt tình hình chương trình và đợt xét duyệt trong phạm vi của tôi',
+      'Làm sao chuyển sinh viên giữa các lớp trong cùng chương trình KSTN?',
+      'Tuần này tôi có lịch xét duyệt hay thông báo nào chưa đọc?',
+    ];
   }
 
-  if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR') || permSet.has('PROGRAM_READ')) {
-    prompts.push('Hướng dẫn xếp lớp và công bố lớp KSTN cho sinh viên trúng tuyển');
+  const prompts: string[] = [
+    'Tóm tắt tình hình chương trình, đợt xét duyệt và hồ sơ trong phạm vi của tôi',
+    'Liệt kê các hồ sơ chờ duyệt / vừa nộp lại cần xử lý ưu tiên',
+  ];
+
+  if (isSysAdmin || permSet.has('PROGRAM_CYCLE_CREATE') || permSet.has('PROGRAM_CYCLE_READ')) {
+    prompts.push('Cách tạo đợt xét duyệt mới và trình phê duyệt danh sách trúng tuyển');
+  } else {
+    prompts.push('Quy trình thẩm định minh chứng, chấm điểm và yêu cầu sinh viên bổ sung hồ sơ');
+  }
+
+  if (isSysAdmin || permSet.has('PROGRAM_READ')) {
+    prompts.push('Tuần này tôi có hạn chót, lịch xét duyệt hay thông báo nào chưa đọc?');
   }
 
   return prompts;

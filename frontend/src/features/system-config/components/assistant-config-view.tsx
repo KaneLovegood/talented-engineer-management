@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, RotateCcw, Save, Sliders } from 'lucide-react';
+import { BarChart3, BookOpen, FlaskConical, RotateCcw, Save, Sliders } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
 import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
@@ -18,14 +18,18 @@ import {
   DEFAULT_SYSTEM_CONFIG,
   type SystemConfig,
 } from '../types/system-config.types';
+import { AssistantAnalyticsTab } from './tabs/assistant-analytics-tab';
 import { AssistantGeneralTab } from './tabs/assistant-general-tab';
 import { AssistantKnowledgeTab } from './tabs/assistant-knowledge-tab';
+import { AssistantPlaygroundTab } from './tabs/assistant-playground-tab';
 
-type AssistantTabKey = 'general' | 'knowledge';
+type AssistantTabKey = 'general' | 'knowledge' | 'playground' | 'analytics';
 
 const ASSISTANT_TABS: ReadonlyArray<DrivePillTab<AssistantTabKey>> = [
   { icon: Sliders, key: 'general', label: 'Cấu hình chung & Chỉ đạo' },
   { icon: BookOpen, key: 'knowledge', label: 'Kho tài liệu tri thức động' },
+  { icon: FlaskConical, key: 'playground', label: 'Kiểm thử RAG' },
+  { icon: BarChart3, key: 'analytics', label: 'Thống kê & Vận hành' },
 ];
 
 export function AssistantConfigView() {
@@ -127,12 +131,13 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
         />
 
         {/* Tab Content */}
-        {activeTab === 'general' ? (
+        {activeTab === 'general' && (
           <AssistantGeneralTab
             config={assistantState}
             onChange={(patch) => setAssistantState((prev) => ({ ...prev, ...patch }))}
           />
-        ) : (
+        )}
+        {activeTab === 'knowledge' && (
           <AssistantKnowledgeTab
             documents={assistantState.knowledgeDocuments}
             onChange={(docs) =>
@@ -140,6 +145,8 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
             }
           />
         )}
+        {activeTab === 'playground' && <AssistantPlaygroundTab />}
+        {activeTab === 'analytics' && <AssistantAnalyticsTab />}
       </div>
 
       {/* Floating Save Bar */}

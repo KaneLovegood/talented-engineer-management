@@ -14,6 +14,7 @@ import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../auth/auth.types';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { AiCacheService } from './ai-cache.service';
+import { normalizeRagText, rankKnowledgeChunks } from './ai-rag-scorer';
 import { sanitizeUntrustedText } from './ai-security-guard';
 
 export interface KnowledgeChunk {
@@ -21,6 +22,7 @@ export interface KnowledgeChunk {
   content: string;
   heading: string;
   normalizedSearchText: string;
+  priority?: number;
   source: string;
 }
 
@@ -33,50 +35,6 @@ export interface KnowledgeSearchHit {
 
 const SAFE_MD_FILE_PATTERN = /^[a-zA-Z0-9._-]+\.md$/;
 const L1_CACHE_TTL_MS = 300_000;
-
-const STOP_WORDS = new Set([
-  'la',
-  'gi',
-  'nhu',
-  'the',
-  'nao',
-  'o',
-  'dau',
-  'khi',
-  'va',
-  'cua',
-  'cho',
-  'voi',
-  'trong',
-  'duoc',
-  'khong',
-  'co',
-  'can',
-  'lam',
-  'sao',
-  'de',
-  'em',
-  'toi',
-  'ban',
-  'minh',
-  'anh',
-  'chi',
-  'ai',
-  'ten',
-  'xin',
-  'chao',
-  'giup',
-  'he',
-  'thong',
-]);
-
-function normalizeText(input: string): string {
-  return input
-    .replaceAll(/[Đđ]/g, 'd')
-    .normalize('NFD')
-    .replaceAll(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
 
 function inferAudienceFromFilename(filename: string): 'STUDENT' | 'STAFF' | 'BOTH' {
   const lower = filename.toLowerCase();
@@ -101,7 +59,7 @@ function inferSectionAudience(
   if (fileAudience !== 'BOTH') {
     return fileAudience;
   }
-  const normalized = normalizeText(sectionHeader);
+  const normalized = normalizeRagText(sectionHeader);
   if (normalized.includes('nhom cau hoi sinh vien')) {
     return 'STUDENT';
   }
@@ -115,6 +73,7 @@ function splitMarkdownIntoChunks(
   markdown: string,
   source: string,
   fileAudience: 'STUDENT' | 'STAFF' | 'BOTH',
+  priority = 1,
 ): KnowledgeChunk[] {
   const lines = markdown.split(/\r?\n/);
   const chunks: KnowledgeChunk[] = [];
@@ -134,7 +93,8 @@ function splitMarkdownIntoChunks(
       audience: currentGroupAudience,
       content: body,
       heading,
-      normalizedSearchText: normalizeText(`${heading}\n${body}`),
+      normalizedSearchText: normalizeRagText(`${heading}\n${body}`),
+      priority,
       source,
     });
   };
@@ -166,42 +126,6 @@ function splitMarkdownIntoChunks(
 
   flush();
   return chunks;
-}
-
-const SYNONYM_MAP: Record<string, string[]> = {
-  'bo sung': ['sua', 'thieu', 'minh chung', 'cap nhat'],
-  'cham diem': ['tieu chi', 'tham dinh', 'danh gia', 'thang diem'],
-  'dang ky': ['nop ho so', 'xet tuyen', 'ung tuyen'],
-  dot: ['chu ky', 'xet tuyen', 'xet duyet'],
-  'ho so': ['ung tuyen', 'minh chung', 'thanh tich'],
-  lop: ['xep lop', 'chuong trinh', 'danh sach'],
-  'minh chung': ['tai lieu', 'file', 'dinh kem', 'thanh tich'],
-  'phe duyet': ['trinh duyet', 'trung tuyen', 'xet duyet'],
-};
-
-const ROUTE_BOOST_KEYWORDS: Array<{ match: string; keywords: string[] }> = [
-  { match: '/scoring', keywords: ['cham diem', 'tieu chi', 'tham dinh'] },
-  { match: '/admission-cycles', keywords: ['dot', 'xet tuyen', 'ho so'] },
-  { match: '/achievements', keywords: ['thanh tich', 'minh chung', 'khai bao'] },
-  { match: '/programs', keywords: ['chuong trinh', 'lop', 'xep lop'] },
-  { match: '/templates', keywords: ['bieu mau', 'thu vien mau', 'tieu chi'] },
-  { match: '/applications', keywords: ['ho so', 'bo sung', 'nop'] },
-];
-
-function expandQueryTokens(normalizedQuery: string, baseTokens: string[]): string[] {
-  const expanded = new Set(baseTokens);
-  for (const [phrase, synonyms] of Object.entries(SYNONYM_MAP)) {
-    if (normalizedQuery.includes(phrase)) {
-      for (const syn of synonyms) {
-        for (const part of syn.split(' ')) {
-          if (part.length >= 2) {
-            expanded.add(part);
-          }
-        }
-      }
-    }
-  }
-  return Array.from(expanded);
 }
 
 @Injectable()
@@ -242,8 +166,29 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     await this.cacheService?.invalidateAll();
   }
 
+  async getStats(): Promise<{ customDocCount: number; totalChunks: number }> {
+    const chunks = await this.loadAllChunks();
+    const customSources = new Set(
+      chunks.filter((c) => c.source.startsWith('tro-ly-ao:')).map((c) => c.source),
+    );
+    return {
+      customDocCount: customSources.size,
+      totalChunks: chunks.length,
+    };
+  }
+
   async search(
     user: AuthUser,
+    query: string,
+    maxResults = 3,
+    currentPath?: string,
+  ): Promise<KnowledgeSearchHit[]> {
+    const audience = user.roleCodes.includes('STUDENT') ? 'STUDENT' : 'STAFF';
+    return this.searchByAudience(audience, query, maxResults, currentPath);
+  }
+
+  async searchByAudience(
+    audience: 'STUDENT' | 'STAFF',
     query: string,
     maxResults = 3,
     currentPath?: string,
@@ -253,34 +198,18 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
       return [];
     }
 
-    const isStudent = user.roleCodes.includes('STUDENT');
+    const isStudent = audience === 'STUDENT';
     const chunks = await this.loadAllChunks();
-    const baseTokens = normalizeText(trimmed)
-      .split(/[^a-z0-9]+/)
-      .filter((token) => token.length >= 2 && !STOP_WORDS.has(token));
+    const allowedChunks = chunks.filter((chunk) => this.isChunkAllowed(chunk.audience, isStudent));
 
-    if (baseTokens.length === 0) {
-      return [];
-    }
+    const ranked = rankKnowledgeChunks({
+      chunks: allowedChunks,
+      currentPath,
+      maxResults,
+      query: trimmed,
+    });
 
-    const minScore = baseTokens.length >= 3 ? 3 : 2;
-    const normalizedQuery = normalizeText(trimmed);
-    const expandedTokens = expandQueryTokens(normalizedQuery, baseTokens);
-    const routeBoostKeywords = currentPath
-      ? (ROUTE_BOOST_KEYWORDS.find((r) => currentPath.includes(r.match))?.keywords ?? [])
-      : [];
-
-    const scored = chunks
-      .filter((chunk) => this.isChunkAllowed(chunk.audience, isStudent))
-      .map((chunk) => ({
-        chunk,
-        score: this.scoreChunk(chunk, normalizedQuery, expandedTokens, routeBoostKeywords),
-      }))
-      .filter((item) => item.score >= minScore)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, maxResults);
-
-    return scored.map(({ chunk, score }) => ({
+    return ranked.map(({ chunk, score }) => ({
       excerpt: chunk.content.length > 1200 ? `${chunk.content.slice(0, 1200)}...` : chunk.content,
       heading: chunk.heading,
       score,
@@ -293,45 +222,6 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
       return true;
     }
     return isStudent ? audience === 'STUDENT' : audience === 'STAFF';
-  }
-
-  private scoreChunk(
-    chunk: KnowledgeChunk,
-    normalizedQuery: string,
-    tokens: string[],
-    routeBoostKeywords: string[] = [],
-  ): number {
-    const normalizedHeading = normalizeText(chunk.heading);
-    const headingWords = new Set(normalizedHeading.split(/[^a-z0-9]+/).filter(Boolean));
-    const bodyWords = new Set(chunk.normalizedSearchText.split(/[^a-z0-9]+/).filter(Boolean));
-    let score = 0;
-
-    if (normalizedQuery.length >= 4 && normalizedHeading.includes(normalizedQuery)) {
-      score += 10;
-    }
-
-    for (let i = 0; i < tokens.length - 1; i++) {
-      const bigram = `${tokens[i]} ${tokens[i + 1]}`;
-      if (normalizedHeading.includes(bigram)) {
-        score += 5;
-      } else if (chunk.normalizedSearchText.includes(bigram)) {
-        score += 2;
-      }
-    }
-
-    for (const token of tokens) {
-      if (headingWords.has(token)) {
-        score += 3;
-      } else if (bodyWords.has(token)) {
-        score += 1;
-      }
-    }
-
-    if (routeBoostKeywords.some((kw) => normalizedHeading.includes(kw))) {
-      score += 2;
-    }
-
-    return score;
   }
 
   private async loadAllChunks(forceRefresh = false): Promise<KnowledgeChunk[]> {
@@ -378,8 +268,14 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
           config.studentGuide || '',
           'system-config:studentGuide',
           'STUDENT',
+          1.05,
         ),
-        ...splitMarkdownIntoChunks(config.staffGuide || '', 'system-config:staffGuide', 'STAFF'),
+        ...splitMarkdownIntoChunks(
+          config.staffGuide || '',
+          'system-config:staffGuide',
+          'STAFF',
+          1.05,
+        ),
       ];
 
       const assistantConf = config.assistantConfig;
@@ -393,6 +289,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
               `## ${doc.title}\n${doc.content}`,
               `tro-ly-ao:${doc.title}`,
               doc.audience ?? 'BOTH',
+              1.15,
             ),
           );
         }
@@ -422,7 +319,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
         const filePath = join(dir, fileName);
         const content = await readFile(filePath, 'utf8');
         const audience = inferAudienceFromFilename(fileName);
-        allChunks.push(...splitMarkdownIntoChunks(content, fileName, audience));
+        allChunks.push(...splitMarkdownIntoChunks(content, fileName, audience, 1.0));
       }
       return allChunks;
     } catch (error) {

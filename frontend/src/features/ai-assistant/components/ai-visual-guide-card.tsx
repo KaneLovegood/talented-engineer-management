@@ -40,20 +40,27 @@ export function AiVisualGuideCard({ conversationId, guide }: AiVisualGuideCardPr
   }, [isZoomOpen]);
 
   return (
-    <div className="border-line/80 bg-surface mt-2.5 space-y-2.5 rounded-xl border p-2.5 shadow-2xs">
+    <div className="border-line/70 bg-drive-bg space-y-3 rounded-2xl border p-3">
+      {/* Header */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <MapPin className="text-drive-blue size-3.5 shrink-0" />
-          <span className="text-fg truncate text-[11px] font-bold">
-            Ảnh chụp giao diện & vị trí cần bấm
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="bg-drive-blue-container/70 text-drive-blue flex size-6 shrink-0 items-center justify-center rounded-lg">
+            <MapPin className="size-3.5" />
           </span>
+          <div className="min-w-0">
+            <p className="text-fg truncate text-xs font-bold">{guide.title}</p>
+            <p className="text-fg-subtle text-[10px]">
+              {guide.steps.length} bước thao tác trực quan
+            </p>
+          </div>
         </div>
 
         {!imageError && (
           <button
             type="button"
             onClick={() => setIsZoomOpen(true)}
-            className="text-drive-blue hover:bg-drive-blue-container/60 focus-visible:ring-surface-tint/40 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition-colors outline-none focus-visible:ring-2"
+            aria-label="Phóng to ảnh minh họa"
+            className="text-drive-blue hover:bg-drive-blue-container/60 focus-visible:ring-surface-tint/40 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold transition-colors outline-none focus-visible:ring-2"
           >
             <Expand className="size-3" />
             <span>Phóng to</span>
@@ -61,42 +68,38 @@ export function AiVisualGuideCard({ conversationId, guide }: AiVisualGuideCardPr
         )}
       </div>
 
-      {/* Real Screenshot Captured from Main Interface */}
+      {/* Compact Visual Preview */}
       {!imageError && (
         <button
           type="button"
           onClick={() => setIsZoomOpen(true)}
           aria-label={`Phóng to ảnh hướng dẫn: ${guide.title}`}
-          className="border-line/80 bg-drive-bg group relative block w-full cursor-zoom-in overflow-hidden rounded-xl border focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 focus-visible:outline-none"
+          className="border-line/70 bg-surface group relative block w-full cursor-zoom-in overflow-hidden rounded-xl border focus-visible:ring-2 focus-visible:ring-[#0B57D0]/40 focus-visible:outline-none"
         >
           <img
             src={screenshotSrc}
             alt={`Ảnh chụp giao diện: ${guide.title}`}
             onError={() => setImageError(true)}
-            className="block h-auto w-full object-cover transition-transform duration-200 group-hover:scale-[1.01]"
+            className="block max-h-40 w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
           />
-          <span className="bg-surface/90 text-fg border-line/70 pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold shadow-xs backdrop-blur-xs">
-            <Expand className="size-2.5" />
-            Nhấn để phóng to
-          </span>
         </button>
       )}
 
-      {/* Clickable Step-by-Step Breadcrumb */}
-      <div className="space-y-1">
+      {/* Interactive Vertical Stepper */}
+      <div className="bg-surface border-line/60 divide-line/50 divide-y rounded-xl border">
         {guide.steps.map((step, index) => (
           <button
             key={step.stepNumber}
             type="button"
             onClick={() => startTour(guide, index, conversationId)}
-            className="hover:bg-surface-2 focus-visible:ring-surface-tint/40 flex w-full cursor-pointer items-start gap-2 rounded-lg px-1.5 py-1 text-left transition-colors outline-none focus-visible:ring-2"
+            className="hover:bg-drive-bg focus-visible:ring-surface-tint/40 flex w-full cursor-pointer items-center gap-2.5 px-2.5 py-2 text-left transition-colors outline-none first:rounded-t-xl last:rounded-b-xl focus-visible:ring-2"
           >
-            <span className="bg-drive-blue-container text-drive-blue-on-container mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold">
+            <span className="bg-drive-blue-container text-drive-blue-on-container flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold">
               {step.stepNumber}
             </span>
             <span className="min-w-0 flex-1 text-[11px] leading-snug">
-              <strong className="text-fg font-semibold">{step.hotspotLabel}:</strong>{' '}
-              <span className="text-fg-muted">{step.title}</span>
+              <strong className="text-fg font-semibold">{step.hotspotLabel}</strong>
+              <span className="text-fg-muted"> — {step.title}</span>
             </span>
           </button>
         ))}
@@ -125,10 +128,10 @@ export function AiVisualGuideCard({ conversationId, guide }: AiVisualGuideCardPr
             onClick={() => setIsZoomOpen(false)}
           >
             <div
-              className="border-line bg-surface flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border shadow-2xl"
+              className="border-line bg-surface flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-[24px] border shadow-2xl"
               onClick={(event) => event.stopPropagation()}
             >
-              <div className="border-line flex items-center justify-between border-b px-4 py-3">
+              <div className="border-line flex items-center justify-between border-b px-5 py-3.5">
                 <div className="min-w-0">
                   <h3 className="text-fg truncate text-sm font-bold">{guide.title}</h3>
                   <p className="text-fg-muted truncate text-xs">{guide.summary}</p>
@@ -137,7 +140,7 @@ export function AiVisualGuideCard({ conversationId, guide }: AiVisualGuideCardPr
                   type="button"
                   onClick={() => setIsZoomOpen(false)}
                   aria-label="Đóng ảnh hướng dẫn"
-                  className="text-fg-muted hover:bg-surface-3 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full"
+                  className="text-fg-muted hover:bg-surface-2 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full"
                 >
                   <X className="size-4" />
                 </button>

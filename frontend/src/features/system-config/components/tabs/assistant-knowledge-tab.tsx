@@ -1,10 +1,11 @@
 'use client';
 
-import { BookOpen, Edit2, Eye, Plus, Sparkles, Trash2 } from 'lucide-react';
-import React, { useState } from 'react';
+import { BookOpen, Edit2, Eye, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import React, { useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { notification as toast } from '@/lib/notification';
 
 import {
   type AssistantKnowledgeDocument,
@@ -23,12 +24,66 @@ const AUDIENCE_LABELS: Record<'STUDENT' | 'STAFF' | 'BOTH', string> = {
   STUDENT: 'Sinh viên',
 };
 
+function estimateChunkCount(content: string): number {
+  const headings = content.match(/^#{2,3}\s+/gm)?.length ?? 0;
+  return Math.max(1, headings);
+}
+
 export function AssistantKnowledgeTab({ documents = [], onChange }: AssistantKnowledgeTabProps) {
   const [editingDoc, setEditingDoc] = useState<AssistantKnowledgeDocument | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<AssistantKnowledgeDocument | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [filterAudience, setFilterAudience] = useState<string>('ALL');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportMarkdown = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+    if (file.size > 200 * 1024) {
+      toast.error('Tệp tri thức tối đa 200 KB.');
+      return;
+    }
+    try {
+      const rawText = (await file.text()).trim();
+      if (!rawText) {
+        toast.error('Tệp tải lên đang trống.');
+        return;
+      }
+      const h1Match = /^#\s+(.+)$/m.exec(rawText);
+      const fallbackTitle = file.name
+        .replace(/\.(md|markdown|txt)$/i, '')
+        .replaceAll(/[-_]+/g, ' ');
+      const title = (h1Match?.[1]?.trim() || fallbackTitle).slice(0, 200);
+      const content = rawText.slice(0, 24_000);
+      const lowerName = file.name.toLowerCase();
+      const audience: 'STUDENT' | 'STAFF' | 'BOTH' =
+        lowerName.includes('sinh-vien') || lowerName.includes('student')
+          ? 'STUDENT'
+          : lowerName.includes('giang-vien') ||
+              lowerName.includes('can-bo') ||
+              lowerName.includes('staff')
+            ? 'STAFF'
+            : 'BOTH';
+
+      setEditingDoc({
+        audience,
+        category: 'Tài liệu nhập (.md)',
+        content,
+        id: `doc-import-${Date.now()}`,
+        isActive: true,
+        title,
+        updatedAt: new Date().toISOString(),
+      });
+      setIsCreating(true);
+      toast.success('Đã nạp nội dung tệp. Kiểm tra và bấm "Thêm vào kho" để lưu.');
+    } catch {
+      toast.error('Không thể đọc nội dung tệp Markdown.');
+    }
+  };
 
   const filteredDocs = documents.filter((doc) => {
     if (filterAudience === 'ALL') {
@@ -106,6 +161,23 @@ export function AssistantKnowledgeTab({ documents = [], onChange }: AssistantKno
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".md,.markdown,.txt,text/markdown,text/plain"
+            onChange={(e) => void handleImportMarkdown(e)}
+            className="hidden"
+          />
+          <Button
+            type="button"
+            variant="drive-outline"
+            size="sm"
+            shape="pill"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="mr-1.5 size-3.5" />
+            Nhập tệp .md
+          </Button>
           <Button
             type="button"
             variant="drive-outline"
@@ -299,6 +371,9 @@ export function AssistantKnowledgeTab({ documents = [], onChange }: AssistantKno
                     </span>
                     <span className="bg-accent-soft text-accent rounded-full px-2 py-0.5 text-[10px] font-semibold">
                       {AUDIENCE_LABELS[doc.audience]}
+                    </span>
+                    <span className="bg-surface-2 text-fg-subtle rounded-full px-2 py-0.5 text-[10px] font-medium">
+                      ~{estimateChunkCount(doc.content)} đoạn tri thức
                     </span>
                   </div>
                   <p className="text-fg-muted line-clamp-2 text-xs leading-relaxed">
