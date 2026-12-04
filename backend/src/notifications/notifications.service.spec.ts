@@ -321,6 +321,84 @@ describe('NotificationsService', () => {
       );
     });
 
+    it('filters ADMISSION cycle notifications to students matching program entryCohortCode', async () => {
+      const { service, cycles, programs, authUsers, notifications } = createService();
+
+      cycles.findById.mockReturnValue(
+        leanChain({
+          _id: 'cycle-k21',
+          name: 'Xét tuyển đầu vào Năm 1 - Kỹ Sư Tài Năng - Kỹ thuật Phần mềm - K21',
+          programId: 'program-k21',
+          type: 'ADMISSION',
+          status: 'IN_PROGRESS',
+        }),
+      );
+      programs.findById.mockReturnValue(
+        selectChain({
+          _id: 'program-k21',
+          code: 'FIT_SE_K21',
+          entryCohortCode: 'K21',
+          facultyCode: 'FIT',
+          majorCode: 'SE',
+          name: 'Kỹ Sư Tài Năng - Kỹ thuật Phần mềm - K21',
+        }),
+      );
+      authUsers.find.mockReturnValue({
+        select: () => ({
+          lean: () => ({
+            exec: () =>
+              Promise.resolve([
+                {
+                  _id: 'student-k18',
+                  institutionalCode: '22666191',
+                  studentProfile: {
+                    className: 'DHKTPM18ATT',
+                    cohort: 'K18',
+                    studentCode: '22666191',
+                  },
+                },
+                {
+                  _id: 'student-k21',
+                  institutionalCode: '25670101',
+                  studentProfile: {
+                    className: 'DHKTPM21A',
+                    cohort: 'K21',
+                    studentCode: '25670101',
+                  },
+                },
+                {
+                  _id: 'student-k21-fallback',
+                  institutionalCode: '25670102',
+                },
+              ]),
+          }),
+        }),
+      });
+      notifications.create.mockResolvedValue({
+        _id: 'notif-1',
+        createdAt: new Date(),
+        data: {},
+        message: 'ok',
+        read: false,
+        readAt: null,
+        title: 'ok',
+        type: 'CYCLE_OPENED',
+      });
+      authUsers.findById.mockReturnValue({
+        lean: () => ({
+          exec: () => Promise.resolve(null),
+        }),
+      });
+
+      await service.notifyCycleOpened('cycle-k21');
+
+      const notifiedUserIds = notifications.create.mock.calls.map(
+        (call: any[]) => call[0].recipientUserId,
+      );
+      expect(notifiedUserIds).toEqual(['student-k21', 'student-k21-fallback']);
+      expect(notifiedUserIds).not.toContain('student-k18');
+    });
+
     it('targets students by program enrollment for PROMOTION cycles', async () => {
       const { service, cycles, programs, authUsers, enrollments } = createService();
 

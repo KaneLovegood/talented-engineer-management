@@ -151,29 +151,29 @@ export function ConfirmationModal({
     <div
       role="dialog"
       aria-modal="true"
-      className={`animate-in fade-in fixed inset-0 ${zIndexClassName} grid place-items-center bg-slate-950/45 p-4 backdrop-blur-xs duration-150`}
+      className={`animate-in fade-in fixed inset-0 ${zIndexClassName} grid place-items-center overflow-y-auto overscroll-contain bg-slate-950/45 p-3 backdrop-blur-xs duration-150 sm:p-4`}
       onClick={closeOnBackdropClick ? onClose : undefined}
     >
       <section
-        className={`relative w-full ${maxWidthClasses[maxWidth]} animate-in zoom-in-95 rounded-[28px] bg-white p-6 text-left shadow-2xl ring-1 ring-slate-200/70 duration-150 sm:p-7 dark:bg-[#1e1f20] dark:ring-neutral-800`}
+        className={`relative w-full ${maxWidthClasses[maxWidth]} animate-in zoom-in-95 rounded-2xl bg-white p-5 text-left shadow-2xl ring-1 ring-slate-200/70 duration-150 sm:rounded-[28px] sm:p-7 dark:bg-[#1e1f20] dark:ring-neutral-800`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 1. Header chuẩn Google Drive M3: Squircle icon + Tiêu đề */}
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-start gap-3 sm:items-center sm:gap-3.5">
           <span
-            className={`grid size-10 shrink-0 place-items-center rounded-2xl ${config.iconBadgeClass}`}
+            className={`grid size-9 shrink-0 place-items-center rounded-xl sm:size-10 sm:rounded-2xl ${config.iconBadgeClass}`}
           >
             {renderedIcon}
           </span>
-          <h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-neutral-100">
+          <h2 className="min-w-0 flex-1 pt-1 text-base leading-snug font-bold tracking-tight text-slate-900 sm:pt-0 sm:text-xl dark:text-neutral-100">
             {title}
           </h2>
         </div>
 
         {/* 2. Nội dung mô tả & container chi tiết */}
-        <div className="mt-4 space-y-3">
+        <div className="mt-3.5 space-y-3 sm:mt-4">
           {description ? (
-            <div className="text-sm leading-relaxed text-slate-600 dark:text-neutral-300">
+            <div className="text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-neutral-300">
               {description}
             </div>
           ) : null}
@@ -188,7 +188,7 @@ export function ConfirmationModal({
         </div>
 
         {/* 3. Chân hộp thoại: Nút pill Google Drive M3 */}
-        <div className="mt-6 flex flex-col-reverse items-stretch justify-end gap-2 sm:flex-row sm:items-center sm:gap-2.5">
+        <div className="mt-5 flex flex-col-reverse items-stretch justify-end gap-2 sm:mt-6 sm:flex-row sm:items-center sm:gap-2.5">
           {showCancel ? (
             <Button
               type="button"
@@ -196,7 +196,7 @@ export function ConfirmationModal({
               shape="pill"
               disabled={isLoading}
               onClick={onClose}
-              className="h-10 w-full rounded-full px-5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:w-auto dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white"
+              className="h-10 w-full rounded-full px-4 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 sm:w-auto sm:px-5 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white"
             >
               {cancelText}
             </Button>
@@ -207,7 +207,7 @@ export function ConfirmationModal({
               shape="pill"
               disabled={isLoading || confirmDisabled}
               onClick={() => void onConfirm()}
-              className={`h-10 w-full rounded-full px-6 text-sm font-semibold shadow-xs transition-all sm:w-auto ${config.confirmButtonClass}`}
+              className={`h-auto min-h-10 w-full rounded-full px-4 py-2 text-center text-sm font-semibold whitespace-normal shadow-xs transition-all sm:h-10 sm:w-auto sm:px-6 sm:py-0 sm:whitespace-nowrap ${config.confirmButtonClass}`}
             >
               {isLoading ? (
                 <>

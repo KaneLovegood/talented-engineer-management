@@ -2,6 +2,7 @@
 
 import { CheckCircle2, GraduationCap, LoaderCircle, Plus } from 'lucide-react';
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 
@@ -41,11 +42,11 @@ export function ProgramCreateSuccessModal({
     };
   }, [isOpen, isLoading, onGoToDetail]);
 
-  if (!isOpen) {
+  if (!isOpen || typeof document === 'undefined') {
     return null;
   }
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -121,6 +122,7 @@ export function ProgramCreateSuccessModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 
-import { DriveAddButton } from '@/components/ui/drive-add-button';
+import { usePersistentViewMode } from '@/components/ui/view-mode-switch';
 import {
   undoReviewerApplicationTransition,
   updateReviewerApplicationStatus,
@@ -25,6 +25,7 @@ import { useCycleEvaluation } from '@/features/admission-cycles/components/cycle
 import { useCycleOutcome } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-outcome';
 import { useCyclePaperIntake } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-paper-intake';
 import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
+import { CycleApplicationsFilterActions } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-filter-actions';
 import type { CycleTab } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-header';
 import { CycleApplicationsModals } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-modals';
 import { CycleApplicationsTable } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-table';
@@ -92,6 +93,10 @@ export function CycleApplicationsSection({
   );
   const [remindModalOpen, setRemindModalOpen] = useState(false);
   const [remindTargetApp, setRemindTargetApp] = useState<any | null>(null);
+  const [viewMode, setViewMode] = usePersistentViewMode(
+    'kstn_view_mode_cycle_applications',
+    'list',
+  );
   const prevAppTabParamRef = useRef<string | null>(appTabParam);
   const lastAppliedReqSeqRef = useRef<number>(requestedAppTab?.seq ?? 0);
 
@@ -182,9 +187,10 @@ export function CycleApplicationsSection({
     }
     const currentDetailStatus = evaluation?.detail?.status;
     if (
-      currentDetailStatus === 'APPROVED' ||
-      currentDetailStatus === 'REJECTED' ||
-      currentDetailStatus === 'NEEDS_SUPPLEMENT'
+      filters.appListTab === 'PENDING' &&
+      (currentDetailStatus === 'APPROVED' ||
+        currentDetailStatus === 'REJECTED' ||
+        currentDetailStatus === 'NEEDS_SUPPLEMENT')
     ) {
       filters.setAppListTab('DECIDED');
     }
@@ -197,7 +203,9 @@ export function CycleApplicationsSection({
     isRosterCycle,
     onCloseDetail: handleCloseDetail,
     onEvaluationComplete: () => {
-      filters.setAppListTab('DECIDED');
+      if (filters.appListTab === 'PENDING') {
+        filters.setAppListTab('DECIDED');
+      }
     },
     selectedAppId,
   });
@@ -252,6 +260,7 @@ export function CycleApplicationsSection({
   const statusTabsBar = (
     <ApplicationsStatusTabsBar
       activeCycleTab={activeCycleTab}
+      allCount={list.allCount}
       appListTab={filters.appListTab}
       criteria={list.appraisalCriteria}
       criterionFilterCode={filters.criterionFilterCode}
@@ -274,6 +283,20 @@ export function CycleApplicationsSection({
     />
   );
 
+  const canShowPaperAdd = Boolean(
+    cycle.allowPaperSubmission && hasUpdatePermission && !isCycleEnded,
+  );
+  const filterActions =
+    canShowPaperAdd || activeCycleTab === 'APPLICATIONS' ? (
+      <CycleApplicationsFilterActions
+        canShowPaperAdd={canShowPaperAdd}
+        onOpenPaperDialog={() => paper.openPaperDialog()}
+        onViewModeChange={setViewMode}
+        showViewModeSwitch={activeCycleTab === 'APPLICATIONS'}
+        viewMode={viewMode}
+      />
+    ) : undefined;
+
   return (
     <div
       id="cycle-applications-section"
@@ -288,17 +311,10 @@ export function CycleApplicationsSection({
         {/* Hàng công cụ 1 dòng chuẩn Google Drive: Search + Hình thức + Tiêu chí + Nút hành động */}
         <ApplicationsFilterCard
           className="shrink-0"
-          actions={
-            cycle.allowPaperSubmission && hasUpdatePermission && !isCycleEnded ? (
-              <DriveAddButton
-                label="Tiếp nhận hồ sơ giấy"
-                tooltip="Ghi nhận hồ sơ nộp giấy tại Khoa"
-                onClick={() => paper.openPaperDialog()}
-              />
-            ) : undefined
-          }
+          actions={filterActions}
           isCycleEnded={isCycleEnded}
           activeCycleTab={activeCycleTab}
+          allCount={list.allCount}
           appListTab={filters.appListTab}
           pendingCount={list.pendingCount}
           decidedCount={list.decidedCount}
@@ -323,7 +339,7 @@ export function CycleApplicationsSection({
           onCriterionFilterCodeChange={(code) => {
             filters.setCriterionFilterCode(code);
             if (filters.appListTab === 'UNSUBMITTED') {
-              filters.setAppListTab('PENDING');
+              filters.setAppListTab('ALL');
             }
           }}
           onClearCriterionSelection={() => filters.setCriterionFilterCode('ALL')}
@@ -387,6 +403,7 @@ export function CycleApplicationsSection({
             tableColumnOf={filters.tableColumnOf}
             tabTotal={list.tabTotal}
             tableScrollRef={tableScrollRef}
+            viewMode={viewMode}
             visibleApps={list.visibleApps}
             isCycleEnded={isCycleEnded}
             onOpenRemindModal={isCycleEnded ? undefined : handleOpenRemindModal}

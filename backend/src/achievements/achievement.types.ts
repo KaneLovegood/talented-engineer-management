@@ -174,7 +174,7 @@ export interface ActiveCycleResponse {
   status: 'DRAFT' | 'IN_PROGRESS' | 'ENDED';
   intakePaused: boolean;
   endedAt: string | null;
-  endReason: 'MANUAL' | 'DEADLINE' | null;
+  endReason: 'MANUAL' | 'DEADLINE' | 'CANCELLED' | null;
   scoringRuleSet: {
     id: string;
     code: string;

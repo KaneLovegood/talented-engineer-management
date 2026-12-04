@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  AlertTriangle,
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  Info,
-  LoaderCircle,
-  XCircle,
-} from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Info, LoaderCircle, XCircle } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -25,6 +17,7 @@ interface DecisionPanelProps {
   initialMode?: DecisionMode;
   initialRequireResubmit?: boolean;
   isDecisionDisabled: boolean;
+  isLastPendingCriterion?: boolean;
   onAdvanceToNext?: () => void;
   onCommentChange: (value: string) => void;
   onCompleteAllCriteria?: () => void;
@@ -53,6 +46,7 @@ export function DecisionPanel({
   initialMode,
   initialRequireResubmit,
   isDecisionDisabled,
+  isLastPendingCriterion = false,
   onAdvanceToNext,
   onCommentChange,
   onCompleteAllCriteria,
@@ -73,13 +67,15 @@ export function DecisionPanel({
     (mode === 'NOT_PASS' && requireResubmit !== savedRequireResubmit);
 
   const isBusy = decisionBusy !== null;
+  const mustSaveCurrent = savedMode === null || hasUnsavedChanges;
   const isSaveDisabled =
     isDecisionDisabled || isBusy || mode === null || (mode === 'NOT_PASS' && !comment.trim());
-  const showDoneAction = allCriteriaReviewed && Boolean(onCompleteAllCriteria);
+  const showDoneAction =
+    (allCriteriaReviewed || isLastPendingCriterion) && Boolean(onCompleteAllCriteria);
   const canSkipSaveAndAdvance =
     !hasUnsavedChanges && savedMode !== null && hasNextCriterion && Boolean(onAdvanceToNext);
   const isNextDisabled = isDecisionDisabled || isBusy || (!canSkipSaveAndAdvance && isSaveDisabled);
-  const isDoneDisabled = isDecisionDisabled || isBusy || (hasUnsavedChanges && isSaveDisabled);
+  const isDoneDisabled = isDecisionDisabled || isBusy || (mustSaveCurrent && isSaveDisabled);
 
   const handleSelectMode = (nextMode: Exclude<DecisionMode, null>) => {
     if (mode !== nextMode) {
@@ -118,7 +114,7 @@ export function DecisionPanel({
   };
 
   const handleCompleteAction = async () => {
-    if (!hasUnsavedChanges) {
+    if (!mustSaveCurrent) {
       onCompleteAllCriteria?.();
       return;
     }
@@ -282,7 +278,6 @@ export function DecisionPanel({
             >
               {isBusy && <LoaderCircle className="mr-1.5 size-4 animate-spin" aria-hidden="true" />}
               Lưu &amp; Tiếp theo
-              {!isBusy && <ArrowRight className="ml-1.5 size-4" aria-hidden="true" />}
             </Button>
           )}
         </div>

@@ -179,6 +179,44 @@ export function assertCopyCriteriaNoDuplicates(
   );
 }
 
+export async function resolveCriteriaToCopy(
+  versionModel: Model<ScoringRuleSetVersionDocument>,
+  targetVersion: ScoringRuleSetVersionDocument,
+  sourceCriteria: VersionCriterionRecord[],
+  canReuseDraftCriteria: boolean,
+  session: ClientSession,
+): Promise<VersionCriterionRecord[]> {
+  if (!canReuseDraftCriteria || targetVersion.status !== 'DRAFT') {
+    assertCopyCriteriaNoDuplicates(targetVersion.criteria ?? [], sourceCriteria);
+    return sourceCriteria;
+  }
+
+  const current = await versionModel
+    .findById(targetVersion._id)
+    .select({ status: 1, criteria: 1 })
+    .session(session)
+    .lean()
+    .exec();
+  if (current?.status !== 'DRAFT') {
+    throw new ConflictException('Phiên bản đích đã thay đổi. Vui lòng tải lại và thử lại.');
+  }
+
+  const targetCriteria = current.criteria ?? [];
+  const targetCodes = new Set(targetCriteria.map((criterion) => criterion.code.toUpperCase()));
+  const sourceCodes = new Set(sourceCriteria.map((criterion) => criterion.code.toUpperCase()));
+  if (
+    targetCodes.size === targetCriteria.length &&
+    sourceCodes.size === sourceCriteria.length &&
+    targetCodes.size === sourceCodes.size &&
+    [...sourceCodes].every((code) => targetCodes.has(code))
+  ) {
+    return [];
+  }
+
+  assertCopyCriteriaNoDuplicates(targetCriteria, sourceCriteria);
+  return sourceCriteria;
+}
+
 export async function copyCriteriaFromLibraryHelper(params: {
   audit: ScoringAudit;
   connection: Connection;

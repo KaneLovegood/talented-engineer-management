@@ -2,11 +2,34 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildCycleMiniCalendar,
+  getCycleScheduleError,
   resolveSmartPopoverRole,
   stepCasioHour,
   stepCasioMinute,
   validateDayRoleCommit,
 } from './cycle-schedule-calendar';
+
+describe('getCycleScheduleError', () => {
+  const now = new Date('2026-11-21T12:00').getTime();
+
+  it('allows a past start and an end at or after the current time', () => {
+    expect(getCycleScheduleError('2026-11-20T08:00', '2026-11-21T12:00', now)).toBeNull();
+    expect(getCycleScheduleError('2026-11-20T08:00', '2026-11-21T12:01', now)).toBeNull();
+  });
+
+  it('rejects an end earlier than now even when it follows the start', () => {
+    expect(getCycleScheduleError('2026-11-20T08:00', '2026-11-21T11:59', now)).toContain('quá khứ');
+  });
+
+  it.each(['2026-11-22T11:59', '2026-11-22T12:00'])(
+    'rejects an end at or before the start (%s)',
+    (end) => {
+      expect(getCycleScheduleError('2026-11-22T12:00', end, now)).toContain(
+        'sau thời gian bắt đầu',
+      );
+    },
+  );
+});
 
 describe('buildCycleMiniCalendar', () => {
   it('builds a 3-week calendar window covering 09/11 to 23/11 with start, today, and end marks', () => {
@@ -86,21 +109,34 @@ describe('Casio clock stepping and day-role popover helpers', () => {
     ).toBe('end');
   });
 
-  it('validates same-day times, past starts, and auto-shifts end when start moves past end', () => {
+  it('allows past starts, checks same-day times, and shifts the end when needed', () => {
+    const nowMs = new Date('2026-11-21T12:00').getTime();
     const pastStart = validateDayRoleCommit({
       clickedDayKey: '2026-11-20',
       currentEndDate: '2026-12-05T23:59',
       currentStartDate: '2026-11-22T08:00',
-      minStartDate: '2026-11-21T00:00',
+      nowMs,
       role: 'start',
       time: '08:00',
     });
-    expect(pastStart.error).toContain('quá khứ');
+    expect(pastStart.error).toBeNull();
+    expect(pastStart.nextStartDate).toBe('2026-11-20T08:00');
+
+    const pastEnd = validateDayRoleCommit({
+      clickedDayKey: '2026-11-21',
+      currentEndDate: '2026-12-05T23:59',
+      currentStartDate: '2026-11-20T08:00',
+      nowMs,
+      role: 'end',
+      time: '11:59',
+    });
+    expect(pastEnd.error).toContain('quá khứ');
 
     const sameDayInvalid = validateDayRoleCommit({
       clickedDayKey: '2026-11-22',
       currentEndDate: '2026-12-05T23:59',
       currentStartDate: '2026-11-22T14:00',
+      nowMs,
       role: 'end',
       time: '12:00',
     });
@@ -110,6 +146,7 @@ describe('Casio clock stepping and day-role popover helpers', () => {
       clickedDayKey: '2026-11-22',
       currentEndDate: '2026-12-05T23:59',
       currentStartDate: '2026-11-22T08:00',
+      nowMs,
       role: 'end',
       time: '17:00',
     });
@@ -120,6 +157,7 @@ describe('Casio clock stepping and day-role popover helpers', () => {
       clickedDayKey: '2026-12-10',
       currentEndDate: '2026-12-05T23:59',
       currentStartDate: '2026-11-22T08:00',
+      nowMs,
       role: 'start',
       time: '08:00',
     });

@@ -143,7 +143,7 @@ export function StudentDashboardTable({
                       Ngày nộp / Hạn
                     </th>
                     <th scope="col" className="p-4">
-                      Điểm đánh giá
+                      Điểm
                     </th>
                     <th scope="col" className="p-4 sm:pr-6">
                       Trạng thái

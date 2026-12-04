@@ -1,10 +1,12 @@
 'use client';
 
 import { ArrowUpRight, Check, ChevronRight, ListChecks } from 'lucide-react';
+import { useState } from 'react';
 
 import { DriveList, DriveListHeader, DriveListRow } from '@/components/ui/drive-list';
 import { IconTile } from '@/components/ui/drive-surface';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { usePersistentViewMode, ViewModeSwitch } from '@/components/ui/view-mode-switch';
 import {
   isDoneItem,
@@ -41,18 +43,76 @@ interface CriteriaListProps {
 function resolveDisplayScore(item: SubmittedCriterionListItem): {
   label: string;
   muted: boolean;
+  strikethrough: boolean;
+  tooltip?: string;
 } {
-  const maxScore = Number(item.criterion.maxScore ?? 0).toFixed(2);
   if (item.reviewStatus === 'APPROVED') {
-    return { label: `${Number(item.score).toFixed(2)} / ${maxScore}đ`, muted: false };
+    return { label: `${Number(item.score).toFixed(2)}đ`, muted: false, strikethrough: false };
+  }
+  if (item.reviewStatus === 'NEEDS_SUPPLEMENT') {
+    return {
+      label: `${Number(item.rawScore ?? item.score ?? 0).toFixed(2)}đ`,
+      muted: true,
+      strikethrough: true,
+      tooltip:
+        'Điểm tạm trừ khi chờ bổ sung. Điểm sẽ được cộng lại khi sinh viên nộp lại và được duyệt đạt.',
+    };
   }
   if (item.reviewStatus === 'PENDING') {
     return {
-      label: `${Number(item.rawScore ?? item.score ?? 0).toFixed(2)} / ${maxScore}đ`,
+      label: `${Number(item.rawScore ?? item.score ?? 0).toFixed(2)}đ`,
       muted: true,
+      strikethrough: false,
     };
   }
-  return { label: `0.00 / ${maxScore}đ`, muted: true };
+  return { label: '0.00đ', muted: true, strikethrough: false };
+}
+
+function CriterionScoreDisplay({ item }: { item: SubmittedCriterionListItem }) {
+  const [tooltipOpen, setTooltipOpen] = useState(false);
+  const score = resolveDisplayScore(item);
+
+  if (!score.strikethrough || !score.tooltip) {
+    return (
+      <>
+        <span className="sr-only">Điểm: </span>
+        {score.label}
+      </>
+    );
+  }
+
+  return (
+    <Tooltip open={tooltipOpen} onOpenChange={setTooltipOpen}>
+      <TooltipTrigger
+        delay={150}
+        render={
+          <span
+            role="button"
+            tabIndex={0}
+            aria-label={`Điểm: ${score.label}. ${score.tooltip}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              setTooltipOpen((prev) => !prev);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                event.stopPropagation();
+                setTooltipOpen((prev) => !prev);
+              }
+            }}
+            className="cursor-help line-through decoration-slate-400/80 outline-none focus-visible:underline"
+          >
+            <span className="sr-only">Điểm: </span>
+            {score.label}
+          </span>
+        }
+      />
+      <TooltipContent className="max-w-60 leading-relaxed whitespace-normal">
+        {score.tooltip}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 function CriterionFlags({ item }: { item: SubmittedCriterionListItem }) {
@@ -168,8 +228,7 @@ export function CriteriaList({
                         score.muted ? 'text-fg-muted' : 'text-fg',
                       )}
                     >
-                      <span className="sr-only">Điểm: </span>
-                      {score.label}
+                      <CriterionScoreDisplay item={item} />
                     </span>
                     <span className="col-span-2 col-start-2 row-start-2 justify-self-end @min-[38rem]:col-span-1 @min-[38rem]:col-start-3 @min-[38rem]:row-start-1 @min-[38rem]:justify-self-start">
                       <CriterionStatus status={item.reviewStatus} />
@@ -219,8 +278,7 @@ export function CriteriaList({
                       score.muted ? 'text-fg-muted' : 'text-fg',
                     )}
                   >
-                    <span className="sr-only">Điểm: </span>
-                    {score.label}
+                    <CriterionScoreDisplay item={item} />
                   </span>
                   <CriterionStatus status={item.reviewStatus} />
                 </span>

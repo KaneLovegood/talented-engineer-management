@@ -15,6 +15,19 @@ export interface CompanionNote {
   updatedAt: string;
 }
 
+export type TaskSource = 'PERSONAL' | 'WORKFLOW';
+
+export type WorkflowTaskStage =
+  | 'CREATE_CYCLE'
+  | 'REVIEW_APPLICATIONS'
+  | 'SUBMIT_PROPOSAL'
+  | 'ACADEMIC_AFFAIRS_REVIEW'
+  | 'RECTOR_APPROVAL'
+  | 'RETURN_RESULT'
+  | 'ANNOUNCE_CLASS';
+
+export type WorkflowTaskState = 'COMPLETED' | 'ACTIVE' | 'UPCOMING';
+
 export interface CompanionTask {
   id: string;
   title: string;
@@ -22,6 +35,20 @@ export interface CompanionTask {
   isCompleted: boolean;
   completedAt: string | null;
   createdAt: string;
+  source?: TaskSource;
+  programId?: string | null;
+  programCode?: string | null;
+  programName?: string | null;
+  cycleId?: string | null;
+  cycleName?: string | null;
+  stage?: WorkflowTaskStage | null;
+  stageState?: WorkflowTaskState | null;
+  stepOrder?: number | null;
+  totalSteps?: number | null;
+  actionHref?: string | null;
+  subtitle?: string | null;
+  pendingCount?: number | null;
+  requiresMyAction?: boolean;
 }
 
 export type CalendarItemSource = 'PERSONAL' | 'CYCLE' | 'TASK';

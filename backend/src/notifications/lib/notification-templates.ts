@@ -10,9 +10,14 @@ export interface NotificationContent {
 
 export const NotificationTemplates = {
   cycleOpened(cycleName: string, programName: string): NotificationContent {
+    const includesProgram =
+      Boolean(programName?.trim()) &&
+      cycleName.toLowerCase().includes(programName.trim().toLowerCase());
     return {
       title: 'Đợt xét tuyển mới đã mở',
-      message: `Đợt xét tuyển "${cycleName}" của ${programName} đã chính thức mở nhận hồ sơ.`,
+      message: includesProgram
+        ? `Đợt xét tuyển "${cycleName}" đã chính thức mở nhận hồ sơ.`
+        : `Đợt xét tuyển "${cycleName}" của chương trình ${programName} đã chính thức mở nhận hồ sơ.`,
     };
   },
 

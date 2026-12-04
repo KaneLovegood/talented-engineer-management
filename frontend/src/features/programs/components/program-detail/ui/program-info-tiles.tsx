@@ -28,30 +28,43 @@ function formatCohortDisplay(code?: string | null, number?: number | string | nu
       : `K${cleaned}`;
 }
 
-function getProposalStatusChip(proposalStatus?: string) {
+function getProposalStatusChip(proposalStatus?: string, options?: { isPublished?: boolean }) {
   switch (proposalStatus) {
     case 'SUBMITTED_TO_ACADEMIC_AFFAIRS':
       return {
-        label: 'Chờ PĐT duyệt',
-        badgeClass: 'border-amber-300/80 bg-drive-yellow-container text-drive-yellow-on-container',
-        dotClass: 'bg-amber-600',
+        label: 'Chờ Phòng Đào tạo duyệt',
+        badgeClass: 'bg-amber-50 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200',
+        dotClass: 'bg-amber-500 dark:bg-amber-400',
+      };
+    case 'WAITING_ACADEMIC_AFFAIRS_RETURN':
+      return {
+        label: 'Chờ Phòng Đào tạo trả kết quả',
+        badgeClass: 'bg-purple-50 text-purple-900 dark:bg-purple-900/40 dark:text-purple-200',
+        dotClass: 'bg-purple-600 dark:bg-purple-400',
       };
     case 'SUBMITTED_TO_RECTOR':
       return {
-        label: 'Chờ BGH phê duyệt',
-        badgeClass: 'border-drive-blue/30 bg-drive-blue-container/60 text-drive-blue-on-container',
+        label: 'Chờ duyệt danh sách lớp',
+        badgeClass: 'bg-drive-blue-container/70 text-drive-blue-on-container',
         dotClass: 'bg-drive-blue',
+      };
+    case 'APPROVED_BY_RECTOR':
+      return {
+        label: options?.isPublished ? 'Đã công bố danh sách' : 'Đã phê duyệt danh sách',
+        badgeClass:
+          'bg-emerald-100/80 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+        dotClass: 'bg-emerald-600 dark:bg-emerald-400',
       };
     case 'REJECTED':
       return {
-        label: 'Yêu cầu điều chỉnh',
-        badgeClass: 'border-rose-300 bg-rose-50 text-rose-900',
-        dotClass: 'bg-rose-600',
+        label: 'Cần điều chỉnh danh sách',
+        badgeClass: 'bg-rose-100/80 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200',
+        dotClass: 'bg-rose-600 dark:bg-rose-400',
       };
     case 'DRAFT':
       return {
         label: 'Đang tuyển sinh',
-        badgeClass: 'border-drive-blue/20 bg-drive-blue-container/40 text-drive-blue-on-container',
+        badgeClass: 'bg-drive-blue-container/50 text-drive-blue-on-container',
         dotClass: 'bg-drive-blue',
       };
     default:
@@ -70,7 +83,11 @@ export function ProgramInfoTiles({
   statusPending,
 }: ProgramInfoTilesProps) {
   const statusChip =
-    activeAdmissionCycle && proposalDetail ? getProposalStatusChip(proposalStatus) : null;
+    activeAdmissionCycle && proposalDetail
+      ? getProposalStatusChip(proposalStatus, {
+          isPublished: Boolean(proposalDetail?.proposal?.publishedAt),
+        })
+      : null;
 
   return (
     <div className="flex flex-1 flex-col gap-5">
@@ -96,7 +113,7 @@ export function ProgramInfoTiles({
           {statusChip ? (
             <span
               className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium',
+                'inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold',
                 statusChip.badgeClass,
               )}
             >

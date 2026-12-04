@@ -634,7 +634,7 @@ describe('ProgramCyclesService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('preserves a closed cycle and its frozen applications', async () => {
+  it('preserves an active completion cycle that already has applications', async () => {
     const service = createService({
       applications: [
         {
@@ -645,12 +645,67 @@ describe('ProgramCyclesService', () => {
         },
       ],
       cycleStatus: 'IN_PROGRESS',
+      cycleType: 'COMPLETION',
     });
 
     await expect(service.deleteCycle(manager, cycleId)).rejects.toMatchObject({
       response: { code: 'CYCLE_DELETE_REQUIRES_PROGRAM_DELETE', status: 'IN_PROGRESS' },
     });
     expect(service.testModels.applicationModel.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('cancels an active admission cycle without finalizing its applications', async () => {
+    const service = createService({
+      cycleStatus: 'IN_PROGRESS',
+      cycleType: 'ADMISSION',
+      applications: [{ _id: 'application-1', result: 'PENDING', studentId: 'student-1' }],
+    });
+
+    await expect(service.deleteCycle(manager, cycleId, undefined, false)).resolves.toBeNull();
+    const { applicationModel, cycleModel } = service.testModels;
+    expect(cycleModel.findByIdAndUpdate).toHaveBeenCalledWith(
+      cycleId,
+      {
+        $set: {
+          deletedAt: expect.any(Date),
+          endReason: 'CANCELLED',
+          endedAt: expect.any(Date),
+          intakePaused: false,
+          rosterLockKey: null,
+          status: 'ENDED',
+        },
+      },
+      expect.anything(),
+    );
+    expect(applicationModel.updateMany).not.toHaveBeenCalled();
+    expect(applicationModel.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('finalizes an active admission cycle only when explicitly selected on deletion', async () => {
+    const application = {
+      _id: 'application-1',
+      result: 'PENDING',
+      status: 'DRAFT',
+      studentId: 'student-1',
+    };
+    const notifyCycleClosedOutcomes = jest.fn().mockResolvedValue(undefined);
+    const service = createService({
+      applications: [application],
+      cycleStatus: 'IN_PROGRESS',
+      cycleType: 'ADMISSION',
+      notificationsService: { notifyCycleClosedOutcomes },
+    });
+
+    await expect(service.deleteCycle(manager, cycleId, undefined, true)).resolves.toBeNull();
+    expect(application.status).toBe('REJECTED');
+    expect(service.testModels.cycle).toMatchObject({
+      deletedAt: expect.any(Date),
+      endReason: 'MANUAL',
+    });
+    expect(service.testModels.applicationModel.deleteMany).not.toHaveBeenCalled();
+    expect(notifyCycleClosedOutcomes).toHaveBeenCalledWith(cycleId, [
+      expect.objectContaining({ applicationId: 'application-1', studentId: 'student-1' }),
+    ]);
   });
 
   it('preserves a draft cycle once it has an application', async () => {
@@ -663,6 +718,70 @@ describe('ProgramCyclesService', () => {
       response: { applicationCount: 1, code: 'CYCLE_DELETE_REQUIRES_PROGRAM_DELETE' },
     });
     expect(service.testModels.applicationModel.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('cancels an active promotion cycle without finalizing its applications', async () => {
+    const service = createService({
+      cycleStatus: 'IN_PROGRESS',
+      cycleType: 'PROMOTION',
+      applications: [{ _id: 'application-1', result: 'PENDING', studentId: 'student-1' }],
+    });
+
+    await expect(service.deleteCycle(manager, cycleId, undefined, false)).resolves.toBeNull();
+    const { applicationModel, cycleModel, enrollmentModel } = service.testModels;
+    expect(cycleModel.findByIdAndUpdate).toHaveBeenCalledWith(
+      cycleId,
+      {
+        $set: {
+          deletedAt: expect.any(Date),
+          endReason: 'CANCELLED',
+          endedAt: expect.any(Date),
+          intakePaused: false,
+          rosterLockKey: null,
+          status: 'ENDED',
+        },
+      },
+      expect.anything(),
+    );
+    expect(applicationModel.updateMany).not.toHaveBeenCalled();
+    expect(applicationModel.deleteMany).not.toHaveBeenCalled();
+    expect(enrollmentModel.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('finalizes an active promotion only when explicitly selected on deletion', async () => {
+    const application = {
+      _id: 'application-1',
+      enrollmentId: 'enrollment-1',
+      result: 'PENDING',
+      status: 'DRAFT',
+      studentId: 'student-1',
+    };
+    const notifyCycleClosedOutcomes = jest.fn().mockResolvedValue(undefined);
+    const service = createService({
+      applications: [application],
+      cycleStatus: 'IN_PROGRESS',
+      cycleType: 'PROMOTION',
+      notificationsService: { notifyCycleClosedOutcomes },
+    });
+
+    await expect(service.deleteCycle(manager, cycleId, undefined, true)).resolves.toBeNull();
+    expect(application.status).toBe('REJECTED');
+    expect(service.testModels.cycle).toMatchObject({
+      deletedAt: expect.any(Date),
+      endReason: 'MANUAL',
+    });
+    expect(service.testModels.applicationModel.deleteMany).not.toHaveBeenCalled();
+    expect(notifyCycleClosedOutcomes).toHaveBeenCalledWith(cycleId, [
+      expect.objectContaining({ applicationId: 'application-1', studentId: 'student-1' }),
+    ]);
+  });
+
+  it('rejects an outcome choice once the promotion cycle is already finalized', async () => {
+    const service = createService({ cycleStatus: 'ENDED', cycleType: 'PROMOTION' });
+    await expect(service.deleteCycle(manager, cycleId, undefined, false)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(service.testModels.cycleModel.findByIdAndUpdate).not.toHaveBeenCalled();
   });
 
   it('rejects a coordinator deleting an assigned cycle', async () => {
@@ -1183,22 +1302,38 @@ describe('ProgramCyclesService', () => {
     });
   });
 
-  it('allows only description updates while a cycle is in progress', async () => {
+  it('allows name, deadline and description updates while a cycle is in progress', async () => {
     const result = await createService({ cycleStatus: 'IN_PROGRESS' }).updateCycle(
       manager,
       cycleId,
       {
+        applicationEndAt: '2026-10-03T00:00:00.000Z',
         description: 'Mô tả khi đang mở',
+        name: '  Tên mới  ',
       },
     );
 
     expect(result).toMatchObject({
+      applicationEndAt: '2026-10-03T00:00:00.000Z',
       description: 'Mô tả khi đang mở',
+      name: 'Tên mới',
       status: 'IN_PROGRESS',
     });
     await expect(
       createService({ cycleStatus: 'IN_PROGRESS' }).updateCycle(manager, cycleId, { quota: 12 }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('allows extending an unfinalized cycle, including after its old deadline', async () => {
+    const service = createService({ cycleStatus: 'IN_PROGRESS' });
+    service.testModels.cycle.applicationEndAt = new Date('2026-09-14T00:00:00.000Z');
+
+    await expect(
+      service.updateCycle(manager, cycleId, { applicationEndAt: '2026-09-13T00:00:00.000Z' }),
+    ).rejects.toThrow('Thời gian kết thúc không được ở trong quá khứ.');
+    await expect(
+      service.updateCycle(manager, cycleId, { applicationEndAt: '2026-10-03T00:00:00.000Z' }),
+    ).resolves.toMatchObject({ applicationEndAt: '2026-10-03T00:00:00.000Z' });
   });
 
   it('ends through the existing full edit transaction', async () => {

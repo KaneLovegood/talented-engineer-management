@@ -29,9 +29,13 @@ export interface Lecturer {
 }
 
 export interface Student {
+  avatarUrl?: string | null;
   className: string;
   cohort?: string;
   dateOfBirth: string;
+  email?: string;
+  facultyCode?: string;
+  facultyName?: string;
   fullName: string;
   gender: string;
   id: string;
@@ -39,6 +43,7 @@ export interface Student {
   majorName: string;
   phone: string;
   placeOfBirth: string;
+  status?: 'ACTIVE' | 'DISABLED';
   stt: number;
   studentCode: string;
 }

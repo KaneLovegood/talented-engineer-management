@@ -1,17 +1,8 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Archive,
-  ArrowLeft,
-  Check,
-  CheckCircle2,
-  ChevronRight,
-  Loader2,
-  Plus,
-  X,
-} from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Archive, ArrowLeft, ChevronRight, Loader2, Plus, X } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -19,27 +10,29 @@ import {
   createCriterionDeclaration,
 } from '@/features/achievements/api/achievements.api';
 import { CompatibilityIssuesView } from '@/features/achievements/components/compatibility-issues-view';
-import {
-  achievementWarehouseQueryOptions,
-  warehouseQueryKeys,
-} from '@/features/achievements/hooks/achievement-warehouse.queries';
+import { WarehouseSaveOptions } from '@/features/achievements/components/warehouse-save-options';
+import { achievementWarehouseQueryOptions } from '@/features/achievements/hooks/achievement-warehouse.queries';
 import type {
   ActiveCycleCriterion,
   CriterionCompatibilityResponse,
   StudentAchievement,
+  WarehouseReuseSaveMode,
 } from '@/features/achievements/types/achievement.types';
 import { cleanAchievementTitle } from '@/features/achievements/utils/clean-achievement-title';
+import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import { notification, notifyApiError } from '@/lib/notification';
 
 interface WarehousePickerModalProps {
   criterion: ActiveCycleCriterion;
   cycleId: string;
+  hasSelectedAchievement: boolean;
   isOpen: boolean;
   onClose: () => void;
   onDeclareNew: () => void;
   onOpenDeclarationWithPrefill: (
     compatibility: CriterionCompatibilityResponse,
     sourceItem: StudentAchievement,
+    saveMode: WarehouseReuseSaveMode,
   ) => void;
   onSelectCreated: (createdId: string) => Promise<void> | void;
 }
@@ -47,13 +40,15 @@ interface WarehousePickerModalProps {
 export function WarehousePickerModal({
   criterion,
   cycleId,
+  hasSelectedAchievement,
   isOpen,
   onClose,
   onDeclareNew,
   onOpenDeclarationWithPrefill,
   onSelectCreated,
 }: WarehousePickerModalProps) {
-  const queryClient = useQueryClient();
+  const titleId = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const warehouseQuery = useQuery(achievementWarehouseQueryOptions(isOpen));
   const warehouseItems = warehouseQuery.data?.items ?? [];
 
@@ -61,8 +56,28 @@ export function WarehousePickerModal({
   const [selectedItem, setSelectedItem] = useState<StudentAchievement | null>(null);
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [compatibility, setCompatibility] = useState<CriterionCompatibilityResponse | null>(null);
-  const [saveToWarehouse, setSaveToWarehouse] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [saveMode, setSaveMode] = useState<WarehouseReuseSaveMode | null>(null);
+  const canAdd = warehouseQuery.data?.summary.canStore !== false;
+  const needsDetails = Boolean(compatibility);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const opener = document.activeElement;
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) {
+        opener.focus();
+      }
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen) {
+      titleRef.current?.focus();
+    }
+  }, [isOpen, needsDetails]);
 
   const matchingItems = useMemo(() => {
     if (!criterion.achievementTypeId) {
@@ -80,7 +95,7 @@ export function WarehousePickerModal({
     setSelectedItem(null);
     setCheckingId(null);
     setCompatibility(null);
-    setSaveToWarehouse(false);
+    setSaveMode(null);
     setIsSubmitting(false);
   };
 
@@ -90,14 +105,21 @@ export function WarehousePickerModal({
   };
 
   const handleChooseItem = async (item: StudentAchievement) => {
+    if (checkingId || isSubmitting) {
+      return;
+    }
     setCheckingId(item.id);
-    setSelectedItem(item);
     try {
       const result = await checkCriterionCompatibility(cycleId, criterion.code, item.id);
-      setCompatibility(result);
+      if (result.matches) {
+        await addFromWarehouse(item, result);
+      } else {
+        setSelectedItem(item);
+        setCompatibility(result);
+      }
     } catch (error) {
       notifyApiError(error, {
-        fallback: 'Không thể kiểm tra tương thích của mục này.',
+        fallback: 'Không thể kiểm tra thành tích này. Vui lòng thử lại.',
       });
       setSelectedItem(null);
     } finally {
@@ -105,27 +127,35 @@ export function WarehousePickerModal({
     }
   };
 
-  const handleConfirmReusedDeclaration = async () => {
-    if (!compatibility || !selectedItem || isSubmitting) {
+  const addFromWarehouse = async (
+    item: StudentAchievement,
+    result: CriterionCompatibilityResponse,
+  ) => {
+    const floor = isAchievementBelowFloor({ attributes: result.prefill.attributes }, criterion);
+    if (floor.isBelow) {
+      notification.warning(`Thành tích chưa đáp ứng yêu cầu của tiêu chí. ${floor.label}`);
       return;
     }
     setIsSubmitting(true);
     try {
       const created = await createCriterionDeclaration(cycleId, criterion.code, {
-        expectedCriteriaVersionId: compatibility.criteriaVersionId,
-        sourceAchievementId: selectedItem.id,
-        saveToWarehouse,
+        expectedCriteriaVersionId: result.criteriaVersionId,
+        sourceAchievementId: item.id,
+        saveToWarehouse: false,
       });
 
-      await onSelectCreated(created.id);
-      void queryClient.invalidateQueries({
-        queryKey: warehouseQueryKeys.all,
-      });
-      notification.success('Đã tạo bản khai cho tiêu chí từ kho cá nhân!');
+      try {
+        await onSelectCreated(created.id);
+        notification.success('Đã thêm thành tích vào bản nháp hồ sơ.');
+      } catch (error) {
+        notifyApiError(error, {
+          fallback: 'Đã tạo bản khai. Vui lòng kiểm tra lại lựa chọn trong hồ sơ.',
+        });
+      }
       handleClose();
     } catch (error) {
       notifyApiError(error, {
-        fallback: 'Không thể tạo bản khai cho tiêu chí. Vui lòng thử lại.',
+        fallback: 'Không thể thêm thành tích vào hồ sơ. Vui lòng thử lại.',
       });
     } finally {
       setIsSubmitting(false);
@@ -140,7 +170,13 @@ export function WarehousePickerModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="warehouse-picker-title"
+      aria-labelledby={titleId}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !checkingId && !isSubmitting) {
+          event.stopPropagation();
+          handleClose();
+        }
+      }}
       className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs duration-200"
     >
       <div className="relative flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl">
@@ -151,12 +187,13 @@ export function WarehousePickerModal({
               <Archive className="size-5" />
             </div>
             <div>
-              <h3 id="warehouse-picker-title" className="text-base font-bold text-slate-900">
-                {compatibility
-                  ? compatibility.matches
-                    ? 'Xác nhận dùng thành tích'
-                    : 'Cần bổ sung thông tin'
-                  : 'Chọn thành tích từ kho'}
+              <h3
+                id={titleId}
+                ref={titleRef}
+                tabIndex={-1}
+                className="text-base font-bold text-slate-900 focus:outline-none"
+              >
+                {compatibility ? 'Cần bổ sung thông tin' : 'Chọn thành tích từ kho'}
               </h3>
               <p className="text-xs text-slate-500">
                 Tiêu chí: <strong>{criterion.name}</strong>
@@ -166,6 +203,7 @@ export function WarehousePickerModal({
           <button
             type="button"
             onClick={handleClose}
+            disabled={Boolean(checkingId) || isSubmitting}
             className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
             aria-label="Đóng"
           >
@@ -175,131 +213,32 @@ export function WarehousePickerModal({
 
         {/* Modal Body */}
         <div className="space-y-4 overflow-y-auto p-5">
-          {compatibility ? (
-            compatibility.matches ? (
-              /* Step 2A: Matches = true */
-              <div className="space-y-4">
-                <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-900">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-                  <div>
-                    <p className="font-semibold text-emerald-950">
-                      Thành tích phù hợp hoàn toàn với tiêu chí!
-                    </p>
-                    <p className="mt-0.5 leading-relaxed text-emerald-800">
-                      Dữ liệu có thể được tái sử dụng trực tiếp để tạo bản khai mới riêng cho đợt
-                      xét tuyển.
-                    </p>
-                  </div>
-                </div>
-
-                {selectedItem && (
-                  <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-900">
-                        {cleanAchievementTitle(selectedItem.title, selectedItem.numericValue)}
-                      </span>
-                      <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-800">
-                        {selectedItem.achievementType?.name}
-                      </span>
-                    </div>
-                    {selectedItem.issuer && (
-                      <p className="text-xs text-slate-500">
-                        Cấp bởi: {selectedItem.issuer} • Ngày cấp:{' '}
-                        {selectedItem.issuedDate?.slice(0, 10)}
-                      </p>
-                    )}
-                    {compatibility.reusedFields.length > 0 && (
-                      <div className="border-t border-slate-200/70 pt-2">
-                        <span className="mb-1 block text-[11px] font-medium text-slate-500">
-                          Các trường tái sử dụng:
-                        </span>
-                        <div className="flex flex-wrap gap-1">
-                          {compatibility.reusedFields.map((field) => (
-                            <span
-                              key={field}
-                              className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-700"
-                            >
-                              {field}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="space-y-2 rounded-2xl border border-blue-100 bg-blue-50/50 p-3.5 text-xs text-blue-900">
-                  <p className="leading-relaxed">
-                    💡 <strong>Lưu ý:</strong> Hệ thống sẽ tạo một bản khai riêng cho đợt xét tuyển
-                    này. Bản gốc trong kho cá nhân của bạn được giữ nguyên và không bị thay đổi.
-                  </p>
-                  <label className="flex cursor-pointer items-center gap-2 pt-1 font-semibold text-slate-800">
-                    <input
-                      type="checkbox"
-                      checked={saveToWarehouse}
-                      onChange={(e) => setSaveToWarehouse(e.target.checked)}
-                      className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    <span>Lưu thêm một bản sao mới vào kho cá nhân</span>
-                  </label>
-                </div>
-
-                <div className="flex items-center justify-between pt-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={resetState}
-                    disabled={isSubmitting}
-                  >
-                    <ArrowLeft className="mr-1.5 size-3.5" /> Chọn mục khác
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={handleConfirmReusedDeclaration}
-                    disabled={isSubmitting}
-                    className="bg-accent hover:bg-accent-strong text-white"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <Loader2 className="mr-1.5 size-3.5 animate-spin" /> Đang tạo bản khai...
-                      </>
-                    ) : (
-                      <>
-                        <Check className="mr-1.5 size-3.5" /> Xác nhận sử dụng
-                      </>
-                    )}
-                  </Button>
-                </div>
+          {compatibility && selectedItem ? (
+            <div className="space-y-4">
+              <p className="text-fg text-sm font-semibold break-words">
+                {cleanAchievementTitle(selectedItem.title, selectedItem.numericValue)}
+              </p>
+              <CompatibilityIssuesView issues={compatibility.issues} />
+              <WarehouseSaveOptions value={saveMode} onChange={setSaveMode} canAdd={canAdd} />
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={resetState}>
+                  <ArrowLeft className="mr-1.5 size-3.5" /> Chọn mục khác
+                </Button>
+                <Button
+                  type="button"
+                  disabled={saveMode === null || (saveMode === 'add' && !canAdd)}
+                  onClick={() => {
+                    if (saveMode) {
+                      onOpenDeclarationWithPrefill(compatibility, selectedItem, saveMode);
+                      handleClose();
+                    }
+                  }}
+                  className="bg-accent hover:bg-accent-strong text-white"
+                >
+                  Mở biểu mẫu <ChevronRight className="ml-1.5 size-3.5" />
+                </Button>
               </div>
-            ) : (
-              /* Step 2B: Matches = false */
-              <div className="space-y-4">
-                <CompatibilityIssuesView issues={compatibility.issues} />
-
-                <p className="text-xs leading-relaxed text-slate-500">
-                  Bạn có thể mở biểu mẫu khai báo với các thông tin đã được điền sẵn từ thành tích
-                  này, sau đó bổ sung các trường còn thiếu để hoàn tất.
-                </p>
-
-                <div className="flex items-center justify-between pt-2">
-                  <Button type="button" variant="outline" onClick={resetState}>
-                    <ArrowLeft className="mr-1.5 size-3.5" /> Chọn mục khác
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      if (selectedItem) {
-                        onOpenDeclarationWithPrefill(compatibility, selectedItem);
-                        handleClose();
-                      }
-                    }}
-                    className="bg-accent hover:bg-accent-strong text-white"
-                  >
-                    Điền bổ sung thông tin <ChevronRight className="ml-1.5 size-3.5" />
-                  </Button>
-                </div>
-              </div>
-            )
+            </div>
           ) : (
             /* Step 1: List warehouse items */
             <div className="space-y-3">
@@ -339,7 +278,7 @@ export function WarehousePickerModal({
                       Kho cá nhân chưa có thành tích nào phù hợp
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      Bạn có thể khai báo một thành tích mới trực tiếp cho tiêu chí này.
+                      Bạn có thể nộp minh chứng mới cho tiêu chí này.
                     </p>
                   </div>
                   <Button
@@ -351,7 +290,7 @@ export function WarehousePickerModal({
                     }}
                     className="bg-accent hover:bg-accent-strong text-white"
                   >
-                    <Plus className="mr-1.5 size-3.5" /> Khai báo mới ngay
+                    <Plus className="mr-1.5 size-3.5" /> Nộp minh chứng mới
                   </Button>
                 </div>
               ) : (
@@ -361,7 +300,7 @@ export function WarehousePickerModal({
                     return (
                       <div
                         key={item.id}
-                        className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 transition-all hover:border-blue-300 hover:bg-blue-50/20"
+                        className="flex flex-col items-stretch gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 transition-all hover:border-blue-300 hover:bg-blue-50/20 sm:flex-row sm:items-start sm:justify-between"
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -384,9 +323,18 @@ export function WarehousePickerModal({
                           size="sm"
                           disabled={Boolean(checkingId)}
                           onClick={() => handleChooseItem(item)}
-                          className="shrink-0 rounded-xl border border-blue-200 bg-blue-50 text-xs font-semibold text-blue-700 hover:bg-blue-600 hover:text-white"
+                          className="shrink-0 self-end rounded-xl border border-blue-200 bg-blue-50 text-xs font-semibold text-blue-700 hover:bg-blue-600 hover:text-white sm:self-start"
                         >
-                          {isChecking ? <Loader2 className="size-3.5 animate-spin" /> : 'Sử dụng'}
+                          {isChecking ? (
+                            <>
+                              <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                              {isSubmitting ? 'Đang thêm…' : 'Đang kiểm tra…'}
+                            </>
+                          ) : hasSelectedAchievement ? (
+                            'Thay trong hồ sơ'
+                          ) : (
+                            'Thêm vào hồ sơ'
+                          )}
                         </Button>
                       </div>
                     );

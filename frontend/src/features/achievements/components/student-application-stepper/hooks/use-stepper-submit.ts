@@ -19,8 +19,10 @@ import type {
 } from '@/features/achievements/components/student-application-stepper/lib/stepper-types';
 import { achievementQueryKeys } from '@/features/achievements/hooks/achievements.queries';
 import {
+  addedImpactLines,
   describeResubmissionImpact,
   invalidatedImpactLines,
+  mergeServerResubmissionImpact,
   type ResubmissionImpactLine,
 } from '@/features/achievements/lib/application-resubmission';
 import { blockedReasonMessage } from '@/features/achievements/lib/student-application-state';
@@ -30,7 +32,10 @@ import {
   findFirstBlockingIssue,
 } from '@/features/achievements/lib/student-application-validation';
 import { shouldValidateApplicationStep } from '@/features/achievements/lib/student-application-view-policy';
-import type { StudyPlanData } from '@/features/achievements/types/achievement.types';
+import type {
+  StudentAchievement,
+  StudyPlanData,
+} from '@/features/achievements/types/achievement.types';
 import { exportApplicationAndStudyPlanPdf } from '@/features/achievements/utils/export-application-pdf';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
@@ -50,7 +55,7 @@ interface UseStepperSubmitArgs {
   dispatch: Dispatch<ApplicationScreenAction>;
   /** Revision of the form being edited, not of the latest refetch. */
   draftRevision: number | undefined;
-  editingSubmitted: boolean;
+  effectiveAchievements: StudentAchievement[];
   explicitResubmitIds: string[];
   isIntakeBlocked: boolean;
   isSubmittingApplication: boolean;
@@ -60,13 +65,12 @@ interface UseStepperSubmitArgs {
   refreshAfterIntakePause: () => void;
   refreshAfterSubmitConflict: () => Promise<void>;
   saveDraftPending: boolean;
-  setConfirmImpact: (value: ResubmissionImpactLine[]) => void;
+  selectedEvidencePending: boolean;
   setEditingSubmitted: (value: boolean) => void;
   setExpandedCriteria: Dispatch<SetStateAction<Record<string, boolean>>>;
   setIsExportingPdf: (value: boolean) => void;
   setIsSubmittingApplication: (value: boolean) => void;
   setShowFormErrors: (value: boolean) => void;
-  setShowResubmitConfirm: (value: boolean) => void;
   setExplicitResubmitIds: (value: string[]) => void;
   step: ApplicationStep;
   submitMutation: {
@@ -90,7 +94,7 @@ export function useStepperSubmit({
   cycleId,
   dispatch,
   draftRevision,
-  editingSubmitted,
+  effectiveAchievements,
   explicitResubmitIds,
   isIntakeBlocked,
   isSubmittingApplication,
@@ -100,14 +104,13 @@ export function useStepperSubmit({
   refreshAfterIntakePause,
   refreshAfterSubmitConflict,
   saveDraftPending,
-  setConfirmImpact,
+  selectedEvidencePending,
   setEditingSubmitted,
   setExpandedCriteria,
   setExplicitResubmitIds,
   setIsExportingPdf,
   setIsSubmittingApplication,
   setShowFormErrors,
-  setShowResubmitConfirm,
   step,
   submitMutation,
   submitted,
@@ -116,9 +119,13 @@ export function useStepperSubmit({
   const router = useRouter();
   const queryClient = useQueryClient();
   const [savingStep, setSavingStep] = useState(false);
+  const [resubmitConfirmation, setResubmitConfirmation] = useState<{
+    impact: ResubmissionImpactLine[];
+    acknowledgeInvalidation: boolean;
+  } | null>(null);
 
   const isSubmitting = isSubmittingApplication || submitMutation.isPending;
-  const busy = isSubmitting || saveDraftPending || savingStep;
+  const busy = isSubmitting || saveDraftPending || savingStep || selectedEvidencePending;
 
   /** Sends the student to the step that blocks them and reveals the relevant criterion. */
   const reportBlockingIssue = (issue: ApplicationValidationIssue) => {
@@ -243,17 +250,24 @@ export function useStepperSubmit({
       return;
     }
 
-    // Nộp lại có quyết định trước đó bị mất hiệu lực: liệt kê đúng thành tích
-    // ảnh hưởng để sinh viên xác nhận, thay vì reset toàn bộ âm thầm.
+    // Cho sinh viên xem tiêu chí vừa bổ sung và kết quả duyệt bị ảnh hưởng trước khi gửi.
     if (application && submitted) {
       const preview = describeResubmissionImpact({
+        achievements: effectiveAchievements,
         application,
+        criteria: cycle?.criteria,
         draftSelections: payloadSelections,
         explicitResubmitIds,
       });
-      if (invalidatedImpactLines(preview).length > 0) {
-        setConfirmImpact(preview);
-        setShowResubmitConfirm(true);
+      const hasInvalidatedLines = invalidatedImpactLines(preview).length > 0;
+      if (hasInvalidatedLines || addedImpactLines(preview).length > 0) {
+        const hasApplicationDecision = ['APPROVED', 'NEEDS_SUPPLEMENT', 'REJECTED'].includes(
+          application.status,
+        );
+        setResubmitConfirmation({
+          impact: preview,
+          acknowledgeInvalidation: hasInvalidatedLines || hasApplicationDecision,
+        });
         return;
       }
     }
@@ -265,7 +279,7 @@ export function useStepperSubmit({
     if (busy) {
       return;
     }
-    setShowResubmitConfirm(false);
+    setResubmitConfirmation(null);
     setIsSubmittingApplication(true);
     dispatch({ message: null, type: 'message' });
 
@@ -310,15 +324,12 @@ export function useStepperSubmit({
         resubmitAchievementIds: explicitResubmitIds.length > 0 ? explicitResubmitIds : undefined,
         acknowledgeInvalidation: acknowledgeInvalidation || undefined,
       });
-      const wasEditingSubmitted = editingSubmitted;
       setEditingSubmitted(false);
       setExplicitResubmitIds([]);
       dispatch({ step: 4, type: 'step' });
       await onApplicationChanged();
       notification.success(
-        wasEditingSubmitted
-          ? 'Đã nộp lại hồ sơ thành công! Giảng viên sẽ thấy hồ sơ của bạn có nhãn "Nộp lại".'
-          : 'Đã nộp hồ sơ xét tuyển thành công!',
+        submitted ? 'Đã nộp lại hồ sơ cho giảng viên.' : 'Đã nộp hồ sơ xét tuyển thành công!',
       );
       scrollToStepperTop();
       router.push(
@@ -341,19 +352,19 @@ export function useStepperSubmit({
         notification.error(conflictText);
         return;
       }
-      // Server yêu cầu xác nhận hủy hiệu lực: mở modal với danh sách server trả.
+      // Server yêu cầu xác nhận hủy hiệu lực: mở modal với danh sách server trả
+      // kèm các tiêu chí mới nộp thêm suy ra từ bản nháp.
       if (code === 'RESUBMISSION_CONFIRMATION_REQUIRED') {
-        const serverImpact = (
-          (response?.affectedAchievements as Array<Record<string, unknown>>) ?? []
-        ).map((item) => ({
-          criterionCode: String(item.criterionCode ?? ''),
-          criterionName: cycle?.criteria.find((c: any) => c.code === item.criterionCode)?.name,
-          kind: 'CHANGED' as const,
-          previousReviewStatus: String(item.previousReviewStatus ?? 'PENDING'),
-          sourceAchievementId: String(item.sourceAchievementId ?? ''),
-        }));
-        setConfirmImpact(serverImpact);
-        setShowResubmitConfirm(true);
+        const mergedImpact = mergeServerResubmissionImpact({
+          achievements: effectiveAchievements,
+          affectedAchievements:
+            (response?.affectedAchievements as Array<Record<string, unknown>>) ?? [],
+          application,
+          criteria: cycle?.criteria,
+          draftSelections: payloadSelections,
+          explicitResubmitIds,
+        });
+        setResubmitConfirmation({ impact: mergedImpact, acknowledgeInvalidation: true });
         return;
       }
       if (code === 'APPLICATION_NO_CHANGES') {
@@ -395,6 +406,10 @@ export function useStepperSubmit({
         return;
       }
       const criterionCode = response?.criterionCode as string | undefined;
+      if (code === 'RETURNED_CRITERION_UNCHANGED') {
+        dispatch({ step: 2, type: 'step' });
+        scrollToStepperTop();
+      }
       if (criterionCode) {
         setExpandedCriteria((previous) => ({ ...previous, [criterionCode]: true }));
       }
@@ -405,12 +420,18 @@ export function useStepperSubmit({
 
   return {
     busy,
+    closeResubmitConfirmation: () => setResubmitConfirmation(null),
+    confirmResubmit: () => {
+      if (resubmitConfirmation) {
+        void runSubmit(resubmitConfirmation.acknowledgeInvalidation);
+      }
+    },
     handleExportPdf,
     handleNext,
     handleSubmit,
     isSubmitting,
     reportBlockingIssue,
-    runSubmit,
+    resubmitConfirmation,
   };
 }
 

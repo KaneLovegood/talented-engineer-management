@@ -2,7 +2,7 @@ import type { RoleCode } from '@/features/auth/types/auth.types';
 
 export const ROLE_LABELS: Record<RoleCode, string> = {
   STUDENT: 'Sinh viên',
-  MAJOR_HEAD: 'Trưởng Ngành',
+  MAJOR_HEAD: 'Chủ nhiệm ngành',
   KSTN_PROGRAM_COORDINATOR: 'Người phụ trách chương trình',
   FACULTY_ADMINISTRATOR: 'Giáo vụ Khoa',
   FACULTY_LEADERSHIP_REPRESENTATIVE: 'Lãnh đạo Khoa',

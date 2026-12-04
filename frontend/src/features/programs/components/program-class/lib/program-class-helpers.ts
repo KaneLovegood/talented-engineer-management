@@ -48,16 +48,25 @@ export function formatCohortDisplay(code?: string | null, fallbackYear?: number 
   return cleaned.toLowerCase().startsWith('k') ? cleaned.toUpperCase() : `K${cleaned}`;
 }
 
-/** Formats ISO date strings into vi-VN short dates, returning null when invalid. */
+/** Formats ISO date strings into `dd/mm/yyyy`, returning null when invalid. */
 export function formatStudentDate(iso?: string | null): string | null {
   if (!iso) {
     return null;
+  }
+  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (dateOnlyMatch) {
+    const [, year, month, day] = dateOnlyMatch;
+    return `${day}/${month}/${year}`;
   }
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) {
     return null;
   }
-  return parsed.toLocaleDateString('vi-VN');
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(parsed);
 }
 
 /** Resolves the M3 tonal status chip metadata for the cycle proposal state. */
@@ -76,21 +85,21 @@ export function getProposalChipMeta(
         badgeClass:
           'border-amber-200/90 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200',
         dotClass: 'bg-amber-500',
-        label: 'Chờ PĐT duyệt',
+        label: 'Chờ Phòng Đào tạo duyệt',
       };
     case 'SUBMITTED_TO_RECTOR':
       return {
         badgeClass:
           'border-drive-blue/30 bg-drive-blue-container/70 text-drive-blue-on-container dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-200',
-        dotClass: 'bg-drive-blue dark:bg-blue-400',
-        label: 'Chờ BGH phê duyệt',
+        dotClass: 'bg-drive-blue',
+        label: 'Chờ duyệt danh sách lớp',
       };
     case 'WAITING_ACADEMIC_AFFAIRS_RETURN':
       return {
         badgeClass:
           'border-purple-200/90 bg-purple-50 text-purple-800 dark:border-purple-800/70 dark:bg-purple-950/50 dark:text-purple-200',
         dotClass: 'bg-purple-500',
-        label: 'Chờ PĐT trả kết quả',
+        label: 'Chờ Phòng Đào tạo trả kết quả',
       };
     case 'APPROVED_BY_RECTOR':
       if (isClassAnnounced) {
@@ -100,7 +109,9 @@ export function getProposalChipMeta(
         badgeClass:
           'border-emerald-200/90 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200',
         dotClass: 'bg-emerald-500',
-        label: proposalDetail.proposal.publishedAt ? 'Đã công bố chính thức' : 'BGH đã phê duyệt',
+        label: proposalDetail.proposal.publishedAt
+          ? 'Đã công bố chính thức'
+          : 'Ban Giám hiệu đã phê duyệt',
       };
     case 'REJECTED':
       return {

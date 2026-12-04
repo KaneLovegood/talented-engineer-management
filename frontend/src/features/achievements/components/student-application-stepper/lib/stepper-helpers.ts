@@ -17,6 +17,7 @@ export interface SupplementGroup {
   criterionName: string;
   comments: string[];
   evidenceCount: number;
+  returnedIds: string[];
 }
 
 /**
@@ -210,24 +211,26 @@ export function achievementFromSnapshot(
   };
 }
 
-// Nhóm các minh chứng bị giảng viên đánh dấu NEEDS_SUPPLEMENT theo từng
-// tiêu chí để panel bổ sung hiển thị đúng tên tiêu chí + nhận xét.
+// Nhóm các minh chứng bị trả về theo tiêu chí để hiển thị nhận xét và yêu cầu nộp lại.
 export function buildSupplementGroups(
   application: StudentApplication | null,
   criteria: Array<{ code: string; name: string }>,
 ): SupplementGroup[] {
+  if (application?.status !== 'NEEDS_SUPPLEMENT') {
+    return [];
+  }
   const groups = new Map<string, SupplementGroup>();
-  for (const selection of application?.selections ?? []) {
+  for (const selection of application.selections ?? []) {
     const items = ((selection.items ?? []) as Array<Record<string, unknown>>).filter(
       (item) => item.reviewStatus === 'NEEDS_SUPPLEMENT',
     );
     if (items.length === 0) {
       continue;
     }
-    const fallbackName =
+    const criterionName =
       criteria.find((criterion) => criterion.code === selection.criterionCode)?.name ??
-      selection.criterionCode;
-    const criterionName = String((selection.criterionName as string | undefined) ?? fallbackName);
+      (selection.criterionName === selection.criterionCode ? null : selection.criterionName) ??
+      'Tiêu chí cần nộp lại';
     const comments = [
       ...new Set(
         items
@@ -240,7 +243,29 @@ export function buildSupplementGroups(
       criterionName,
       comments,
       evidenceCount: items.length,
+      returnedIds: items
+        .map((item) => String(item.sourceAchievementId ?? item.id ?? ''))
+        .filter(Boolean),
     });
   }
   return [...groups.values()];
+}
+
+/**
+ * Đưa toàn bộ tiêu chí bắt buộc lên đầu danh sách nhưng vẫn giữ nguyên thứ tự tương đối
+ * bên trong nhóm bắt buộc và nhóm tùy chọn.
+ */
+export function sortCriteriaMandatoryFirst<T extends { isMandatory?: boolean }>(
+  criteria: readonly T[],
+): T[] {
+  const mandatory: T[] = [];
+  const optional: T[] = [];
+  for (const criterion of criteria) {
+    if (criterion.isMandatory) {
+      mandatory.push(criterion);
+    } else {
+      optional.push(criterion);
+    }
+  }
+  return [...mandatory, ...optional];
 }

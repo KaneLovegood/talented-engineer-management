@@ -48,7 +48,18 @@ export class CycleProposalRead {
       studentIds.length && typeof this.authUserModel?.find === 'function'
         ? await this.authUserModel
             .find({ _id: { $in: studentIds } })
-            .select({ _id: 1, name: 1, institutionalCode: 1, email: 1 })
+            .select({
+              _id: 1,
+              avatarStorageKey: 1,
+              avatarUrl: 1,
+              dateOfBirth: 1,
+              email: 1,
+              institutionalCode: 1,
+              institutionalEmail: 1,
+              name: 1,
+              phone: 1,
+              studentProfile: 1,
+            })
             .lean()
             .exec()
         : [];
@@ -259,10 +270,37 @@ export class CycleProposalRead {
       const isProposed =
         proposedCandidateSet.size > 0 ? proposedCandidateSet.has(app._id) : isClassAssigned;
 
+      const studentProfile = (student as any)?.studentProfile as Record<string, any> | undefined;
+      const rawDob =
+        studentProfile?.dateOfBirth ??
+        (student as any)?.dateOfBirth ??
+        appForm.dateOfBirth ??
+        snapshot.dateOfBirth;
+      const dateOfBirth = rawDob
+        ? (() => {
+            const parsed = new Date(rawDob);
+            return Number.isNaN(parsed.getTime())
+              ? String(rawDob)
+              : parsed.toISOString().split('T')[0];
+          })()
+        : '';
+      const avatarUrl =
+        (student as any)?.avatarUrl ??
+        ((student as any)?.avatarStorageKey ? `/api/auth/avatar/${String(app.studentId)}` : null);
+
       return {
         id: app._id,
         studentId: app.studentId,
+        classId: enrollment?.classId ? String(enrollment.classId) : null,
+        avatarUrl,
+        cohort: String(studentProfile?.cohort || appForm.cohortCode || snapshot.cohort || '') || '',
+        dateOfBirth,
+        email:
+          (student as any)?.institutionalEmail || (student as any)?.email || snapshot.email || '',
+        phone:
+          studentProfile?.phone || (student as any)?.phone || appForm.phone || snapshot.phone || '',
         studentCode:
+          studentProfile?.studentCode ||
           student?.institutionalCode ||
           appForm.studentCode ||
           snapshot.studentCode ||
@@ -273,6 +311,7 @@ export class CycleProposalRead {
         className:
           assignedClass?.code ||
           assignedClass?.name ||
+          studentProfile?.className ||
           appForm.className ||
           snapshot.className ||
           '—',

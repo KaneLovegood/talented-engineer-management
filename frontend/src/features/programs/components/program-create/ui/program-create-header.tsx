@@ -18,7 +18,7 @@ export function ProgramCreateHeader({
   onSubmit,
 }: ProgramCreateHeaderProps) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-slate-200/70 pb-4 sm:pb-5">
+    <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4 sm:gap-3 sm:pb-5 dark:border-neutral-800">
       {/* Breadcrumb & Back button */}
       <BreadcrumbBack
         href="/dashboard/programs"
@@ -28,7 +28,7 @@ export function ProgramCreateHeader({
       />
 
       {/* Action Buttons */}
-      <div className="flex shrink-0 items-center justify-end gap-2">
+      <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2.5">
         {onCancel ? (
           <Button
             variant="drive-outline"
@@ -36,7 +36,7 @@ export function ProgramCreateHeader({
             type="button"
             onClick={onCancel}
             disabled={isSubmitting}
-            size="pill-sm"
+            className="h-9 px-3 text-xs font-semibold sm:h-10 sm:px-5 sm:text-sm"
           >
             Hủy
           </Button>
@@ -47,7 +47,7 @@ export function ProgramCreateHeader({
               shape="pill"
               type="button"
               disabled={isSubmitting}
-              size="pill-sm"
+              className="h-9 px-3 text-xs font-semibold sm:h-10 sm:px-5 sm:text-sm"
             >
               Hủy
             </Button>
@@ -60,10 +60,11 @@ export function ProgramCreateHeader({
           type="button"
           onClick={onSubmit}
           disabled={isSubmitting}
-          size="pill-sm"
-          className="px-5"
+          className="h-9 px-3.5 text-xs font-medium shadow-xs sm:h-10 sm:px-6 sm:text-sm"
         >
-          {isSubmitting && <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />}
+          {isSubmitting && (
+            <LoaderCircle className="mr-1.5 size-3.5 animate-spin sm:mr-2 sm:size-4" />
+          )}
           Xác nhận
         </Button>
       </div>

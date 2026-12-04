@@ -243,8 +243,10 @@ export class CycleProposalWorkflow {
     }
 
     const updateFields: Record<string, any> = {};
+    const actAsRector =
+      isLeadership && (isApprove || cycle.proposal?.status === 'SUBMITTED_TO_RECTOR');
 
-    if (isLeadership) {
+    if (actAsRector) {
       updateFields['proposal.status'] = 'WAITING_ACADEMIC_AFFAIRS_RETURN';
       updateFields['proposal.rectorDecision'] = isApprove ? 'APPROVED' : 'REJECTED';
       updateFields['proposal.rectorReviewedByUserId'] = user.id;
@@ -285,7 +287,7 @@ export class CycleProposalWorkflow {
     } finally {
       await session.endSession();
     }
-    if (isLeadership && this.notificationsService) {
+    if (actAsRector && this.notificationsService) {
       this.notificationsService
         .notifyProposalDecidedByRectorToAcademicAffairs(
           cycleId,

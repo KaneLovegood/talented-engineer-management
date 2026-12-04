@@ -11,12 +11,14 @@ import { CompanionFullViewMenu } from '@/features/companion-panel/components/com
 import { CompanionMobileRail } from '@/features/companion-panel/components/companion-mobile-rail';
 import { CompanionRail } from '@/features/companion-panel/components/companion-rail';
 import { CompanionRevealButton } from '@/features/companion-panel/components/companion-reveal-button';
+import { useWorkflowTaskWatcher } from '@/features/companion-panel/hooks/use-workflow-task-watcher';
 import {
   getCompanionFullView,
   subscribeToCompanionFullView,
 } from '@/features/companion-panel/lib/companion-full-view';
 import { getCompanionWidth } from '@/features/companion-panel/lib/companion-width';
 import { useCompanionPanelStore } from '@/features/companion-panel/stores/companion-panel.store';
+import { useTaskCompletionStore } from '@/features/companion-panel/stores/task-completion.store';
 import type { CompanionTool } from '@/features/companion-panel/types/companion.types';
 
 // Panel components (lazy or imported)
@@ -49,6 +51,8 @@ export function CompanionPanel({ fullViewOnly = false }: { fullViewOnly?: boolea
   useChatRealtime();
   const { data: conversations = [] } = useConversations();
   const unreadMessagesCount = conversations.reduce((sum, item) => sum + item.unreadCount, 0);
+  const { actionableTasksCount } = useWorkflowTaskWatcher(!fullViewOnly);
+  const tasksPulseAt = useTaskCompletionStore((state) => state.iconPulseAt);
   const activeTool = useCompanionPanelStore((state) => state.activeTool);
   const isRailHidden = useCompanionPanelStore((state) => state.isRailHidden);
   const openTool = useCompanionPanelStore((state) => state.openTool);
@@ -95,7 +99,11 @@ export function CompanionPanel({ fullViewOnly = false }: { fullViewOnly?: boolea
 
   if (fullView) {
     return createPortal(
-      <FullViewCompanion host={fullView} unreadCount={unreadMessagesCount} />,
+      <FullViewCompanion
+        host={fullView}
+        unreadCount={unreadMessagesCount}
+        pendingTasksCount={actionableTasksCount}
+      />,
       fullView,
     );
   }
@@ -108,7 +116,11 @@ export function CompanionPanel({ fullViewOnly = false }: { fullViewOnly?: boolea
     <>
       <div className="hidden lg:block" data-appearance-companion>
         {isRailHidden ? (
-          <CompanionRevealButton onReveal={toggleRail} unreadCount={unreadMessagesCount} />
+          <CompanionRevealButton
+            onReveal={toggleRail}
+            unreadCount={unreadMessagesCount}
+            pendingTasksCount={actionableTasksCount}
+          />
         ) : (
           <CompanionRail
             activeTool={activeTool}
@@ -118,6 +130,8 @@ export function CompanionPanel({ fullViewOnly = false }: { fullViewOnly?: boolea
             }}
             onHide={toggleRail}
             unreadMessagesCount={unreadMessagesCount}
+            pendingTasksCount={actionableTasksCount}
+            tasksPulseAt={tasksPulseAt}
           />
         )}
       </div>
@@ -129,6 +143,8 @@ export function CompanionPanel({ fullViewOnly = false }: { fullViewOnly?: boolea
           activateTool(tool);
         }}
         unreadMessagesCount={unreadMessagesCount}
+        pendingTasksCount={actionableTasksCount}
+        tasksPulseAt={tasksPulseAt}
       />
 
       {activeTool && !isRailHidden && (
@@ -141,6 +157,7 @@ export function CompanionPanel({ fullViewOnly = false }: { fullViewOnly?: boolea
             activateTool(tool);
           }}
           unreadMessagesCount={unreadMessagesCount}
+          pendingTasksCount={actionableTasksCount}
         >
           <CompanionToolContent tool={activeTool} />
         </CompanionDrawer>
@@ -149,7 +166,15 @@ export function CompanionPanel({ fullViewOnly = false }: { fullViewOnly?: boolea
   );
 }
 
-function FullViewCompanion({ host, unreadCount }: { host: HTMLElement; unreadCount: number }) {
+function FullViewCompanion({
+  host,
+  unreadCount,
+  pendingTasksCount,
+}: {
+  host: HTMLElement;
+  unreadCount: number;
+  pendingTasksCount: number;
+}) {
   const [tool, setTool] = useState<CompanionTool | null>(null);
   const selectTool = (nextTool: CompanionTool) => {
     closeAiAssistant();
@@ -158,7 +183,12 @@ function FullViewCompanion({ host, unreadCount }: { host: HTMLElement; unreadCou
 
   return (
     <>
-      <CompanionFullViewMenu host={host} onSelect={selectTool} unreadCount={unreadCount} />
+      <CompanionFullViewMenu
+        host={host}
+        onSelect={selectTool}
+        unreadCount={unreadCount}
+        pendingTasksCount={pendingTasksCount}
+      />
       {tool && (
         <CompanionDrawer
           fullView
@@ -167,6 +197,7 @@ function FullViewCompanion({ host, unreadCount }: { host: HTMLElement; unreadCou
           onClose={() => setTool(null)}
           onSelectTool={selectTool}
           unreadMessagesCount={unreadCount}
+          pendingTasksCount={pendingTasksCount}
         >
           <CompanionToolContent tool={tool} />
         </CompanionDrawer>

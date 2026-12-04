@@ -195,10 +195,22 @@ export class StudentApplicationQueryService {
       .find({ studentId: user.id })
       .sort({ evaluationCycleId: 1, attemptNumber: -1 })
       .exec();
+    if (!applications.length) {
+      return [];
+    }
+    const cancelledCycleIds = await this.evaluationCycleModel
+      .distinct('_id', {
+        _id: {
+          $in: [...new Set(applications.map((application) => application.evaluationCycleId))],
+        },
+        endReason: 'CANCELLED',
+      })
+      .exec();
+    const cancelled = new Set(cancelledCycleIds);
     return Promise.all(
-      applications.map((application) =>
-        this.applicationViews.mapApplication(application, { user }),
-      ),
+      applications
+        .filter((application) => !cancelled.has(application.evaluationCycleId))
+        .map((application) => this.applicationViews.mapApplication(application, { user })),
     );
   }
 

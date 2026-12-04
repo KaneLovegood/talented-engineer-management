@@ -4,12 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import {
-  decideCycleProposal,
-  forwardCycleProposal,
-  returnCycleProposalResult,
-  submitCycleProposal,
-} from '@/features/admission-cycles/api/admission-cycles.api';
+import { submitCycleProposal } from '@/features/admission-cycles/api/admission-cycles.api';
 import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
   createProgramClass,
@@ -46,96 +41,6 @@ export function useProgramDetailMutations({
   const router = useRouter();
 
   const [isSubmitProposalModalOpen, setIsSubmitProposalModalOpen] = useState(false);
-  const [isForwardModalOpen, setIsForwardModalOpen] = useState(false);
-  const [isRectorModalOpen, setIsRectorModalOpen] = useState(false);
-  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
-  const [isReturnResultModalOpen, setIsReturnResultModalOpen] = useState(false);
-
-  const forwardProposalMutation = useMutation({
-    mutationFn: (notes: string) => {
-      if (!targetCycleId) {
-        throw new Error('Chưa có đợt xét tuyển liên kết để trình.');
-      }
-      return forwardCycleProposal(targetCycleId, { notes });
-    },
-    onSuccess: (data) => {
-      if (targetCycleId) {
-        queryClient.setQueryData(['program-cycles', targetCycleId, 'proposal'], data);
-        void queryClient.invalidateQueries({
-          queryKey: ['program-cycles', targetCycleId, 'proposal'],
-        });
-      }
-      void queryClient.invalidateQueries({
-        queryKey: admissionCycleQueryKeys.all,
-      });
-      notification.success('Phòng Đào tạo đã thẩm định và trình Ban Giám hiệu phê duyệt!');
-      setIsForwardModalOpen(false);
-    },
-    onError: (err: any) => {
-      notification.error(err.response?.data?.message || 'Lỗi khi trình Ban Giám hiệu.');
-    },
-  });
-
-  const decideProposalMutation = useMutation({
-    mutationFn: (input: any) => {
-      if (!targetCycleId) {
-        throw new Error('Chưa có đợt xét tuyển liên kết để xử lý.');
-      }
-      return decideCycleProposal(targetCycleId, input);
-    },
-    onSuccess: (data) => {
-      if (targetCycleId) {
-        queryClient.setQueryData(['program-cycles', targetCycleId, 'proposal'], data);
-        void queryClient.invalidateQueries({
-          queryKey: ['program-cycles', targetCycleId, 'proposal'],
-        });
-      }
-      void queryClient.invalidateQueries({
-        queryKey: admissionCycleQueryKeys.all,
-      });
-      notification.success(
-        data.proposal.status === 'WAITING_ACADEMIC_AFFAIRS_RETURN'
-          ? 'Ban Giám hiệu đã có ý kiến và chuyển kết quả về Phòng Đào tạo!'
-          : data.proposal.status === 'APPROVED_BY_RECTOR'
-            ? 'Ban Giám hiệu đã phê duyệt danh sách trúng tuyển!'
-            : 'Đã gửi yêu cầu điều chỉnh lại danh sách.',
-      );
-      setIsRectorModalOpen(false);
-      setIsRejectModalOpen(false);
-    },
-    onError: (err: any) => {
-      notification.error(err.response?.data?.message || 'Lỗi khi xử lý phê duyệt.');
-    },
-  });
-
-  const returnResultMutation = useMutation({
-    mutationFn: (notes: string) => {
-      if (!targetCycleId) {
-        throw new Error('Chưa có đợt xét tuyển liên kết để trả kết quả.');
-      }
-      return returnCycleProposalResult(targetCycleId, { notes });
-    },
-    onSuccess: (data) => {
-      if (targetCycleId) {
-        queryClient.setQueryData(['program-cycles', targetCycleId, 'proposal'], data);
-        void queryClient.invalidateQueries({
-          queryKey: ['program-cycles', targetCycleId, 'proposal'],
-        });
-      }
-      void queryClient.invalidateQueries({
-        queryKey: admissionCycleQueryKeys.all,
-      });
-      notification.success(
-        data.proposal.status === 'APPROVED_BY_RECTOR'
-          ? 'Phòng Đào tạo đã trả kết quả phê duyệt cho đơn vị thành công!'
-          : 'Phòng Đào tạo đã trả kết quả yêu cầu điều chỉnh cho đơn vị!',
-      );
-      setIsReturnResultModalOpen(false);
-    },
-    onError: (err: any) => {
-      notification.error(err.response?.data?.message || 'Lỗi khi trả kết quả cho đơn vị.');
-    },
-  });
 
   const submitProposalMutation = useMutation({
     mutationFn: (notes: string) => {
@@ -154,6 +59,7 @@ export function useProgramDetailMutations({
       void queryClient.invalidateQueries({
         queryKey: admissionCycleQueryKeys.all,
       });
+      void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
       notification.success('Đã gửi danh sách sinh viên toàn chương trình lên Phòng Đào tạo!');
       setIsSubmitProposalModalOpen(false);
     },
@@ -268,23 +174,16 @@ export function useProgramDetailMutations({
     classToDelete,
     classToEdit,
     createClassMutation,
-    decideProposalMutation,
     deleteAdminReason,
     deleteClassMutation,
     deleteError,
     deletePassword,
     deleteProgramMutation,
-    forwardProposalMutation,
     isAddClassModalOpen,
     isDeleteModalOpen,
-    isForwardModalOpen,
-    isRectorModalOpen,
-    isRejectModalOpen,
-    isReturnResultModalOpen,
     isSubmitProposalModalOpen,
     newClassCapacity,
     newClassCode,
-    returnResultMutation,
     setClassToDelete,
     setClassToEdit,
     setDeleteAdminReason,
@@ -292,10 +191,6 @@ export function useProgramDetailMutations({
     setDeletePassword,
     setIsAddClassModalOpen,
     setIsDeleteModalOpen,
-    setIsForwardModalOpen,
-    setIsRectorModalOpen,
-    setIsRejectModalOpen,
-    setIsReturnResultModalOpen,
     setIsSubmitProposalModalOpen,
     setNewClassCapacity,
     setNewClassCode,

@@ -10,7 +10,6 @@ import { TableSkeleton } from '@/components/ui/skeleton';
 import type { CanvasActionRequest } from '@/features/scoring/components/scoring-criteria/application-form-canvas';
 import { scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
 import { useRuleSetActiveEdit } from '@/features/scoring/hooks/use-rule-set-active-edit';
-import { notification } from '@/lib/notification';
 
 import { CriterionErrorBoundary } from '../../criterion/criterion-error-boundary';
 import { ScoringCriterionForm } from '../../criterion/scoring-criterion-form';
@@ -59,10 +58,9 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
         targetRuleSet={vm.selectedRuleSet}
         targetVersionId={vm.selectedVersionId}
         onExit={() => vm.setShowReuseLibrary(false)}
-        onCopied={async (copiedCount) => {
+        onCopied={async () => {
           await vm.refreshSelection();
           vm.setShowReuseLibrary(false);
-          notification.success(`Đã sao chép ${copiedCount} tiêu chí vào phiên bản nháp.`);
         }}
       />
     );

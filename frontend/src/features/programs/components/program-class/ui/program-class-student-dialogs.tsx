@@ -5,10 +5,8 @@ import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { MaterialCloseIcon } from '@/components/ui/material-icons';
-import { StudentAvatar } from '@/features/programs/components/student-avatar';
 
 import type { ProgramClassDetailVM } from '../hooks/use-program-class-detail';
-import { formatStudentDate } from '../lib/program-class-helpers';
 
 interface StudentModalShellProps {
   children: ReactNode;
@@ -105,7 +103,7 @@ interface ProgramClassStudentDialogsProps {
   vm: ProgramClassDetailVM;
 }
 
-/** Student View, Edit, and Move Class dialogs styled in Google Material 3 Expressive. */
+/** Student Edit and Move Class dialogs styled in Google Material 3 Expressive. */
 export function ProgramClassStudentDialogs({ vm }: ProgramClassStudentDialogsProps) {
   const {
     adminReason,
@@ -119,12 +117,10 @@ export function ProgramClassStudentDialogs({ vm }: ProgramClassStudentDialogsPro
     moveEnrollmentMutation,
     otherClasses,
     program,
-    selectedStudentForView,
     setAdminReason,
     setEditDob,
     setEditName,
     setEditPhone,
-    setSelectedStudentForView,
     setStudentToEdit,
     setStudentToMove,
     setTargetMoveClassId,
@@ -140,78 +136,6 @@ export function ProgramClassStudentDialogs({ vm }: ProgramClassStudentDialogsPro
 
   return (
     <>
-      <StudentModalShell
-        isOpen={Boolean(selectedStudentForView)}
-        onClose={() => setSelectedStudentForView(null)}
-        title="Hồ sơ sinh viên"
-        titleId="class-student-view-title"
-        closeLabel="Đóng hồ sơ sinh viên"
-      >
-        {selectedStudentForView ? (
-          <>
-            <div className="flex items-center gap-3.5">
-              <StudentAvatar
-                avatarUrl={selectedStudentForView.avatarUrl}
-                name={selectedStudentForView.name}
-                size="lg"
-              />
-              <div className="min-w-0 flex-1">
-                <h4 className="text-fg truncate text-sm font-bold sm:text-base">
-                  {selectedStudentForView.name}
-                </h4>
-                <p className="text-fg-muted font-mono text-xs tabular-nums">
-                  {selectedStudentForView.studentCode}
-                </p>
-              </div>
-            </div>
-
-            <div className="bg-drive-bg border-line divide-y divide-slate-200/70 rounded-2xl border p-3.5 text-xs dark:divide-neutral-800">
-              <div className="flex justify-between gap-4 py-2 first:pt-0">
-                <span className="text-fg-muted">Chương trình</span>
-                <span className="text-fg text-right font-semibold">{program.name}</span>
-              </div>
-              <div className="flex justify-between gap-4 py-2">
-                <span className="text-fg-muted">Lớp KSTN</span>
-                <span className="text-fg text-right font-semibold">
-                  {currentClass?.name ?? currentClass?.code ?? '—'}
-                </span>
-              </div>
-              <div className="flex justify-between gap-4 py-2">
-                <span className="text-fg-muted">Email</span>
-                <span className="text-fg truncate text-right font-semibold">
-                  {selectedStudentForView.institutionalEmail || '—'}
-                </span>
-              </div>
-              <div className="flex justify-between gap-4 py-2">
-                <span className="text-fg-muted">Số điện thoại</span>
-                <span className="text-fg text-right font-semibold tabular-nums">
-                  {selectedStudentForView.phone || '—'}
-                </span>
-              </div>
-              <div className="flex justify-between gap-4 py-2 last:pb-0">
-                <span className="text-fg-muted">Ngày sinh</span>
-                <span className="text-fg text-right font-semibold tabular-nums">
-                  {formatStudentDate(selectedStudentForView.dateOfBirth) ?? '—'}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-1">
-              <Button
-                type="button"
-                variant="drive-primary"
-                shape="pill"
-                size="pill"
-                onClick={() => setSelectedStudentForView(null)}
-                className="w-full sm:w-auto"
-              >
-                Đóng
-              </Button>
-            </div>
-          </>
-        ) : null}
-      </StudentModalShell>
-
       <StudentModalShell
         isOpen={Boolean(studentToEdit)}
         onClose={() => setStudentToEdit(null)}

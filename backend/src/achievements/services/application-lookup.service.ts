@@ -129,7 +129,7 @@ export class ApplicationLookupService {
     },
   ): Promise<EvaluationCycleDocument> {
     const cycle = await this.evaluationCycleModel.findById(cycleId).exec();
-    if (!cycle) {
+    if (!cycle || cycle.endReason === 'CANCELLED') {
       throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
     }
     if (!options?.allowClosed) {

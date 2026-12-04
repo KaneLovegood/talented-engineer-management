@@ -41,6 +41,7 @@ export function useCompanionTasks(enabled: boolean) {
   const tasks = useMemo(() => sortTasks(rawTasks), [rawTasks]);
 
   const createMutation = useMutation({
+    mutationKey: ['companion', 'tasks', 'create'],
     mutationFn: (input: CreateTaskInput) => createTask(input),
     onSuccess: (newTask) => {
       queryClient.setQueryData<CompanionTask[]>(queryKey, (prev = []) => [...prev, newTask]);
@@ -54,6 +55,7 @@ export function useCompanionTasks(enabled: boolean) {
   });
 
   const updateMutation = useMutation({
+    mutationKey: ['companion', 'tasks', 'update'],
     mutationFn: ({ id, input }: { id: string; input: UpdateTaskInput }) => updateTask(id, input),
     onMutate: async ({ id, input }) => {
       await queryClient.cancelQueries({ queryKey });
@@ -93,6 +95,7 @@ export function useCompanionTasks(enabled: boolean) {
   });
 
   const deleteMutation = useMutation({
+    mutationKey: ['companion', 'tasks', 'delete'],
     mutationFn: (id: string) => deleteTask(id),
     onSuccess: (_data, id) => {
       queryClient.setQueryData<CompanionTask[]>(queryKey, (prev = []) =>

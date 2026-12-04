@@ -10,6 +10,8 @@ interface CompanionMobileRailProps {
   activeTool: CompanionTool | null;
   onSelect: (tool: CompanionTool) => void;
   unreadMessagesCount?: number;
+  pendingTasksCount?: number;
+  tasksPulseAt?: number;
 }
 
 /**
@@ -20,6 +22,8 @@ export function CompanionMobileRail({
   activeTool,
   onSelect,
   unreadMessagesCount = 0,
+  pendingTasksCount = 0,
+  tasksPulseAt = 0,
 }: CompanionMobileRailProps) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -48,16 +52,22 @@ export function CompanionMobileRail({
     return null;
   }
 
+  const hasAttention = unreadMessagesCount > 0 || pendingTasksCount > 0;
   const triggerAriaLabel =
-    unreadMessagesCount > 0
-      ? `Mở thanh tiện ích (${unreadMessagesCount} tin nhắn chưa đọc)`
-      : 'Mở thanh tiện ích';
+    unreadMessagesCount > 0 && pendingTasksCount > 0
+      ? `Mở thanh tiện ích (${unreadMessagesCount} tin nhắn chưa đọc, ${pendingTasksCount} nhiệm vụ cần làm)`
+      : unreadMessagesCount > 0
+        ? `Mở thanh tiện ích (${unreadMessagesCount} tin nhắn chưa đọc)`
+        : pendingTasksCount > 0
+          ? `Mở thanh tiện ích (${pendingTasksCount} nhiệm vụ cần làm)`
+          : 'Mở thanh tiện ích';
 
   return (
     <div className="lg:hidden print:hidden" data-appearance-companion>
       {!isOpen ? (
         <button
           type="button"
+          data-companion-reveal=""
           onClick={() => setIsOpen(true)}
           aria-label={triggerAriaLabel}
           aria-expanded={false}
@@ -65,10 +75,10 @@ export function CompanionMobileRail({
           className="border-line/85 bg-drive-surface/95 text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-surface-tint/40 fixed top-1/2 right-0 z-30 flex h-12 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-l-full border border-r-0 pr-0.5 pl-1 shadow-md backdrop-blur-sm transition-all outline-none focus-visible:ring-2 active:scale-95"
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
-          {unreadMessagesCount > 0 && (
+          {hasAttention && (
             <span
               aria-hidden="true"
-              className="bg-danger ring-drive-surface absolute top-1.5 left-1 size-2 rounded-full ring-2"
+              className={`${unreadMessagesCount > 0 ? 'bg-danger' : 'bg-accent'} ring-drive-surface absolute top-1.5 left-1 size-2 rounded-full ring-2`}
             />
           )}
         </button>
@@ -85,14 +95,26 @@ export function CompanionMobileRail({
           >
             {COMPANION_TOOLS.map((tool) => {
               const Icon = tool.icon;
-              const badgeCount = tool.id === 'messages' ? unreadMessagesCount : 0;
+              const badgeCount =
+                tool.id === 'messages'
+                  ? unreadMessagesCount
+                  : tool.id === 'tasks'
+                    ? pendingTasksCount
+                    : 0;
+              const badgeClass =
+                tool.id === 'tasks' ? 'bg-accent text-accent-on' : 'bg-danger text-white';
               const accessibleLabel =
-                badgeCount > 0 ? `${tool.label} (${badgeCount} chưa đọc)` : tool.label;
+                badgeCount > 0
+                  ? tool.id === 'tasks'
+                    ? `${tool.label} (${badgeCount} việc cần làm)`
+                    : `${tool.label} (${badgeCount} chưa đọc)`
+                  : tool.label;
 
               return (
                 <button
                   key={tool.id}
                   type="button"
+                  data-companion-tool={tool.id}
                   onClick={() => {
                     setIsOpen(false);
                     onSelect(tool.id);
@@ -101,11 +123,19 @@ export function CompanionMobileRail({
                   title={accessibleLabel}
                   className="hover:bg-surface-2 focus-visible:ring-surface-tint/40 relative flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 active:scale-95"
                 >
+                  {tool.id === 'tasks' && tasksPulseAt > 0 && (
+                    <span
+                      key={tasksPulseAt}
+                      aria-hidden="true"
+                      className="task-rail-pulse pointer-events-none absolute inset-0 rounded-full"
+                    />
+                  )}
                   <Icon className={`size-5 ${tool.iconColor}`} aria-hidden="true" />
                   {badgeCount > 0 && (
                     <span
+                      key={tool.id === 'tasks' ? `tasks-${badgeCount}` : undefined}
                       aria-hidden="true"
-                      className="bg-danger absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-bold text-white shadow-2xs"
+                      className={`${badgeClass} ${tool.id === 'tasks' ? 'task-badge-countdown' : ''} absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-bold tabular-nums shadow-2xs`}
                     >
                       {badgeCount > 99 ? '99+' : badgeCount}
                     </span>

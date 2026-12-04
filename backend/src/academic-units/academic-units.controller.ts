@@ -118,7 +118,8 @@ export class AcademicUnitsController {
   }
 
   @Post('majors/:majorCode/students')
-  @RequirePermission('MAJOR_CREATE')
+  @Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+  @RequirePermission('MAJOR_READ')
   createStudent(
     @CurrentUser() user: AuthUser,
     @Param('majorCode') majorCode: string,
@@ -128,7 +129,8 @@ export class AcademicUnitsController {
   }
 
   @Put('majors/:majorCode/students/:studentCode')
-  @RequirePermission('MAJOR_UPDATE')
+  @Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+  @RequirePermission('MAJOR_READ')
   updateStudent(
     @CurrentUser() user: AuthUser,
     @Param('majorCode') majorCode: string,
@@ -139,7 +141,8 @@ export class AcademicUnitsController {
   }
 
   @Delete('majors/:majorCode/students/:studentCode')
-  @RequirePermission('MAJOR_DELETE')
+  @Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+  @RequirePermission('MAJOR_READ')
   deleteStudent(
     @CurrentUser() user: AuthUser,
     @Param('majorCode') majorCode: string,
@@ -150,7 +153,8 @@ export class AcademicUnitsController {
 
   // ---------------- Import & Export ----------------
   @Post('majors/:majorCode/students/import-json')
-  @RequirePermission('MAJOR_CREATE')
+  @Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+  @RequirePermission('MAJOR_READ')
   importStudentsJson(
     @CurrentUser() user: AuthUser,
     @Param('majorCode') majorCode: string,
@@ -160,7 +164,8 @@ export class AcademicUnitsController {
   }
 
   @Post('majors/:majorCode/students/import-excel')
-  @RequirePermission('MAJOR_CREATE')
+  @Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
+  @RequirePermission('MAJOR_READ')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   async importStudentsExcel(
     @CurrentUser() user: AuthUser,

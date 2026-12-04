@@ -70,3 +70,19 @@ export function reviewStatusDotClass(status: string): string {
   }
   return 'bg-drive-blue dark:bg-blue-400';
 }
+
+export function resolveFinishSuccessMessage(
+  decision: string,
+  rejectedOptionalCount: number,
+): string {
+  if (decision === 'REJECTED') {
+    return 'Đã kết luận hồ sơ Không đạt do có tiêu chí bắt buộc không đạt.';
+  }
+  if (decision === 'NEEDS_SUPPLEMENT') {
+    return 'Đã gửi yêu cầu nộp lại cho sinh viên.';
+  }
+  if (rejectedOptionalCount > 0) {
+    return `Đã duyệt Đạt, đã trừ điểm ${rejectedOptionalCount} tiêu chí tùy chọn không đạt.`;
+  }
+  return 'Đã chuyển hồ sơ sang tab Đã duyệt.';
+}

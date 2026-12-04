@@ -12,6 +12,7 @@ import {
   StudentAchievementEntity,
   StudentAchievementSchema,
 } from '../achievements/schemas/student-achievement.schema';
+import { AuthModule } from '../auth/auth.module';
 import { AuthUserEntity, AuthUserSchema } from '../auth/schemas/auth-user.schema';
 import { AuditLogEntity, AuditLogSchema } from '../database/schemas/audit-log.schema';
 import {
@@ -33,6 +34,7 @@ import { ProgramCyclesService } from './program-cycles.service';
 @Module({
   imports: [
     AchievementsModule,
+    AuthModule,
     ProgramsModule,
     NotificationsModule,
     MongooseModule.forFeature([

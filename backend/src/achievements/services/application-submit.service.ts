@@ -243,23 +243,13 @@ export class ApplicationSubmitService {
 
         // Nội dung nộp trong transaction: bản nháp đã khóa, hoặc bản đã nộp
         // hiện hành khi không còn nháp tách biệt (client cũ).
-        const lockedRawSelections = (
-          (lockedApplication as any).draftSelections as Array<{
-            achievementIds: string[];
-            criterionCode: string;
-          }> | null
-        )?.length
-          ? ((lockedApplication as any).draftSelections as Array<{
-              achievementIds: string[];
-              criterionCode: string;
-            }>)
-          : null;
+        const lockedRawSelections = lockedApplication.draftSelections ?? null;
         const lockedSelections = (lockedRawSelections ?? []).map((selection) => ({
           achievementIds: [...new Set(selection.achievementIds)],
           criterionCode: selection.criterionCode.trim().toUpperCase(),
         }));
         const lockedSelectionSource =
-          lockedSelections.length > 0
+          lockedRawSelections !== null
             ? lockedSelections
             : (() => {
                 const grouped = new Map<string, string[]>();

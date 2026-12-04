@@ -8,8 +8,9 @@ import { cn } from '@/lib/utils';
 
 interface CriterionStatusBadgeProps {
   criterion: ActiveCycleCriterion;
-  disabled: boolean;
   isSelected: boolean;
+  isSubmitted: boolean;
+  omitted?: boolean;
   selectedCount: number;
   isMobile?: boolean;
   className?: string;
@@ -17,8 +18,9 @@ interface CriterionStatusBadgeProps {
 
 export function CriterionStatusBadge({
   criterion,
-  disabled,
   isSelected,
+  isSubmitted,
+  omitted = false,
   selectedCount,
   isMobile = false,
   className = '',
@@ -45,23 +47,8 @@ export function CriterionStatusBadge({
       <span className={cn(baseClasses, 'bg-accent shadow-3xs text-white')}>
         <Check className={isMobile ? 'size-2.5' : 'size-3.5'} strokeWidth={3} />
         <span>
-          {disabled ? 'Đã đính kèm' : 'Đã khai báo'} ({selectedCount})
+          {isSubmitted ? 'Đã nộp' : 'Sẽ nộp'} ({selectedCount})
         </span>
-      </span>
-    );
-  }
-
-  if (disabled) {
-    return (
-      <span
-        className={cn(
-          baseClasses,
-          criterion.isMandatory
-            ? 'border border-rose-200 bg-rose-50 text-rose-700'
-            : 'border border-slate-200 bg-slate-100 text-slate-500',
-        )}
-      >
-        {criterion.isMandatory ? 'Chưa khai báo (bắt buộc)' : 'Chưa khai báo'}
       </span>
     );
   }
@@ -71,14 +58,14 @@ export function CriterionStatusBadge({
       <span
         className={cn(baseClasses, 'border border-rose-200 bg-rose-50 font-semibold text-rose-700')}
       >
-        Chưa khai báo
+        Chưa nộp
       </span>
     );
   }
 
   return (
     <span className={cn(baseClasses, 'border border-slate-200 bg-slate-100 text-slate-600')}>
-      Chưa khai báo
+      {omitted ? 'Không nộp lại' : 'Chưa nộp'}
     </span>
   );
 }

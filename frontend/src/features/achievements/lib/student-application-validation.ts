@@ -21,6 +21,7 @@ export interface ApplicationStepValidation {
   missingMandatoryCriteria: ActiveCycleCriterion[];
   studyPlanComplete: boolean;
   studyPlanDateErrors: string[];
+  unchangedReturnedCriterion?: ActiveCycleCriterion;
 }
 
 /**
@@ -55,10 +56,12 @@ export function validateApplicationSteps(input: {
   achievements: StudentAchievement[];
   applicationForm: Partial<ApplicationFormData>;
   criteria: ActiveCycleCriterion[];
+  returnedCriteria?: ReadonlyArray<{ criterionCode: string; returnedIds: string[] }>;
   selections: Record<string, string[]>;
   studyPlan: StudyPlanData;
 }): ApplicationStepValidation {
-  const { achievements, applicationForm, criteria, selections, studyPlan } = input;
+  const { achievements, applicationForm, criteria, returnedCriteria, selections, studyPlan } =
+    input;
   // Dữ liệu nháp từ server có thể thiếu mảng (ví dụ studyPlan: {} khi sinh
   // viên chưa điền bước 3). Chuẩn hóa ở đây để trang hồ sơ không bao giờ crash.
   const achievementList = Array.isArray(achievements) ? achievements : [];
@@ -104,6 +107,11 @@ export function validateApplicationSteps(input: {
   const missingMandatoryCriteria = criteriaList.filter(
     (criterion) => criterion.isMandatory && !satisfiedMandatory.has(criterion.code),
   );
+  const unchangedReturned = returnedCriteria?.find(
+    ({ criterionCode, returnedIds }) =>
+      criterionByCode.has(criterionCode) &&
+      selectionMap[criterionCode]?.some((id) => returnedIds.includes(id)),
+  );
 
   const studyPlanDateErrors: string[] = [];
   for (const item of planItems) {
@@ -129,6 +137,9 @@ export function validateApplicationSteps(input: {
         Boolean(item.title?.trim()),
     ),
     studyPlanDateErrors,
+    unchangedReturnedCriterion: unchangedReturned
+      ? criterionByCode.get(unchangedReturned.criterionCode)
+      : undefined,
   };
 }
 
@@ -138,6 +149,21 @@ export interface ApplicationValidationIssue {
   criterionCode?: string;
   message: string;
   step: ApplicationValidationStep;
+}
+
+function returnedCriterionIssue(
+  criterion?: ActiveCycleCriterion,
+): ApplicationValidationIssue | null {
+  if (!criterion) {
+    return null;
+  }
+  return {
+    criterionCode: criterion.code,
+    message: criterion.isMandatory
+      ? `Hãy nộp minh chứng mới cho tiêu chí bắt buộc “${criterion.name}”.`
+      : `Hãy nộp minh chứng mới cho “${criterion.name}” hoặc bỏ dấu chọn ở minh chứng hiện tại.`,
+    step: 2,
+  };
 }
 
 /**
@@ -152,6 +178,10 @@ export function findFirstBlockingIssue(
       message: `Vui lòng hoàn thiện tất cả các trường bắt buộc trong Đơn xin xét tuyển: ${validation.missingFormFields.join(', ')}.`,
       step: 1,
     };
+  }
+  const returnedIssue = returnedCriterionIssue(validation.unchangedReturnedCriterion);
+  if (returnedIssue) {
+    return returnedIssue;
   }
   if (validation.missingMandatoryCriteria.length > 0) {
     return {
@@ -196,6 +226,10 @@ export function findBlockingIssueForStep(
     };
   }
   if (step === 2) {
+    const returnedIssue = returnedCriterionIssue(validation.unchangedReturnedCriterion);
+    if (returnedIssue) {
+      return returnedIssue;
+    }
     if (validation.missingMandatoryCriteria.length > 0) {
       return {
         message: `Vui lòng chọn minh chứng đạt điểm sàn cho các tiêu chí bắt buộc: ${validation.missingMandatoryCriteria

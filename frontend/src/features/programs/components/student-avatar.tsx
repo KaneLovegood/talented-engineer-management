@@ -6,7 +6,7 @@ interface StudentAvatarProps {
   avatarUrl?: string | null;
   className?: string;
   name?: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
 function getInitials(name?: string): string {
@@ -35,6 +35,7 @@ export function StudentAvatar({
     sm: 'size-7 text-[11px]',
     md: 'size-9 text-xs',
     lg: 'size-12 text-sm',
+    xl: 'size-14 text-base sm:size-[68px] sm:text-xl',
   };
 
   if (avatarUrl && !hasError) {

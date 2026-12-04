@@ -12,7 +12,6 @@ import type {
   ScoringRuleSet,
   ScoringRuleSetListResponse,
 } from '@/features/scoring/types/scoring.types';
-import { notification } from '@/lib/notification';
 
 import { SystemTemplateSetup } from '../setup/system-template-setup';
 import type { WizardStep } from '../setup/wizard/wizard.types';
@@ -331,11 +330,7 @@ export function ScoringCriteriaView() {
           );
           setRoute({ mode: 'manage', ruleSetId: route.ruleSetId, versionId: route.versionId });
         }}
-        onCopied={async (copiedCount) => {
-          await queryClient.invalidateQueries({
-            predicate: (query) => query.queryKey[0] === 'scoring',
-          });
-          notification.success(`Đã sao chép ${copiedCount} tiêu chí vào phiên bản nháp.`);
+        onCopied={() => {
           router.push(
             `/dashboard/scoring?action=manage&ruleSetId=${encodeURIComponent(route.ruleSetId ?? '')}&versionId=${encodeURIComponent(route.versionId ?? '')}`,
           );

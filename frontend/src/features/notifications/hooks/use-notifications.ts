@@ -3,12 +3,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
+import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import {
   fetchNotifications,
   fetchUnreadCount,
   streamNotifications,
 } from '@/features/notifications/api/notifications.api';
 import { useNotificationsStore } from '@/features/notifications/stores/notifications.store';
+import { programQueryKeys } from '@/features/programs/hooks/programs.queries';
 import { notification } from '@/lib/notification';
 import { useAuthSessionStore } from '@/stores/auth.store';
 
@@ -56,6 +58,11 @@ export function useNotifications() {
       addNotification(notificationData);
       queryClient.setQueryData<number>(['notifications-unread-count'], (prev = 0) => prev + 1);
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+
+      if (notificationData.type?.startsWith('CYCLE_PROPOSAL_')) {
+        void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.proposals() });
+        void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+      }
 
       notification.info(notificationData.title, {
         description: notificationData.message,

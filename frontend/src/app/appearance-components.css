@@ -226,6 +226,7 @@
     width: 100%;
     overflow-y: auto;
     overflow-x: hidden;
+    scrollbar-gutter: stable;
     padding-top: 1.25rem;
     padding-bottom: 1.5rem;
     clip-path: inset(0 round 23px);
@@ -548,4 +549,62 @@ a[class~='text-accent']:not([data-appearance-sidebar] a):not([data-slot='button'
 
 .kstn-canvas-mobile-reflow [data-block-type='SIGNATURE'] .h-20 {
   height: 3.5rem !important;
+}
+
+/* Chế độ đọc di động cho Đơn xin xét tuyển & Kế hoạch học tập của sinh viên */
+.kstn-doc-mobile-reflow #kstn-application-letter,
+.kstn-doc-mobile-reflow #kstn-study-plan-document {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: auto !important;
+  padding: 1.25rem 1rem !important;
+  border-radius: 0.75rem;
+}
+
+.kstn-doc-mobile-reflow [data-block-type='HEADER_APPENDIX'] [class*='text-[11.5pt]'] {
+  font-size: 12px !important;
+}
+
+.kstn-doc-mobile-reflow #kstn-application-letter .w-28,
+.kstn-doc-mobile-reflow #kstn-application-letter .w-36 {
+  width: 55% !important;
+  max-width: 6.5rem !important;
+}
+
+.kstn-doc-mobile-reflow #kstn-application-letter .pl-14 {
+  padding-left: 0 !important;
+}
+
+.kstn-doc-mobile-reflow [data-block-type='TITLE'] > div > :first-child {
+  font-size: 16px !important;
+  line-height: 1.35 !important;
+}
+
+.kstn-doc-mobile-reflow [data-block-type='TITLE'] > div > :last-child {
+  font-size: 13.5px !important;
+  line-height: 1.4 !important;
+}
+
+.kstn-doc-mobile-reflow #kstn-application-letter .h-24 {
+  height: 3.5rem !important;
+}
+
+.kstn-doc-mobile-reflow [data-block-type='SIGNATURE'] .text-base {
+  font-size: 13px !important;
+}
+
+.kstn-doc-mobile-reflow #kstn-study-plan-document .text-xs {
+  font-size: 13.5px !important;
+  line-height: 1.55 !important;
+}
+
+.kstn-doc-mobile-reflow #kstn-study-plan-document table,
+.kstn-doc-mobile-reflow #kstn-study-plan-document table .text-xs {
+  font-size: 12.5px !important;
+  line-height: 1.45 !important;
+}
+
+.kstn-doc-mobile-reflow #kstn-study-plan-document .w-64 {
+  width: auto !important;
+  max-width: 100% !important;
 }

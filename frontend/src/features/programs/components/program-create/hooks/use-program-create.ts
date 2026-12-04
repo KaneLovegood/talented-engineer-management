@@ -131,7 +131,7 @@ export function useProgramCreate() {
   });
 
   const { clearDraft } = useProgramCreateDraft({
-    enabled: canCreateProgram,
+    enabled: canCreateProgram && !createdProgram,
     value: {
       facultyCode,
       majorCode,
@@ -425,7 +425,7 @@ export function useProgramCreate() {
   };
 
   const handleCreateCycleFromModal = async () => {
-    if (!createdProgram) {
+    if (!createdProgram || isCreatingCycleFromModal) {
       return;
     }
     setIsCreatingCycleFromModal(true);
@@ -436,7 +436,7 @@ export function useProgramCreate() {
         router,
         totalCapacity: classesState.totalCapacity,
       });
-    } finally {
+    } catch {
       setIsCreatingCycleFromModal(false);
     }
   };

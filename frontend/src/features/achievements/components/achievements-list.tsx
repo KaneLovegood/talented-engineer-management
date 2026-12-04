@@ -9,16 +9,14 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
+import Link from 'next/link';
 import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
-import {
-  AchievementDetailModal,
-  formatKstnYear,
-} from '@/features/achievements/components/achievement-detail-modal';
+import { formatKstnYear } from '@/features/achievements/components/achievement-detail-modal';
 import { AchievementFileChips } from '@/features/achievements/components/achievement-file-chips';
 import { AchievementTableRow } from '@/features/achievements/components/achievement-table-row';
 import type { PendingEvidenceUpload } from '@/features/achievements/hooks/use-save-achievement';
@@ -41,6 +39,7 @@ interface ListProps {
   onReplace: (id: string, files: File[], removed: AchievementEvidence[]) => Promise<void>;
   onResetFilters?: () => void;
   onUpload: (id: string, file: File) => Promise<void>;
+  onViewDetail: (achievement: StudentAchievement) => void;
   totalCount?: number;
   uploads: Record<string, PendingEvidenceUpload>;
 }
@@ -50,7 +49,6 @@ export function AchievementsList(props: ListProps) {
   const canUpdateAchievement = isSystemAdmin || canUpdate('ACHIEVEMENT');
   const canDeleteAchievement = isSystemAdmin || canDelete('ACHIEVEMENT');
 
-  const [selectedForDetail, setSelectedForDetail] = useState<StudentAchievement | null>(null);
   const [deletingAchievement, setDeletingAchievement] = useState<StudentAchievement | null>(null);
   const [previewFile, setPreviewFile] = useState<{
     originalName: string;
@@ -212,12 +210,12 @@ export function AchievementsList(props: ListProps) {
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <a
+          <Link
             href="/dashboard/achievements/declare"
             className="bg-accent hover:bg-accent-strong inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold text-white shadow-xs"
           >
             <FileText className="size-3.5" /> Khai báo thành tích của bạn
-          </a>
+          </Link>
         </div>
       </div>
     );
@@ -264,7 +262,7 @@ export function AchievementsList(props: ListProps) {
                   canUpdate={Boolean(canUpdateAchievement)}
                   canDelete={Boolean(canDeleteAchievement)}
                   loadingPreviewId={loadingPreviewId}
-                  onSelect={() => setSelectedForDetail(achievement)}
+                  onSelect={() => props.onViewDetail(achievement)}
                   onEdit={() => props.onEdit(achievement)}
                   onDelete={() => setDeletingAchievement(achievement)}
                   onPreview={handlePreview}
@@ -297,11 +295,11 @@ export function AchievementsList(props: ListProps) {
               key={achievement.id}
               role="link"
               tabIndex={0}
-              onClick={() => setSelectedForDetail(achievement)}
+              onClick={() => props.onViewDetail(achievement)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  setSelectedForDetail(achievement);
+                  props.onViewDetail(achievement);
                 }
               }}
               className="group focus-visible:outline-accent relative flex cursor-pointer flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs transition-all hover:border-slate-300 hover:shadow-xs focus-visible:outline-2 focus-visible:-outline-offset-2 active:bg-slate-50/80"
@@ -345,7 +343,7 @@ export function AchievementsList(props: ListProps) {
                   onPreview={handlePreview}
                   onDownload={handleDownload}
                   loadingPreviewId={loadingPreviewId}
-                  onViewAll={() => setSelectedForDetail(achievement)}
+                  onViewAll={() => props.onViewDetail(achievement)}
                 />
               </div>
 
@@ -430,23 +428,6 @@ export function AchievementsList(props: ListProps) {
             setDeletingAchievement(null);
             await props.onDelete(id);
           }}
-        />
-      )}
-
-      {/* Detail & Evidence Management Modal */}
-      {selectedForDetail && (
-        <AchievementDetailModal
-          achievement={selectedForDetail}
-          canEdit={Boolean(canUpdateAchievement)}
-          onClose={() => setSelectedForDetail(null)}
-          onEdit={() => {
-            const ach = selectedForDetail;
-            setSelectedForDetail(null);
-            props.onEdit(ach);
-          }}
-          onPreview={handlePreview}
-          onDownload={handleDownload}
-          loadingPreviewId={loadingPreviewId}
         />
       )}
 

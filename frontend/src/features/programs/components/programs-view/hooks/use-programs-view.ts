@@ -16,6 +16,7 @@ import type { ProgramSummary } from '@/features/programs/types/programs.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
+import { sortProgramsWithPendingPriority } from '../lib/academic-affairs-reminder';
 import {
   ENTRY_COHORT_YEAR_BASE,
   ITEMS_PER_PAGE,
@@ -35,6 +36,12 @@ export function useProgramsView() {
     roleCodes.some(
       (role) => role === 'SCHOOL_LEADERSHIP' || role === 'ACADEMIC_AFFAIRS_REPRESENTATIVE',
     );
+  const isAcademicAffairs =
+    roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+    (Boolean(user?.permissions?.includes('PROGRAM_APPROVE')) &&
+      !roleCodes.includes('SCHOOL_LEADERSHIP') &&
+      !isSystemAdministrator);
+  const isSchoolLeadership = roleCodes.includes('SCHOOL_LEADERSHIP') && !isSystemAdministrator;
   const canCreateProgram = canCreate('PROGRAM');
   const hasReadPermission = canRead('PROGRAM');
   const queryClient = useQueryClient();
@@ -257,25 +264,10 @@ export function useProgramsView() {
     }
   };
 
-  const sortedPrograms = useMemo(() => {
-    return [...programs].sort((a, b) => {
-      let cmp = 0;
-      if (sortField === 'code') {
-        cmp = a.code.localeCompare(b.code, 'vi');
-      } else if (sortField === 'name') {
-        cmp = a.name.localeCompare(b.name, 'vi');
-      } else if (sortField === 'major') {
-        const mA = a.majorName ?? a.facultyName ?? '';
-        const mB = b.majorName ?? b.facultyName ?? '';
-        cmp = mA.localeCompare(mB, 'vi');
-      } else if (sortField === 'cohort') {
-        cmp = (a.entryCohortCode ?? '').localeCompare(b.entryCohortCode ?? '', 'vi');
-      } else if (sortField === 'status') {
-        cmp = a.status.localeCompare(b.status);
-      }
-      return sortDirection === 'asc' ? cmp : -cmp;
-    });
-  }, [programs, sortField, sortDirection]);
+  const sortedPrograms = useMemo(
+    () => sortProgramsWithPendingPriority(programs, sortField, sortDirection, false),
+    [programs, sortField, sortDirection],
+  );
 
   return {
     academicYearOptions,
@@ -294,6 +286,8 @@ export function useProgramsView() {
     handleResetFilters,
     handleSort,
     hasReadPermission,
+    isAcademicAffairs,
+    isSchoolLeadership,
     isAllScope,
     isFetching: programsQuery.isFetching,
     isFilterActive,

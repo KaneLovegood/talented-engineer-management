@@ -48,12 +48,13 @@ export function evaluateUserDepartmentScope(
   const canManageMajors =
     isSystemAdmin || (roleCodes.includes('FACULTY_ADMINISTRATOR') && hasMajorCreate);
 
-  // Can manage students: SYSTEM_ADMINISTRATOR, FACULTY_ADMINISTRATOR, or MAJOR_HEAD with MAJOR_CREATE
-  // (SCHOOL_LEADERSHIP and ACADEMIC_AFFAIRS_REPRESENTATIVE are view-only)
+  // Can manage students: SYSTEM_ADMINISTRATOR (full control across all majors),
+  // MAJOR_HEAD & KSTN_PROGRAM_COORDINATOR (within their assigned major).
+  // Faculty representatives, Academic Affairs, and School Leadership are view-only.
   const canManageStudents =
     isSystemAdmin ||
-    ((roleCodes.includes('FACULTY_ADMINISTRATOR') || roleCodes.includes('MAJOR_HEAD')) &&
-      hasMajorCreate);
+    roleCodes.includes('MAJOR_HEAD') ||
+    roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
 
   return {
     canManageFaculties,

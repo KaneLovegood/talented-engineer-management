@@ -16,6 +16,7 @@ import {
   updateAdmissionCycleIntakePaused,
   updateAdmissionCycleStatus,
 } from '@/features/admission-cycles/api/admission-cycles.api';
+import { getCycleScheduleError } from '@/features/admission-cycles/components/admission-cycle-detail/lib/cycle-schedule-calendar';
 import { getAdmissionCycleStatusOptions } from '@/features/admission-cycles/components/admission-cycle-status-badge';
 import {
   admissionCycleQueryKeys,
@@ -132,18 +133,6 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
-  const isDraftStartPast = useMemo(() => {
-    if (cycle?.status !== 'DRAFT') {
-      return false;
-    }
-    const targetDate = isEditing ? startDate : cycle.applicationStartAt;
-    if (!targetDate) {
-      return false;
-    }
-    const time = new Date(targetDate).getTime();
-    return !isNaN(time) && time < Date.now();
-  }, [cycle?.status, cycle?.applicationStartAt, isEditing, startDate]);
-
   const syncFormFromCycle = (source: NonNullable<typeof cycle>) => {
     setName(source.name);
     setDescription(source.description ?? '');
@@ -203,11 +192,8 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     'none' | 'end-before-delete' | 'delete-after-end'
   >('none');
 
-  const isInProgressEditable =
-    cycle?.status === 'IN_PROGRESS' &&
-    Boolean(cycle.applicationEndAt) &&
-    new Date(cycle.applicationEndAt).getTime() > Date.now();
-  const canEditCycle = hasUpdatePermission && (cycle?.status === 'DRAFT' || isInProgressEditable);
+  const canEditCycle =
+    hasUpdatePermission && (cycle?.status === 'DRAFT' || cycle?.status === 'IN_PROGRESS');
   const statusOptions = getAdmissionCycleStatusOptions(cycle?.status ?? 'DRAFT');
 
   const endSummaryQuery = useQuery({
@@ -294,7 +280,8 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (reason?: string) => deleteAdmissionCycle(cycleId, reason),
+    mutationFn: ({ reason, finalizePromotion }: { reason?: string; finalizePromotion?: boolean }) =>
+      deleteAdmissionCycle(cycleId, reason, finalizePromotion),
     onError: (error) => {
       notification.error(admissionCycleErrorMessage(error));
       setIsDeleteModalOpen(false);
@@ -315,7 +302,11 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
       return;
     }
     setDeleteAdminReason('');
-    if (cycle.status === 'IN_PROGRESS') {
+    if (
+      cycle.status === 'IN_PROGRESS' &&
+      cycle.type !== 'PROMOTION' &&
+      cycle.type !== 'ADMISSION'
+    ) {
       setDeleteFlowMode('end-before-delete');
       setIsEndModalOpen(true);
       return;
@@ -343,27 +334,28 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     if (!cycle) {
       return;
     }
-    if (cycle.status === 'IN_PROGRESS') {
-      editMutation.mutate({ description: description.trim() });
-      return;
-    }
-    if (!name.trim()) {
+    const nextName = name.trim();
+    if (!nextName) {
       notification.error('Vui lòng nhập tên đợt xét duyệt.');
       return;
     }
 
-    const start = new Date(startDate).getTime();
-    const end = new Date(endDate).getTime();
-    if (isNaN(start) || isNaN(end)) {
-      notification.error('Vui lòng kiểm tra lại khung thời gian.');
+    const isActive = cycle.status === 'IN_PROGRESS';
+    const isEndChanged = endDate !== toLocalDatetimeString(cycle.applicationEndAt);
+    const scheduleError = getCycleScheduleError(
+      isActive ? cycle.applicationStartAt : startDate,
+      isActive && !isEndChanged ? cycle.applicationEndAt : endDate,
+    );
+    if (scheduleError) {
+      notification.error(scheduleError);
       return;
     }
-    if (cycle.status === 'DRAFT' && start < Date.now() - 60000) {
-      notification.error('Thời gian bắt đầu không được ở trong quá khứ.');
-      return;
-    }
-    if (start >= end) {
-      notification.error('Thời gian bắt đầu phải trước thời gian kết thúc.');
+    if (isActive) {
+      editMutation.mutate({
+        ...(isEndChanged ? { applicationEndAt: new Date(endDate).toISOString() } : {}),
+        description: description.trim(),
+        name: nextName,
+      });
       return;
     }
 
@@ -385,7 +377,7 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
       ...(cycle && !isRosterCycleType(cycle.type) && eligibleUniversityYear
         ? { eligibleUniversityYear: Number(eligibleUniversityYear) }
         : {}),
-      name: name.trim(),
+      name: nextName,
       quota: quota ? Number(quota) : undefined,
       reviewEndAt: new Date(endDate).toISOString(),
       reviewStartAt: new Date(startDate).toISOString(),
@@ -436,7 +428,6 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     hasUpdatePermission,
     intakePausedMutation,
     isDeleteModalOpen,
-    isDraftStartPast,
     isEditing,
     isEndModalOpen,
     isRosterCycle,

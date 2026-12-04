@@ -9,9 +9,13 @@ import {
   uploadAchievementAttachment,
 } from '@/features/achievements/api/achievements.api';
 import { warehouseQueryKeys } from '@/features/achievements/hooks/achievement-warehouse.queries';
+import { achievementQueryKeys } from '@/features/achievements/hooks/achievements.queries';
 import { appendAchievementsToDraftSelections } from '@/features/achievements/lib/application-draft-append';
 import { getCriterionDeclarationBlock } from '@/features/achievements/lib/criterion-declaration-limit';
-import type { StudentAchievement } from '@/features/achievements/types/achievement.types';
+import type {
+  StudentAchievement,
+  WarehouseReuseSaveMode,
+} from '@/features/achievements/types/achievement.types';
 import { isAchievementBelowFloor } from '@/features/achievements/utils/criterion-floor';
 import { validateEvidenceFile } from '@/features/achievements/utils/evidence-file-rules';
 import type { CriterionOfficialSubmission } from '@/features/scoring/utils/criterion-preview';
@@ -23,6 +27,7 @@ interface UseCriterionOfficialSubmitArgs {
   evidenceFiles: File[];
   formValues: Record<string, unknown>;
   official: CriterionOfficialSubmission | null;
+  retainedUnboundFileIds: string[];
   onSuccess: () => void;
 }
 
@@ -31,29 +36,30 @@ export function useCriterionOfficialSubmit({
   evidenceFiles,
   formValues,
   official,
+  retainedUnboundFileIds,
   onSuccess,
 }: UseCriterionOfficialSubmitArgs) {
   const queryClient = useQueryClient();
   const [isSubmittingOfficial, setIsSubmittingOfficial] = useState(false);
   const [officialNote, setOfficialNote] = useState<string | null>(null);
   const [serverFileErrors, setServerFileErrors] = useState<Record<string, string>>({});
-  const [saveToWarehouse, setSaveToWarehouse] = useState(false);
+  const [saveMode, setWarehouseSaveMode] = useState<WarehouseReuseSaveMode | 'none' | null>(null);
+  const warehouseSaveMode = saveMode ?? official?.warehouseSaveMode ?? 'none';
 
-  const collectQuestionFiles = (): Array<{ fieldKey: string; file: File }> => {
-    const list: Array<{ fieldKey: string; file: File }> = [];
+  const collectQuestionFiles = (): Array<{ fieldKey: string; file: File | string }> => {
+    const list: Array<{ fieldKey: string; file: File | string }> = [];
     for (const field of draft?.fields ?? []) {
       if (field.type !== 'file') {
         continue;
       }
       const val = formValues[field.key];
-      if (Array.isArray(val)) {
-        for (const item of val) {
-          if (item instanceof File) {
-            list.push({ fieldKey: field.key, file: item });
-          }
+      for (const item of Array.isArray(val) ? val : [val]) {
+        if (
+          item instanceof File ||
+          (typeof item === 'string' && official?.prefill?.fileBindings?.[field.key]?.includes(item))
+        ) {
+          list.push({ fieldKey: field.key, file: item });
         }
-      } else if (val instanceof File) {
-        list.push({ fieldKey: field.key, file: val });
       }
     }
     return list;
@@ -77,10 +83,14 @@ export function useCriterionOfficialSubmit({
     }
 
     const questionFiles = collectQuestionFiles();
-    const totalEvidence = evidenceFiles.length + questionFiles.length;
+    const totalEvidence =
+      evidenceFiles.length + questionFiles.length + retainedUnboundFileIds.length;
     const expectsEvidence = draft?.hasEvidence ?? draft?.allowMultipleEvidence !== undefined;
     if (expectsEvidence && draft?.isMandatory && totalEvidence === 0) {
       return 'Tiêu chí này bắt buộc phải có ít nhất 1 tệp minh chứng đính kèm.';
+    }
+    if (totalEvidence > 5) {
+      return 'Mỗi bản khai nhận tối đa 5 tệp minh chứng.';
     }
 
     const fileIssues: string[] = [];
@@ -88,17 +98,17 @@ export function useCriterionOfficialSubmit({
       if (field.type !== 'file') {
         continue;
       }
-      const val = formValues[field.key];
-      const files: File[] = Array.isArray(val)
-        ? val.filter((v): v is File => v instanceof File)
-        : val instanceof File
-          ? [val]
-          : [];
+      const files = questionFiles
+        .filter(({ fieldKey }) => fieldKey === field.key)
+        .map(({ file }) => file);
       const maxFiles = field.validation?.maxFiles;
       if (maxFiles !== undefined && maxFiles !== null && files.length > maxFiles) {
         fileIssues.push(`"${field.label || field.key}" chỉ cho phép tối đa ${maxFiles} tệp.`);
       }
       for (const file of files) {
+        if (typeof file === 'string') {
+          continue;
+        }
         const issue = validateEvidenceFile(file, {
           allowedFileTypes: field.validation?.allowedFileTypes,
           maxSizeMb: field.validation?.maxFileSizeMb ?? 10,
@@ -155,29 +165,27 @@ export function useCriterionOfficialSubmit({
         ...evidenceFiles.map((f) => ({ fieldKey: '', file: f })),
       ];
 
-      const uploadedIds: string[] = [];
+      const uploadedIds = [...retainedUnboundFileIds];
       const fileBindings: Record<string, string[]> = {};
 
-      // Seed with existing prefilled file bindings if any
-      if (official.prefill?.fileBindings) {
-        for (const [k, v] of Object.entries(official.prefill.fileBindings)) {
-          fileBindings[k] = [...v];
-          uploadedIds.push(...v);
-        }
-      }
-
       for (const item of allFilesToUpload) {
+        if (typeof item.file === 'string') {
+          uploadedIds.push(item.file);
+          (fileBindings[item.fieldKey] ??= []).push(item.file);
+          continue;
+        }
+        const fileToUpload = item.file;
         try {
-          const res = await uploadAchievementAttachment(item.file);
+          const res = await uploadAchievementAttachment(fileToUpload);
           uploadedIds.push(res.id);
           if (item.fieldKey) {
             fileBindings[item.fieldKey] = [...(fileBindings[item.fieldKey] ?? []), res.id];
           }
         } catch (uploadError) {
           const errTxt = getApiErrorMessage(uploadError, {
-            fallback: `Tệp "${item.file.name}" không hợp lệ hoặc tải lên thất bại.`,
+            fallback: `Tệp "${fileToUpload.name}" không hợp lệ hoặc tải lên thất bại.`,
           });
-          setServerFileErrors((prev) => ({ ...prev, [item.file.name]: errTxt }));
+          setServerFileErrors((prev) => ({ ...prev, [fileToUpload.name]: errTxt }));
           throw uploadError;
         }
       }
@@ -208,6 +216,7 @@ export function useCriterionOfficialSubmit({
       const rawDate = dateField && attrs[dateField.key] ? String(attrs[dateField.key]).trim() : '';
       const issuedDate =
         (rawDate && !Number.isNaN(Date.parse(rawDate)) ? rawDate.slice(0, 10) : '') ||
+        official.prefill?.issuedDate ||
         new Date().toISOString().slice(0, 10);
 
       // 4. Call createCriterionDeclaration
@@ -219,14 +228,18 @@ export function useCriterionOfficialSubmit({
           expectedCriteriaVersionId: criteriaVersionId,
           sourceAchievementId: official.sourceAchievementId ?? undefined,
           attributes: attrs,
-          fileIds: uniqueFileIds.length > 0 ? uniqueFileIds : undefined,
-          fileBindings: Object.keys(fileBindings).length > 0 ? fileBindings : undefined,
-          saveToWarehouse,
-          title: draft?.criterionName || 'Minh chứng tiêu chí',
-          issuer: 'Trường Đại học Công nghiệp TP.HCM',
+          fileIds: uniqueFileIds,
+          fileBindings:
+            official.prefill || Object.keys(fileBindings).length ? fileBindings : undefined,
+          saveToWarehouse: warehouseSaveMode === 'add',
+          replaceSourceInWarehouse: warehouseSaveMode === 'replace' || undefined,
+          title: official.prefill?.title ?? (draft?.criterionName || 'Minh chứng tiêu chí'),
+          issuer: official.prefill?.issuer ?? 'Trường Đại học Công nghiệp TP.HCM',
           issuedDate,
         },
       );
+      void queryClient.invalidateQueries({ queryKey: warehouseQueryKeys.all });
+      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
 
       // 5. Update draft selections
       if (created?.id) {
@@ -241,10 +254,15 @@ export function useCriterionOfficialSubmit({
         });
 
         if (!floorCheck.isBelow) {
-          await appendAchievementsToDraftSelections(official.cycleId, official.criterionCode, [
-            created.id,
-          ]);
-          notification.success('Đã khai báo minh chứng cho tiêu chí thành công!');
+          try {
+            await appendAchievementsToDraftSelections(official.cycleId, official.criterionCode, [
+              created.id,
+            ]);
+            notification.success('Đã lưu minh chứng. Kiểm tra và nộp hồ sơ khi bạn đã sẵn sàng.');
+          } catch (error) {
+            setOfficialNote('Đã lưu bản khai. Hãy quay lại hồ sơ để kiểm tra lựa chọn.');
+            notifyApiError(error, { fallback: 'Chưa lưu được lựa chọn vào hồ sơ.' });
+          }
         } else {
           setOfficialNote(
             `Minh chứng đã lưu nhưng điểm (${floorCheck.score ?? 'không đạt'}) dưới điểm sàn tối thiểu (${floorCheck.floor}). Hãy quay lại hồ sơ để kiểm tra.`,
@@ -253,7 +271,6 @@ export function useCriterionOfficialSubmit({
         }
       }
 
-      void queryClient.invalidateQueries({ queryKey: warehouseQueryKeys.all });
       onSuccess();
     } catch (error) {
       notifyApiError(error, { fallback: 'Không thể gửi minh chứng. Vui lòng thử lại.' });
@@ -265,9 +282,9 @@ export function useCriterionOfficialSubmit({
   return {
     isSubmittingOfficial,
     officialNote,
-    saveToWarehouse,
+    warehouseSaveMode,
     serverFileErrors,
-    setSaveToWarehouse,
+    setWarehouseSaveMode,
     setServerFileErrors,
     submitOfficialDeclaration,
     validateBeforeSubmit,

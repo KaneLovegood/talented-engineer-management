@@ -1,14 +1,7 @@
 'use client';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
-import { CandidateApplicationModal } from '@/features/final-results/components/candidate-application-modal';
-import {
-  ForwardProposalModal,
-  RectorDecisionModal,
-  RejectProposalModal,
-  ReturnProposalResultModal,
-  SubmitProposalModal,
-} from '@/features/final-results/components/proposal-action-modals';
+import { SubmitProposalModal } from '@/features/final-results/components/proposal-action-modals';
 import { ClassAppendixPdfDialog } from '@/features/programs/components/class-appendix-pdf-dialog';
 import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
 
@@ -25,18 +18,11 @@ export function ProgramClassModals({ vm }: ProgramClassModalsProps) {
     activeAdmissionCycle,
     announceMutation,
     currentClass,
-    decideMutation,
     exportStudentsList,
-    forwardMutation,
     handleRemoveStudentConfirm,
     isAnnounceModalOpen,
     isEditClassModalOpen,
     isExportPdfModalOpen,
-    isForwardModalOpen,
-    isRectorModalOpen,
-    isRejectModalOpen,
-    isReturnResultModalOpen,
-    isSchoolLeadership,
     isSubmitProposalModalOpen,
     isSystemAdmin,
     moveEnrollmentMutation,
@@ -45,17 +31,10 @@ export function ProgramClassModals({ vm }: ProgramClassModalsProps) {
     program,
     programId,
     proposalDetail,
-    returnResultMutation,
-    selectedCandidateModal,
     setIsAnnounceModalOpen,
     setIsEditClassModalOpen,
     setIsExportPdfModalOpen,
-    setIsForwardModalOpen,
-    setIsRectorModalOpen,
-    setIsRejectModalOpen,
-    setIsReturnResultModalOpen,
     setIsSubmitProposalModalOpen,
-    setSelectedCandidateModal,
     setStudentToRemove,
     students,
     studentToRemove,
@@ -121,13 +100,6 @@ export function ProgramClassModals({ vm }: ProgramClassModalsProps) {
         />
       ) : null}
 
-      <CandidateApplicationModal
-        isOpen={Boolean(selectedCandidateModal)}
-        candidateId={selectedCandidateModal?.id ?? null}
-        initialTab={selectedCandidateModal?.tab ?? 'LETTER'}
-        onClose={() => setSelectedCandidateModal(null)}
-      />
-
       {activeAdmissionCycle || primaryCycle ? (
         <SubmitProposalModal
           isOpen={isSubmitProposalModalOpen}
@@ -137,38 +109,6 @@ export function ProgramClassModals({ vm }: ProgramClassModalsProps) {
           isPending={submitProposalMutation.isPending}
         />
       ) : null}
-
-      <RectorDecisionModal
-        isOpen={isRectorModalOpen}
-        onClose={() => setIsRectorModalOpen(false)}
-        onSubmit={(input) => decideMutation.mutate(input)}
-        isPending={decideMutation.isPending}
-      />
-
-      <RejectProposalModal
-        isOpen={isRejectModalOpen}
-        onClose={() => setIsRejectModalOpen(false)}
-        onSubmit={(notes) => decideMutation.mutate({ action: 'REJECT', notes })}
-        isPending={decideMutation.isPending}
-        roleName={isSchoolLeadership ? 'Ban Giám hiệu' : 'Phòng Đào tạo'}
-      />
-
-      <ForwardProposalModal
-        isOpen={isForwardModalOpen}
-        onClose={() => setIsForwardModalOpen(false)}
-        onSubmit={(notes) => forwardMutation.mutate(notes)}
-        isPending={forwardMutation.isPending}
-      />
-
-      <ReturnProposalResultModal
-        isOpen={isReturnResultModalOpen}
-        onClose={() => setIsReturnResultModalOpen(false)}
-        onSubmit={(notes) => returnResultMutation.mutate(notes)}
-        isPending={returnResultMutation.isPending}
-        rectorDecision={proposalDetail?.proposal?.rectorDecision}
-        rectorDecisionNo={proposalDetail?.proposal?.rectorDecisionNo}
-        rectorNotes={proposalDetail?.proposal?.rectorNotes}
-      />
     </>
   );
 }

@@ -1,5 +1,15 @@
 export type ProgramStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE';
 
+export type AcademicAffairsActionStatus =
+  'SUBMITTED_TO_ACADEMIC_AFFAIRS' | 'WAITING_ACADEMIC_AFFAIRS_RETURN' | 'SUBMITTED_TO_RECTOR';
+
+export interface PendingAcademicAffairsAction {
+  cycleId: string;
+  cycleName: string;
+  primaryClassId?: string | null;
+  status: AcademicAffairsActionStatus;
+}
+
 export interface FacultyOption {
   code: string;
   name: string;
@@ -44,6 +54,7 @@ export interface ProgramSummary {
   majorCode: string;
   majorName: string;
   name: string;
+  pendingAcademicAffairsAction?: PendingAcademicAffairsAction | null;
   status: ProgramStatus;
   totalClassCapacity?: number;
   talentedEngineerYear: number;
@@ -141,6 +152,31 @@ export interface ClassStudent {
   studentCode: string;
 }
 
+export interface ClassStudentApplicationSummary {
+  attemptNumber: number;
+  criteriaCount: number;
+  cycleAcademicYear: string | null;
+  cycleId: string;
+  cycleName: string;
+  cycleRoundNumber: number;
+  cycleType: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
+  evidenceCount: number;
+  hasApplicationForm: boolean;
+  hasPaperForm: boolean;
+  hasStudyPlan: boolean;
+  id: string;
+  outcomeStatus: string | null;
+  rank: number | null;
+  status: string;
+  submissionMethod: 'ONLINE' | 'PAPER';
+  submittedAt: string | null;
+  totalScore: number;
+}
+
+export interface ClassStudentDetail extends ClassStudent {
+  applications?: ClassStudentApplicationSummary[];
+}
+
 export interface ListClassStudentsResponse {
   items: ClassStudent[];
   pagination: {
@@ -163,6 +199,7 @@ export interface PaginatedProgramsResponse {
     total: number;
     totalPages: number;
   };
+  pendingActionCount?: number;
 }
 
 export interface ListProgramsParams {

@@ -149,23 +149,22 @@ export function NotificationsListView() {
         );
       }
     } else if (
-      notif.data?.classId ||
-      notif.type === 'STUDENT_ADDED_TO_CLASS' ||
-      notif.type === 'STUDENT_REMOVED_FROM_CLASS'
-    ) {
-      router.push('/dashboard/my-class');
-    } else if (
       notif.type === 'CYCLE_PROPOSAL_SUBMITTED' ||
       notif.type === 'CYCLE_PROPOSAL_FORWARDED' ||
+      notif.type === 'CYCLE_PROPOSAL_DECIDED_BY_RECTOR' ||
+      notif.type === 'CYCLE_PROPOSAL_RESULT_RETURNED' ||
       notif.type === 'CYCLE_PROPOSAL_APPROVED_BY_RECTOR' ||
       notif.type === 'CYCLE_PROPOSAL_REJECTED'
     ) {
       const classId = notif.data?.classId ? String(notif.data.classId) : null;
+      const cycleIdParam = notif.data?.cycleId
+        ? `?cycleId=${encodeURIComponent(String(notif.data.cycleId))}`
+        : '';
       let programId = notif.data?.programId ? String(notif.data.programId) : null;
 
       if (classId && programId) {
         router.push(
-          `/dashboard/programs/${encodeURIComponent(programId)}/classes/${encodeURIComponent(classId)}`,
+          `/dashboard/programs/${encodeURIComponent(programId)}/classes/${encodeURIComponent(classId)}${cycleIdParam}`,
         );
         return;
       }
@@ -180,7 +179,7 @@ export function NotificationsListView() {
           const classes = await listProgramClasses(programId);
           if (classes && classes.length > 0 && classes[0]?.id) {
             router.push(
-              `/dashboard/programs/${encodeURIComponent(programId)}/classes/${encodeURIComponent(classes[0].id)}`,
+              `/dashboard/programs/${encodeURIComponent(programId)}/classes/${encodeURIComponent(classes[0].id)}${cycleIdParam}`,
             );
             return;
           }
@@ -191,11 +190,13 @@ export function NotificationsListView() {
         // Fallback below
       }
 
-      router.push(
-        notif.data?.cycleId
-          ? `/dashboard/final-results?cycleId=${encodeURIComponent(String(notif.data.cycleId))}`
-          : '/dashboard/final-results',
-      );
+      router.push('/dashboard/final-results');
+    } else if (
+      notif.data?.classId ||
+      notif.type === 'STUDENT_ADDED_TO_CLASS' ||
+      notif.type === 'STUDENT_REMOVED_FROM_CLASS'
+    ) {
+      router.push('/dashboard/my-class');
     } else if (notif.type === 'RULE_SET_ACCESS_REQUESTED') {
       const ruleSetId = notif.data?.ruleSetId ? String(notif.data.ruleSetId) : null;
       if (ruleSetId) {

@@ -2,6 +2,7 @@
 
 import { LoaderCircle } from 'lucide-react';
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 
@@ -66,14 +67,14 @@ export function ProgramCreateConfirmModal({
     };
   }, [isOpen, isLoading, onClose]);
 
-  if (!isOpen) {
+  if (!isOpen || typeof document === 'undefined') {
     return null;
   }
 
   const cleanedFacultyName = facultyName?.replace(/^Khoa\s+/i, '') || facultyName || '—';
   const displayCohort = entryCohortNumber ? `K${entryCohortNumber}` : '—';
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -240,6 +241,7 @@ export function ProgramCreateConfirmModal({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

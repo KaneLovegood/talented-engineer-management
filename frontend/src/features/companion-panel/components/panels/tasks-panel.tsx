@@ -10,11 +10,14 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { TasksWorkflowSection } from '@/features/companion-panel/components/panels/tasks-workflow-section';
 import { useCompanionTasks } from '@/features/companion-panel/hooks/use-companion-tasks';
 import { toLocalDateKey } from '@/features/companion-panel/lib/calendar-day';
+import { useCompanionPanelStore } from '@/features/companion-panel/stores/companion-panel.store';
 import type { CompanionTask } from '@/features/companion-panel/types/companion.types';
 
 function dueIsoToInputDate(dueDate: string | null): string {
@@ -37,7 +40,9 @@ function inputDateToDueIso(value: string): string | null {
 }
 
 export function TasksPanel() {
-  const { tasks, isLoading, createTask, updateTask, toggleTask, deleteTask } =
+  const router = useRouter();
+  const closeDrawer = useCompanionPanelStore((state) => state.closeDrawer);
+  const { tasks, rawTasks, isLoading, createTask, updateTask, toggleTask, deleteTask } =
     useCompanionTasks(true);
 
   const [isAdding, setIsAdding] = useState(false);
@@ -51,8 +56,19 @@ export function TasksPanel() {
   const [isCompletedOpen, setIsCompletedOpen] = useState(false);
   const [nowMs] = useState(() => Date.now());
 
-  const incompleteTasks = tasks.filter((t) => !t.isCompleted);
-  const completedTasks = tasks.filter((t) => t.isCompleted);
+  const workflowTasks = useMemo(() => rawTasks.filter((t) => t.source === 'WORKFLOW'), [rawTasks]);
+  const personalTasks = useMemo(() => tasks.filter((t) => t.source !== 'WORKFLOW'), [tasks]);
+  const incompleteTasks = personalTasks.filter((t) => !t.isCompleted);
+  const completedPersonalTasks = personalTasks.filter((t) => t.isCompleted);
+  const completedWorkflowTasks = workflowTasks.filter((t) => t.isCompleted);
+  const totalCompletedCount = completedPersonalTasks.length + completedWorkflowTasks.length;
+
+  const handleWorkflowNavigate = (href: string) => {
+    router.push(href);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      closeDrawer();
+    }
+  };
 
   const handleCreate = async () => {
     if (!newTitle.trim()) {
@@ -112,22 +128,44 @@ export function TasksPanel() {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* Scrollable list */}
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
-        {/* Add Task Button / Form */}
-        <div className="border-line bg-surface rounded-2xl border p-3 shadow-2xs">
+      <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
+        {/* Loading Skeletons */}
+        {isLoading && (
+          <div className="space-y-2">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="bg-surface-2 h-10 animate-pulse rounded-xl" />
+            ))}
+          </div>
+        )}
+
+        {/* Automated Workflow Tasks per Program */}
+        {!isLoading && workflowTasks.length > 0 && (
+          <TasksWorkflowSection
+            tasks={workflowTasks}
+            onNavigate={handleWorkflowNavigate}
+            formatDueDate={formatDueDate}
+            isOverdue={isOverdue}
+          />
+        )}
+
+        {/* Personal Tasks Section (Google Tasks flat style) */}
+        <div
+          className={
+            workflowTasks.length > 0 ? 'border-line/50 space-y-1 border-t pt-2.5' : 'space-y-1'
+          }
+        >
+          {/* Add Task Button / Inline Form */}
           {!isAdding ? (
             <button
               type="button"
               onClick={() => setIsAdding(true)}
-              className="text-primary hover:text-primary/80 flex w-full cursor-pointer items-center gap-2.5 text-left text-sm font-medium"
+              className="text-accent hover:bg-accent-soft/35 flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2 text-left text-[13px] font-medium transition-colors"
             >
-              <div className="bg-primary/10 text-primary flex size-6 items-center justify-center rounded-full">
-                <Plus className="size-4" />
-              </div>
+              <Plus className="size-4.5 shrink-0" />
               <span>Thêm nhiệm vụ</span>
             </button>
           ) : (
-            <div className="space-y-3">
+            <div className="border-line bg-surface space-y-2.5 rounded-xl border p-2.5 shadow-2xs">
               <input
                 autoFocus
                 type="text"
@@ -141,11 +179,11 @@ export function TasksPanel() {
                     setIsAdding(false);
                   }
                 }}
-                placeholder="Nhập tên nhiệm vụ..."
+                placeholder="Tiêu đề nhiệm vụ"
                 className="text-fg placeholder:text-fg-subtle w-full bg-transparent text-sm outline-none"
               />
 
-              <div className="border-line/50 flex items-center justify-between border-t pt-2.5">
+              <div className="border-line/50 flex items-center justify-between border-t pt-2">
                 <div className="flex items-center gap-1.5">
                   <CalendarIcon className="text-fg-subtle size-3.5" />
                   <input
@@ -156,18 +194,18 @@ export function TasksPanel() {
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setIsAdding(false)}
-                    className="text-fg-subtle hover:text-fg px-2.5 py-1 text-xs font-medium"
+                    className="text-fg-subtle hover:text-fg cursor-pointer px-2 py-1 text-xs font-medium"
                   >
                     Hủy
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleCreate()}
-                    className="bg-primary hover:bg-primary/90 rounded-full px-3.5 py-1 text-xs font-semibold text-white shadow-xs"
+                    className="bg-accent text-accent-on hover:bg-accent-strong cursor-pointer rounded-full px-3 py-1 text-xs font-semibold"
                   >
                     Lưu
                   </button>
@@ -175,44 +213,35 @@ export function TasksPanel() {
               </div>
             </div>
           )}
-        </div>
 
-        {/* Loading Skeletons */}
-        {isLoading && (
-          <div className="space-y-2.5">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="bg-surface-2 h-12 animate-pulse rounded-xl" />
-            ))}
-          </div>
-        )}
-
-        {/* Empty state */}
-        {!isLoading && tasks.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="bg-surface-2 text-fg-subtle flex size-12 items-center justify-center rounded-full">
-              <CheckCircle2 className="size-6 text-[#1a73e8]" />
+          {/* Empty state (only when both workflow and personal lists are empty) */}
+          {!isLoading && workflowTasks.length === 0 && personalTasks.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <div className="bg-surface-2 text-fg-subtle flex size-12 items-center justify-center rounded-full">
+                <CheckCircle2 className="text-accent size-6" />
+              </div>
+              <p className="text-fg mt-3 text-sm font-medium">Chưa có nhiệm vụ nào</p>
+              <p className="text-fg-subtle mt-1 text-xs">Thêm việc cần làm để theo dõi tiến độ</p>
             </div>
-            <p className="text-fg mt-3 text-sm font-medium">Chưa có nhiệm vụ nào</p>
-            <p className="text-fg-subtle mt-1 text-xs">
-              Tạo việc cần làm để theo dõi tiến độ công việc của bạn
-            </p>
-          </div>
-        )}
+          )}
 
-        {/* Incomplete Tasks */}
-        <div className="space-y-1.5">
-          {incompleteTasks.map((task) => renderTaskRow(task, false))}
+          {/* Incomplete Personal Tasks */}
+          {incompleteTasks.length > 0 && (
+            <div className="space-y-0.5">
+              {incompleteTasks.map((task) => renderTaskRow(task, false))}
+            </div>
+          )}
         </div>
 
         {/* Completed Tasks Accordion */}
-        {completedTasks.length > 0 && (
-          <div className="border-line/60 border-t pt-3">
+        {totalCompletedCount > 0 && (
+          <div className="border-line/50 border-t pt-2">
             <button
               type="button"
               onClick={() => setIsCompletedOpen((prev) => !prev)}
-              className="text-fg-subtle hover:text-fg flex w-full cursor-pointer items-center justify-between py-1 text-xs font-semibold"
+              className="text-fg-subtle hover:bg-surface-2 hover:text-fg flex w-full cursor-pointer items-center justify-between rounded-xl px-2 py-1.5 text-xs font-medium transition-colors"
             >
-              <span>Đã hoàn thành ({completedTasks.length})</span>
+              <span>Đã hoàn thành ({totalCompletedCount})</span>
               {isCompletedOpen ? (
                 <ChevronDown className="size-3.5" />
               ) : (
@@ -221,8 +250,9 @@ export function TasksPanel() {
             </button>
 
             {isCompletedOpen && (
-              <div className="animate-in fade-in mt-2 space-y-1.5">
-                {completedTasks.map((task) => renderTaskRow(task, true))}
+              <div className="animate-in fade-in mt-1 space-y-0.5">
+                {completedWorkflowTasks.map((task) => renderCompletedWorkflowRow(task))}
+                {completedPersonalTasks.map((task) => renderTaskRow(task, true))}
               </div>
             )}
           </div>
@@ -230,6 +260,20 @@ export function TasksPanel() {
       </div>
     </div>
   );
+
+  function renderCompletedWorkflowRow(task: CompanionTask) {
+    return (
+      <div key={task.id} className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 opacity-80">
+        <Check className="text-ok size-4 shrink-0 stroke-[2.5]" aria-hidden="true" />
+        <p className="text-fg-subtle min-w-0 flex-1 truncate text-[13px] line-through">
+          {task.title}
+        </p>
+        {task.programCode && (
+          <span className="text-fg-subtle shrink-0 font-mono text-[10px]">{task.programCode}</span>
+        )}
+      </div>
+    );
+  }
 
   function renderTaskRow(task: CompanionTask, isDone: boolean) {
     const overdue = !isDone && isOverdue(task.dueDate);

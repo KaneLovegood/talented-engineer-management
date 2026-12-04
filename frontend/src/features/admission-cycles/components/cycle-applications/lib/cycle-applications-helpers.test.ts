@@ -132,6 +132,13 @@ describe('cycle applications return state helpers', () => {
 
     const criteriaOverride = resolveInitialApplicationsEntryState('cycle-2', null, 'criteria');
     expect(criteriaOverride.initialActiveCycleTab).toBe('CRITERIA_APPRAISAL');
+
+    const allTabOverride = resolveInitialApplicationsEntryState('cycle-2', 'all', null);
+    expect(allTabOverride.initialFilterState).toMatchObject({
+      appListTab: 'ALL',
+      page: 1,
+      searchQuery: 'An',
+    });
   });
 
   it('links directly to the filtered criterion form when in criterion filter mode', () => {
@@ -157,5 +164,56 @@ describe('cycle applications return state helpers', () => {
     expect(filtered.detailHref).toBe(
       '/dashboard/admission-cycles/cycle-1/applications/app-1?criterion=GPA%20%26%20TIN&from=filter',
     );
+  });
+
+  it('derives student status dots aligned with reviewed/pending tabs for active and ended cycles', () => {
+    const deriveFor = (app: Record<string, unknown>, isCycleEnded = false) =>
+      deriveCycleApplicationState({
+        app,
+        criterionSubmissionByAppId: new Map(),
+        cycleId: 'cycle-1',
+        hasUpdatePermission: true,
+        isCycleEnded,
+        isCriterionMode: false,
+      });
+
+    expect(
+      deriveFor({ id: '1', status: 'PENDING', submittedAt: '2026-11-30T10:00:00Z' }),
+    ).toMatchObject({ dotClass: 'bg-amber-500', dotLabel: 'Chờ duyệt' });
+    expect(
+      deriveFor({ id: '2', status: 'NEEDS_SUPPLEMENT', submittedAt: '2026-11-30T10:00:00Z' }),
+    ).toMatchObject({
+      dotClass: 'bg-emerald-500',
+      dotLabel: 'Đã duyệt (Cần bổ sung)',
+    });
+    expect(
+      deriveFor({ id: '3', status: 'APPROVED', submittedAt: '2026-11-30T10:00:00Z' }),
+    ).toMatchObject({
+      dotClass: 'bg-emerald-500',
+      dotLabel: 'Đã duyệt (Đạt)',
+    });
+    expect(
+      deriveFor({ id: '4', status: 'REJECTED', submittedAt: '2026-11-30T10:00:00Z' }),
+    ).toMatchObject({
+      dotClass: 'bg-emerald-500',
+      dotLabel: 'Đã duyệt (Không đạt)',
+    });
+    expect(deriveFor({ id: '5', status: 'DRAFT', submittedAt: null })).toMatchObject({
+      dotClass: 'bg-slate-400',
+      dotLabel: 'Chưa nộp',
+    });
+
+    expect(
+      deriveFor({ id: '6', status: 'APPROVED', submittedAt: '2026-11-30T10:00:00Z' }, true),
+    ).toMatchObject({
+      dotClass: 'bg-emerald-500',
+      dotLabel: 'Đạt',
+    });
+    expect(
+      deriveFor({ id: '7', status: 'REJECTED', submittedAt: '2026-11-30T10:00:00Z' }, true),
+    ).toMatchObject({
+      dotClass: 'bg-rose-500',
+      dotLabel: 'Không đạt',
+    });
   });
 });

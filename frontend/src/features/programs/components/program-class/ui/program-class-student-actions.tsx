@@ -51,7 +51,8 @@ export function ProgramClassStudentActions({
   showQuickActions = true,
   student,
 }: ProgramClassStudentActionsProps) {
-  const inspectLabel = hasCandidate ? 'Xem hồ sơ ứng viên' : 'Xem hồ sơ';
+  void hasCandidate;
+  const inspectLabel = 'Xem hồ sơ';
 
   return (
     <div className="flex shrink-0 items-center justify-end gap-0.5">

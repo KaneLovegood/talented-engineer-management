@@ -5,20 +5,18 @@ import { Check, CheckCircle2, ChevronDown, Info, LockKeyhole } from 'lucide-reac
 import { useRouter } from 'next/navigation';
 import React, { useMemo, useState } from 'react';
 
-import { FilePreviewModal } from '@/components/ui/file-preview-modal';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
   CriterionIcon,
   type CriterionSupplementInfo,
   isAchievementMatchingCriterion,
 } from '@/features/achievements/components/achievement-selector-helpers';
+import { AchievementSelectorModals } from '@/features/achievements/components/achievement-selector-modals';
 import { AchievementSuggestionList } from '@/features/achievements/components/achievement-suggestion-list';
 import { CriterionEmptyState } from '@/features/achievements/components/criterion-empty-state';
 import { CriterionStatusBadge } from '@/features/achievements/components/criterion-status-badge';
 import { CriterionSupplementBadge } from '@/features/achievements/components/criterion-supplement-badge';
-import { WarehousePickerModal } from '@/features/achievements/components/warehouse-picker-modal';
 import { achievementByIdQueryOptions } from '@/features/achievements/hooks/achievements.queries';
-import { appendAchievementsToDraftSelections } from '@/features/achievements/lib/application-draft-append';
 import { APPROVED_DECLARATION_MESSAGE } from '@/features/achievements/lib/criterion-declaration-limit';
 import type {
   ActiveCycleCriterion,
@@ -46,6 +44,7 @@ export function AchievementSelector({
   disabled,
   immutableIds = [],
   selectedIds,
+  submittedIds = [],
   onChange,
   isExpanded: isExpandedProp,
   onToggleExpand,
@@ -57,13 +56,10 @@ export function AchievementSelector({
   disabled: boolean;
   immutableIds?: string[];
   selectedIds: string[];
+  submittedIds?: string[];
   onChange: (ids: string[]) => void;
   isExpanded?: boolean;
   onToggleExpand?: () => void;
-  /**
-   * Thông tin bổ sung do giảng viên yêu cầu. Khi có, header hiện nhãn
-   * "Cần bổ sung", trỏ/chạm vào nhãn sẽ hiện nhận xét của giảng viên.
-   */
   supplement?: CriterionSupplementInfo | null;
 }) {
   const router = useRouter();
@@ -74,8 +70,9 @@ export function AchievementSelector({
   } | null>(null);
   const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
   const [isWarehouseModalOpen, setIsWarehouseModalOpen] = useState(false);
+  const [pendingOmissionId, setPendingOmissionId] = useState<string | null>(null);
+  const [isMandatoryOmitBlockedOpen, setIsMandatoryOmitBlockedOpen] = useState(false);
 
-  // Reuse the criterion form in this tab and return to the current application.
   const openDeclarePage = () => {
     if (selectedIds.some((id) => immutableIds.includes(id))) {
       notification.error(APPROVED_DECLARATION_MESSAGE);
@@ -141,13 +138,19 @@ export function AchievementSelector({
     ...achievementByIdQueryOptions(primarySelectedId, shouldFetchSelected),
   });
 
+  const returnedIds = supplement?.returnedIds;
   const matchingAchievements = useMemo(() => {
     const list = disabled
       ? achievements.filter((ach) => selectedIds.includes(ach.id))
       : achievements.filter(
           (ach) =>
-            isAchievementMatchingCriterion(criterion.code, ach, criterion.achievementTypeId) ||
-            selectedIds.includes(ach.id),
+            selectedIds.includes(ach.id) ||
+            (!returnedIds?.includes(ach.id) &&
+              (ach.declarationCycleId
+                ? ach.declarationCycleId === cycleId &&
+                  ach.declarationCriterionCode === criterion.code
+                : ach.inWarehouse !== true) &&
+              isAchievementMatchingCriterion(criterion.code, ach, criterion.achievementTypeId)),
         );
     if (fetchedSelected && !list.some((a) => a.id === fetchedSelected.id)) {
       return [fetchedSelected, ...list];
@@ -157,18 +160,18 @@ export function AchievementSelector({
     achievements,
     criterion.code,
     criterion.achievementTypeId,
+    cycleId,
     selectedIds,
     disabled,
     fetchedSelected,
+    returnedIds,
   ]);
 
   const selectedAchievements = useMemo(() => {
     return matchingAchievements.filter((ach) => selectedIds.includes(ach.id));
   }, [matchingAchievements, selectedIds]);
 
-  // Id đã chọn nhưng không còn tồn tại (xóa / lệch snapshot) phải bị coi như
-  // chưa chọn: tránh badge ma "Đã khai báo (1)" trong khi không có dòng nào
-  // được tick. Id không nằm trong kho nhưng tải được theo API vẫn hợp lệ.
+  // Minh chứng tải được theo ID vẫn hợp lệ dù không nằm trong danh sách kho.
   const validSelectedIds = useMemo(() => {
     if (achievements.length === 0 && !fetchedSelected) {
       return selectedIds;
@@ -180,9 +183,18 @@ export function AchievementSelector({
     return selectedIds.filter((id) => knownIds.has(id));
   }, [achievements, selectedIds, fetchedSelected]);
 
-  const isSelected = validSelectedIds.length > 0;
+  const hasReturnedSelection = validSelectedIds.some((id) => returnedIds?.includes(id));
+  const isSelected = validSelectedIds.length > 0 && !hasReturnedSelection;
+  const isSubmitted = isSelected && validSelectedIds.every((id) => submittedIds.includes(id));
+  const needsSupplement = Boolean(
+    supplement && (hasReturnedSelection || (criterion.isMandatory && !isSelected)),
+  );
+  const omitted = Boolean(supplement && !criterion.isMandatory && validSelectedIds.length === 0);
+  const showSupplementDetails =
+    !disabled && (Boolean(supplement?.comments.length) || needsSupplement);
   // Tiêu chí đã duyệt đạt: khóa mở rộng + nộp lại để tránh lỗi.
   const isApproved = selectedIds.some((id) => immutableIds.includes(id));
+  const canOmit = Boolean(supplement) && !criterion.isMandatory && !disabled && !isApproved;
   const floorRule = useMemo(() => getCriterionFloorRule(criterion), [criterion]);
 
   const dataFields = useMemo(() => {
@@ -196,10 +208,7 @@ export function AchievementSelector({
     if (disabled || isApproved) {
       return;
     }
-    if (
-      immutableIds.includes(id) ||
-      selectedIds.some((selectedId) => immutableIds.includes(selectedId))
-    ) {
+    if (immutableIds.includes(id)) {
       notification.error('Thành tích đã duyệt đạt không thể thay đổi.');
       return;
     }
@@ -215,6 +224,15 @@ export function AchievementSelector({
     }
     if (selectedIds.includes(id)) {
       if (supplement) {
+        if (canOmit) {
+          setPendingOmissionId(id);
+        } else if (criterion.isMandatory) {
+          setIsMandatoryOmitBlockedOpen(true);
+        }
+        return;
+      }
+      if (criterion.isMandatory && submittedIds.includes(id)) {
+        setIsMandatoryOmitBlockedOpen(true);
         return;
       }
       onChange(selectedIds.filter((item) => item !== id));
@@ -231,7 +249,6 @@ export function AchievementSelector({
           : 'border-slate-200/80 bg-white'
       }`}
     >
-      {/* Clickable Header */}
       <div
         role={isApproved ? undefined : 'button'}
         tabIndex={isApproved ? undefined : 0}
@@ -297,7 +314,7 @@ export function AchievementSelector({
                   Đạt
                 </span>
               )}
-              {supplement && !disabled && (
+              {supplement && needsSupplement && !disabled && !isApproved && (
                 <CriterionSupplementBadge criterionCode={criterion.code} supplement={supplement} />
               )}
             </div>
@@ -317,8 +334,9 @@ export function AchievementSelector({
               )}
               <CriterionStatusBadge
                 criterion={criterion}
-                disabled={disabled}
                 isSelected={isSelected}
+                isSubmitted={isSubmitted}
+                omitted={omitted}
                 selectedCount={validSelectedIds.length}
                 isMobile
                 className="shrink-0"
@@ -342,7 +360,7 @@ export function AchievementSelector({
                   <span>ĐK: {criterion.condition}</span>
                 ) : disabled ? (
                   <span className="text-slate-400">
-                    {criterion.isMandatory ? 'Chưa khai báo minh chứng' : 'Chưa khai báo'}
+                    {criterion.isMandatory ? 'Chưa nộp minh chứng' : 'Chưa nộp'}
                   </span>
                 ) : (
                   <span>Nhấn để xem chi tiết và chọn minh chứng</span>
@@ -367,13 +385,13 @@ export function AchievementSelector({
           </div>
         </div>
 
-        {/* Status Badge & Chevron / Lock icon (Trailing) */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <div className="hidden items-center sm:flex">
             <CriterionStatusBadge
               criterion={criterion}
-              disabled={disabled}
               isSelected={isSelected}
+              isSubmitted={isSubmitted}
+              omitted={omitted}
               selectedCount={validSelectedIds.length}
             />
           </div>
@@ -392,7 +410,6 @@ export function AchievementSelector({
         </div>
       </div>
 
-      {/* Body: Matching Achievements (Only visible when expanded) */}
       {isExpanded && !isApproved && (
         <div className="animate-in fade-in max-w-full min-w-0 overflow-hidden p-4 duration-150 sm:p-5">
           {!criterion.requiresStudentSelection ? (
@@ -404,7 +421,6 @@ export function AchievementSelector({
               </span>
             </div>
           ) : matchingAchievements.length === 0 ? (
-            /* Empty State */
             <CriterionEmptyState
               criterion={criterion}
               disabled={disabled}
@@ -412,7 +428,6 @@ export function AchievementSelector({
               onPickFromWarehouse={() => setIsWarehouseModalOpen(true)}
             />
           ) : (
-            /* Suggestion list of matching achievements (Select/unselect via checkbox directly) */
             <AchievementSuggestionList
               criterion={criterion}
               dataFields={dataFields}
@@ -432,32 +447,22 @@ export function AchievementSelector({
         </div>
       )}
 
-      {/* Warehouse picker for "Chọn từ kho" */}
-      <WarehousePickerModal
+      <AchievementSelectorModals
+        canOmit={canOmit}
         criterion={criterion}
         cycleId={cycleId}
-        isOpen={isWarehouseModalOpen}
-        onClose={() => setIsWarehouseModalOpen(false)}
+        isMandatoryOmitBlockedOpen={isMandatoryOmitBlockedOpen}
+        isWarehouseModalOpen={isWarehouseModalOpen}
+        onChange={onChange}
+        onCloseMandatoryOmitBlocked={() => setIsMandatoryOmitBlockedOpen(false)}
+        onCloseOmission={() => setPendingOmissionId(null)}
+        onClosePreview={closePreview}
+        onCloseWarehouse={() => setIsWarehouseModalOpen(false)}
         onDeclareNew={openDeclarePage}
-        onOpenDeclarationWithPrefill={(compatibility, sourceItem) => {
-          openOfficialCriterionForm({
-            criterion,
-            cycleId,
-            returnHref: `${window.location.pathname}${window.location.search}`,
-            navigate: (href) => router.push(href),
-            criteriaVersionId: compatibility.criteriaVersionId,
-            prefill: compatibility.prefill,
-            sourceAchievementId: sourceItem.id,
-          });
-        }}
-        onSelectCreated={async (createdId) => {
-          onChange([createdId]);
-          await appendAchievementsToDraftSelections(cycleId, criterion.code, [createdId]);
-        }}
+        pendingOmissionId={pendingOmissionId}
+        previewFile={previewFile}
+        selectedIds={selectedIds}
       />
-
-      {/* File Preview Modal */}
-      <FilePreviewModal file={previewFile} onClose={closePreview} />
     </div>
   );
 }

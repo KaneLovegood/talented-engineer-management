@@ -33,6 +33,7 @@ interface CycleApplicationRowMenuProps {
   isClassAssigned: boolean;
   isCycleEnded: boolean;
   isFinishing: boolean;
+  isOpen?: boolean;
   isPaper: boolean;
   isPaperReceived: boolean;
   isReadyForClass: boolean;
@@ -42,6 +43,7 @@ interface CycleApplicationRowMenuProps {
   onConfirmOutcome: (app: any) => void;
   onOpenDetail?: () => void;
   onOpenLetter: (app: any) => void;
+  onOpenChange?: (open: boolean) => void;
   onOpenPaperDialog: (studentCode: string) => void;
   onOpenPlan: (app: any) => void;
   onOpenRemindModal?: (app: any) => void;
@@ -61,6 +63,7 @@ export function CycleApplicationRowMenu({
   isClassAssigned,
   isCycleEnded,
   isFinishing,
+  isOpen,
   isPaper,
   isPaperReceived,
   isReadyForClass,
@@ -68,6 +71,7 @@ export function CycleApplicationRowMenu({
   isUnsubmitted,
   loadingDocId,
   onConfirmOutcome,
+  onOpenChange,
   onOpenDetail,
   onOpenLetter,
   onOpenPaperDialog,
@@ -80,10 +84,15 @@ export function CycleApplicationRowMenu({
   const router = useRouter();
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={isOpen} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
         type="button"
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (isOpen) {
+            (e.currentTarget as HTMLElement)?.blur();
+          }
+        }}
         title="Thao tác khác"
         aria-label={`Thao tác khác với hồ sơ ${app.studentName || ''}`}
         className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 data-[popup-open]:bg-slate-200/80 data-[state=open]:bg-slate-200/80 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white dark:data-[popup-open]:bg-neutral-700 dark:data-[state=open]:bg-neutral-700"

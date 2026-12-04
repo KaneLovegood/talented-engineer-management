@@ -2,6 +2,7 @@ import type {
   AchievementAttributeField,
   ActiveCycleCriterion,
   CriterionCompatibilityPrefill,
+  WarehouseReuseSaveMode,
 } from '@/features/achievements/types/achievement.types';
 import { normalizeFormLayout } from '@/features/scoring/components/scoring-criteria/criterion/form-builder/form-layout.adapter';
 import type {
@@ -25,6 +26,8 @@ export interface CriterionOfficialSubmission {
   criteriaVersionId?: string | null;
   sourceAchievementId?: string | null;
   prefill?: CriterionCompatibilityPrefill | null;
+  warehouseSaveMode?: WarehouseReuseSaveMode;
+  warehouseFileNames?: Record<string, string>;
   /** Cấu hình điểm sàn để tab tự kiểm tra trước khi check vào hồ sơ. */
   floorSource?: {
     scoring?: CriterionScoringConfig;
@@ -159,6 +162,8 @@ export function openOfficialCriterionForm(input: {
   criteriaVersionId?: string | null;
   prefill?: CriterionCompatibilityPrefill | null;
   sourceAchievementId?: string | null;
+  warehouseSaveMode?: WarehouseReuseSaveMode;
+  warehouseFileNames?: Record<string, string>;
 }) {
   const {
     criterion,
@@ -168,6 +173,8 @@ export function openOfficialCriterionForm(input: {
     criteriaVersionId,
     prefill,
     sourceAchievementId,
+    warehouseSaveMode,
+    warehouseFileNames,
   } = input;
   const fields = criterion.inputSchema ?? [];
 
@@ -192,6 +199,8 @@ export function openOfficialCriterionForm(input: {
       cycleId,
       prefill: prefill ?? null,
       sourceAchievementId: sourceAchievementId ?? null,
+      warehouseSaveMode,
+      warehouseFileNames,
       floorSource: {
         scoring: criterion.scoring,
         inputSchema: criterion.inputSchema,

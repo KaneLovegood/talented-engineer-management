@@ -1110,6 +1110,8 @@ export function KstnApplicationLetterPreview({
           templateConfig.blocks.map((block) => (
             <div
               key={block.id}
+              data-block-id={block.id}
+              data-block-type={block.type}
               style={{
                 marginTop: `${block.style.marginTop ?? 0}px`,
                 marginBottom: `${block.style.marginBottom ?? 0}px`,

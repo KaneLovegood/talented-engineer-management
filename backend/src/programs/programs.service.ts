@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 
@@ -15,6 +16,11 @@ import type { ListProgramsQueryDto } from './dto/list-programs-query.dto';
 import type { UpdateProgramDto } from './dto/update-program.dto';
 import { parseEntryCohortCode } from './program-cohort';
 import { ProgramDeletionService } from './program-deletion.service';
+import {
+  getPendingActionStatusesForUser,
+  type PendingAcademicAffairsAction,
+  ProgramPendingActionsService,
+} from './program-pending-actions.service';
 import { type ProgramScopeFilter, ProgramsRepository } from './programs.repository';
 import type { ProgramDocument, ProgramStatus } from './schemas/program.schema';
 
@@ -47,6 +53,7 @@ export class ProgramsService {
     private readonly programsRepository: ProgramsRepository,
     private readonly fileStorage: AchievementFileStorageService,
     private readonly deletionService: ProgramDeletionService,
+    @Optional() private readonly pendingActionsService?: ProgramPendingActionsService,
   ) {}
 
   async getCreationOptions(user: AuthUser) {
@@ -75,7 +82,10 @@ export class ProgramsService {
     };
   }
 
-  private async enrichProgramSummaries(programs: ProgramDocument[]) {
+  private async enrichProgramSummaries(
+    programs: ProgramDocument[],
+    pendingActionMap?: Map<string, PendingAcademicAffairsAction>,
+  ) {
     if (!programs.length) {
       return [];
     }
@@ -94,9 +104,15 @@ export class ProgramsService {
     );
 
     return programs.map((program) => {
-      const totalClassCapacity = (
-        classCapacitiesByProgramId.get(program._id.toString()) ?? []
-      ).reduce<number>((total, capacity) => total + (capacity ?? 0), 0);
+      const programId = program._id.toString();
+      const totalClassCapacity = (classCapacitiesByProgramId.get(programId) ?? []).reduce<number>(
+        (total, capacity) => total + (capacity ?? 0),
+        0,
+      );
+      const pendingAction = pendingActionMap?.get(programId);
+      const firstEmbeddedClassId = program.classes?.[0]?._id
+        ? String(program.classes[0]._id)
+        : null;
       return {
         code: program.code,
         createdAt: program.createdAt.toISOString(),
@@ -105,15 +121,34 @@ export class ProgramsService {
         entryYear: program.entryYear,
         facultyCode: program.facultyCode,
         facultyName: facultyNames.get(program.facultyCode) ?? program.facultyCode,
-        id: program._id.toString(),
+        id: programId,
         majorCode: program.majorCode,
         majorName: majorNames.get(program.majorCode) ?? program.majorCode,
         name: program.name,
+        ...(pendingActionMap
+          ? {
+              pendingAcademicAffairsAction: pendingAction
+                ? {
+                    ...pendingAction,
+                    primaryClassId: pendingAction.primaryClassId ?? firstEmbeddedClassId,
+                  }
+                : null,
+            }
+          : {}),
         status: program.status,
         talentedEngineerYear: program.talentedEngineerYear,
         totalClassCapacity,
       };
     });
+  }
+
+  private combineFilter(
+    baseFilter: Record<string, unknown>,
+    extraCondition: Record<string, unknown>,
+  ): Record<string, unknown> {
+    return Object.keys(baseFilter).length > 0
+      ? { $and: [baseFilter, extraCondition] }
+      : extraCondition;
   }
 
   async listPrograms(user: AuthUser, query: ListProgramsQueryDto = {}) {
@@ -161,17 +196,67 @@ export class ProgramsService {
           ? scopeFilter
           : requestedFilter;
 
+    const pendingStatuses = this.pendingActionsService ? getPendingActionStatusesForUser(user) : [];
+    const prioritizePendingActions = pendingStatuses.length > 0;
+    const pendingActionMap = prioritizePendingActions
+      ? await this.pendingActionsService!.findPendingActionsByProgramId(pendingStatuses)
+      : undefined;
+    const pendingProgramIds = pendingActionMap ? Array.from(pendingActionMap.keys()) : [];
+
     const isPaginated = query.page !== undefined;
     if (isPaginated) {
       const page = Math.max(1, query.page ?? 1);
       const limit = Math.max(1, query.limit ?? 20);
       const skip = (page - 1) * limit;
 
+      if (pendingActionMap && pendingProgramIds.length > 0) {
+        const pendingFilter = this.combineFilter(filter, { _id: { $in: pendingProgramIds } });
+        const nonPendingFilter = this.combineFilter(filter, { _id: { $nin: pendingProgramIds } });
+        const [pendingTotal, total] = await Promise.all([
+          this.programsRepository.countPrograms(pendingFilter),
+          this.programsRepository.countPrograms(filter),
+        ]);
+        const pendingTake = Math.min(limit, Math.max(0, pendingTotal - skip));
+        const nonPendingSkip = Math.max(0, skip - pendingTotal);
+        const nonPendingTake = limit - pendingTake;
+
+        const [pendingPrograms, nonPendingPrograms] = await Promise.all([
+          pendingTake > 0
+            ? this.programsRepository.findProgramsWithPagination(pendingFilter, skip, pendingTake)
+            : Promise.resolve([]),
+          nonPendingTake > 0
+            ? this.programsRepository.findProgramsWithPagination(
+                nonPendingFilter,
+                nonPendingSkip,
+                nonPendingTake,
+              )
+            : Promise.resolve([]),
+        ]);
+
+        const items = await this.enrichProgramSummaries(
+          [...pendingPrograms, ...nonPendingPrograms],
+          pendingActionMap,
+        );
+        const totalPages = Math.ceil(total / limit);
+        return {
+          items,
+          pagination: {
+            hasPreviousPage: page > 1,
+            hasNextPage: page < totalPages,
+            limit,
+            page,
+            total,
+            totalPages,
+          },
+          pendingActionCount: pendingTotal,
+        };
+      }
+
       const [programs, total] = await Promise.all([
         this.programsRepository.findProgramsWithPagination(filter, skip, limit),
         this.programsRepository.countPrograms(filter),
       ]);
-      const items = await this.enrichProgramSummaries(programs);
+      const items = await this.enrichProgramSummaries(programs, pendingActionMap);
       const totalPages = Math.ceil(total / limit);
       return {
         items,
@@ -183,11 +268,19 @@ export class ProgramsService {
           total,
           totalPages,
         },
+        ...(prioritizePendingActions ? { pendingActionCount: 0 } : {}),
       };
     }
 
     const programs = await this.programsRepository.findPrograms(filter);
-    return this.enrichProgramSummaries(programs);
+    const orderedPrograms =
+      pendingActionMap && pendingProgramIds.length > 0
+        ? [
+            ...programs.filter((program) => pendingActionMap.has(program._id.toString())),
+            ...programs.filter((program) => !pendingActionMap.has(program._id.toString())),
+          ]
+        : programs;
+    return this.enrichProgramSummaries(orderedPrograms, pendingActionMap);
   }
 
   async createProgram(dto: CreateProgramDto, user: AuthUser) {

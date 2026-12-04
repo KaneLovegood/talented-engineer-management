@@ -215,6 +215,8 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
 
   const { clearDraft, restoredFromDraft, savedDraft } = useCycleCreateDraft({
     enabled: hasCreatePermission && !createdCycle,
+    hasMultipleSelectableVersions:
+      availableVersions.filter((version) => version.selectable !== false).length > 1,
     initialType,
     onResetToDefaults: () => {
       setPickedProgramSummary(null);
@@ -264,6 +266,7 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
     }
     void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.all });
     void queryClient.invalidateQueries({ queryKey: ['template-library'] });
+    void queryClient.invalidateQueries({ queryKey: ['scoring', 'version'] });
   }, [queryClient, restoredFromDraft]);
 
   useEffect(() => {
@@ -281,8 +284,10 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
     setErrorMessage(null);
   }, [paramProgramId]);
 
+  const isOptionsBusy = isLoadingOptions || isFetchingOptions;
+
   useEffect(() => {
-    if (!selectedProgram || isLoadingOptions) {
+    if (!selectedProgram || isOptionsBusy) {
       return;
     }
     const selectableVersions = availableVersions.filter((version) => version.selectable !== false);
@@ -296,7 +301,7 @@ export function useAdmissionCycleCreate(gates: AdmissionCycleCreateStepGates = {
     if (!scoringRuleSetVersionId && selectableVersions.length === 1) {
       setScoringRuleSetVersionId(selectableVersions[0].id);
     }
-  }, [availableVersions, isLoadingOptions, scoringRuleSetVersionId, selectedProgram]);
+  }, [availableVersions, isOptionsBusy, scoringRuleSetVersionId, selectedProgram]);
 
   useEffect(() => {
     if (selectedProgram && !name && !isNameCustomized) {

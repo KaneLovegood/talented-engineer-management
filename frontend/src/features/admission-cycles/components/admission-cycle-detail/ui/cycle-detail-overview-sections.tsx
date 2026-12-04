@@ -1,7 +1,5 @@
 'use client';
 
-import { AlertCircle } from 'lucide-react';
-
 import type { AdmissionCycleDetailVM } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
 import { CycleDetailCriteriaField } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-criteria-field';
 import { CycleDetailReviewChart } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-review-chart';
@@ -12,7 +10,6 @@ import {
 import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import { CycleOverviewLayout } from '@/features/admission-cycles/components/shared/cycle-overview-layout';
 import { REVIEW_CYCLE_TYPE_LABELS } from '@/features/admission-cycles/types/admission-cycle.types';
-import { formatDateTime } from '@/lib/utils';
 
 interface CycleDetailOverviewSectionsProps {
   endParts: { date: string; time: string };
@@ -35,7 +32,6 @@ export function CycleDetailOverviewSections({
     applicationStatsQuery,
     cycle,
     hasApplicationsReadPermission,
-    isDraftStartPast,
     isRosterCycle,
     primaryClass,
     program,
@@ -75,17 +71,6 @@ export function CycleDetailOverviewSections({
 
   return (
     <CycleOverviewLayout
-      alertBanner={
-        isDraftStartPast ? (
-          <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-            <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            <span>
-              Thời gian bắt đầu dự kiến đã qua ({formatDateTime(cycle.applicationStartAt)}). Vui
-              lòng cập nhật lại thời gian bắt đầu trước khi kích hoạt đợt.
-            </span>
-          </div>
-        ) : undefined
-      }
       programCardProps={{
         academicYear: cycle.academicYear || null,
         cycleTypeLabel,

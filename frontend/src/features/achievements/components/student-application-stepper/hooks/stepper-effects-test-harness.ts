@@ -61,7 +61,6 @@ export function createScreen(overrides: Partial<EffectArgs> = {}) {
   const args: EffectArgs = {
     activeTab: 'APPLY_STEPPER',
     application: { applicationForm: {}, selections: [], status: 'DRAFT' },
-    applicationCriteria: [],
     applicationForm: screen.applicationForm,
     applicationQueryIsSuccess: true,
     canEditSubmitted: false,
@@ -74,7 +73,6 @@ export function createScreen(overrides: Partial<EffectArgs> = {}) {
     draftCacheKey: null,
     draftRevision: screen.draftRevision,
     editingSubmitted: false,
-    effectiveAchievements: [],
     explicitResubmitIds: [],
     isHistory: false,
     prefill: null,

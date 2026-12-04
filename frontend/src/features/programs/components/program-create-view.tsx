@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { useProgramCreate } from '@/features/programs/components/program-create/hooks/use-program-create';
 import { ProgramCreateAttributeTiles } from '@/features/programs/components/program-create/ui/program-create-attribute-tiles';
@@ -37,70 +38,66 @@ export function ProgramCreateView() {
 
   if (create.optionsQuery.isPending) {
     return (
-      <main className="bg-drive-bg min-h-dvh pt-20 pb-24 text-slate-900 transition-[padding-left] duration-200 sm:pt-22 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
-        <div className="mx-auto w-full max-w-[1400px] px-3 sm:px-6 lg:px-8">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:rounded-[28px] sm:p-8">
-            <FormSkeleton label="Đang tải dữ liệu khởi tạo chương trình..." />
-          </div>
+      <DriveSheetMain>
+        <div className="mx-auto w-full max-w-[1440px] px-4 py-4 sm:px-6 lg:px-8">
+          <FormSkeleton label="Đang tải dữ liệu khởi tạo chương trình..." />
         </div>
-      </main>
+      </DriveSheetMain>
     );
   }
 
   if (!create.options) {
     return (
-      <main className="bg-drive-bg min-h-dvh pt-20 pb-24 text-slate-900 transition-[padding-left] duration-200 sm:pt-22 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
-        <div className="mx-auto w-full max-w-[1400px] px-3 sm:px-6 lg:px-8">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-10 text-center shadow-2xs sm:rounded-[28px]">
-            <AlertCircle className="mx-auto size-10 text-rose-500" />
-            <h2 className="mt-3 text-lg font-bold text-slate-900">
-              Không thể tải thông tin biểu mẫu
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              {getApiErrorMessage(create.optionsQuery.error)}
-            </p>
-            <div className="mt-5">
-              <Link href="/dashboard/programs">
-                <Button
-                  variant="outline"
-                  className="rounded-full border-slate-300 px-5 text-sm font-medium hover:bg-slate-50"
-                >
-                  <ArrowLeft className="mr-1.5 size-4" /> Quay lại danh sách chương trình
-                </Button>
-              </Link>
-            </div>
+      <DriveSheetMain>
+        <div className="mx-auto w-full max-w-[1440px] px-4 py-10 text-center sm:px-6 lg:px-8">
+          <AlertCircle className="mx-auto size-10 text-rose-500" />
+          <h2 className="text-drive-text-main mt-3 text-lg font-bold">
+            Không thể tải thông tin biểu mẫu
+          </h2>
+          <p className="text-drive-text-muted mt-1 text-xs">
+            {getApiErrorMessage(create.optionsQuery.error)}
+          </p>
+          <div className="mt-5">
+            <Link href="/dashboard/programs">
+              <Button
+                variant="outline"
+                className="text-drive-text-main hover:bg-drive-card rounded-full border-slate-300 px-5 text-sm font-medium"
+              >
+                <ArrowLeft className="mr-1.5 size-4" /> Quay lại danh sách chương trình
+              </Button>
+            </Link>
           </div>
         </div>
-      </main>
+      </DriveSheetMain>
     );
   }
 
   return (
-    <main className="bg-drive-bg min-h-dvh pt-20 pb-24 text-slate-900 transition-[padding-left] duration-200 sm:pt-22 sm:pb-28 lg:pb-16 lg:pl-(--sidebar-width)">
-      <div className="mx-auto w-full max-w-[1400px] px-3 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:rounded-[28px] sm:p-6 lg:p-8">
-          {/* Header chuẩn Google Material 3 */}
-          <ProgramCreateHeader
-            isSubmitting={create.isSubmitting}
-            onCancel={create.handleCancelProgram}
-            onSubmit={create.handleCreateProgram}
-          />
+    <DriveSheetMain>
+      <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
+        {/* Header chuẩn Google Material 3 */}
+        <ProgramCreateHeader
+          isSubmitting={create.isSubmitting}
+          onCancel={create.handleCancelProgram}
+          onSubmit={create.handleCreateProgram}
+        />
 
-          {create.error && (
-            <div
-              role="alert"
-              className="mt-4 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2 text-xs font-medium text-rose-700 sm:text-sm"
-            >
-              {create.error}
-            </div>
-          )}
-
-          <form
-            id="program-create-form"
-            onSubmit={(e) => create.handleSubmit(e)}
-            className="mt-6 flex flex-col gap-6"
+        {create.error && (
+          <div
+            role="alert"
+            className="mt-4 rounded-2xl border border-rose-300/80 bg-rose-50 p-4 text-xs font-medium text-rose-800 sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
           >
-            {/* Tiêu đề chương trình hero input + Năm chip + Bản nháp chip */}
+            {create.error}
+          </div>
+        )}
+
+        <form
+          id="program-create-form"
+          onSubmit={(e) => create.handleSubmit(e)}
+          className="mt-6 flex flex-col gap-8"
+        >
+          <div className="flex flex-1 flex-col gap-6">
+            {/* Tiêu đề chương trình hero input + Năm chip */}
             <ProgramCreateHero
               autoGeneratedName={create.autoGeneratedName}
               highlightedField={create.highlightedField}
@@ -112,100 +109,102 @@ export function ProgramCreateView() {
               talentedEngineerYear={create.talentedEngineerYear}
             />
 
-            {/* Khối thuộc tính Google Drive: Khoa, Ngành, Khóa, Mã chương trình + Mô tả */}
-            <ProgramCreateAttributeTiles
-              availableMajors={create.availableMajors}
-              code={create.code}
-              description={create.description}
-              entryCohortNumber={create.entryCohortNumber}
-              facultyOptions={create.facultyOptions}
-              highlightedField={create.highlightedField}
-              isCodeCustomized={create.isCodeCustomized}
-              isSystemAdministrator={create.isSystemAdministrator}
-              majorCode={create.majorCode}
-              onClearError={() => create.setError(null)}
-              onCodeChange={create.setCustomCode}
-              onDescriptionChange={create.handleDescriptionChange}
-              onEntryCohortChange={create.handleEntryCohortChange}
-              onFacultyChange={create.setFacultyCode}
-              onMajorChange={create.handleMajorChange}
-              onQuickFillDescription={create.handleQuickFillDescription}
-              onResetToAutoCode={create.resetToAutoCode}
-              selectedFacultyCode={create.effectiveFacultyCode}
-              suggestions={create.suggestions}
-            />
+            {/* Khối thông tin chương trình F-pattern hairline bands (không viền ngoài) */}
+            <div>
+              <ProgramCreateAttributeTiles
+                availableMajors={create.availableMajors}
+                code={create.code}
+                description={create.description}
+                entryCohortNumber={create.entryCohortNumber}
+                facultyOptions={create.facultyOptions}
+                highlightedField={create.highlightedField}
+                isCodeCustomized={create.isCodeCustomized}
+                isSystemAdministrator={create.isSystemAdministrator}
+                majorCode={create.majorCode}
+                onClearError={() => create.setError(null)}
+                onCodeChange={create.setCustomCode}
+                onDescriptionChange={create.handleDescriptionChange}
+                onEntryCohortChange={create.handleEntryCohortChange}
+                onFacultyChange={create.setFacultyCode}
+                onMajorChange={create.handleMajorChange}
+                onQuickFillDescription={create.handleQuickFillDescription}
+                onResetToAutoCode={create.resetToAutoCode}
+                selectedFacultyCode={create.effectiveFacultyCode}
+                suggestions={create.suggestions}
+              />
+            </div>
+          </div>
 
-            {/* Danh sách lớp học chuẩn Google Drive M3 cards + 3-dots menu */}
-            <ProgramCreateClassesSection
-              editingClassIndex={create.editingClassIndex}
-              effectiveClasses={create.effectiveClasses}
-              handleAddClass={create.handleAddClass}
-              handleFormatClassCodes={create.handleFormatClassCodes}
-              handleOpenEditClass={create.handleOpenEditClass}
-              handleRemoveClass={create.handleRemoveClass}
-              handleSaveEditClass={create.handleSaveEditClass}
-              highlightedField={create.highlightedField}
-              onCloseEditClass={() => create.setEditingClassIndex(null)}
-              setTempClassCapacity={create.setTempClassCapacity}
-              setTempClassCode={create.setTempClassCode}
-              suggestedClassCodes={create.suggestedClassCodes}
-              tempClassCapacity={create.tempClassCapacity}
-              tempClassCode={create.tempClassCode}
-            />
-          </form>
-
-          {/* Modal cảnh báo và đồng bộ gợi ý trước khi lưu */}
-          <ProgramCreateSyncModal
-            code={create.code}
-            description={create.description}
+          {/* Danh sách lớp học chuẩn Google Drive M3 cards + 3-dots menu */}
+          <ProgramCreateClassesSection
+            editingClassIndex={create.editingClassIndex}
             effectiveClasses={create.effectiveClasses}
-            entryCohortNumber={create.entryCohortNumber}
-            isClassCodesCustomized={create.isClassCodesCustomized}
-            isOpen={create.isConfirmSaveModalOpen}
-            isSubmitting={create.isSubmitting}
-            name={create.name}
-            onApplyAll={create.handleApplyAllSuggestions}
-            onClose={() => create.handleReviewMismatchedField()}
-            onConfirmWithoutSync={() => {
-              create.setIsConfirmSaveModalOpen(false);
-              void create.handleSubmit(undefined, true);
-            }}
-            onReview={create.handleReviewMismatchedField}
+            handleAddClass={create.handleAddClass}
+            handleFormatClassCodes={create.handleFormatClassCodes}
+            handleOpenEditClass={create.handleOpenEditClass}
+            handleRemoveClass={create.handleRemoveClass}
+            handleSaveEditClass={create.handleSaveEditClass}
+            highlightedField={create.highlightedField}
+            onCloseEditClass={() => create.setEditingClassIndex(null)}
+            setTempClassCapacity={create.setTempClassCapacity}
+            setTempClassCode={create.setTempClassCode}
             suggestedClassCodes={create.suggestedClassCodes}
-            suggestions={create.suggestions}
+            tempClassCapacity={create.tempClassCapacity}
+            tempClassCode={create.tempClassCode}
           />
+        </form>
 
-          {/* Modal xác nhận trước khi tạo chương trình */}
-          <ProgramCreateConfirmModal
-            isOpen={create.isConfirmCreateModalOpen}
-            onClose={() => create.setIsConfirmCreateModalOpen(false)}
-            onConfirm={create.handleExecuteCreateProgram}
-            isLoading={create.isSubmitting}
-            name={create.name}
-            code={create.code}
-            facultyName={create.selectedFaculty?.name}
-            facultyCode={create.effectiveFacultyCode}
-            majorName={create.selectedMajor?.name}
-            majorCode={create.majorCode}
-            entryCohortNumber={create.entryCohortNumber}
-            talentedEngineerYear={create.talentedEngineerYear}
-            effectiveClasses={create.effectiveClasses}
-            totalCapacity={create.totalCapacity}
-            description={create.description}
-          />
+        {/* Modal cảnh báo và đồng bộ gợi ý trước khi lưu */}
+        <ProgramCreateSyncModal
+          code={create.code}
+          description={create.description}
+          effectiveClasses={create.effectiveClasses}
+          entryCohortNumber={create.entryCohortNumber}
+          isClassCodesCustomized={create.isClassCodesCustomized}
+          isOpen={create.isConfirmSaveModalOpen}
+          isSubmitting={create.isSubmitting}
+          name={create.name}
+          onApplyAll={create.handleApplyAllSuggestions}
+          onClose={() => create.handleReviewMismatchedField()}
+          onConfirmWithoutSync={() => {
+            create.setIsConfirmSaveModalOpen(false);
+            void create.handleSubmit(undefined, true);
+          }}
+          onReview={create.handleReviewMismatchedField}
+          suggestedClassCodes={create.suggestedClassCodes}
+          suggestions={create.suggestions}
+        />
 
-          {/* Modal hiển thị thành công và hướng dẫn tạo đợt xét tuyển đầu tiên */}
-          <ProgramCreateSuccessModal
-            isOpen={create.isSuccessModalOpen}
-            isLoading={create.isCreatingCycleFromModal}
-            onCreateCycle={create.handleCreateCycleFromModal}
-            onGoToDetail={create.handleGoToProgramDetail}
-          />
-        </div>
+        {/* Modal xác nhận trước khi tạo chương trình */}
+        <ProgramCreateConfirmModal
+          isOpen={create.isConfirmCreateModalOpen}
+          onClose={() => create.setIsConfirmCreateModalOpen(false)}
+          onConfirm={create.handleExecuteCreateProgram}
+          isLoading={create.isSubmitting}
+          name={create.name}
+          code={create.code}
+          facultyName={create.selectedFaculty?.name}
+          facultyCode={create.effectiveFacultyCode}
+          majorName={create.selectedMajor?.name}
+          majorCode={create.majorCode}
+          entryCohortNumber={create.entryCohortNumber}
+          talentedEngineerYear={create.talentedEngineerYear}
+          effectiveClasses={create.effectiveClasses}
+          totalCapacity={create.totalCapacity}
+          description={create.description}
+        />
+
+        {/* Modal hiển thị thành công và hướng dẫn tạo đợt xét tuyển đầu tiên */}
+        <ProgramCreateSuccessModal
+          isOpen={create.isSuccessModalOpen}
+          isLoading={create.isCreatingCycleFromModal}
+          onCreateCycle={create.handleCreateCycleFromModal}
+          onGoToDetail={create.handleGoToProgramDetail}
+        />
       </div>
 
       {/* Floating Assist Chip: [ (↓) Xem thêm ] cuộn xuống danh sách lớp */}
       <ScrollDownHint targetId="program-classes-section" />
-    </main>
+    </DriveSheetMain>
   );
 }
