@@ -82,6 +82,7 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
       queryClient.setQueryData(['system-config', 'admin'], updated);
       queryClient.setQueryData(['system-config'], updated);
       void queryClient.invalidateQueries({ queryKey: ['system-config'] });
+      void queryClient.invalidateQueries({ queryKey: ['ai-assistant', 'admin', 'analytics'] });
       toast.success('Đã lưu cấu hình và tài liệu huấn luyện Trợ lý ảo thành công');
     },
     onError: (error) => {
@@ -146,7 +147,16 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
           />
         )}
         {activeTab === 'playground' && <AssistantPlaygroundTab />}
-        {activeTab === 'analytics' && <AssistantAnalyticsTab />}
+        {activeTab === 'analytics' && (
+          <AssistantAnalyticsTab
+            config={assistantState}
+            isDirty={isDirty}
+            isSaving={updateMutation.isPending}
+            onChange={(patch) => setAssistantState((prev) => ({ ...prev, ...patch }))}
+            onReset={handleReset}
+            onSave={handleSave}
+          />
+        )}
       </div>
 
       {/* Floating Save Bar */}

@@ -4,6 +4,7 @@ import { BookOpen, Edit2, Eye, Plus, Sparkles, Trash2, Upload } from 'lucide-rea
 import React, { useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { notification as toast } from '@/lib/notification';
 
@@ -148,19 +149,20 @@ export function AssistantKnowledgeTab({ documents = [], onChange }: AssistantKno
   return (
     <div className="space-y-6">
       {/* Top Banner and Actions */}
-      <div className="border-line bg-surface flex flex-col gap-4 rounded-2xl border p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <BookOpen className="text-accent size-5" />
-            <h3 className="text-fg text-sm font-semibold">Kho tài liệu tri thức & Dữ liệu động</h3>
+      <div className="border-line bg-surface flex flex-col gap-3 rounded-2xl border px-4 py-3.5 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="bg-accent-soft text-accent flex size-9 shrink-0 items-center justify-center rounded-xl">
+            <BookOpen className="size-4.5" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-fg text-sm font-semibold">Kho tài liệu tri thức động</h3>
+            <p className="text-fg-muted truncate text-xs">
+              Nội dung Trợ lý ảo tra cứu theo thời gian thực ({documents.length} tài liệu)
+            </p>
           </div>
-          <p className="text-fg-muted text-xs">
-            Các nội dung dưới đây được Trợ lý ảo tra cứu và đối chiếu theo thời gian thực để trả lời
-            người dùng.
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 lg:flex-nowrap">
           <input
             ref={fileInputRef}
             type="file"
@@ -170,29 +172,40 @@ export function AssistantKnowledgeTab({ documents = [], onChange }: AssistantKno
           />
           <Button
             type="button"
-            variant="drive-outline"
+            variant="drive-ghost"
             size="sm"
             shape="pill"
             onClick={() => fileInputRef.current?.click()}
+            className="h-8 px-3 text-xs whitespace-nowrap"
           >
-            <Upload className="mr-1.5 size-3.5" />
-            Nhập tệp .md
+            <Upload className="size-3.5" />
+            <span>Nhập .md</span>
           </Button>
           <Button
             type="button"
-            variant="drive-outline"
+            variant="drive-tonal"
             size="sm"
             shape="pill"
             onClick={handleLoadFullTrainingPack}
+            className="h-8 px-3 text-xs whitespace-nowrap"
           >
-            <Sparkles className="mr-1.5 size-3.5" />
-            {missingDefaultDocs.length > 0
-              ? `Nạp bộ tài liệu chuẩn (+${missingDefaultDocs.length})`
-              : 'Đồng bộ bộ tài liệu chuẩn'}
+            <Sparkles className="size-3.5" />
+            <span>
+              {missingDefaultDocs.length > 0
+                ? `Nạp mẫu chuẩn (+${missingDefaultDocs.length})`
+                : 'Đồng bộ mẫu chuẩn'}
+            </span>
           </Button>
-          <Button type="button" variant="default" size="sm" shape="pill" onClick={startCreate}>
-            <Plus className="mr-1.5 size-4" />
-            Thêm tài liệu tri thức
+          <Button
+            type="button"
+            variant="drive-primary"
+            size="sm"
+            shape="pill"
+            onClick={startCreate}
+            className="h-8 px-3.5 text-xs font-semibold whitespace-nowrap"
+          >
+            <Plus className="size-3.5" />
+            <span>Thêm tài liệu</span>
           </Button>
         </div>
       </div>
@@ -467,36 +480,19 @@ export function AssistantKnowledgeTab({ documents = [], onChange }: AssistantKno
         </div>
       )}
       {/* Confirmation Modal for Delete */}
-      {deletingId && (
-        <div
-          className="bg-fg/30 fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[1px]"
-          onClick={() => setDeletingId(null)}
-        >
-          <div
-            className="border-line bg-surface w-full max-w-sm rounded-2xl border p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h4 className="text-fg text-sm font-bold">Xác nhận xóa tài liệu</h4>
-            <p className="text-fg-muted mt-2 text-xs">
-              Bạn có chắc chắn muốn xóa tài liệu tri thức này không? Thao tác này sẽ xóa nội dung
-              khỏi bộ nhớ tra cứu của Trợ lý ảo.
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button type="button" variant="outline" size="xs" onClick={() => setDeletingId(null)}>
-                Hủy
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="xs"
-                onClick={() => confirmDelete(deletingId)}
-              >
-                Xác nhận xóa
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmationModal
+        isOpen={Boolean(deletingId)}
+        variant="danger"
+        title="Xác nhận xóa tài liệu"
+        description="Bạn có chắc chắn muốn xóa tài liệu tri thức này khỏi bộ nhớ tra cứu của Trợ lý ảo?"
+        confirmText="Xác nhận xóa"
+        onClose={() => setDeletingId(null)}
+        onConfirm={() => {
+          if (deletingId) {
+            confirmDelete(deletingId);
+          }
+        }}
+      />
     </div>
   );
 }

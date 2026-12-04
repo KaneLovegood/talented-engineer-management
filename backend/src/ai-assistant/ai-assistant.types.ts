@@ -1,7 +1,7 @@
 export type AiProviderKind =
   'gemini' | 'groq' | 'openrouter' | 'ollama' | 'openai-compatible' | 'local-fallback';
 
-export type AiConfiguredMode = 'auto' | AiProviderKind;
+export type AiConfiguredMode = 'auto' | 'priority_fallback' | 'smart_routing' | AiProviderKind;
 
 export interface AiSuggestedAction {
   href: string;
@@ -11,6 +11,29 @@ export interface AiSuggestedAction {
 export interface AiCitation {
   label: string;
   source: string;
+}
+
+export interface AiImageAttachmentInput {
+  dataUrl: string;
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  name?: string;
+}
+
+export interface AiTokenUsage {
+  completionTokens: number;
+  promptTokens: number;
+  totalTokens: number;
+}
+
+export interface AiPendingAction {
+  dueDate?: string | null;
+  endTime?: string | null;
+  id: string;
+  location?: string | null;
+  startTime?: string | null;
+  status?: 'pending' | 'confirmed' | 'dismissed';
+  title: string;
+  type: 'CREATE_TASK' | 'CREATE_CALENDAR_EVENT';
 }
 
 export interface AiMessageFeedback {
@@ -59,11 +82,13 @@ export interface AiToolExecutionResult {
   citations?: AiCitation[];
   data: unknown;
   name: string;
+  pendingAction?: AiPendingAction | null;
   suggestedActions?: AiSuggestedAction[];
   visualGuide?: AiVisualGuide | null;
 }
 
 export interface AiChatMessageResponse {
+  attachmentName?: string | null;
   citations: AiCitation[];
   clientMessageId: string | null;
   content: string;
@@ -74,9 +99,11 @@ export interface AiChatMessageResponse {
   id: string;
   latencyMs: number | null;
   model: string | null;
+  pendingAction?: AiPendingAction | null;
   provider: string | null;
   role: 'user' | 'assistant';
   suggestedActions: AiSuggestedAction[];
+  tokenUsage?: AiTokenUsage | null;
   toolsUsed: string[];
   visualGuide: AiVisualGuide | null;
 }
@@ -118,8 +145,10 @@ export interface AiAgentRunResult {
   followUpPrompts?: string[];
   latencyMs?: number;
   model: string;
+  pendingAction?: AiPendingAction | null;
   provider: AiProviderKind;
   suggestedActions: AiSuggestedAction[];
+  tokenUsage?: AiTokenUsage | null;
   toolsUsed: string[];
   visualGuide: AiVisualGuide | null;
 }
@@ -131,9 +160,13 @@ export interface AiConversationTurn {
 
 export interface AiProviderHealthItem {
   cooldownUntil: string | null;
+  id: string;
+  label: string;
   lastError: string | null;
   model: string;
   provider: Exclude<AiProviderKind, 'local-fallback'>;
+  role: 'general' | 'fast' | 'smart';
+  source: 'admin' | 'env';
   status: 'healthy' | 'cooldown';
 }
 
@@ -167,6 +200,18 @@ export interface AiAdminAnalyticsResponse {
     candidates: AiProviderHealthItem[];
     isExternalLlmConfigured: boolean;
     mode: string;
+    orchestrationStrategy: 'priority_fallback' | 'smart_routing';
+  };
+  tokenUsageLast30Days?: {
+    byModel: Array<{
+      model: string;
+      provider: string;
+      requests: number;
+      totalTokens: number;
+    }>;
+    completionTokens: number;
+    promptTokens: number;
+    totalTokens: number;
   };
   usageLast30Days: {
     avgLatencyMs: number | null;
@@ -200,4 +245,69 @@ export interface AiPlaygroundResponse {
     reply: string;
   } | null;
   visualGuide: AiVisualGuide | null;
+}
+
+export interface AiHealthCheckProviderItem {
+  error: string | null;
+  id: string;
+  label: string;
+  latencyMs: number;
+  model: string;
+  ok: boolean;
+  provider: Exclude<AiProviderKind, 'local-fallback'>;
+  replyPreview: string | null;
+  role: 'general' | 'fast' | 'smart';
+  source: 'admin' | 'env';
+  supportsTools: boolean;
+}
+
+export interface AiAgentHealthCheckResponse {
+  checkedAt: string;
+  checks: {
+    cache: { detail: string; ok: boolean; status: 'pass' | 'warn' };
+    knowledgeBase: {
+      chunkCount: number;
+      customDocCount: number;
+      detail: string;
+      ok: boolean;
+      probeLatencyMs: number;
+      status: 'pass' | 'warn';
+    };
+    orchestration: {
+      detail: string;
+      enableHybridPreGrounding: boolean;
+      ok: boolean;
+      routingStrategy: 'priority_fallback' | 'smart_routing';
+      status: 'pass' | 'warn';
+      strictGrounding: boolean;
+    };
+    securityGuard: { detail: string; ok: boolean; status: 'pass' | 'fail' };
+  };
+  isDraftConfig: boolean;
+  overallStatus: 'healthy' | 'degraded' | 'unhealthy';
+  providers: AiHealthCheckProviderItem[];
+  summary: string;
+  totalLatencyMs: number;
+}
+
+export interface AiEvalCaseResult {
+  audience: 'STUDENT' | 'STAFF';
+  category: string;
+  id: string;
+  latencyMs: number;
+  llmModel?: string | null;
+  llmProvider?: string | null;
+  notes: string;
+  passed: boolean;
+  query: string;
+  replyPreview?: string | null;
+}
+
+export interface AiEvalRunResponse {
+  cases: AiEvalCaseResult[];
+  passRate: number;
+  passedCount: number;
+  ranLlm: boolean;
+  totalCount: number;
+  totalLatencyMs: number;
 }

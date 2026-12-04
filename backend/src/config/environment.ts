@@ -29,6 +29,26 @@ function parsePositiveInteger(environment: Environment, key: string, defaultValu
   return parsed;
 }
 
+function parseNonNegativeInteger(
+  environment: Environment,
+  key: string,
+  defaultValue: number,
+): number {
+  const rawValue = environment[key]?.trim();
+
+  if (!rawValue) {
+    return defaultValue;
+  }
+
+  const parsed = Number(rawValue);
+
+  if (!Number.isSafeInteger(parsed) || parsed < 0) {
+    throw new Error(`Expected a non-negative integer for ${key}, received "${rawValue}".`);
+  }
+
+  return parsed;
+}
+
 function parseRequiredString(environment: Environment, key: string, testDefault: string): string {
   const value = environment[key]?.trim();
 
@@ -119,8 +139,11 @@ export function validateEnvironment(environment: Environment): Record<string, un
     ? parseRequiredString(environment, 'MINIO_ROOT_PASSWORD', 'test-minio-password')
     : environment.MINIO_ROOT_PASSWORD?.trim() || undefined;
   const aiProvider = parseAiProvider(environment.AI_PROVIDER);
-  const aiRequestTimeoutMs = parsePositiveInteger(environment, 'AI_REQUEST_TIMEOUT_MS', 25_000);
-  const ollamaNumThread = parsePositiveInteger(environment, 'OLLAMA_NUM_THREAD', 2);
+  const aiRequestTimeoutMs = parsePositiveInteger(environment, 'AI_REQUEST_TIMEOUT_MS', 45_000);
+  const ollamaNumThread = parseNonNegativeInteger(environment, 'OLLAMA_NUM_THREAD', 0);
+  const ollamaNumCtx = parsePositiveInteger(environment, 'OLLAMA_NUM_CTX', 2048);
+  const ollamaMaxTokens = parsePositiveInteger(environment, 'OLLAMA_MAX_TOKENS', 512);
+  const ollamaKeepAlive = environment.OLLAMA_KEEP_ALIVE?.trim() || '120m';
 
   return {
     ...environment,
@@ -156,6 +179,9 @@ export function validateEnvironment(environment: Environment): Record<string, un
     OLLAMA_BASE_URL: environment.OLLAMA_BASE_URL?.trim() || undefined,
     OLLAMA_MODEL: environment.OLLAMA_MODEL?.trim() || 'qwen2.5:7b',
     OLLAMA_NUM_THREAD: ollamaNumThread,
+    OLLAMA_NUM_CTX: ollamaNumCtx,
+    OLLAMA_MAX_TOKENS: ollamaMaxTokens,
+    OLLAMA_KEEP_ALIVE: ollamaKeepAlive,
     AI_KNOWLEDGE_DIR: environment.AI_KNOWLEDGE_DIR?.trim() || undefined,
     AI_REQUEST_TIMEOUT_MS: aiRequestTimeoutMs,
     AI_WARMUP_ENABLED: environment.AI_WARMUP_ENABLED?.trim() || 'true',

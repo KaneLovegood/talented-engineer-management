@@ -152,7 +152,7 @@ export function isGreetingOrIdentityQuery(message: string): boolean {
   }
 
   const words = clean.split(' ');
-  if (words.length > 9) {
+  if (words.length > 11) {
     return false;
   }
 

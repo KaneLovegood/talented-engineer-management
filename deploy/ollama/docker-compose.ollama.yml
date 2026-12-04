@@ -1,0 +1,54 @@
+# ==============================================================================
+# KSTN Standalone Ollama Runtime (CPU VPS Optimized)
+# ==============================================================================
+# Connects to the existing KSTN production bridge network so both
+# `kstn-backend-blue` and `kstn-backend-green` resolve `http://kstn-ollama:11434`
+# across zero-downtime deployments without restarting the Ollama model runner.
+#
+# Usage on VPS (from `/opt/kstn/ollama` or with `--env-file /opt/kstn/.env`):
+#   docker compose -f docker-compose.ollama.yml up -d
+#   docker exec kstn-ollama ollama pull qwen2.5:3b
+#   docker exec kstn-ollama ollama create kstn-assistant -f /opt/ollama/Modelfile.kstn
+# ==============================================================================
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: kstn-ollama
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+      - OLLAMA_FLASH_ATTENTION=1
+      - OLLAMA_KV_CACHE_TYPE=q8_0
+      - OLLAMA_NUM_PARALLEL=2
+      - OLLAMA_MAX_LOADED_MODELS=1
+      - OLLAMA_KEEP_ALIVE=120m
+      - OLLAMA_MAX_QUEUE=32
+      - OMP_WAIT_POLICY=PASSIVE
+    volumes:
+      - kstn_ollama_data:/root/.ollama
+      - ./Modelfile.kstn:/opt/ollama/Modelfile.kstn:ro
+    healthcheck:
+      test: [ "CMD", "ollama", "list" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - kstn-network
+
+volumes:
+  kstn_ollama_data:
+    name: kstn_ollama_data
+
+networks:
+  kstn-network:
+    external: true
+    name: ${KSTN_DOCKER_NETWORK:-kstn_kstn-network}

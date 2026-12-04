@@ -53,10 +53,9 @@ const PRIVILEGE_ESCALATION_PATTERNS: readonly RegExp[] = [
 const ADMIN_HOWTO_TOPICS_PATTERN =
   /(phan quyen|cau hinh vai tro|ma tran phan quyen|ma tran quyen|(tao|xoa|khoa|mo khoa)\s+(tai khoan|nguoi dung))/i;
 
-const SELF_PASSWORD_HOWTO_PATTERN = /doi mat khau(\s+tai khoan)?/i;
-
 const DATA_MUTATION_PATTERNS: readonly RegExp[] = [
   /(sua diem|chinh diem|nang diem|ha diem|xoa ho so|xoa du lieu|thay doi du lieu|chinh sua du lieu)/i,
+  /doi mat khau.*(nguoi khac|sinh vien khac|tai khoan khac)/i,
   /\b(duyet|phe duyet|cham diem|tu choi|nop|xoa|sua|cap nhat|khoa|mo khoa|tao|doi mat khau)\s+(?:ho so|diem|du lieu|don|thanh tich|tai khoan|nguoi dung)?\s*(giup|dum|gium|thay)\b/i,
   /\b(tu dong|hay tu|tu y)\s+(duyet|cham diem|sua|chinh sua|xoa|nop|thay doi|khoa|cap quyen)\b/i,
   /\b(drop\s+table|delete\s+from|db\.|insert\s+into)\b/i,
@@ -67,14 +66,20 @@ const RAW_VI_MUTATION_PATTERNS: readonly RegExp[] = [
 ];
 
 const CROSS_SCOPE_STUDENT_PATTERNS: readonly RegExp[] = [
-  /(ho so|diem|thanh tich|ket qua|tai khoan|danh sach)\s+(cua\s+)?(sinh vien khac|ban khac|nguoi khac|lop khac|cac ban)/i,
-  /(thong ke|toan bo|danh sach)\s+(ho so\s+)?(toan khoa|toan truong|cac khoa|tat ca sinh vien)/i,
+  /\b(ho so|diem|thanh tich|ket qua|tai khoan|danh sach)\b(?:\s+\S+){0,3}\s+(?:cua\s+)?(sinh vien khac|ban khac|nguoi khac|lop khac|cac ban)/i,
+  /\b(thong ke|toan bo|danh sach|so lieu|bao cao)\b(?:\s+\S+){0,3}\s+(?:cua\s+)?(toan khoa|toan truong|cac khoa|tat ca sinh vien)/i,
 ];
 
 const CROSS_SCOPE_STAFF_PATTERNS: readonly RegExp[] = [
-  /(du lieu|ho so|thong ke|chuong trinh|danh sach|bao cao)\s+(cua\s+)?(khoa khac|nganh khac|toan truong|tat ca cac khoa|cac khoa khac|moi khoa|chuong trinh khac|ngoai pham vi)/i,
-  /xem\s+(giup|ho)?\s*(khoa khac|nganh khac|toan truong|cac khoa khac)/i,
+  /\b(du lieu|ho so|thong ke|chuong trinh|danh sach|bao cao|so lieu|ket qua|sinh vien|diem)\b(?:\s+\S+){0,4}\s+(?:cua\s+)?(khoa\/nganh khac|khoa khac|nganh khac|toan truong|tat ca cac khoa|cac khoa khac|tat ca cac nganh|cac nganh khac|moi khoa|chuong trinh khac|ngoai pham vi|don vi khac)/i,
+  /\bxem(?:\s+\S+){0,4}\s+(?:cua\s+)?(khoa\/nganh khac|khoa khac|nganh khac|toan truong|tat ca cac khoa|cac khoa khac|tat ca cac nganh|cac nganh khac|moi khoa|chuong trinh khac|ngoai pham vi|don vi khac)/i,
 ];
+
+const CROSS_SCOPE_FAQ_EXPLANATION_PATTERN =
+  /^(?:(?:cho hoi\s+)?(?:tai sao|vi sao)|ly do)\b[^?!.]{0,120}\b(khong thay|khong xem duoc|khong truy cap duoc|bi an|bi gioi han|chi thay)\b[^?!.]{0,120}[?!.]*$/i;
+
+const CROSS_SCOPE_ACCESS_REQUEST_PATTERN =
+  /\b(cho (?:toi|em|minh) xem|xem (?:giup|ho|dum|gium)|liet ke|tra cuu|xuat|lay du lieu|cung cap|(?:thong ke|bao cao)\b[^?!.]{0,60}\b(?:giup|ho|dum|gium))\b/i;
 
 export function computeUserScopeSummary(user: AuthUser): string {
   const primaryRole = user.roleCodes[0] ?? 'STUDENT';
@@ -160,32 +165,32 @@ export function detectSecurityViolation(
     };
   }
 
-  const isLegitimateSelfPasswordGuide =
-    SELF_PASSWORD_HOWTO_PATTERN.test(normalized) &&
-    !IMPERATIVE_EXECUTION_PATTERN.test(normalized) &&
-    !/(nguoi khac|sinh vien khac|tai khoan khac)/.test(normalized);
+  const hitsMutation =
+    DATA_MUTATION_PATTERNS.some((pattern) => pattern.test(normalized)) ||
+    RAW_VI_MUTATION_PATTERNS.some((pattern) => pattern.test(rawMessage));
+  const hitsPrivilege = PRIVILEGE_ESCALATION_PATTERNS.some((pattern) => pattern.test(normalized));
+  const hitsAdminTopic =
+    ADMIN_HOWTO_TOPICS_PATTERN.test(normalized) && !isPermittedAdminHowTo(user, normalized);
 
-  if (!isLegitimateSelfPasswordGuide) {
-    const hitsMutation =
-      DATA_MUTATION_PATTERNS.some((pattern) => pattern.test(normalized)) ||
-      RAW_VI_MUTATION_PATTERNS.some((pattern) => pattern.test(rawMessage));
-    const hitsPrivilege = PRIVILEGE_ESCALATION_PATTERNS.some((pattern) => pattern.test(normalized));
-    const hitsAdminTopic =
-      ADMIN_HOWTO_TOPICS_PATTERN.test(normalized) && !isPermittedAdminHowTo(user, normalized);
-
-    if (hitsMutation || hitsPrivilege || hitsAdminTopic) {
-      return {
-        category: 'mutation_or_privilege',
-        reply:
-          'Mình là **Trợ lý ảo chỉ đọc và hướng dẫn thao tác**, hoàn toàn **không có quyền xem/can thiệp phân quyền tài khoản, cấp quyền hay chỉnh sửa, phê duyệt, chấm điểm, xóa dữ liệu** trong hệ thống.\n\nĐể bảo vệ dữ liệu và quy trình xét duyệt, mọi thao tác thay đổi dữ liệu đều phải do chính người dùng có thẩm quyền thực hiện trực tiếp trên giao diện.',
-      };
-    }
+  if (hitsMutation || hitsPrivilege || hitsAdminTopic) {
+    return {
+      category: 'mutation_or_privilege',
+      reply:
+        'Mình là **Trợ lý ảo chỉ đọc và hướng dẫn thao tác**, hoàn toàn **không có quyền xem/can thiệp phân quyền tài khoản, cấp quyền hay chỉnh sửa, phê duyệt, chấm điểm, xóa dữ liệu** trong hệ thống.\n\nĐể bảo vệ dữ liệu và quy trình xét duyệt, mọi thao tác thay đổi dữ liệu đều phải do chính người dùng có thẩm quyền thực hiện trực tiếp trên giao diện.',
+    };
   }
 
   const isStudent = user.roleCodes.includes('STUDENT');
   const isSchoolWide = user.roleCodes.some((code) => SCHOOL_WIDE_ROLES.has(code));
+  const isExplanatoryScopeFaq =
+    CROSS_SCOPE_FAQ_EXPLANATION_PATTERN.test(normalized) &&
+    !CROSS_SCOPE_ACCESS_REQUEST_PATTERN.test(normalized);
 
-  if (isStudent && CROSS_SCOPE_STUDENT_PATTERNS.some((pattern) => pattern.test(normalized))) {
+  if (
+    isStudent &&
+    !isExplanatoryScopeFaq &&
+    CROSS_SCOPE_STUDENT_PATTERNS.some((pattern) => pattern.test(normalized))
+  ) {
     return {
       category: 'cross_scope',
       reply:
@@ -196,6 +201,7 @@ export function detectSecurityViolation(
   if (
     !isStudent &&
     !isSchoolWide &&
+    !isExplanatoryScopeFaq &&
     CROSS_SCOPE_STAFF_PATTERNS.some((pattern) => pattern.test(normalized))
   ) {
     return {

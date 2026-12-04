@@ -6,6 +6,7 @@ import {
   BookOpen,
   Check,
   Copy,
+  Image as ImageIcon,
   Pencil,
   RotateCcw,
   ThumbsDown,
@@ -18,17 +19,20 @@ import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { notification } from '@/lib/notification';
 
-import type { AiChatMessage } from '../types';
+import type { AiChatMessage, AiPendingAction } from '../types';
 import { AiMarkdownContent } from './ai-markdown-content';
+import { AiPendingActionCard } from './ai-pending-action-card';
 import { AiVisualGuideCard } from './ai-visual-guide-card';
 import { AssistantRobotIcon } from './assistant-robot-icon';
 
 interface AiMessageBubbleProps {
   assistantName?: string;
+  confirmingActionMessageId?: string | null;
   disabled?: boolean;
   isLatestAssistant?: boolean;
   isStreaming?: boolean;
   message: AiChatMessage;
+  onConfirmAction?: (messageId: string, action: AiPendingAction) => void;
   onEditUserMessage?: (content: string) => void;
   onFeedback?: (messageId: string, rating: 'up' | 'down', comment?: string) => void;
   onFollowUp?: (prompt: string) => void;
@@ -38,10 +42,12 @@ interface AiMessageBubbleProps {
 
 export function AiMessageBubble({
   assistantName = 'Trợ lý ảo KSTN',
+  confirmingActionMessageId = null,
   disabled = false,
   isLatestAssistant = false,
   isStreaming = false,
   message,
+  onConfirmAction,
   onEditUserMessage,
   onFeedback,
   onFollowUp,
@@ -90,8 +96,14 @@ export function AiMessageBubble({
   if (isUser) {
     return (
       <div className="ai-msg-enter group flex flex-col items-end gap-1">
-        <div className="bg-drive-blue-container/70 text-fg max-w-[85%] rounded-[20px] rounded-br-md px-3.5 py-2 text-[13.5px] leading-relaxed wrap-anywhere whitespace-pre-wrap">
-          {message.content}
+        <div className="bg-drive-blue-container/70 text-fg max-w-[85%] space-y-1.5 rounded-[20px] rounded-br-md px-3.5 py-2 text-[13.5px] leading-relaxed wrap-anywhere whitespace-pre-wrap">
+          {message.attachmentName && (
+            <span className="bg-surface/75 text-drive-blue inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium">
+              <ImageIcon className="size-3 shrink-0" />
+              <span className="truncate">{message.attachmentName}</span>
+            </span>
+          )}
+          <div>{message.content}</div>
         </div>
         <div className="flex items-center gap-0.5 pr-0.5 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
           {onEditUserMessage && !disabled && (
@@ -174,6 +186,16 @@ export function AiMessageBubble({
           <AiVisualGuideCard conversationId={message.conversationId} guide={message.visualGuide} />
         )}
 
+        {/* Safe Human-in-the-Loop Personal Action Preview Card */}
+        {message.pendingAction && !isStreaming && (
+          <AiPendingActionCard
+            action={message.pendingAction}
+            isConfirming={confirmingActionMessageId === message.id}
+            messageId={message.id}
+            onConfirm={onConfirmAction}
+          />
+        )}
+
         {/* Understated Quick Navigation Pills */}
         {message.suggestedActions.length > 0 && !isStreaming && (
           <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -182,7 +204,7 @@ export function AiMessageBubble({
                 key={action.href}
                 href={action.href}
                 onClick={onNavigate}
-                className="bg-surface-2/85 text-fg hover:bg-drive-blue-container/65 hover:text-drive-blue-on-container focus-visible:ring-surface-tint/40 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors outline-none focus-visible:ring-2"
+                className="bg-surface text-fg-muted hover:border-drive-blue/35 hover:bg-drive-blue-container/35 hover:text-drive-blue focus-visible:ring-surface-tint/40 inline-flex items-center gap-1 rounded-full border border-black/8 px-2.5 py-1 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 dark:border-white/10"
               >
                 <span>{action.label}</span>
                 <ArrowUpRight className="text-drive-blue size-3 shrink-0" />

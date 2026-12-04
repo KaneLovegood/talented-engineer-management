@@ -126,3 +126,7 @@ export function openAiAssistant(initialPrompt?: string, options?: { autoSend?: b
 export function closeAiAssistant(): void {
   useAiAssistantStore.getState().closeAi();
 }
+
+export function minimizeAiAssistant(): void {
+  useAiAssistantStore.getState().minimizeAi();
+}

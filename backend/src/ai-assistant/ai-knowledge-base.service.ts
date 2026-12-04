@@ -12,10 +12,24 @@ import {
 import { ConfigService } from '@nestjs/config';
 
 import type { AuthUser } from '../auth/auth.types';
+import type { AssistantProviderConfig } from '../system-config/assistant-config.defaults';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { AiCacheService } from './ai-cache.service';
-import { normalizeRagText, rankKnowledgeChunks } from './ai-rag-scorer';
+import {
+  buildChunkDedupKey,
+  extractChunkSectionPrefix,
+  normalizeRagText,
+  rankKnowledgeChunks,
+} from './ai-rag-scorer';
 import { sanitizeUntrustedText } from './ai-security-guard';
+import {
+  cosineSimilarity,
+  type EmbeddingProviderTarget,
+  embedTextsBatch,
+  extractColloquialSemanticTerms,
+  fuseBm25AndVectorRanks,
+  resolveEmbeddingProvider,
+} from './ai-semantic-rag.helper';
 
 export interface KnowledgeChunk {
   audience: 'STUDENT' | 'STAFF' | 'BOTH';
@@ -35,21 +49,19 @@ export interface KnowledgeSearchHit {
 
 const SAFE_MD_FILE_PATTERN = /^[a-zA-Z0-9._-]+\.md$/;
 const L1_CACHE_TTL_MS = 300_000;
+const MAX_VECTOR_INDEX_CHUNKS = 120;
+const QUERY_EMBED_TIMEOUT_MS = 1_500;
+const VECTOR_WARMUP_COOLDOWN_MS = 120_000;
+const QUERY_EMBED_COOLDOWN_MS = 60_000;
+
+const STAFF_FILENAME_MARKERS = ['giang-vien', 'staff', 'can-bo', 'quan-tri'];
 
 function inferAudienceFromFilename(filename: string): 'STUDENT' | 'STAFF' | 'BOTH' {
   const lower = filename.toLowerCase();
   if (lower.includes('sinh-vien') || lower.includes('student')) {
     return 'STUDENT';
   }
-  if (
-    lower.includes('giang-vien') ||
-    lower.includes('staff') ||
-    lower.includes('can-bo') ||
-    lower.includes('quan-tri')
-  ) {
-    return 'STAFF';
-  }
-  return 'BOTH';
+  return STAFF_FILENAME_MARKERS.some((marker) => lower.includes(marker)) ? 'STAFF' : 'BOTH';
 }
 
 function inferSectionAudience(
@@ -63,10 +75,7 @@ function inferSectionAudience(
   if (normalized.includes('nhom cau hoi sinh vien')) {
     return 'STUDENT';
   }
-  if (normalized.includes('nhom cau hoi giang vien')) {
-    return 'STAFF';
-  }
-  return 'BOTH';
+  return normalized.includes('nhom cau hoi giang vien') ? 'STAFF' : 'BOTH';
 }
 
 function splitMarkdownIntoChunks(
@@ -134,6 +143,14 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
   private cachedChunks: KnowledgeChunk[] = [];
   private cacheLoadedAt = 0;
   private cachedVersion = 0;
+  private cachedProviders: AssistantProviderConfig[] | undefined;
+  private providersLoadedAt = 0;
+  private chunkVectors = new Map<string, number[]>();
+  private vectorCacheTag = '';
+  private vectorWarmupTag = '';
+  private vectorWarmupPromise: Promise<void> | null = null;
+  private vectorEpoch = 0;
+  private vectorFailedUntil = 0;
   private unsubscribeConfigListener: (() => void) | null = null;
 
   constructor(
@@ -150,19 +167,34 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleDestroy(): void {
+    this.vectorEpoch += 1;
+    this.vectorWarmupPromise = null;
     this.unsubscribeConfigListener?.();
     this.unsubscribeConfigListener = null;
   }
 
   async warmup(): Promise<number> {
     const chunks = await this.loadAllChunks(true);
+    void this.resolveVectorContext(chunks.length).then((ctx) => {
+      if (ctx) {
+        this.ensureVectorsWarming(chunks, ctx.target, ctx.cacheTag);
+      }
+    });
     return chunks.length;
   }
 
   async invalidate(): Promise<void> {
+    this.vectorEpoch += 1;
     this.cachedChunks = [];
     this.cacheLoadedAt = 0;
     this.cachedVersion = 0;
+    this.cachedProviders = undefined;
+    this.providersLoadedAt = 0;
+    this.chunkVectors.clear();
+    this.vectorCacheTag = '';
+    this.vectorWarmupTag = '';
+    this.vectorWarmupPromise = null;
+    this.vectorFailedUntil = 0;
     await this.cacheService?.invalidateAll();
   }
 
@@ -171,10 +203,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     const customSources = new Set(
       chunks.filter((c) => c.source.startsWith('tro-ly-ao:')).map((c) => c.source),
     );
-    return {
-      customDocCount: customSources.size,
-      totalChunks: chunks.length,
-    };
+    return { customDocCount: customSources.size, totalChunks: chunks.length };
   }
 
   async search(
@@ -201,15 +230,31 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     const isStudent = audience === 'STUDENT';
     const chunks = await this.loadAllChunks();
     const allowedChunks = chunks.filter((chunk) => this.isChunkAllowed(chunk.audience, isStudent));
+    const semanticTerms = extractColloquialSemanticTerms(trimmed);
 
-    const ranked = rankKnowledgeChunks({
+    const bm25Ranked = rankKnowledgeChunks({
       chunks: allowedChunks,
       currentPath,
-      maxResults,
+      maxResults: Math.max(maxResults * 2, 8),
       query: trimmed,
+      semanticTerms,
     });
 
-    return ranked.map(({ chunk, score }) => ({
+    const vectorRanked = await this.rankChunksByVector(allowedChunks, trimmed, maxResults * 2);
+    const finalRanked =
+      vectorRanked.length > 0
+        ? fuseBm25AndVectorRanks({
+            bm25Ranked,
+            getChunkId: (c) => `${c.source}::${c.heading}`,
+            getDedupKey: (c) => buildChunkDedupKey(c.heading),
+            getSectionKey: (c) => extractChunkSectionPrefix(c.source, c.heading),
+            maxPerSection: 2,
+            maxResults,
+            vectorRanked,
+          })
+        : bm25Ranked.slice(0, maxResults);
+
+    return finalRanked.map(({ chunk, score }) => ({
       excerpt: chunk.content.length > 1200 ? `${chunk.content.slice(0, 1200)}...` : chunk.content,
       heading: chunk.heading,
       score,
@@ -217,11 +262,121 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     }));
   }
 
-  private isChunkAllowed(audience: KnowledgeChunk['audience'], isStudent: boolean): boolean {
-    if (audience === 'BOTH') {
-      return true;
+  private async getCachedProviders(): Promise<AssistantProviderConfig[] | undefined> {
+    const now = Date.now();
+    if (this.providersLoadedAt > 0 && now - this.providersLoadedAt < L1_CACHE_TTL_MS) {
+      return this.cachedProviders;
     }
-    return isStudent ? audience === 'STUDENT' : audience === 'STAFF';
+    const config = await this.systemConfigService.getConfig().catch(() => null);
+    this.cachedProviders = config?.assistantConfig?.providers;
+    this.providersLoadedAt = now;
+    return this.cachedProviders;
+  }
+
+  private async resolveVectorContext(
+    chunkCount: number,
+  ): Promise<{ cacheTag: string; target: EmbeddingProviderTarget } | null> {
+    if (chunkCount === 0 || Date.now() < this.vectorFailedUntil) {
+      return null;
+    }
+    const providers = await this.getCachedProviders();
+    const target = resolveEmbeddingProvider(this.configService, providers);
+    if (!target) {
+      return null;
+    }
+    return { cacheTag: `${target.key}:${this.cachedVersion}:${chunkCount}`, target };
+  }
+
+  private ensureVectorsWarming(
+    chunks: KnowledgeChunk[],
+    target: EmbeddingProviderTarget,
+    cacheTag: string,
+  ): void {
+    const ready = this.vectorCacheTag === cacheTag && this.chunkVectors.size > 0;
+    const warming = Boolean(this.vectorWarmupPromise && this.vectorWarmupTag === cacheTag);
+    if (chunks.length === 0 || Date.now() < this.vectorFailedUntil || ready || warming) {
+      return;
+    }
+
+    const epoch = this.vectorEpoch;
+    const batchChunks = chunks.slice(0, MAX_VECTOR_INDEX_CHUNKS);
+    this.vectorWarmupTag = cacheTag;
+
+    const task = this.indexChunkVectors(batchChunks, target, cacheTag, epoch).finally(() => {
+      if (this.vectorWarmupPromise === task) {
+        this.vectorWarmupPromise = null;
+        this.vectorWarmupTag = '';
+      }
+    });
+    this.vectorWarmupPromise = task;
+  }
+
+  private async indexChunkVectors(
+    batchChunks: KnowledgeChunk[],
+    target: EmbeddingProviderTarget,
+    cacheTag: string,
+    epoch: number,
+  ): Promise<void> {
+    try {
+      const texts = batchChunks.map((c) => `${c.heading}\n${c.content.slice(0, 600)}`);
+      const vectors = await embedTextsBatch(target, texts);
+      if (epoch !== this.vectorEpoch) {
+        return;
+      }
+      if (!vectors) {
+        this.vectorFailedUntil = Date.now() + VECTOR_WARMUP_COOLDOWN_MS;
+        return;
+      }
+      this.chunkVectors.clear();
+      batchChunks.forEach((chunk, idx) => {
+        if (vectors[idx]?.length) {
+          this.chunkVectors.set(`${chunk.source}::${chunk.heading}`, vectors[idx]);
+        }
+      });
+      this.vectorCacheTag = cacheTag;
+    } catch {
+      if (epoch === this.vectorEpoch) {
+        this.vectorFailedUntil = Date.now() + VECTOR_WARMUP_COOLDOWN_MS;
+      }
+    }
+  }
+
+  private async rankChunksByVector(
+    allowedChunks: KnowledgeChunk[],
+    query: string,
+    maxResults: number,
+  ): Promise<Array<{ chunk: KnowledgeChunk; score: number }>> {
+    if (allowedChunks.length === 0) {
+      return [];
+    }
+    const ctx = await this.resolveVectorContext(this.cachedChunks.length);
+    if (!ctx) {
+      return [];
+    }
+    if (this.vectorCacheTag !== ctx.cacheTag || this.chunkVectors.size === 0) {
+      this.ensureVectorsWarming(this.cachedChunks, ctx.target, ctx.cacheTag);
+      return [];
+    }
+
+    const queryVecs = await embedTextsBatch(ctx.target, [query], QUERY_EMBED_TIMEOUT_MS);
+    const qVec = queryVecs?.[0];
+    if (!qVec?.length) {
+      this.vectorFailedUntil = Date.now() + QUERY_EMBED_COOLDOWN_MS;
+      return [];
+    }
+
+    return allowedChunks
+      .map((chunk) => {
+        const vec = this.chunkVectors.get(`${chunk.source}::${chunk.heading}`);
+        return { chunk, score: vec ? cosineSimilarity(qVec, vec) : 0 };
+      })
+      .filter((item) => item.score >= 0.38)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, maxResults);
+  }
+
+  private isChunkAllowed(audience: KnowledgeChunk['audience'], isStudent: boolean): boolean {
+    return audience === 'BOTH' || (isStudent ? audience === 'STUDENT' : audience === 'STAFF');
   }
 
   private async loadAllChunks(forceRefresh = false): Promise<KnowledgeChunk[]> {
@@ -263,36 +418,27 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
   private async loadSystemConfigChunks(): Promise<KnowledgeChunk[]> {
     try {
       const config = await this.systemConfigService.getConfig();
+      this.cachedProviders = config.assistantConfig?.providers;
+      this.providersLoadedAt = Date.now();
+      const studentGuide = config.studentGuide ?? '';
+      const staffGuide = config.staffGuide ?? '';
       const chunks: KnowledgeChunk[] = [
-        ...splitMarkdownIntoChunks(
-          config.studentGuide || '',
-          'system-config:studentGuide',
-          'STUDENT',
-          1.05,
-        ),
-        ...splitMarkdownIntoChunks(
-          config.staffGuide || '',
-          'system-config:staffGuide',
-          'STAFF',
-          1.05,
-        ),
+        ...splitMarkdownIntoChunks(studentGuide, 'system-config:studentGuide', 'STUDENT', 1.05),
+        ...splitMarkdownIntoChunks(staffGuide, 'system-config:staffGuide', 'STAFF', 1.05),
       ];
 
-      const assistantConf = config.assistantConfig;
-      if (assistantConf?.knowledgeDocuments?.length) {
-        for (const doc of assistantConf.knowledgeDocuments) {
-          if (doc.isActive === false || !doc.content?.trim()) {
-            continue;
-          }
-          chunks.push(
-            ...splitMarkdownIntoChunks(
-              `## ${doc.title}\n${doc.content}`,
-              `tro-ly-ao:${doc.title}`,
-              doc.audience ?? 'BOTH',
-              1.15,
-            ),
-          );
+      for (const doc of config.assistantConfig?.knowledgeDocuments ?? []) {
+        if (doc.isActive === false || !doc.content?.trim()) {
+          continue;
         }
+        chunks.push(
+          ...splitMarkdownIntoChunks(
+            `## ${doc.title}\n${doc.content}`,
+            `tro-ly-ao:${doc.title}`,
+            doc.audience ?? 'BOTH',
+            1.15,
+          ),
+        );
       }
 
       return chunks;

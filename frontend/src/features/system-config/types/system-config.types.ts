@@ -1,6 +1,45 @@
 import { DEFAULT_APPEARANCE_THEME } from '../lib/appearance-theme';
 import type { AppearanceTheme } from './appearance-theme.types';
 
+export type AssistantProviderKind =
+  'openrouter' | 'gemini' | 'groq' | 'openai-compatible' | 'ollama';
+
+export type AssistantProviderRole = 'general' | 'fast' | 'smart';
+
+export type AssistantRoutingStrategy = 'priority_fallback' | 'smart_routing';
+
+export interface AssistantProviderConfig {
+  /** Write-only when saving a new key or '__CLEAR__'. Never returned by API in plaintext. */
+  apiKey?: string;
+  apiKeyConfigured?: boolean;
+  apiKeyMask?: string;
+  baseUrl: string;
+  enabled: boolean;
+  id: string;
+  label: string;
+  model: string;
+  priority: number;
+  provider: AssistantProviderKind;
+  role: AssistantProviderRole;
+  supportsTools?: boolean;
+}
+
+export interface AssistantOrchestrationConfig {
+  allowEnvFallback: boolean;
+  enableHybridPreGrounding: boolean;
+  maxToolIterations: number;
+  routingStrategy: AssistantRoutingStrategy;
+  strictGrounding: boolean;
+}
+
+export const DEFAULT_ASSISTANT_ORCHESTRATION: AssistantOrchestrationConfig = {
+  allowEnvFallback: true,
+  enableHybridPreGrounding: true,
+  maxToolIterations: 4,
+  routingStrategy: 'priority_fallback',
+  strictGrounding: true,
+};
+
 export interface AssistantKnowledgeDocument {
   audience: 'STUDENT' | 'STAFF' | 'BOTH';
   category: string;
@@ -16,6 +55,8 @@ export interface AssistantConfig {
   enabled: boolean;
   knowledgeDocuments: AssistantKnowledgeDocument[];
   modelOverride?: string;
+  orchestration?: AssistantOrchestrationConfig;
+  providers?: AssistantProviderConfig[];
   systemInstructions: string;
   temperature: number;
   welcomeGreeting: string;
@@ -325,6 +366,8 @@ Tài liệu hướng dẫn nghiệp vụ dành cho Cán bộ Quản trị, Trư�
       },
     ],
     modelOverride: '',
+    orchestration: DEFAULT_ASSISTANT_ORCHESTRATION,
+    providers: [],
     systemInstructions:
       'Luôn trả lời bằng tiếng Việt thân thiện, chính xác, bám sát tài liệu nghiệp vụ KSTN IUH. Không tự bịa nút bấm hay gộp nhầm bước giữa các quy trình, tuân thủ nghiêm phạm vi dữ liệu theo vai trò.',
     temperature: 0.15,

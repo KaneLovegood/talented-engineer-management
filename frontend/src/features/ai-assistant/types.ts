@@ -43,7 +43,31 @@ export interface AiVisualGuide {
   topic: string;
 }
 
+export interface AiImageAttachmentInput {
+  dataUrl: string;
+  mimeType: string;
+  name?: string;
+}
+
+export interface AiTokenUsage {
+  completionTokens: number;
+  promptTokens: number;
+  totalTokens: number;
+}
+
+export interface AiPendingAction {
+  dueDate?: string | null;
+  endTime?: string | null;
+  id: string;
+  location?: string | null;
+  startTime?: string | null;
+  status: 'pending' | 'confirmed';
+  title: string;
+  type: 'CREATE_TASK' | 'CREATE_CALENDAR_EVENT';
+}
+
 export interface AiChatMessage {
+  attachmentName?: string | null;
   citations?: AiCitation[];
   clientMessageId: string | null;
   content: string;
@@ -54,9 +78,11 @@ export interface AiChatMessage {
   id: string;
   latencyMs?: number | null;
   model: string | null;
+  pendingAction?: AiPendingAction | null;
   provider: string | null;
   role: 'user' | 'assistant';
   suggestedActions: AiSuggestedAction[];
+  tokenUsage?: AiTokenUsage | null;
   toolsUsed: string[];
   visualGuide?: AiVisualGuide | null;
 }
@@ -94,9 +120,13 @@ export interface SendAiMessageResponse {
 
 export interface AiProviderHealthItem {
   cooldownUntil: string | null;
+  id: string;
+  label: string;
   lastError: string | null;
   model: string;
   provider: Exclude<AiProviderKind, 'local-fallback'>;
+  role: 'general' | 'fast' | 'smart';
+  source: 'admin' | 'env';
   status: 'healthy' | 'cooldown';
 }
 
@@ -130,6 +160,18 @@ export interface AiAdminAnalyticsResponse {
     candidates: AiProviderHealthItem[];
     isExternalLlmConfigured: boolean;
     mode: string;
+    orchestrationStrategy: 'priority_fallback' | 'smart_routing';
+  };
+  tokenUsageLast30Days?: {
+    byModel: Array<{
+      model: string;
+      provider: string;
+      requests: number;
+      totalTokens: number;
+    }>;
+    completionTokens: number;
+    promptTokens: number;
+    totalTokens: number;
   };
   usageLast30Days: {
     avgLatencyMs: number | null;
@@ -165,13 +207,96 @@ export interface AiPlaygroundResponse {
   visualGuide: AiVisualGuide | null;
 }
 
+export interface AiProviderTestResult {
+  error: string | null;
+  latencyMs: number;
+  model: string;
+  ok: boolean;
+  provider: Exclude<AiProviderKind, 'local-fallback'>;
+  replyPreview: string | null;
+}
+
+export interface AiDiscoveredModel {
+  contextLength?: number;
+  id: string;
+  isFree?: boolean;
+  name: string;
+}
+
+export interface AiHealthCheckProviderItem {
+  error: string | null;
+  id: string;
+  label: string;
+  latencyMs: number;
+  model: string;
+  ok: boolean;
+  provider: Exclude<AiProviderKind, 'local-fallback'>;
+  replyPreview: string | null;
+  role: 'general' | 'fast' | 'smart';
+  source: 'admin' | 'env';
+  supportsTools: boolean;
+}
+
+export interface AiAgentHealthCheckResponse {
+  checkedAt: string;
+  checks: {
+    cache: { detail: string; ok: boolean; status: 'pass' | 'warn' };
+    knowledgeBase: {
+      chunkCount: number;
+      customDocCount: number;
+      detail: string;
+      ok: boolean;
+      probeLatencyMs: number;
+      status: 'pass' | 'warn';
+    };
+    orchestration: {
+      detail: string;
+      enableHybridPreGrounding: boolean;
+      ok: boolean;
+      routingStrategy: 'priority_fallback' | 'smart_routing';
+      status: 'pass' | 'warn';
+      strictGrounding: boolean;
+    };
+    securityGuard: { detail: string; ok: boolean; status: 'pass' | 'fail' };
+  };
+  isDraftConfig: boolean;
+  overallStatus: 'healthy' | 'degraded' | 'unhealthy';
+  providers: AiHealthCheckProviderItem[];
+  summary: string;
+  totalLatencyMs: number;
+}
+
+export interface AiEvalCaseResult {
+  audience: 'STUDENT' | 'STAFF';
+  category: string;
+  id: string;
+  latencyMs: number;
+  llmModel?: string | null;
+  llmProvider?: string | null;
+  notes: string;
+  passed: boolean;
+  query: string;
+  replyPreview?: string | null;
+}
+
+export interface AiEvalRunResponse {
+  cases: AiEvalCaseResult[];
+  passRate: number;
+  passedCount: number;
+  ranLlm: boolean;
+  totalCount: number;
+  totalLatencyMs: number;
+}
+
 export function createOptimisticMessage(
   role: 'user' | 'assistant',
   content: string,
   conversationId: string,
   clientMessageId: string | null = null,
+  attachmentName: string | null = null,
 ): AiChatMessage {
   return {
+    attachmentName,
     citations: [],
     clientMessageId,
     content,
@@ -182,9 +307,11 @@ export function createOptimisticMessage(
     id: clientMessageId ? `optimistic-${clientMessageId}` : 'streaming-active',
     latencyMs: null,
     model: null,
+    pendingAction: null,
     provider: null,
     role,
     suggestedActions: [],
+    tokenUsage: null,
     toolsUsed: [],
   };
 }

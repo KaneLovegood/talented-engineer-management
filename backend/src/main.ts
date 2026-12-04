@@ -28,6 +28,8 @@ async function bootstrap() {
     .filter(Boolean);
 
   app.set('trust proxy', configService.getOrThrow<false | 'loopback'>('TRUST_PROXY'));
+  app.useBodyParser('json', { limit: '8mb' });
+  app.useBodyParser('urlencoded', { extended: true, limit: '8mb' });
   app.setGlobalPrefix('api');
   app.use(
     helmet({
