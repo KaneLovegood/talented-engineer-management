@@ -41,8 +41,7 @@ export function useProgramsView() {
     (Boolean(user?.permissions?.includes('PROGRAM_APPROVE')) &&
       !roleCodes.includes('SCHOOL_LEADERSHIP') &&
       !isSystemAdministrator);
-  const isSchoolLeadership =
-    roleCodes.includes('SCHOOL_LEADERSHIP') && !isSystemAdministrator;
+  const isSchoolLeadership = roleCodes.includes('SCHOOL_LEADERSHIP') && !isSystemAdministrator;
   const canCreateProgram = canCreate('PROGRAM');
   const hasReadPermission = canRead('PROGRAM');
   const queryClient = useQueryClient();

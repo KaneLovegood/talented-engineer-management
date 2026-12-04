@@ -87,7 +87,9 @@ export function ProposalOverviewHero({
   const notes: Array<{ author: string; text: string }> = [];
   if (proposal.proposalNotes) {
     notes.push({
-      author: proposal.proposedBy?.name ? `Đơn vị trình (${proposal.proposedBy.name})` : 'Đơn vị trình',
+      author: proposal.proposedBy?.name
+        ? `Đơn vị trình (${proposal.proposedBy.name})`
+        : 'Đơn vị trình',
       text: proposal.proposalNotes,
     });
   }
@@ -137,7 +139,10 @@ export function ProposalOverviewHero({
             statusMeta.badgeClass,
           )}
         >
-          <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', statusMeta.dotClass)} />
+          <span
+            aria-hidden="true"
+            className={cn('size-2 shrink-0 rounded-full', statusMeta.dotClass)}
+          />
           <span>{statusMeta.label}</span>
         </span>
       </div>
@@ -249,7 +254,9 @@ export function ProposalOverviewHero({
                 </div>
 
                 <div className="min-w-0">
-                  <dt className="text-xs text-slate-500 dark:text-neutral-400">Đề xuất / Chỉ tiêu</dt>
+                  <dt className="text-xs text-slate-500 dark:text-neutral-400">
+                    Đề xuất / Chỉ tiêu
+                  </dt>
                   <dd className="mt-1.5 space-y-1.5">
                     <span
                       className={cn(
@@ -286,7 +293,10 @@ export function ProposalOverviewHero({
           {notes.length > 0 ? (
             <div className="bg-drive-card/55 space-y-1.5 rounded-2xl px-4 py-3 text-xs dark:bg-neutral-800/50">
               {notes.map((entry, idx) => (
-                <p key={`${entry.author}-${idx}`} className="leading-relaxed text-slate-600 dark:text-neutral-300">
+                <p
+                  key={`${entry.author}-${idx}`}
+                  className="leading-relaxed text-slate-600 dark:text-neutral-300"
+                >
                   <strong className="font-semibold text-slate-800 dark:text-neutral-100">
                     {entry.author}:
                   </strong>{' '}

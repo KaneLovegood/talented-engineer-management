@@ -115,12 +115,12 @@ export function CriterionDetail({
                 </div>
               )}
 
-              <h1 className="text-base leading-snug font-bold text-slate-900 [overflow-wrap:anywhere] sm:text-xl dark:text-neutral-100">
+              <h1 className="text-base leading-snug font-bold [overflow-wrap:anywhere] text-slate-900 sm:text-xl dark:text-neutral-100">
                 {criterionTitle}
               </h1>
 
               {showDistinctSnapTitle && (
-                <p className="text-xs font-medium text-slate-500 [overflow-wrap:anywhere] dark:text-neutral-400">
+                <p className="text-xs font-medium [overflow-wrap:anywhere] text-slate-500 dark:text-neutral-400">
                   {snapTitle}
                 </p>
               )}

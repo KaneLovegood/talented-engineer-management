@@ -48,7 +48,7 @@ function hasStudyPlanContent(studyPlan: Record<string, unknown> | null | undefin
   const items = studyPlan.items;
   return Boolean(
     (typeof goals === 'string' && goals.trim().length > 0) ||
-      (Array.isArray(items) && items.length > 0),
+    (Array.isArray(items) && items.length > 0),
   );
 }
 
@@ -132,8 +132,8 @@ export class ClassStudentApplicationsService {
         app.submissionMethod === 'PAPER' ? 'PAPER' : 'ONLINE';
       const hasFormObject = Boolean(
         app.applicationForm &&
-          typeof app.applicationForm === 'object' &&
-          Object.keys(app.applicationForm).length > 0,
+        typeof app.applicationForm === 'object' &&
+        Object.keys(app.applicationForm).length > 0,
       );
 
       return {

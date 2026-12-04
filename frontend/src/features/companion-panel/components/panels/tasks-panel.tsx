@@ -56,14 +56,8 @@ export function TasksPanel() {
   const [isCompletedOpen, setIsCompletedOpen] = useState(false);
   const [nowMs] = useState(() => Date.now());
 
-  const workflowTasks = useMemo(
-    () => rawTasks.filter((t) => t.source === 'WORKFLOW'),
-    [rawTasks],
-  );
-  const personalTasks = useMemo(
-    () => tasks.filter((t) => t.source !== 'WORKFLOW'),
-    [tasks],
-  );
+  const workflowTasks = useMemo(() => rawTasks.filter((t) => t.source === 'WORKFLOW'), [rawTasks]);
+  const personalTasks = useMemo(() => tasks.filter((t) => t.source !== 'WORKFLOW'), [tasks]);
   const incompleteTasks = personalTasks.filter((t) => !t.isCompleted);
   const completedPersonalTasks = personalTasks.filter((t) => t.isCompleted);
   const completedWorkflowTasks = workflowTasks.filter((t) => t.isCompleted);
@@ -227,9 +221,7 @@ export function TasksPanel() {
                 <CheckCircle2 className="text-accent size-6" />
               </div>
               <p className="text-fg mt-3 text-sm font-medium">Chưa có nhiệm vụ nào</p>
-              <p className="text-fg-subtle mt-1 text-xs">
-                Thêm việc cần làm để theo dõi tiến độ
-              </p>
+              <p className="text-fg-subtle mt-1 text-xs">Thêm việc cần làm để theo dõi tiến độ</p>
             </div>
           )}
 
@@ -271,18 +263,13 @@ export function TasksPanel() {
 
   function renderCompletedWorkflowRow(task: CompanionTask) {
     return (
-      <div
-        key={task.id}
-        className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 opacity-80"
-      >
+      <div key={task.id} className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 opacity-80">
         <Check className="text-ok size-4 shrink-0 stroke-[2.5]" aria-hidden="true" />
         <p className="text-fg-subtle min-w-0 flex-1 truncate text-[13px] line-through">
           {task.title}
         </p>
         {task.programCode && (
-          <span className="text-fg-subtle shrink-0 font-mono text-[10px]">
-            {task.programCode}
-          </span>
+          <span className="text-fg-subtle shrink-0 font-mono text-[10px]">{task.programCode}</span>
         )}
       </div>
     );

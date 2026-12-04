@@ -279,7 +279,9 @@ export class CycleProposalRead {
       const dateOfBirth = rawDob
         ? (() => {
             const parsed = new Date(rawDob);
-            return Number.isNaN(parsed.getTime()) ? String(rawDob) : parsed.toISOString().split('T')[0];
+            return Number.isNaN(parsed.getTime())
+              ? String(rawDob)
+              : parsed.toISOString().split('T')[0];
           })()
         : '';
       const avatarUrl =
@@ -294,16 +296,9 @@ export class CycleProposalRead {
         cohort: String(studentProfile?.cohort || appForm.cohortCode || snapshot.cohort || '') || '',
         dateOfBirth,
         email:
-          (student as any)?.institutionalEmail ||
-          (student as any)?.email ||
-          snapshot.email ||
-          '',
+          (student as any)?.institutionalEmail || (student as any)?.email || snapshot.email || '',
         phone:
-          studentProfile?.phone ||
-          (student as any)?.phone ||
-          appForm.phone ||
-          snapshot.phone ||
-          '',
+          studentProfile?.phone || (student as any)?.phone || appForm.phone || snapshot.phone || '',
         studentCode:
           studentProfile?.studentCode ||
           student?.institutionalCode ||

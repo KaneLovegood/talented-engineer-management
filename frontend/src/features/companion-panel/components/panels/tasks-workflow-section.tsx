@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  Calendar as CalendarIcon,
-  ChevronDown,
-  ChevronRight,
-  GitBranch,
-} from 'lucide-react';
+import { Calendar as CalendarIcon, ChevronDown, ChevronRight, GitBranch } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
@@ -218,7 +213,11 @@ export function TasksWorkflowSection({
                 Tất cả chương trình
               </option>
               {programGroups.map((group) => (
-                <option key={group.programId} value={group.programId} className="bg-surface text-fg">
+                <option
+                  key={group.programId}
+                  value={group.programId}
+                  className="bg-surface text-fg"
+                >
                   {group.programCode} ({group.completedCount}/{group.totalSteps})
                 </option>
               ))}
@@ -269,9 +268,7 @@ export function TasksWorkflowSection({
       {!isSequenceView && (
         <div className="space-y-0.5">
           {activeFeedItems.length === 0 ? (
-            <p className="text-fg-subtle px-2 py-2 text-xs">
-              Không có việc chờ xử lý
-            </p>
+            <p className="text-fg-subtle px-2 py-2 text-xs">Không có việc chờ xử lý</p>
           ) : (
             activeFeedItems.map(({ task, isReplaying }) => {
               const overdue = !isReplaying && isOverdue(task.dueDate);
@@ -286,11 +283,7 @@ export function TasksWorkflowSection({
                 <div key={task.id}>
                   <div
                     className={`group flex items-start gap-2.5 rounded-xl px-2 py-2 transition-all duration-300 ${
-                      isFading
-                        ? 'opacity-0'
-                        : isReplaying
-                          ? 'opacity-90'
-                          : 'hover:bg-surface-2'
+                      isFading ? 'opacity-0' : isReplaying ? 'opacity-90' : 'hover:bg-surface-2'
                     }`}
                   >
                     {/* Google Tasks style circle indicator (auto-checks with SVG draw on replay) */}
@@ -360,7 +353,7 @@ export function TasksWorkflowSection({
                                   prev === task.programId ? null : (task.programId ?? null),
                                 )
                               }
-                              className="text-accent hover:underline inline-flex cursor-pointer items-center gap-0.5 tabular-nums"
+                              className="text-accent inline-flex cursor-pointer items-center gap-0.5 tabular-nums hover:underline"
                             >
                               <span>
                                 Bước {stepOrder}/{totalSteps}
@@ -402,7 +395,7 @@ export function TasksWorkflowSection({
 
                   {/* Inline expandable sequential subtasks (Google Tasks style) */}
                   {isExpanded && group && (
-                    <div className="ml-5 border-l border-line/60 pl-2 pt-1 pb-1">
+                    <div className="border-line/60 ml-5 border-l pt-1 pb-1 pl-2">
                       <TasksWorkflowStepper
                         groups={[group]}
                         replayingTasks={pendingReplayTasks}

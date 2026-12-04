@@ -176,11 +176,7 @@ export function AcademicAffairsDecisionModal({
           {/* Chọn hướng xử lý (chưa chọn mặc định, tông trung tính gọn nhẹ) */}
           <div className="mt-4">
             <div className="text-fg mb-2 text-xs font-semibold">Chọn hướng xử lý</div>
-            <div
-              role="radiogroup"
-              aria-label="Hướng xử lý của Phòng Đào tạo"
-              className="space-y-2"
-            >
+            <div role="radiogroup" aria-label="Hướng xử lý của Phòng Đào tạo" className="space-y-2">
               <button
                 type="button"
                 role="radio"

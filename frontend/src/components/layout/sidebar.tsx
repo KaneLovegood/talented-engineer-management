@@ -187,12 +187,7 @@ export function DashboardSidebar({
         group.id === 'programs'
           ? isApproverLead
             ? [proposalNavItem, ...group.items]
-            : [
-                group.items[0],
-                group.items[1],
-                proposalNavItem,
-                ...group.items.slice(2),
-              ]
+            : [group.items[0], group.items[1], proposalNavItem, ...group.items.slice(2)]
           : group.items;
 
       return {

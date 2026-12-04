@@ -52,7 +52,8 @@ export function resolveStudentUnitDisplay(
   facultyNameMap: Map<string, string>,
   majorNameMap: Map<string, string>,
 ): { primary: string; secondary: string } {
-  const primary = student.majorName || majorNameMap.get(student.majorCode) || student.majorCode || '—';
+  const primary =
+    student.majorName || majorNameMap.get(student.majorCode) || student.majorCode || '—';
   const facultyLabel =
     student.facultyName ||
     (student.facultyCode ? facultyNameMap.get(student.facultyCode) : '') ||

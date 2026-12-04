@@ -11,7 +11,9 @@ import { useAuthSessionStore } from '@/stores/auth.store';
 const MUTATION_REFRESH_DEBOUNCE_MS = 280;
 
 function isActionableWorkflowTask(task: CompanionTask): boolean {
-  return task.source === 'WORKFLOW' && task.stageState === 'ACTIVE' && Boolean(task.requiresMyAction);
+  return (
+    task.source === 'WORKFLOW' && task.stageState === 'ACTIVE' && Boolean(task.requiresMyAction)
+  );
 }
 
 /**

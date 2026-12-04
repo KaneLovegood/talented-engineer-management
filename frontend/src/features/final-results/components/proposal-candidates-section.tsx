@@ -216,7 +216,9 @@ export function ProposalCandidatesSection({
                         title={extraInfo || undefined}
                         className="truncate text-xs text-slate-600 dark:text-neutral-300"
                       >
-                        {extraInfo || <span className="text-slate-400 dark:text-neutral-500">—</span>}
+                        {extraInfo || (
+                          <span className="text-slate-400 dark:text-neutral-500">—</span>
+                        )}
                       </p>
                     </div>
 
@@ -229,7 +231,7 @@ export function ProposalCandidatesSection({
                             onInspectCandidate(candidate);
                           }}
                           aria-label={`Xem hồ sơ ${candidate.name}`}
-                          className="text-slate-500 hover:bg-slate-200/80 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors"
+                          className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
                         >
                           <Eye className="size-4" aria-hidden="true" />
                         </button>

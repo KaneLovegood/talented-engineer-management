@@ -11,9 +11,7 @@ function makeProgram(
   id: string,
   name: string,
   pendingStatus?:
-    | 'SUBMITTED_TO_ACADEMIC_AFFAIRS'
-    | 'WAITING_ACADEMIC_AFFAIRS_RETURN'
-    | 'SUBMITTED_TO_RECTOR',
+    'SUBMITTED_TO_ACADEMIC_AFFAIRS' | 'WAITING_ACADEMIC_AFFAIRS_RETURN' | 'SUBMITTED_TO_RECTOR',
 ): ProgramSummary {
   return {
     code: id.toUpperCase(),

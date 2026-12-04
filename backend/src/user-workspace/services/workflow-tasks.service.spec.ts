@@ -114,7 +114,9 @@ describe('WorkflowTasksService', () => {
     );
     enrollments.find.mockReturnValue(query([{ classId: 'cls-1', programId: 'prog-1' }]));
     applications.find.mockReturnValue(
-      query([{ attemptNumber: 1, evaluationCycleId: 'cyc-1', status: 'APPROVED', studentId: 's1' }]),
+      query([
+        { attemptNumber: 1, evaluationCycleId: 'cyc-1', status: 'APPROVED', studentId: 's1' },
+      ]),
     );
 
     const tasks = await service.listForUser(baseUser);

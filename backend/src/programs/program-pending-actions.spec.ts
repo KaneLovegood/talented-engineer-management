@@ -32,7 +32,11 @@ const baseUser: AuthUser = {
   roleCodes: [],
 };
 
-function makeProgramDoc(id: string, name: string, classes: Array<{ _id: string; code: string }> = []) {
+function makeProgramDoc(
+  id: string,
+  name: string,
+  classes: Array<{ _id: string; code: string }> = [],
+) {
   return {
     _id: id,
     classes,
@@ -136,7 +140,10 @@ describe('Academic Affairs program prioritization', () => {
       limit: 5,
       page: 1,
     })) as {
-      items: Array<{ id: string; pendingAcademicAffairsAction?: PendingAcademicAffairsAction | null }>;
+      items: Array<{
+        id: string;
+        pendingAcademicAffairsAction?: PendingAcademicAffairsAction | null;
+      }>;
       pendingActionCount?: number;
     };
 
@@ -215,7 +222,10 @@ describe('Academic Affairs program prioritization', () => {
     );
 
     const result = (await service.listPrograms(rectorUser, { limit: 5, page: 1 })) as {
-      items: Array<{ id: string; pendingAcademicAffairsAction?: PendingAcademicAffairsAction | null }>;
+      items: Array<{
+        id: string;
+        pendingAcademicAffairsAction?: PendingAcademicAffairsAction | null;
+      }>;
       pendingActionCount?: number;
     };
 

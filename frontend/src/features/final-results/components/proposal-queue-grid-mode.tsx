@@ -22,11 +22,7 @@ interface ProposalQueueGridModeProps {
 }
 
 /** Card grid view matching `ProgramsGridMode` and `AdmissionCyclesGridMode`. */
-export function ProposalQueueGridMode({
-  items,
-  onNavigate,
-  viewMode,
-}: ProposalQueueGridModeProps) {
+export function ProposalQueueGridMode({ items, onNavigate, viewMode }: ProposalQueueGridModeProps) {
   return (
     <div
       className={cn(

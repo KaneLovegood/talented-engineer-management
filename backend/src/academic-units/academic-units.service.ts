@@ -175,8 +175,7 @@ export class AcademicUnitsService {
     }
 
     const canManageOwnMajor =
-      user.roleCodes.includes('MAJOR_HEAD') ||
-      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
+      user.roleCodes.includes('MAJOR_HEAD') || user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
     if (!canManageOwnMajor) {
       throw new ForbiddenException(
         'Vai trò của bạn chỉ có quyền xem danh sách sinh viên theo ngành.',
@@ -776,7 +775,9 @@ export class AcademicUnitsService {
 
         if (existing) {
           if (existing.role !== 'STUDENT') {
-            errors.push(`MSSV ${studentCode}: Mã đã được sử dụng bởi tài khoản không phải sinh viên.`);
+            errors.push(
+              `MSSV ${studentCode}: Mã đã được sử dụng bởi tài khoản không phải sinh viên.`,
+            );
             continue;
           }
           const prev = existing.studentProfile;

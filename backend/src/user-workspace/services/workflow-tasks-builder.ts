@@ -1,10 +1,6 @@
 import type { EvaluationCycleEntity } from '../../achievements/schemas/program-cycle.schema';
 import type { EmbeddedProgramClass } from '../../programs/schemas/program.schema';
-import type {
-  TaskResponse,
-  WorkflowTaskStage,
-  WorkflowTaskState,
-} from '../user-workspace.types';
+import type { TaskResponse, WorkflowTaskStage, WorkflowTaskState } from '../user-workspace.types';
 
 export const PROPOSAL_SUBMITTED_SET = new Set([
   'SUBMITTED_TO_ACADEMIC_AFFAIRS',
@@ -242,16 +238,16 @@ export function buildUnitPipeline(input: {
           : readyToSubmit
             ? 'Sẵn sàng trình'
             : 'Sau khi duyệt hồ sơ',
-      title: isRejected
-        ? 'Điều chỉnh & gửi lại Phòng Đào tạo'
-        : 'Trình Phòng Đào tạo',
+      title: isRejected ? 'Điều chỉnh & gửi lại Phòng Đào tạo' : 'Trình Phòng Đào tạo',
       totalSteps,
     }),
   );
 
   // System Admin sees intermediate Phòng Đào tạo & Ban Giám hiệu steps inside the same pipeline
   if (isSystemAdmin) {
-    const approvalHref = cycleId ? `/dashboard/final-results/${cycleId}` : '/dashboard/final-results';
+    const approvalHref = cycleId
+      ? `/dashboard/final-results/${cycleId}`
+      : '/dashboard/final-results';
     const step4State: WorkflowTaskState = !hasCycle
       ? 'UPCOMING'
       : AA_REVIEWED_SET.has(proposalStatus)
@@ -330,14 +326,8 @@ export function buildUnitPipeline(input: {
       stage: 'ANNOUNCE_CLASS',
       stageState: stepFinalState,
       stepOrder: announceOrder,
-      subtitle: isAnnounced
-        ? 'Đã công bố'
-        : isApproved
-          ? 'Sẵn sàng công bố'
-          : 'Sau khi phê duyệt',
-      title: primaryClass?.code
-        ? `Công bố lớp ${primaryClass.code}`
-        : 'Công bố danh sách lớp',
+      subtitle: isAnnounced ? 'Đã công bố' : isApproved ? 'Sẵn sàng công bố' : 'Sau khi phê duyệt',
+      title: primaryClass?.code ? `Công bố lớp ${primaryClass.code}` : 'Công bố danh sách lớp',
       totalSteps,
     }),
   );

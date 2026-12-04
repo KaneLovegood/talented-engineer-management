@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  ChevronDown,
-  Download,
-  FileSpreadsheet,
-  LoaderCircle,
-  Plus,
-  Upload,
-} from 'lucide-react';
+import { ChevronDown, Download, FileSpreadsheet, LoaderCircle, Plus, Upload } from 'lucide-react';
 import { useMemo } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -148,11 +141,7 @@ export function MajorStudentsFilterBar({ vm }: { vm: MajorStudentsViewModel }) {
         />
 
         {isFilterActive ? (
-          <DriveResetFilterButton
-            label="Xóa lọc"
-            onClick={handleResetFilters}
-            className="px-2.5"
-          />
+          <DriveResetFilterButton label="Xóa lọc" onClick={handleResetFilters} className="px-2.5" />
         ) : null}
       </div>
 

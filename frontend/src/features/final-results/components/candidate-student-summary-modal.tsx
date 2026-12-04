@@ -177,7 +177,9 @@ export function CandidateStudentSummaryModal({
             </span>
             <div>
               <p className="text-fg-muted text-xs">Tổng điểm xét duyệt</p>
-              <p className="text-fg text-base font-bold tabular-nums">{candidate.totalScore} điểm</p>
+              <p className="text-fg text-base font-bold tabular-nums">
+                {candidate.totalScore} điểm
+              </p>
             </div>
           </div>
           {candidate.rank ? (

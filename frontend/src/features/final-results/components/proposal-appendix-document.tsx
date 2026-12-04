@@ -65,7 +65,10 @@ function MobileReadingDocument({
       </div>
 
       {/* Danh sách sinh viên dạng thẻ đọc liền mạch (không cuộn ngang) */}
-      <div className="mt-4 space-y-3" style={{ fontFamily: 'var(--theme-font-family), sans-serif' }}>
+      <div
+        className="mt-4 space-y-3"
+        style={{ fontFamily: 'var(--theme-font-family), sans-serif' }}
+      >
         <div className="flex items-center justify-between text-xs text-slate-500 dark:text-neutral-400">
           <span>Tổng số sinh viên trong danh sách</span>
           <strong className="font-semibold text-slate-900 tabular-nums dark:text-neutral-100">
@@ -351,7 +354,9 @@ export function ProposalAppendixDocument({
                 pageRows.map((row) => (
                   <tr
                     key={row.id}
-                    onClick={onInspectCandidate ? () => onInspectCandidate(row.candidate) : undefined}
+                    onClick={
+                      onInspectCandidate ? () => onInspectCandidate(row.candidate) : undefined
+                    }
                     title={
                       onInspectCandidate ? `Bấm để xem hồ sơ chi tiết của ${row.name}` : undefined
                     }
@@ -451,7 +456,8 @@ export function ProposalAppendixDocument({
               <div className="w-80 text-center leading-normal">
                 <div className="text-[10.5pt] italic">
                   Thành phố Hồ Chí Minh, ngày {meta.signDateParts.day || '......'} tháng{' '}
-                  {meta.signDateParts.month || '......'} năm {meta.signDateParts.year || '.........'}
+                  {meta.signDateParts.month || '......'} năm{' '}
+                  {meta.signDateParts.year || '.........'}
                 </div>
                 <div className="mt-1 text-[11pt] font-bold uppercase">{meta.signerTitle}</div>
                 <div className="mt-0.5 text-[9.5pt] text-slate-700 italic dark:text-neutral-400 print:text-slate-700">

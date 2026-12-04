@@ -1,9 +1,7 @@
 export type ProgramStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE';
 
 export type AcademicAffairsActionStatus =
-  | 'SUBMITTED_TO_ACADEMIC_AFFAIRS'
-  | 'WAITING_ACADEMIC_AFFAIRS_RETURN'
-  | 'SUBMITTED_TO_RECTOR';
+  'SUBMITTED_TO_ACADEMIC_AFFAIRS' | 'WAITING_ACADEMIC_AFFAIRS_RETURN' | 'SUBMITTED_TO_RECTOR';
 
 export interface PendingAcademicAffairsAction {
   cycleId: string;

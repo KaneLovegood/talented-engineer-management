@@ -42,11 +42,7 @@ import { StudentProfilesController } from './student-profiles.controller';
       { name: ProgramEntity.name, schema: ProgramSchema },
     ]),
   ],
-  providers: [
-    ProgramClassesRepository,
-    ClassStudentApplicationsService,
-    ProgramClassesService,
-  ],
+  providers: [ProgramClassesRepository, ClassStudentApplicationsService, ProgramClassesService],
   exports: [ProgramClassesService],
 })
 export class ProgramClassesModule {}

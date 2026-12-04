@@ -54,7 +54,8 @@ export function TasksWorkflowStepper({
               const isLast = index === group.steps.length - 1;
               const isCompleted = step.stageState === 'COMPLETED';
               const isActive = step.stageState === 'ACTIVE';
-              const isActionable = isActive && Boolean(step.requiresMyAction) && Boolean(step.actionHref);
+              const isActionable =
+                isActive && Boolean(step.requiresMyAction) && Boolean(step.actionHref);
               const isReplaying = Boolean(replayingTasks[step.id]);
               const dueLabel = formatDueDate(step.dueDate);
               const overdue = isActive && isOverdue(step.dueDate);
@@ -77,15 +78,13 @@ export function TasksWorkflowStepper({
                       {isCompleted ? (
                         <Check className="size-2.5 stroke-[3]" aria-hidden="true" />
                       ) : (
-                        step.stepOrder ?? index + 1
+                        (step.stepOrder ?? index + 1)
                       )}
                     </span>
                     {!isLast && (
                       <span
                         aria-hidden="true"
-                        className={`mt-1 w-px flex-1 ${
-                          isCompleted ? 'bg-ok/45' : 'bg-line/60'
-                        }`}
+                        className={`mt-1 w-px flex-1 ${isCompleted ? 'bg-ok/45' : 'bg-line/60'}`}
                       />
                     )}
                   </div>

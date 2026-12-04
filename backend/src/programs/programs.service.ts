@@ -196,9 +196,7 @@ export class ProgramsService {
           ? scopeFilter
           : requestedFilter;
 
-    const pendingStatuses = this.pendingActionsService
-      ? getPendingActionStatusesForUser(user)
-      : [];
+    const pendingStatuses = this.pendingActionsService ? getPendingActionStatusesForUser(user) : [];
     const prioritizePendingActions = pendingStatuses.length > 0;
     const pendingActionMap = prioritizePendingActions
       ? await this.pendingActionsService!.findPendingActionsByProgramId(pendingStatuses)

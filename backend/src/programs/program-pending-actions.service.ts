@@ -48,8 +48,7 @@ export function isAcademicAffairsUser(user: AuthUser): boolean {
  */
 export function isSchoolLeadershipUser(user: AuthUser): boolean {
   return (
-    user.roleCodes.includes('SCHOOL_LEADERSHIP') &&
-    !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
+    user.roleCodes.includes('SCHOOL_LEADERSHIP') && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
   );
 }
 

@@ -158,7 +158,9 @@ describe('ProgramClassHeaderActions proposal workflow visibility', () => {
 
     expect(el.textContent).toContain('Gửi Phòng Đào tạo');
     expect(el.textContent).toContain('Xem đợt xét tuyển');
-    expect(el.querySelector('button[aria-label="Thao tác khác"]')?.className).toContain('lg:hidden');
+    expect(el.querySelector('button[aria-label="Thao tác khác"]')?.className).toContain(
+      'lg:hidden',
+    );
   });
 
   it('renders nothing in header when student has no management or workflow actions', () => {

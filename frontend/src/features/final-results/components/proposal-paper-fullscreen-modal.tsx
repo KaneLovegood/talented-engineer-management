@@ -188,7 +188,12 @@ export function ProposalPaperFullscreenModal({
     >
       {effectiveLayoutMode === 'mobile' ? (
         <>
-          <div className={cn('mx-auto w-full max-w-2xl print:hidden', keepPaperWhite && 'kstn-paper-light')}>
+          <div
+            className={cn(
+              'mx-auto w-full max-w-2xl print:hidden',
+              keepPaperWhite && 'kstn-paper-light',
+            )}
+          >
             <ProposalAppendixDocument
               detail={detail}
               layoutMode="mobile"

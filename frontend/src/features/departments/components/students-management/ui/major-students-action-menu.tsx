@@ -75,7 +75,10 @@ export function MajorStudentsActionMenu({
               }}
               className="rounded-xl px-3 py-2 text-xs sm:text-sm"
             >
-              <Pencil className="size-4 shrink-0 text-slate-500 dark:text-neutral-400" aria-hidden="true" />
+              <Pencil
+                className="size-4 shrink-0 text-slate-500 dark:text-neutral-400"
+                aria-hidden="true"
+              />
               <span>Chỉnh sửa</span>
             </DropdownMenuItem>
             <DropdownMenuSeparator />

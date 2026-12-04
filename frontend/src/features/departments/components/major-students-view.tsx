@@ -131,10 +131,7 @@ export function MajorStudentsView() {
             </div>
           </div>
         ) : (
-          <div
-            aria-busy={vm.isFetching}
-            className="flex min-h-0 flex-1 flex-col overflow-hidden"
-          >
+          <div aria-busy={vm.isFetching} className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {vm.viewMode === 'list' ? (
               <MajorStudentsListMode
                 canManageStudent={vm.canManageStudent}

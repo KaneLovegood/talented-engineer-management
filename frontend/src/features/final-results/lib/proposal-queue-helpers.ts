@@ -121,7 +121,8 @@ export function getProposalStatusMeta(
       };
     case 'APPROVED_BY_RECTOR':
       return {
-        badgeClass: 'bg-emerald-100/90 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200',
+        badgeClass:
+          'bg-emerald-100/90 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200',
         dotClass: 'bg-emerald-500',
         label: 'Đã duyệt',
       };

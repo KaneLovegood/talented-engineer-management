@@ -116,11 +116,11 @@ export function buildProposalAppendixMeta(detail: CycleProposalDetail): Proposal
   const isApproved =
     proposal.status === 'APPROVED_BY_RECTOR' || proposal.rectorDecision === 'APPROVED';
 
-  const decisionDateParts = parseDateParts(proposal.rectorDecisionDate ?? proposal.rectorReviewedAt);
+  const decisionDateParts = parseDateParts(
+    proposal.rectorDecisionDate ?? proposal.rectorReviewedAt,
+  );
   const signDateParts = parseDateParts(
-    isApproved
-      ? (proposal.rectorDecisionDate ?? proposal.rectorReviewedAt)
-      : proposal.proposedAt,
+    isApproved ? (proposal.rectorDecisionDate ?? proposal.rectorReviewedAt) : proposal.proposedAt,
     currentYear,
   );
 
@@ -137,7 +137,7 @@ export function buildProposalAppendixMeta(detail: CycleProposalDetail): Proposal
     fileName: `Phu_luc_2_${safeSlug}.pdf`,
     primaryClassLabel,
     signDateParts,
-    signerName: isApproved ? (proposal.rectorSignerName?.trim() || '') : '',
+    signerName: isApproved ? proposal.rectorSignerName?.trim() || '' : '',
     signerTitle: isApproved ? 'HIỆU TRƯỞNG' : 'TRƯỞNG KHOA',
   };
 }

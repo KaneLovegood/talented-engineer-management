@@ -600,17 +600,21 @@
     color: color-mix(in srgb, var(--color-accent) 68%, white) !important;
   }
 
-  :is(.dark *):is(
-      [class^='dark:text-blue-300'],
-      [class*=' dark:text-blue-300']
-    ):not(.login-theme, .login-theme *, .kstn-paper-light, .kstn-paper-light *) {
+  :is(.dark *):is([class^='dark:text-blue-300'], [class*=' dark:text-blue-300']):not(
+      .login-theme,
+      .login-theme *,
+      .kstn-paper-light,
+      .kstn-paper-light *
+    ) {
     color: color-mix(in srgb, var(--color-accent) 88%, white) !important;
   }
 
-  :is(.dark *):is(
-      [class^='dark:text-blue-400'],
-      [class*=' dark:text-blue-400']
-    ):not(.login-theme, .login-theme *, .kstn-paper-light, .kstn-paper-light *) {
+  :is(.dark *):is([class^='dark:text-blue-400'], [class*=' dark:text-blue-400']):not(
+      .login-theme,
+      .login-theme *,
+      .kstn-paper-light,
+      .kstn-paper-light *
+    ) {
     color: var(--color-accent) !important;
   }
 

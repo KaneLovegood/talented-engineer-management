@@ -215,9 +215,7 @@ export class WorkflowTasksService {
     if (cycles.length === 0) {
       return null;
     }
-    const pendingProposal = cycles.find(
-      (c) => c.proposal?.status && c.proposal.status !== 'DRAFT',
-    );
+    const pendingProposal = cycles.find((c) => c.proposal?.status && c.proposal.status !== 'DRAFT');
     const inProgress = cycles.find((c) => c.status === 'IN_PROGRESS');
     const draft = cycles.find((c) => c.status === 'DRAFT');
     return inProgress ?? pendingProposal ?? draft ?? cycles[0];

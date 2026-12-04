@@ -158,7 +158,10 @@ export function MajorStudentFormModal({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-4 max-h-[75dvh] space-y-3.5 overflow-y-auto pr-0.5">
+      <form
+        onSubmit={handleSubmit}
+        className="mt-4 max-h-[75dvh] space-y-3.5 overflow-y-auto pr-0.5"
+      >
         {!isEditing && manageableMajors.length > 1 ? (
           <div>
             <label htmlFor="student-form-major" className="text-fg block text-xs font-semibold">

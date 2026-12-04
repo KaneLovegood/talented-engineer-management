@@ -130,12 +130,7 @@ export function MajorStudentsListMode({
               <button
                 type="button"
                 onClick={() => onSort('dateOfBirth')}
-                title={getStudentSortTooltip(
-                  'dateOfBirth',
-                  'ngày sinh',
-                  sortField,
-                  sortDirection,
-                )}
+                title={getStudentSortTooltip('dateOfBirth', 'ngày sinh', sortField, sortDirection)}
                 className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors select-none hover:bg-slate-200/60 sm:text-sm dark:hover:bg-neutral-800"
               >
                 <span>Liên hệ</span>
@@ -219,7 +214,11 @@ export function MajorStudentsListMode({
                             {student.fullName}
                           </div>
                         </SimpleTooltip>
-                        <SimpleTooltip side="top" align="start" content={student.email || undefined}>
+                        <SimpleTooltip
+                          side="top"
+                          align="start"
+                          content={student.email || undefined}
+                        >
                           <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
                             {student.email || student.placeOfBirth || '—'}
                           </div>
