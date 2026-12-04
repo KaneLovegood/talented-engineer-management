@@ -48,15 +48,54 @@ export interface AiExecutionPlan {
 }
 
 const CRITERIA_SCORING_RE =
-  /tieu chi|thang diem|cach tinh diem|uoc tinh diem|tinh thu diem|diem cua toi|gpa|ielts|toeic|ma tran|tuyen tinh|theo bac|bo tieu chi/;
+  /\b(tieu chi|thang diem|cach tinh diem|uoc tinh diem|tinh thu diem|diem cua toi|gpa|ielts|toeic|ma tran|tuyen tinh|theo bac|bo tieu chi|barem|chi tieu)\b/;
+const CRITERIA_LIVE_SIGNAL_RE =
+  /\b(uoc tinh|tinh thu|duoc may diem|bao nhieu diem|diem cua toi|diem cua em|diem cua minh|dot tuyen|dot k\d+|dang mo|cua toi|cua em|cua minh|kiem tra)\b|\bdot(?:\s+(?:xet\s+tuyen|xet\s+duyet))?\s+(?:hien\s+tai|dang\s+mo|nay)\b|\b(gpa|ielts|toeic)\s*[:=]?\s*\d/;
 const REVIEW_DETAIL_RE =
-  /nhan xet|ly do|bo sung minh chung|chi tiet ho so|ho so.*(can bo sung|yeu cau bo sung|tu choi|cho duyet|vua nop lai)|kiem tra chi tiet ho so/;
+  /\b(nhan xet|ly do|chi tiet ho so|danh sach ho so|ho so uu tien|can cham|vua nop lai)\b|ho so.*(can bo sung|yeu cau bo sung|tu choi|cho duyet|vua nop lai)/;
+const REVIEW_LIVE_SIGNAL_RE =
+  /\b(cua toi|cua em|cua minh|kiem tra|xem chi tiet|liet ke|danh sach|uu tien|cho duyet|can duyet|can cham|vua nop lai|ho so nay|bi tu choi|dang bao|nhan xet cua giang vien|ly do tu choi)\b|\bdot(?:\s+(?:xet\s+tuyen|xet\s+duyet))?\s+(?:hien\s+tai|dang\s+mo|nay)\b/;
+const REVIEW_OWNERSHIP_RE = /\b(cua toi|cua em|cua minh|kiem tra|liet ke|danh sach|ho so nay)\b/;
+const PURE_HOWTO_WORKFLOW_RE =
+  /\b(huong dan|cach |o dau|vao dau|lam sao|lam the nao|xu ly the nao|quy trinh|co hoan tac|co duoc khong|neu .* thi)\b/;
+const STATUS_SPECIFIC_RE =
+  /\b(ho so|trang thai|kiem tra|tom tat|thong ke|tien do|cho duyet|can duyet|kho thanh tich|thanh tich|lop|dieu phoi vien|pham vi|chuong trinh|con may|con bao nhieu|sap het han)\b|\b(bao nhieu|so luong)\s+(ho so|dot|thanh tich|sinh vien|chuong trinh|lop|chi tieu|slot)\b/;
 const RULES_CONTACT_RE =
-  /quy dinh|tep|file|dung luong|mb|pdf|email|lien he|zalo|cam nang|chinh sach|hoc bong|quyen loi/;
+  /\b(quy dinh|tep|file|dung luong|mb|pdf|png|jpg|duoi file|dinh dang|email|sdt|so dien thoai|hotline|lien he|dia chi|zalo|fanpage|cam nang|chinh sach|hoc bong|quyen loi)\b/;
 const COMPLEX_SIGNAL_RE =
-  /so sanh|phan tich|tong hop|uoc tinh|tinh thu|chi tiet|quy trinh 4 buoc|vua .* vua|dong thoi|ngoai ra|neu .* thi/;
+  /\b(so sanh|phan tich|tong hop|uoc tinh|tinh thu|chi tiet|quy trinh 4 buoc|vua .* vua|dong thoi|ngoai ra|neu .* thi)\b/;
 const HOWTO_SIGNAL_RE =
-  /huong dan|cach |o dau|lam sao|lam the nao|buoc nao|vao muc nao|nut nao|chi duong/;
+  /\b(huong dan|cach |o dau|vao dau|lam sao|lam the nao|xu ly the nao|buoc nao|vao muc nao|nut nao|chi duong)\b/;
+
+function resolveQueryIntent(flags: {
+  isHowTo: boolean;
+  isTourStep: boolean;
+  liveAxisCount: number;
+  needsCycleCriteria: boolean;
+  needsLiveStatus: boolean;
+  needsReviewDetails: boolean;
+  needsSchedule: boolean;
+}): AiQueryIntent {
+  if (flags.isTourStep) {
+    return 'tour_step';
+  }
+  if (flags.liveAxisCount >= 2) {
+    return 'compound';
+  }
+  if (flags.needsCycleCriteria) {
+    return 'criteria_scoring';
+  }
+  if (flags.isHowTo && flags.liveAxisCount === 0) {
+    return 'navigation_howto';
+  }
+  if (flags.needsReviewDetails || flags.needsLiveStatus) {
+    return 'live_status';
+  }
+  if (flags.needsSchedule) {
+    return 'schedule_notifications';
+  }
+  return flags.isHowTo ? 'navigation_howto' : 'policy_knowledge';
+}
 
 export function planAgentExecution(
   userMessage: string,
@@ -67,11 +106,21 @@ export function planAgentExecution(
   const isTourStep =
     normalized.startsWith('ve buoc ') || normalized.startsWith('giai thich chi tiet buoc ');
 
-  const needsLiveStatus = !isTourStep && isLivePersonalOrDataQuery(userMessage);
+  const hasLiveSignal = !isTourStep && isLivePersonalOrDataQuery(userMessage);
   const needsSchedule = !isTourStep && isScheduleOrNotificationQuery(userMessage);
-  const needsCycleCriteria = !isTourStep && CRITERIA_SCORING_RE.test(normalized);
-  const needsReviewDetails = !isTourStep && REVIEW_DETAIL_RE.test(normalized);
-  const needsRules = RULES_CONTACT_RE.test(normalized);
+  const needsCycleCriteria =
+    !isTourStep && CRITERIA_SCORING_RE.test(normalized) && CRITERIA_LIVE_SIGNAL_RE.test(normalized);
+  const isPureHowToWithoutOwner =
+    PURE_HOWTO_WORKFLOW_RE.test(normalized) && !REVIEW_OWNERSHIP_RE.test(normalized);
+  const needsReviewDetails =
+    !isTourStep &&
+    !isPureHowToWithoutOwner &&
+    REVIEW_DETAIL_RE.test(normalized) &&
+    REVIEW_LIVE_SIGNAL_RE.test(normalized);
+  const needsLiveStatus =
+    hasLiveSignal &&
+    (STATUS_SPECIFIC_RE.test(normalized) || (!needsCycleCriteria && !needsSchedule));
+  const needsRules = !isTourStep && RULES_CONTACT_RE.test(normalized);
   const isHowTo = HOWTO_SIGNAL_RE.test(normalized);
 
   const liveAxisCount = [
@@ -81,27 +130,15 @@ export function planAgentExecution(
     needsReviewDetails,
   ].filter(Boolean).length;
 
-  const isPersonalOrCountSignal =
-    /cua toi|cua em|cua minh|trang thai|bao nhieu|con may|da duyet|cho duyet|kiem tra/.test(
-      normalized,
-    );
-
-  let intent: AiQueryIntent = 'policy_knowledge';
-  if (isTourStep) {
-    intent = 'tour_step';
-  } else if (liveAxisCount >= 2) {
-    intent = 'compound';
-  } else if (needsCycleCriteria) {
-    intent = 'criteria_scoring';
-  } else if (isHowTo && !isPersonalOrCountSignal) {
-    intent = 'navigation_howto';
-  } else if (needsReviewDetails || needsLiveStatus) {
-    intent = 'live_status';
-  } else if (needsSchedule) {
-    intent = 'schedule_notifications';
-  } else if (isHowTo) {
-    intent = 'navigation_howto';
-  }
+  const intent = resolveQueryIntent({
+    isHowTo,
+    isTourStep,
+    liveAxisCount,
+    needsCycleCriteria,
+    needsLiveStatus,
+    needsReviewDetails,
+    needsSchedule,
+  });
 
   const isComplex =
     !isTourStep &&
@@ -191,9 +228,7 @@ export async function runHybridPreGrounding(params: {
       plan.needsReviewDetails
         ? execCached('get_application_review_details')
         : Promise.resolve(null),
-      plan.needsRules || detailLevel === 'rich'
-        ? execCached('get_system_guide_and_rules')
-        : Promise.resolve(null),
+      plan.needsRules ? execCached('get_system_guide_and_rules') : Promise.resolve(null),
       execCached('get_app_navigation_guide', { topic: userMessage }),
       execCached('search_knowledge_base', { query: searchQuery }),
     ]);
@@ -214,6 +249,7 @@ export async function runHybridPreGrounding(params: {
   recordResult('get_my_schedule_and_notifications', scheduleRes);
   recordResult('get_cycle_details_and_criteria', cycleRes);
   recordResult('get_application_review_details', reviewRes);
+  recordResult('get_system_guide_and_rules', guideRes);
 
   const navData = navRes.data as {
     guides?: Array<{ label: string; steps: string[] }>;
@@ -259,11 +295,19 @@ const ENUM_DISPLAY_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\bNEEDS_SUPPLEMENT\b/g, 'Yêu cầu bổ sung minh chứng'],
   [/\bCLASS_ASSIGNED\b/g, 'Đã xếp lớp'],
   [/\bIN_PROGRESS\b/g, 'Đang diễn ra'],
+  [/\bPENDING\b/g, 'Đang chờ xét duyệt'],
+  [/\bAPPROVED\b/g, 'Đã duyệt'],
+  [/\bREJECTED\b/g, 'Không đạt / Từ chối'],
+  [/\bDRAFT\b/g, 'Bản nháp'],
+  [/\bENDED\b/g, 'Đã kết thúc'],
+  [/\bCONTINUED\b/g, 'Đủ điều kiện chuyển tiếp'],
   [/\bKSTN_PROGRAM_COORDINATOR\b/g, 'Điều phối viên KSTN'],
   [/\bSYSTEM_ADMINISTRATOR\b/g, 'Quản trị hệ thống'],
   [/\bACADEMIC_AFFAIRS_REPRESENTATIVE\b/g, 'Đại diện Phòng Đào tạo'],
   [/\bFACULTY_LEADERSHIP_REPRESENTATIVE\b/g, 'Lãnh đạo Khoa'],
   [/\bSCHOOL_LEADERSHIP\b/g, 'Ban Giám hiệu'],
+  [/\bFACULTY_ADMINISTRATOR\b/g, 'Quản trị Khoa'],
+  [/\bMAJOR_HEAD\b/g, 'Trưởng ngành'],
 ];
 
 export function polishGroundedOutput(raw: string | null | undefined): string {
@@ -271,6 +315,7 @@ export function polishGroundedOutput(raw: string | null | undefined): string {
     return '';
   }
   let cleaned = raw
+    .replaceAll('\r\n', '\n')
     .replaceAll(/<\/?du_lieu_he_thong_chi_doc>/gi, '')
     .replaceAll(/<\/?system_context>/gi, '')
     .trim();
@@ -279,7 +324,7 @@ export function polishGroundedOutput(raw: string | null | undefined): string {
     cleaned = cleaned.replaceAll(pattern, label);
   }
 
-  return cleaned.trim();
+  return cleaned.replaceAll(/\n{3,}/g, '\n\n').trim();
 }
 
 export async function runOrchestratedLlmTurn(params: {
@@ -321,14 +366,21 @@ export async function runOrchestratedLlmTurn(params: {
     userMessage,
   } = params;
 
-  const compactHistory = compactConversationTurns(history);
+  const plan = planAgentExecution(userMessage, history);
+  const effectiveComplexity: AiQueryComplexity = attachment ? 'complex' : plan.complexity;
+  const isCompactPrimary =
+    !attachment &&
+    Boolean(providerClient.isPrimaryProviderCompact?.(assistantConfig, effectiveComplexity));
+  const preferredDetailLevel: 'compact' | 'rich' = isCompactPrimary ? 'compact' : 'rich';
+
+  const compactHistory = compactConversationTurns(history, isCompactPrimary ? 4 : 6);
   const contextSearchQuery = buildContextAwareSearchQuery(userMessage, history);
-  const plan = planAgentExecution(userMessage, compactHistory);
   const systemPrompt = buildAssistantSystemPrompt(
     user,
     currentPath,
     assistantConfig ?? undefined,
     plan.intent,
+    isCompactPrimary,
   );
   const toolDeclarations = toolsService.getScopedDeclarations(user, userMessage, history);
   const toolCache = new Map<string, AiToolExecutionResult>();
@@ -358,6 +410,7 @@ export async function runOrchestratedLlmTurn(params: {
   };
 
   let preGroundedSnapshot = '';
+  let preGroundedDetailLevel: 'compact' | 'rich' | null = null;
   if (orchestration?.enableHybridPreGrounding !== false) {
     onStatus?.({
       label: attachment
@@ -365,7 +418,8 @@ export async function runOrchestratedLlmTurn(params: {
         : 'Đang tra cứu tri thức & dữ liệu KSTN...',
       stage: 'searching_kb',
     });
-    preGroundedSnapshot = await loadGrounded('rich');
+    preGroundedSnapshot = await loadGrounded(preferredDetailLevel);
+    preGroundedDetailLevel = preferredDetailLevel;
     onStatus?.({ label: 'Đang tổng hợp câu trả lời...', stage: 'generating' });
   }
 
@@ -403,10 +457,10 @@ export async function runOrchestratedLlmTurn(params: {
     orchestration,
     preGroundedSnapshot,
     preloadContext: async (detailLevel = 'compact') =>
-      preGroundedSnapshot && detailLevel === 'rich'
+      preGroundedSnapshot && preGroundedDetailLevel === detailLevel
         ? preGroundedSnapshot
         : loadGrounded(detailLevel),
-    queryComplexity: attachment ? 'complex' : plan.complexity,
+    queryComplexity: effectiveComplexity,
     runtimeProviders: assistantConfig?.providers,
     signal,
     systemPrompt,

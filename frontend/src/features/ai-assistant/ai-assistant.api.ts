@@ -64,18 +64,42 @@ export async function getAiHistory(conversationId?: string | null): Promise<AiHi
   ).data;
 }
 
-export async function sendAiMessage(input: SendAiMessageInput): Promise<SendAiMessageResponse> {
+type AiStreamEventPayload =
+  | { delta: string; type: 'delta' }
+  | { label: string; stage: AiStreamStatusEvent['stage']; type: 'status' }
+  | { response: SendAiMessageResponse; type: 'done' }
+  | { message: string; type: 'error' };
+
+function createAbortError(): DOMException {
+  return new DOMException('Aborted', 'AbortError');
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException && error.name === 'AbortError') ||
+    (error instanceof Error && error.name === 'AbortError')
+  );
+}
+
+function buildSendMessageBody(input: SendAiMessageInput) {
+  return {
+    ...(input.attachment ? { attachment: input.attachment } : {}),
+    clientMessageId: input.clientMessageId,
+    content: input.content,
+    ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+    ...(input.currentPath ? { currentPath: input.currentPath } : {}),
+  };
+}
+
+export async function sendAiMessage(
+  input: SendAiMessageInput,
+  signal?: AbortSignal,
+): Promise<SendAiMessageResponse> {
   return (
     await apiClient.post<SendAiMessageResponse>(
       '/ai-assistant/messages',
-      {
-        ...(input.attachment ? { attachment: input.attachment } : {}),
-        clientMessageId: input.clientMessageId,
-        content: input.content,
-        ...(input.conversationId ? { conversationId: input.conversationId } : {}),
-        ...(input.currentPath ? { currentPath: input.currentPath } : {}),
-      },
-      { timeout: 65_000 },
+      buildSendMessageBody(input),
+      { signal, timeout: 65_000 },
     )
   ).data;
 }
@@ -84,17 +108,20 @@ async function openAiStreamFetch(
   input: SendAiMessageInput,
   signal?: AbortSignal,
 ): Promise<Response> {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
+  const serializedBody = JSON.stringify(buildSendMessageBody(input));
   const doFetch = () =>
     fetch('/api/ai-assistant/messages/stream', {
-      body: JSON.stringify({
-        ...(input.attachment ? { attachment: input.attachment } : {}),
-        clientMessageId: input.clientMessageId,
-        content: input.content,
-        ...(input.conversationId ? { conversationId: input.conversationId } : {}),
-        ...(input.currentPath ? { currentPath: input.currentPath } : {}),
-      }),
+      body: serializedBody,
+      cache: 'no-store',
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        Accept: 'text/event-stream',
+        'Content-Type': 'application/json',
+      },
       method: 'POST',
       signal,
     });
@@ -104,8 +131,13 @@ async function openAiStreamFetch(
     return first;
   }
 
+  void first.body?.cancel().catch(() => undefined);
+
   // Trigger apiClient's cross-tab refresh-token interceptor once on expired access token
-  await apiClient.get('/auth/me');
+  await apiClient.get('/auth/me', { signal });
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
   return doFetch();
 }
 
@@ -114,6 +146,10 @@ export async function streamAiMessage(
   callbacksOrOnDelta?: StreamAiCallbacks | ((delta: string) => void),
   signal?: AbortSignal,
 ): Promise<SendAiMessageResponse> {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
   const callbacks: StreamAiCallbacks =
     typeof callbacksOrOnDelta === 'function'
       ? { onDelta: callbacksOrOnDelta }
@@ -145,57 +181,111 @@ export async function streamAiMessage(
   const decoder = new TextDecoder();
   let buffer = '';
   let finalResponse: SendAiMessageResponse | null = null;
+  let streamCompleted = false;
 
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
+  const processSseLine = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) {
+      return;
     }
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() ?? '';
+    const jsonStr = trimmed.slice(5).trim();
+    if (!jsonStr) {
+      return;
+    }
 
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith('data:')) {
-        continue;
-      }
-      const jsonStr = trimmed.slice(5).trim();
-      if (!jsonStr) {
-        continue;
-      }
+    let payload: AiStreamEventPayload;
+    try {
+      payload = JSON.parse(jsonStr) as AiStreamEventPayload;
+    } catch {
+      return;
+    }
+
+    if (payload.type === 'delta' && payload.delta) {
+      callbacks.onDelta?.(payload.delta);
+    } else if (payload.type === 'status' && payload.label) {
+      callbacks.onStatus?.({ label: payload.label, stage: payload.stage });
+    } else if (payload.type === 'done' && payload.response) {
+      finalResponse = payload.response;
+    } else if (payload.type === 'error') {
+      throw new AiStreamHttpError(500, payload.message || 'Lỗi khi xử lý tin nhắn');
+    }
+  };
+
+  const handleAbort = () => {
+    void reader.cancel().catch(() => undefined);
+  };
+
+  if (signal) {
+    if (signal.aborted) {
+      handleAbort();
       try {
-        const payload = JSON.parse(jsonStr) as
-          | { delta: string; type: 'delta' }
-          | { label: string; stage: AiStreamStatusEvent['stage']; type: 'status' }
-          | { response: SendAiMessageResponse; type: 'done' }
-          | { message: string; type: 'error' };
+        reader.releaseLock();
+      } catch {
+        // Already released
+      }
+      throw createAbortError();
+    }
+    signal.addEventListener('abort', handleAbort, { once: true });
+  }
 
-        if (payload.type === 'delta' && payload.delta) {
-          callbacks.onDelta?.(payload.delta);
-        } else if (payload.type === 'status' && payload.label) {
-          callbacks.onStatus?.({ label: payload.label, stage: payload.stage });
-        } else if (payload.type === 'done' && payload.response) {
-          finalResponse = payload.response;
-        } else if (payload.type === 'error') {
-          throw new AiStreamHttpError(500, payload.message || 'Lỗi khi xử lý tin nhắn');
-        }
-      } catch (err) {
-        if (
-          err instanceof AiStreamHttpError ||
-          (err instanceof Error && !err.message.includes('JSON'))
-        ) {
-          throw err;
-        }
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
+      if (done) {
+        streamCompleted = true;
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? '';
+
+      for (const line of lines) {
+        processSseLine(line);
+      }
+    }
+
+    // Flush any remaining UTF-8 bytes and trailing SSE line without a terminating newline
+    const trailing = buffer + decoder.decode();
+    if (trailing.trim()) {
+      for (const line of trailing.split(/\r?\n/)) {
+        processSseLine(line);
+      }
+    }
+  } catch (error) {
+    if (signal?.aborted || isAbortError(error)) {
+      throw createAbortError();
+    }
+    throw error;
+  } finally {
+    signal?.removeEventListener('abort', handleAbort);
+    if (!streamCompleted) {
+      void reader
+        .cancel()
+        .catch(() => undefined)
+        .finally(() => {
+          try {
+            reader.releaseLock();
+          } catch {
+            // Lock already released
+          }
+        });
+    } else {
+      try {
+        reader.releaseLock();
+      } catch {
+        // Lock already released
       }
     }
   }
 
   if (!finalResponse) {
     if (signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
+      throw createAbortError();
     }
-    return sendAiMessage(input);
+    return sendAiMessage(input, signal);
   }
 
   return finalResponse;

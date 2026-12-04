@@ -204,7 +204,7 @@ export function AiMessageBubble({
                 key={action.href}
                 href={action.href}
                 onClick={onNavigate}
-                className="bg-surface-2/85 text-fg hover:bg-drive-blue-container/65 hover:text-drive-blue-on-container focus-visible:ring-surface-tint/40 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors outline-none focus-visible:ring-2"
+                className="bg-surface text-fg-muted hover:border-drive-blue/35 hover:bg-drive-blue-container/35 hover:text-drive-blue focus-visible:ring-surface-tint/40 inline-flex items-center gap-1 rounded-full border border-black/8 px-2.5 py-1 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 dark:border-white/10"
               >
                 <span>{action.label}</span>
                 <ArrowUpRight className="text-drive-blue size-3 shrink-0" />

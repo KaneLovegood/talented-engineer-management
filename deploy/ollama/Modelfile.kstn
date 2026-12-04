@@ -1,0 +1,26 @@
+# ==============================================================================
+# KSTN AI Assistant — Optimized CPU VPS Modelfile (`kstn-assistant`)
+# ==============================================================================
+# Base model: qwen2.5:3b (fast Vietnamese instruction model for CPU VPS).
+# Build on VPS:
+#   docker exec kstn-ollama ollama pull qwen2.5:3b
+#   docker exec kstn-ollama ollama create kstn-assistant -f /opt/ollama/Modelfile.kstn
+#
+# Notes:
+# - `num_ctx 2048` matches backend OLLAMA_NUM_CTX=2048 & warmup options so
+#   Ollama never cold-reloads the runner on the first live chat request.
+# - `num_thread` is intentionally omitted so Ollama auto-detects optimal
+#   physical CPU cores on the host without mismatched runner reloads.
+# - `SYSTEM` is intentionally omitted because the NestJS backend injects a
+#   dynamic RBAC-scoped grounded system prompt per user/role turn.
+# ==============================================================================
+
+FROM qwen2.5:3b
+
+PARAMETER num_ctx 2048
+PARAMETER num_predict 512
+PARAMETER num_batch 512
+PARAMETER temperature 0.15
+PARAMETER top_p 0.85
+PARAMETER top_k 30
+PARAMETER repeat_penalty 1.08

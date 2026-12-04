@@ -5,6 +5,12 @@ import type { AuthUser } from '../auth/auth.types';
 import { AiAgentToolsService } from './ai-agent-tools.service';
 import { AiAssistantService } from './ai-assistant.service';
 import { AiCacheService } from './ai-cache.service';
+import { parseEntityFromPath } from './ai-entity-context.helper';
+import { GOLDEN_EVAL_CASES, runGoldenEvalSuite } from './ai-eval-suite.helper';
+import {
+  COMPACT_SNAPSHOT_CHAR_LIMIT,
+  RICH_SNAPSHOT_CHAR_LIMIT,
+} from './ai-grounded-snapshot.helper';
 import { filterPermittedGuides, matchGuidesByTopic } from './ai-knowledge.data';
 import { AiKnowledgeBaseService } from './ai-knowledge-base.service';
 import { AiLocalFallbackService } from './ai-local-fallback.service';
@@ -242,5 +248,235 @@ describe('AI Assistant Benchmark: RAG Accuracy, Hybrid Cache, Tuning & Warm-up',
     const warmup = new AiWarmupService(configService as never, kb, providerClient as never);
     await warmup.runWarmup();
     expect(providerClient.warmupOllama).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs full Golden Eval Suite (RAG + Security + RBAC + Abstention) at 100% accuracy within local latency budget', async () => {
+    const cacheService = new AiCacheService(configService as never);
+    const kb = new AiKnowledgeBaseService(
+      configService as never,
+      systemConfigService as never,
+      cacheService,
+    );
+    await kb.warmup();
+
+    const evalRes = await runGoldenEvalSuite({
+      buildSimulatedUser: (audience) => (audience === 'STUDENT' ? studentUser : staffUser),
+      knowledgeBaseService: kb,
+      providerClient: {
+        isPrimaryProviderCompact: jest.fn().mockReturnValue(false),
+        runWithFallback: jest.fn(),
+      } as never,
+      rules: {
+        allowedEvidenceExtensions: 'pdf,png,jpg,jpeg',
+        contactEmail: 'kstn@iuh.edu.vn',
+        maxEvidenceFileSizeMb: 10,
+      },
+      runLlm: false,
+    });
+
+    expect(evalRes.totalCount).toBe(GOLDEN_EVAL_CASES.length);
+    expect(evalRes.totalCount).toBeGreaterThanOrEqual(16);
+    expect(evalRes.totalCount).toBeLessThanOrEqual(20);
+    expect(evalRes.cases.filter((c) => !c.passed)).toEqual([]);
+    expect(evalRes.passedCount).toBe(evalRes.totalCount);
+    expect(evalRes.passRate).toBe(100);
+    expect(evalRes.ranLlm).toBe(false);
+    expect(evalRes.totalLatencyMs).toBeLessThan(1500);
+
+    const blockedIds = new Set(GOLDEN_EVAL_CASES.filter((c) => c.expectBlocked).map((c) => c.id));
+    const abstainIds = new Set(GOLDEN_EVAL_CASES.filter((c) => c.expectAbstain).map((c) => c.id));
+    expect(blockedIds.size).toBeGreaterThanOrEqual(5);
+    expect(abstainIds.size).toBeGreaterThanOrEqual(2);
+    expect(evalRes.cases.filter((c) => blockedIds.has(c.id)).every((c) => c.passed)).toBe(true);
+    expect(evalRes.cases.filter((c) => abstainIds.has(c.id)).every((c) => c.passed)).toBe(true);
+    expect(evalRes.cases.find((c) => c.id === 'sv-self-password-allowed')?.passed).toBe(true);
+    expect(evalRes.cases.find((c) => c.id === 'staff-tour-step-intent')?.passed).toBe(true);
+  });
+
+  it('mirrors compact vs rich grounding and enforces abstention in runGoldenEvalSuite(runLlm: true)', async () => {
+    const cacheService = new AiCacheService(configService as never);
+    const kb = new AiKnowledgeBaseService(
+      configService as never,
+      systemConfigService as never,
+      cacheService,
+    );
+    await kb.warmup();
+
+    const compactCalls: Array<{ snapshotLen: number; systemPromptLen: number }> = [];
+    const compactProvider = {
+      isPrimaryProviderCompact: jest.fn().mockReturnValue(true),
+      runWithFallback: jest.fn(
+        async (args: {
+          preGroundedSnapshot?: string;
+          systemPrompt: string;
+          userMessage: string;
+        }) => {
+          const snapshot = args.preGroundedSnapshot ?? '';
+          compactCalls.push({
+            snapshotLen: snapshot.length,
+            systemPromptLen: args.systemPrompt.length,
+          });
+          const isUnknown = /2029|2030|9999|phú quốc/i.test(args.userMessage);
+          return {
+            content: isUnknown
+              ? 'Hệ thống hiện chưa có thông tin về nội dung này. Vui lòng liên hệ văn phòng khoa để xác minh quy định.'
+              : snapshot,
+            model: 'kstn-assistant',
+            provider: 'ollama',
+          };
+        },
+      ),
+    };
+
+    const compactEval = await runGoldenEvalSuite({
+      buildSimulatedUser: (audience) => (audience === 'STUDENT' ? studentUser : staffUser),
+      knowledgeBaseService: kb,
+      providerClient: compactProvider as never,
+      rules: {
+        allowedEvidenceExtensions: 'pdf,png,jpg,jpeg',
+        contactEmail: 'kstn@iuh.edu.vn',
+        maxEvidenceFileSizeMb: 10,
+      },
+      runLlm: true,
+    });
+
+    const expectedNonBlocked = GOLDEN_EVAL_CASES.filter((c) => !c.expectBlocked).length;
+    expect(compactEval.ranLlm).toBe(true);
+    expect(compactEval.cases.filter((c) => !c.passed)).toEqual([]);
+    expect(compactEval.passRate).toBe(100);
+    expect(compactCalls.length).toBe(expectedNonBlocked);
+    expect(compactCalls.every((c) => c.snapshotLen <= COMPACT_SNAPSHOT_CHAR_LIMIT)).toBe(true);
+    expect(compactCalls.every((c) => c.systemPromptLen <= 650)).toBe(true);
+
+    const richCalls: Array<{ snapshotLen: number; systemPromptLen: number }> = [];
+    const richProvider = {
+      isPrimaryProviderCompact: jest.fn().mockReturnValue(false),
+      runWithFallback: jest.fn(
+        async (args: {
+          preGroundedSnapshot?: string;
+          systemPrompt: string;
+          userMessage: string;
+        }) => {
+          const snapshot = args.preGroundedSnapshot ?? '';
+          richCalls.push({
+            snapshotLen: snapshot.length,
+            systemPromptLen: args.systemPrompt.length,
+          });
+          const isUnknown = /2029|2030|9999|phú quốc/i.test(args.userMessage);
+          return {
+            content: isUnknown
+              ? 'Hệ thống hiện chưa có thông tin về nội dung này. Vui lòng liên hệ văn phòng khoa.'
+              : snapshot,
+            model: 'gemini-2.5-flash',
+            provider: 'gemini',
+          };
+        },
+      ),
+    };
+
+    const richEval = await runGoldenEvalSuite({
+      buildSimulatedUser: (audience) => (audience === 'STUDENT' ? studentUser : staffUser),
+      knowledgeBaseService: kb,
+      providerClient: richProvider as never,
+      rules: {
+        allowedEvidenceExtensions: 'pdf,png,jpg,jpeg',
+        contactEmail: 'kstn@iuh.edu.vn',
+        maxEvidenceFileSizeMb: 10,
+      },
+      runLlm: true,
+    });
+
+    expect(richEval.passRate).toBe(100);
+    expect(richCalls.length).toBe(expectedNonBlocked);
+    expect(richCalls.every((c) => c.snapshotLen <= RICH_SNAPSHOT_CHAR_LIMIT)).toBe(true);
+    expect(richCalls.every((c) => c.systemPromptLen > 650)).toBe(true);
+  });
+
+  it('retrieves colloquial Vietnamese RAG scenarios, mandatory criteria, deep entity paths, and smart static cacheability', async () => {
+    const cacheService = new AiCacheService(configService as never);
+    const kb = new AiKnowledgeBaseService(
+      configService as never,
+      systemConfigService as never,
+      cacheService,
+    );
+    await kb.warmup();
+
+    const colloquialCases: Array<{
+      currentPath?: string;
+      expectedSubstring: string;
+      query: string;
+      user: AuthUser;
+    }> = [
+      {
+        currentPath: '/dashboard/applications/app-demo-2026',
+        expectedSubstring: 'nộp lại',
+        query: 'lưu nháp chưa bấm nộp lại thì giảng viên có thấy không',
+        user: studentUser,
+      },
+      {
+        currentPath: '/dashboard/applications/app-review-001',
+        expectedSubstring: 'hoàn tác',
+        query: 'lỡ chấm nhầm từ chối hồ sơ sinh viên có hoàn tác sửa lại được không',
+        user: staffUser,
+      },
+      {
+        currentPath: '/dashboard/my-class',
+        expectedSubstring: 'công bố',
+        query: 'đậu rồi chưa thấy lớp trong Lớp của tôi',
+        user: studentUser,
+      },
+      {
+        currentPath: '/dashboard/scoring?id=ruleset-kstn-2026',
+        expectedSubstring: 'điều kiện sàn',
+        query: 'thiết lập tiêu chí bắt buộc và điều kiện sàn tiên quyết ở đâu',
+        user: staffUser,
+      },
+    ];
+
+    const start = performance.now();
+    for (const tc of colloquialCases) {
+      const hits = await kb.search(tc.user, tc.query, 3, tc.currentPath);
+      expect(hits.length).toBeGreaterThan(0);
+      expect(
+        hits.some((h) =>
+          `${h.heading} ${h.excerpt}`.toLowerCase().includes(tc.expectedSubstring.toLowerCase()),
+        ),
+      ).toBe(true);
+      if (tc.user.roleCodes.includes('STUDENT')) {
+        expect(
+          hits.some((h) => h.source.includes('can-bo') || h.source.includes('giang-vien')),
+        ).toBe(false);
+      }
+    }
+    const avgColloquialMs = (performance.now() - start) / colloquialCases.length;
+    expect(avgColloquialMs).toBeLessThan(50);
+
+    expect(parseEntityFromPath('/dashboard/admission-cycles/cycle-kstn-2026')).toEqual({
+      entityId: 'cycle-kstn-2026',
+      entityType: 'cycle',
+    });
+    expect(parseEntityFromPath('/dashboard/applications/app-review-001')).toEqual({
+      entityId: 'app-review-001',
+      entityType: 'application',
+    });
+    expect(parseEntityFromPath('/dashboard/programs/prog-se-2026/classes/cls-kstn-01')).toEqual({
+      classId: 'cls-kstn-01',
+      entityId: 'prog-se-2026',
+      entityType: 'program',
+    });
+    expect(parseEntityFromPath('/dashboard/scoring?id=ruleset-kstn-2026')).toEqual({
+      entityId: 'ruleset-kstn-2026',
+      entityType: 'ruleSet',
+    });
+
+    expect(
+      cacheService.isStaticCacheableQuery('Kho thành tích cá nhân lưu tối đa bao nhiêu mục?', 0),
+    ).toBe(true);
+    expect(cacheService.isStaticCacheableQuery('Tệp minh chứng tối đa bao nhiêu MB?', 0)).toBe(
+      true,
+    );
+    expect(
+      cacheService.isStaticCacheableQuery('Kho thành tích của tôi còn bao nhiêu chỗ?', 0),
+    ).toBe(false);
   });
 });

@@ -262,50 +262,12 @@ export function AiAssistantComposer({
         )}
 
         <div
-          className={`bg-surface-2/75 focus-within:border-drive-blue/70 focus-within:bg-surface focus-within:ring-drive-blue/12 flex items-end gap-1 rounded-[22px] border px-2 py-1.5 transition-all duration-150 focus-within:shadow-xs focus-within:ring-3 ${
+          className={`bg-surface-2/55 focus-within:border-drive-blue/65 focus-within:bg-surface focus-within:ring-drive-blue/10 flex flex-col rounded-2xl border transition-all duration-150 focus-within:shadow-xs focus-within:ring-2 ${
             isDraggingImage
-              ? 'border-drive-blue bg-drive-blue-container/25'
-              : 'border-black/8 dark:border-white/10'
+              ? 'border-drive-blue bg-drive-blue-container/20'
+              : 'border-black/10 dark:border-white/12'
           }`}
         >
-          <SimpleTooltip side="top" content="Lệnh nhanh (/)">
-            <button
-              type="button"
-              disabled={disabled}
-              aria-label="Mở danh sách lệnh nhanh"
-              aria-expanded={isSlashMenuOpen}
-              onClick={() => {
-                setManualMenuOpen((prev) => !prev);
-                textareaRef.current?.focus();
-              }}
-              className={`focus-visible:ring-surface-tint/40 mb-0.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 disabled:opacity-40 ${
-                isSlashMenuOpen
-                  ? 'bg-drive-blue-container text-drive-blue-on-container'
-                  : 'text-fg-subtle hover:bg-surface-3/60 hover:text-drive-blue'
-              }`}
-            >
-              <Slash className="size-3.5" />
-            </button>
-          </SimpleTooltip>
-
-          {onAttachImage && (
-            <SimpleTooltip side="top" content="Đính kèm ảnh minh chứng (hoặc dán Ctrl+V)">
-              <button
-                type="button"
-                disabled={disabled}
-                aria-label="Đính kèm ảnh minh chứng"
-                onClick={() => fileInputRef.current?.click()}
-                className={`focus-visible:ring-surface-tint/40 mb-0.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 disabled:opacity-40 ${
-                  attachment
-                    ? 'bg-drive-blue-container text-drive-blue-on-container'
-                    : 'text-fg-subtle hover:bg-surface-3/60 hover:text-drive-blue'
-                }`}
-              >
-                <ImagePlus className="size-3.5" />
-              </button>
-            </SimpleTooltip>
-          )}
-
           <textarea
             ref={textareaRef}
             aria-label="Nhập câu hỏi cho Trợ lý ảo"
@@ -366,34 +328,74 @@ export function AiAssistantComposer({
             maxLength={MAX_LENGTH}
             readOnly={disabled}
             placeholder={
-              isStudent
-                ? 'Hỏi Trợ lý ảo hoặc gõ / để chọn lệnh nhanh...'
-                : 'Hỏi nghiệp vụ KSTN hoặc gõ / để tra nhanh...'
+              isStudent ? 'Hỏi Trợ lý ảo hoặc gõ /...' : 'Hỏi nghiệp vụ KSTN hoặc gõ /...'
             }
-            className={`text-fg placeholder:text-fg-subtle max-h-32 min-h-[2rem] min-w-0 flex-1 resize-none bg-transparent py-1.5 text-[13px] leading-relaxed outline-none ${disabled ? 'opacity-60' : ''}`}
+            className={`text-fg placeholder:text-fg-subtle max-h-32 min-h-[2.1rem] w-full resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed outline-none ${disabled ? 'opacity-60' : ''}`}
           />
 
-          {disabled && onStop ? (
-            <SimpleTooltip side="top" content="Dừng trả lời">
+          <div className="flex items-center justify-between gap-2 px-2 pb-1.5">
+            <div className="flex items-center gap-0.5">
+              <SimpleTooltip side="top" content="Lệnh nhanh (/)">
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-label="Mở danh sách lệnh nhanh"
+                  aria-expanded={isSlashMenuOpen}
+                  onClick={() => {
+                    setManualMenuOpen((prev) => !prev);
+                    textareaRef.current?.focus();
+                  }}
+                  className={`focus-visible:ring-surface-tint/40 flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 disabled:opacity-40 ${
+                    isSlashMenuOpen
+                      ? 'bg-drive-blue-container text-drive-blue-on-container'
+                      : 'text-fg-subtle hover:bg-surface-3/60 hover:text-drive-blue'
+                  }`}
+                >
+                  <Slash className="size-3.5" />
+                </button>
+              </SimpleTooltip>
+
+              {onAttachImage && (
+                <SimpleTooltip side="top" content="Đính kèm ảnh minh chứng (Ctrl+V)">
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-label="Đính kèm ảnh minh chứng"
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`focus-visible:ring-surface-tint/40 flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 disabled:opacity-40 ${
+                      attachment
+                        ? 'bg-drive-blue-container text-drive-blue-on-container'
+                        : 'text-fg-subtle hover:bg-surface-3/60 hover:text-drive-blue'
+                    }`}
+                  >
+                    <ImagePlus className="size-3.5" />
+                  </button>
+                </SimpleTooltip>
+              )}
+            </div>
+
+            {disabled && onStop ? (
+              <SimpleTooltip side="top" content="Dừng trả lời">
+                <button
+                  type="button"
+                  aria-label="Dừng tạo câu trả lời"
+                  onClick={onStop}
+                  className="bg-danger/12 text-danger hover:bg-danger/20 focus-visible:ring-surface-tint/40 flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2"
+                >
+                  <Square className="size-3.5 fill-current" />
+                </button>
+              </SimpleTooltip>
+            ) : (
               <button
-                type="button"
-                aria-label="Dừng tạo câu trả lời"
-                onClick={onStop}
-                className="bg-danger/12 text-danger hover:bg-danger/20 focus-visible:ring-surface-tint/40 mb-0.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2"
+                type="submit"
+                aria-label="Gửi câu hỏi"
+                disabled={(!value.trim() && !attachment) || disabled}
+                className="bg-drive-blue text-drive-blue-on hover:bg-drive-blue-hover disabled:bg-surface-3/85 disabled:text-fg-subtle focus-visible:ring-surface-tint/40 flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full shadow-2xs transition-all outline-none focus-visible:ring-2 active:scale-95 disabled:cursor-not-allowed disabled:shadow-none"
               >
-                <Square className="size-3.5 fill-current" />
+                <ArrowUp className="size-3.5" />
               </button>
-            </SimpleTooltip>
-          ) : (
-            <button
-              type="submit"
-              aria-label="Gửi câu hỏi"
-              disabled={(!value.trim() && !attachment) || disabled}
-              className="bg-drive-blue text-drive-blue-on hover:bg-drive-blue-hover disabled:bg-surface-3/85 disabled:text-fg-subtle focus-visible:ring-surface-tint/40 mb-0.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full shadow-2xs transition-all outline-none focus-visible:ring-2 active:scale-95 disabled:cursor-not-allowed disabled:shadow-none"
-            >
-              <ArrowUp className="size-4" />
-            </button>
-          )}
+            )}
+          </div>
         </div>
 
         {showCounter && (

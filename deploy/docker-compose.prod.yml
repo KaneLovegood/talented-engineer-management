@@ -7,6 +7,7 @@ x-backend-base: &backend-base
     - minio
   environment:
     - NODE_ENV=production
+    - NODE_OPTIONS=--max-old-space-size=512
     - PORT=3000
     - FRONTEND_URL=${FRONTEND_URL}
     - TRUST_PROXY=loopback
@@ -38,7 +39,10 @@ x-backend-base: &backend-base
     - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
     - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-}
     - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen2.5:3b}
-    - OLLAMA_NUM_THREAD=${OLLAMA_NUM_THREAD:-2}
+    - OLLAMA_NUM_THREAD=${OLLAMA_NUM_THREAD:-0}
+    - OLLAMA_NUM_CTX=${OLLAMA_NUM_CTX:-2048}
+    - OLLAMA_MAX_TOKENS=${OLLAMA_MAX_TOKENS:-512}
+    - OLLAMA_KEEP_ALIVE=${OLLAMA_KEEP_ALIVE:-120m}
     - AI_MODEL=${AI_MODEL:-}
     - AI_BASE_URL=${AI_BASE_URL:-}
     - AI_API_KEY=${AI_API_KEY:-}
@@ -47,14 +51,25 @@ x-backend-base: &backend-base
     - AI_WARMUP_ENABLED=${AI_WARMUP_ENABLED:-true}
     - CLOUDFLARE_TURNSTILE_SECRET_KEY=${CLOUDFLARE_TURNSTILE_SECRET_KEY:-0x4AAAAAAGKchzJHPa_6GzZu_rTtnq90oFo}
     - TURNSTILE_ENABLED=${TURNSTILE_ENABLED:-true}
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
   volumes:
     - kstn_uploads:/app/uploads
   networks:
     - kstn-network
 
+x-frontend-env: &frontend-env
+  NODE_ENV: production
+  NODE_OPTIONS: --max-old-space-size=384
+  PORT: "4000"
+  NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://kstn.fit.iuh.edu.vn}
+  NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY:-0x4AAAAAAGKch0HFuc0GTc7p}
+
 x-frontend-base: &frontend-base
   image: ghcr.io/${IMAGE_OWNER:-trinhhao42}/${IMAGE_NAME:-talented-engineer-management}-frontend:${IMAGE_TAG:-latest}
   restart: always
+  environment:
+    <<: *frontend-env
   networks:
     - kstn-network
 
@@ -68,7 +83,7 @@ services:
     restart: always
     volumes:
       - kstn_mongo_data:/data/db
-    command: [ "mongod", "--replSet", "rs0", "--bind_ip_all" ]
+    command: [ "mongod", "--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.5" ]
     ports:
       - "100.117.244.101:27017:27017"
     networks:
@@ -81,7 +96,13 @@ services:
     image: redis:7-alpine
     container_name: kstn-redis
     restart: always
-    command: [ "redis-server", "--appendonly", "yes" ]
+    command: [ "redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--save", "", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction", "--tcp-keepalive", "60" ]
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     volumes:
       - kstn_redis_data:/data
     ports:
@@ -147,11 +168,8 @@ services:
     depends_on:
       - backend-blue
     environment:
-      - NODE_ENV=production
-      - PORT=4000
-      - BACKEND_URL=http://kstn-backend-blue:3000
-      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://kstn.fit.iuh.edu.vn}
-      - NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY:-0x4AAAAAAGKch0HFuc0GTc7p}
+      <<: *frontend-env
+      BACKEND_URL: http://kstn-backend-blue:3000
 
   frontend-green:
     <<: *frontend-base
@@ -159,11 +177,8 @@ services:
     depends_on:
       - backend-green
     environment:
-      - NODE_ENV=production
-      - PORT=4000
-      - BACKEND_URL=http://kstn-backend-green:3000
-      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://kstn.fit.iuh.edu.vn}
-      - NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY:-0x4AAAAAAGKch0HFuc0GTc7p}
+      <<: *frontend-env
+      BACKEND_URL: http://kstn-backend-green:3000
 
 volumes:
   kstn_mongo_data:
