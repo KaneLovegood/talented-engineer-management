@@ -1,6 +1,7 @@
 import { apiClient } from '@/features/auth/api/auth.api';
 import type {
   ClassStudent,
+  ClassStudentDetail,
   CreatedProgram,
   CreateProgramClassInput,
   CreateProgramInput,
@@ -209,8 +210,8 @@ export async function getClassStudent(
   programId: string,
   classId: string,
   studentId: string,
-): Promise<ClassStudent> {
-  const response = await apiClient.get<ClassStudent>(
+): Promise<ClassStudentDetail> {
+  const response = await apiClient.get<ClassStudentDetail>(
     `/programs/${programId}/classes/${classId}/students/${studentId}`,
   );
   return response.data;

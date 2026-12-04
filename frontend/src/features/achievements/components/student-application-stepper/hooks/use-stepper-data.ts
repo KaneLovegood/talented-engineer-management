@@ -1,14 +1,16 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import type { ApplicationFormData } from '@/features/achievements/components/application-form-fields';
 import {
   achievementFromSnapshot,
   buildSupplementGroups,
+  sortCriteriaMandatoryFirst,
 } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
 import {
+  achievementByIdQueryOptions,
   admissionCycleQueryOptions,
   applicationFormPrefillQueryOptions,
   myAchievementsQueryOptions,
@@ -77,7 +79,7 @@ export function useStepperData({
   const cycle = cycleQuery.data ?? null;
   const application = applicationQuery.data ?? null;
 
-  const effectiveAchievements = useMemo(() => {
+  const knownAchievements = useMemo(() => {
     const snapshotItems = (application?.selections ?? []).flatMap(
       (selection) => selection.items ?? [],
     );
@@ -105,12 +107,37 @@ export function useStepperData({
     return list;
   }, [application?.selections, isHistory, rawAchievements]);
 
+  // Minh chứng chỉ dùng cho đợt xét tuyển không xuất hiện trong kho thành tích.
+  const selectedAchievements = useQueries({
+    queries:
+      isHistory && application?.status !== 'DRAFT'
+        ? []
+        : [...new Set(Object.values(selections).flat())]
+            .filter((id) => id && !knownAchievements.some((achievement) => achievement.id === id))
+            .map((id) => achievementByIdQueryOptions(id)),
+    combine: (results) => ({
+      data: results.flatMap((result) => (result.data ? [result.data] : [])),
+      isPending: results.some((result) => result.isPending),
+    }),
+  });
+  const effectiveAchievements = useMemo(
+    () => [...knownAchievements, ...selectedAchievements.data],
+    [knownAchievements, selectedAchievements.data],
+  );
+
+  const orderedCriteria = useMemo(
+    () => sortCriteriaMandatoryFirst(cycle?.criteria ?? []),
+    [cycle?.criteria],
+  );
+
   const applicationCriteria = useMemo(
     () =>
       cycle
-        ? isHistory
-          ? includeHistoricalApplicationCriteria(cycle.criteria, application?.selections ?? [])
-          : cycle.criteria
+        ? sortCriteriaMandatoryFirst(
+            isHistory
+              ? includeHistoricalApplicationCriteria(cycle.criteria, application?.selections ?? [])
+              : cycle.criteria,
+          )
         : [],
     [application?.selections, cycle, isHistory],
   );
@@ -140,21 +167,32 @@ export function useStepperData({
   );
   const readOnly = baseReadOnly && !(canEditSubmitted && editingSubmitted);
 
+  const supplementGroups = useMemo(
+    () => buildSupplementGroups(application, cycle?.criteria ?? []),
+    [application, cycle?.criteria],
+  );
+
   const validation = useMemo(
     () =>
       validateApplicationSteps({
         achievements: effectiveAchievements,
         applicationForm,
         criteria: cycle?.criteria ?? [],
+        returnedCriteria: supplementGroups,
         selections,
         studyPlan,
       }),
-    [applicationForm, cycle?.criteria, effectiveAchievements, selections, studyPlan],
+    [
+      applicationForm,
+      cycle?.criteria,
+      effectiveAchievements,
+      selections,
+      studyPlan,
+      supplementGroups,
+    ],
   );
 
-  // Id đã chọn nhưng không còn tồn tại trong kho (xóa / snapshot lệch)
-  // phải bị coi như chưa chọn: tránh badge ma "(1)", review hiện tiêu chí
-  // trống và payload gửi tiêu chí không có minh chứng.
+  // Sau khi tải cả minh chứng ngoài kho, loại ID cũ không còn tồn tại.
   const validAchievementIds = useMemo(
     () => new Set(effectiveAchievements.map((achievement) => achievement.id)),
     [effectiveAchievements],
@@ -167,7 +205,7 @@ export function useStepperData({
     const missingCodes = new Set(
       (validation.missingMandatoryCriteria ?? []).map((item) => item.code),
     );
-    return (cycle?.criteria ?? []).filter((criterion) => {
+    return orderedCriteria.filter((criterion) => {
       if (missingCodes.has(criterion.code)) {
         return true;
       }
@@ -178,7 +216,7 @@ export function useStepperData({
       return ids.some((id) => validAchievementIds.has(id));
     });
   }, [
-    cycle?.criteria,
+    orderedCriteria,
     selections,
     validation.missingMandatoryCriteria,
     validAchievementIds,
@@ -205,11 +243,6 @@ export function useStepperData({
     studyPlan,
     submissionMethod,
   };
-
-  const supplementGroups = useMemo(
-    () => buildSupplementGroups(application, cycle?.criteria ?? []),
-    [application, cycle?.criteria],
-  );
 
   const loading = cycleQuery.isPending || applicationQuery.isPending;
   const mandatoryCount = cycle?.criteria.filter((item) => item.isMandatory).length ?? 0;
@@ -261,6 +294,7 @@ export function useStepperData({
     mandatoryCount,
     missingMandatory,
     myAchievementsQuery,
+    orderedCriteria,
     payloadSelections,
     prefill,
     prefillQuery,
@@ -269,6 +303,7 @@ export function useStepperData({
     readOnly,
     requiresCriteriaResubmission,
     reviewCriteria,
+    selectedEvidencePending: selectedAchievements.isPending,
     studentProfile,
     submissionDate,
     submitted,

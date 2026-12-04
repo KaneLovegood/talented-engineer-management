@@ -33,14 +33,14 @@ export function useCycleApplicationsFilters(initialState?: CycleApplicationsRetu
   );
 
   // Bộ lọc theo từng tiêu chí (server-side): chỉ mã tiêu chí. Trạng thái
-  // duyệt không cần lọc vì danh sách đã chia sẵn 2 tab chờ duyệt / đã duyệt.
+  // duyệt phân nhóm theo tab tất cả / chưa duyệt / đã duyệt.
   const [criterionFilterCode, setCriterionFilterCodeRaw] = useState<string>(
     () => initialState?.criterionFilterCode ?? 'ALL',
   );
 
-  // Tab con trong danh sách hồ sơ: chờ duyệt + đã duyệt.
+  // Tab con trong danh sách hồ sơ: tất cả + chưa duyệt + đã duyệt.
   const [appListTab, setAppListTabRaw] = useState<AppListTab>(
-    () => initialState?.appListTab ?? 'PENDING',
+    () => initialState?.appListTab ?? 'ALL',
   );
 
   // Trang hiện tại của phân trang số. Đổi bất kỳ điều kiện nào cũng về trang 1;

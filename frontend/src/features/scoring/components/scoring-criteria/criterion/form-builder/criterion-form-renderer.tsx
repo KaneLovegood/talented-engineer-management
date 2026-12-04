@@ -81,6 +81,7 @@ export interface CriterionFormRendererProps {
    * backend từ chối 415). Dòng tệp khớp tên sẽ viền đỏ kèm thông báo.
    */
   serverFileErrors?: Record<string, string>;
+  retainedFileNames?: Record<string, string>;
   // Live scoring & simulation preview props
   fieldScores?: Record<string, number | undefined>;
   scoringConfig?: CriterionScoringConfig | null;
@@ -150,17 +151,19 @@ function QuestionFileInput({
   disabled,
   field,
   onChange,
+  retainedFileNames,
   serverFileErrors,
   value,
 }: {
   field: AchievementAttributeField;
   value: any;
   disabled?: boolean;
-  onChange: (files: File[]) => void;
+  onChange: (files: Array<File | string>) => void;
+  retainedFileNames?: Record<string, string>;
   serverFileErrors?: Record<string, string>;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const files: File[] = useMemo(() => {
+  const files: Array<File | string> = useMemo(() => {
     if (!value) {
       return [];
     }
@@ -180,7 +183,7 @@ function QuestionFileInput({
       return;
     }
 
-    let nextFiles: File[];
+    let nextFiles: Array<File | string>;
     if (maxFiles > 1) {
       nextFiles = [...files, ...selected].slice(0, maxFiles);
     } else {
@@ -250,7 +253,8 @@ function QuestionFileInput({
       {files.length > 0 && (
         <div className="space-y-1.5 pt-1">
           {files.map((file, idx) => {
-            const fileName = typeof file === 'string' ? file : file.name;
+            const fileName =
+              typeof file === 'string' ? (retainedFileNames?.[file] ?? file) : file.name;
             const fileSize =
               typeof file === 'object' && file && 'size' in file ? (file as File).size : undefined;
             // Tệp đã tải lên trước đó (chuỗi định danh) luôn coi là hợp lệ.
@@ -335,6 +339,7 @@ export function CriterionFormRenderer({
   onDeleteThread,
   onEvidenceFilesChange,
   register: _register,
+  retainedFileNames,
   scoringConfig,
   serverFileErrors,
   setValue,
@@ -560,7 +565,7 @@ export function CriterionFormRenderer({
 
           const currentValue = getValue(field.key);
           const error = getFieldError(field.key);
-          const helperText = getFieldHelperText(field);
+          const helperText = mode === 'preview' ? getFieldHelperText(field) : '';
           const isRequired = field.required;
           const control = qBlock.control ?? (field.type === 'select' ? 'radio' : 'default');
           const annotateCount = annotatedFieldKeys?.[field.key] ?? 0;
@@ -939,6 +944,7 @@ export function CriterionFormRenderer({
                         field={field}
                         value={currentValue}
                         disabled={mode === 'readonly'}
+                        retainedFileNames={retainedFileNames}
                         serverFileErrors={serverFileErrors}
                         onChange={(val) => handleFieldChange(field.key, val)}
                       />

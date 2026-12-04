@@ -343,37 +343,44 @@ describe('application screen initialization', () => {
     expect(screen.getState().applicationForm.fullName).toBe('Server student');
   });
 
-  it('preserves cached edits when declaration provenance accounts for the server revision', async () => {
-    localStorage.setItem(
-      'draft-1',
-      JSON.stringify({
-        applicationForm: { fullName: 'Unsaved student' },
-        draftRevision: 4,
-        savedAt: 3000,
-      }),
-    );
-    pushPendingCriterionSelection({
-      cycleId: 'cycle-1',
-      criterionCode: 'ENG',
-      achievementIds: ['new'],
-      createdAt: 4000,
-      baseDraftRevision: 4,
-      draftRevision: 5,
-    });
-    queryClient.getQueryData.mockReturnValue({ draftRevision: 5 });
-    const screen = createScreen({
-      application: {
-        applicationForm: { fullName: 'Server student' },
+  it.each(['DRAFT', 'NEEDS_SUPPLEMENT'] as const)(
+    'preserves an omitted criterion when returning to a %s draft with new evidence',
+    async (status) => {
+      localStorage.setItem(
+        'draft-1',
+        JSON.stringify({
+          applicationForm: { fullName: 'Unsaved student' },
+          applicationStatus: status,
+          draftRevision: 4,
+          savedAt: 3000,
+          selections: { OPT: [] },
+        }),
+      );
+      pushPendingCriterionSelection({
+        cycleId: 'cycle-1',
+        criterionCode: 'ENG',
+        achievementIds: ['new'],
+        createdAt: 4000,
+        baseDraftRevision: 4,
         draftRevision: 5,
-        lastSavedAt: new Date(2000).toISOString(),
-        selections: [],
-        status: 'DRAFT',
-      },
-      draftCacheKey: 'draft-1',
-    });
-    expect(screen.render().applicationForm.fullName).toBe('Unsaved student');
-    await vi.waitFor(() => expect(screen.getState().draftRevision).toBe(5));
-  });
+      });
+      queryClient.getQueryData.mockReturnValue({ draftRevision: 5 });
+      const screen = createScreen({
+        application: {
+          applicationForm: { fullName: 'Server student' },
+          draftRevision: 5,
+          lastSavedAt: new Date(2000).toISOString(),
+          selections: [{ criterionCode: 'OPT', achievementIds: ['returned'] }],
+          status,
+        },
+        canEditSubmitted: status === 'NEEDS_SUPPLEMENT',
+        draftCacheKey: 'draft-1',
+      });
+      expect(screen.render().applicationForm.fullName).toBe('Unsaved student');
+      expect(screen.getState().selections).toMatchObject({ ENG: ['new'], OPT: [] });
+      await vi.waitFor(() => expect(screen.getState().draftRevision).toBe(5));
+    },
+  );
 
   it('adopts a declaration revision that chains from the form base', async () => {
     pushPendingCriterionSelection({

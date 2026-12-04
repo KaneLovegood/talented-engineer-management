@@ -18,6 +18,7 @@ import {
   reusableSourcesQueryOptions,
   reusableSourceVersionsQueryOptions,
   ruleSetQueryOptions,
+  versionFormTemplateQueryOptions,
 } from '@/features/scoring/hooks/scoring.queries';
 import type {
   ReusableSourceKind,
@@ -25,6 +26,7 @@ import type {
   ScoringRuleSet,
 } from '@/features/scoring/types/scoring.types';
 import { useDebounce } from '@/hooks/use-debounce';
+import { notification } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 
 import { ReuseSourceDrawer } from '../reuse/reuse-source-drawer';
@@ -41,7 +43,7 @@ interface ScoringCriteriaReuseViewProps {
   targetRuleSetId?: string;
   targetVersionId: string;
   onExit: () => void;
-  onCopied: (copiedCount: number) => Promise<void> | void;
+  onCopied: (formTemplateCopied: boolean) => Promise<void> | void;
 }
 
 export function ScoringCriteriaReuseView({
@@ -165,10 +167,18 @@ export function ScoringCriteriaReuseView({
     setSourcePage(1);
   };
 
-  async function invalidateScoringAfterCopy() {
+  async function finishCopy(copiedCount: number, formTemplateCopied: boolean) {
     await queryClient.invalidateQueries({
       predicate: (query) => query.queryKey[0] === 'scoring',
     });
+    setInspectingSource(null);
+    await onCopied(formTemplateCopied);
+    const criteriaMessage = `Đã sao chép ${copiedCount} tiêu chí`;
+    notification.success(
+      formTemplateCopied && copiedCount === 0
+        ? 'Đã cập nhật mẫu đơn từ phiên bản nguồn.'
+        : `${criteriaMessage}${formTemplateCopied ? ' kèm mẫu đơn.' : '.'}`,
+    );
   }
 
   async function handleCopySelected(criterionIds: string[]) {
@@ -179,9 +189,7 @@ export function ScoringCriteriaReuseView({
     setIsDrawerCopying(true);
     try {
       const copied = await copyCriteria(targetVersionId, criterionIds, {});
-      await invalidateScoringAfterCopy();
-      setInspectingSource(null);
-      await onCopied(copied.length);
+      await finishCopy(copied.length, false);
     } catch (cause) {
       setError(scoringErrorMessage(cause));
     } finally {
@@ -189,7 +197,7 @@ export function ScoringCriteriaReuseView({
     }
   }
 
-  async function handleCopyAllWithTemplate(_sourceId: string, sourceVersionId: string) {
+  async function handleCopyAllWithTemplate(sourceVersionId: string) {
     setError(null);
     setIsDrawerCopying(true);
     try {
@@ -197,9 +205,7 @@ export function ScoringCriteriaReuseView({
         copyFormTemplate: true,
         sourceVersionId,
       });
-      await invalidateScoringAfterCopy();
-      setInspectingSource(null);
-      await onCopied(copied.length);
+      await finishCopy(copied.length, true);
     } catch (cause) {
       setError(scoringErrorMessage(cause));
     } finally {
@@ -211,16 +217,27 @@ export function ScoringCriteriaReuseView({
     setError(null);
     setCopyingSourceId(source.id);
     try {
-      const versionsRes = await queryClient.fetchQuery(
-        reusableSourceVersionsQueryOptions(source.id, targetVersionId, true),
-      );
+      const versionsRes = await queryClient.fetchQuery({
+        ...reusableSourceVersionsQueryOptions(source.id, targetVersionId, true),
+        staleTime: 0,
+      });
       const sourceVersionId = versionsRes.items[0]?.id;
       if (!sourceVersionId) {
         setError('Bộ tiêu chí này chưa có phiên bản khả dụng để sao chép.');
         return;
       }
+      const { applicationFormTemplate } = await queryClient.fetchQuery({
+        ...versionFormTemplateQueryOptions(sourceVersionId),
+        staleTime: 0,
+      });
+      const copyFormTemplate = Boolean(applicationFormTemplate?.blocks?.length);
       let copied;
-      if (source.hasFormTemplate === false) {
+      if (copyFormTemplate) {
+        copied = await copyCriteria(targetVersionId, [], {
+          copyFormTemplate: true,
+          sourceVersionId,
+        });
+      } else {
         const criteriaRes = await listReusableCriteria(sourceVersionId, { limit: 100, page: 1 });
         const ids = criteriaRes.items.map((item) => item.id);
         if (!ids.length) {
@@ -228,14 +245,8 @@ export function ScoringCriteriaReuseView({
           return;
         }
         copied = await copyCriteria(targetVersionId, ids, {});
-      } else {
-        copied = await copyCriteria(targetVersionId, [], {
-          copyFormTemplate: true,
-          sourceVersionId,
-        });
       }
-      await invalidateScoringAfterCopy();
-      await onCopied(copied.length);
+      await finishCopy(copied.length, copyFormTemplate);
     } catch (cause) {
       setError(scoringErrorMessage(cause));
     } finally {

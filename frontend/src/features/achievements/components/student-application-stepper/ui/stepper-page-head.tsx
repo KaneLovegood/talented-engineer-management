@@ -36,7 +36,6 @@ export function StepperPageHead({
     <>
       <PageHeader
         backButton={backButton}
-        icon={CalendarRange}
         title={cycle.name}
         badge={isIntakePaused ? <IntakePausedBadge /> : undefined}
         subtitle={

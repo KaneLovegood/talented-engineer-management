@@ -24,6 +24,15 @@ export function WorkspaceTabsController({ userId }: WorkspaceTabsControllerProps
   const currentHref = search ? `${pathname}?${search}` : pathname;
   const lastSyncedHrefRef = useRef<string | null>(null);
   const hydratedUserRef = useRef<string | null>(null);
+  const isPopStateRef = useRef(false);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      isPopStateRef.current = true;
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     if (!userId) {
@@ -60,6 +69,21 @@ export function WorkspaceTabsController({ userId }: WorkspaceTabsControllerProps
 
     if (lastSyncedHrefRef.current !== currentHref) {
       lastSyncedHrefRef.current = currentHref;
+      const wasPopState = isPopStateRef.current;
+      isPopStateRef.current = false;
+
+      if (wasPopState) {
+        const activeTab = store.tabs.find((tab) => tab.id === store.activeTabId);
+        const openerTab = activeTab?.openerTabId
+          ? store.tabs.find((tab) => tab.id === activeTab.openerTabId)
+          : undefined;
+        if (openerTab && openerTab.href === currentHref) {
+          store.activateTab(openerTab.id);
+          recordRecentVisit(userId, currentHref);
+          return;
+        }
+      }
+
       store.syncActiveTabRoute(currentHref);
       recordRecentVisit(userId, currentHref);
     }

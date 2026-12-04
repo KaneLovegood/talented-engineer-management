@@ -4,6 +4,7 @@ import {
   adoptDeclaredDraftRevision,
   collectPrefillDefaults,
   resolveDeclaredDraftRevision,
+  sortCriteriaMandatoryFirst,
 } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
 
 describe('collectPrefillDefaults', () => {
@@ -140,5 +141,22 @@ describe('adoptDeclaredDraftRevision', () => {
     });
 
     expect(dispatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('sortCriteriaMandatoryFirst', () => {
+  it('places mandatory criteria first while preserving relative order in each group', () => {
+    const input = [
+      { code: 'ENG', isMandatory: false },
+      { code: 'PAPER', isMandatory: false },
+      { code: 'DRL', isMandatory: true },
+      { code: 'ACTIVITY', isMandatory: false },
+      { code: 'GPA', isMandatory: true },
+    ];
+
+    const result = sortCriteriaMandatoryFirst(input);
+
+    expect(result.map((item) => item.code)).toEqual(['DRL', 'GPA', 'ENG', 'PAPER', 'ACTIVITY']);
+    expect(input.map((item) => item.code)).toEqual(['ENG', 'PAPER', 'DRL', 'ACTIVITY', 'GPA']);
   });
 });

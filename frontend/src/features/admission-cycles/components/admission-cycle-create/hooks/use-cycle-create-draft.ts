@@ -49,6 +49,7 @@ interface CycleCreateDraftSetters {
 
 interface UseCycleCreateDraftParams {
   enabled: boolean;
+  hasMultipleSelectableVersions?: boolean;
   initialType: AdmissionCycleType;
   onResetToDefaults?: () => void;
   paramProgramId: string;
@@ -175,6 +176,7 @@ export function clearCycleCreateDraft(): void {
  */
 export function useCycleCreateDraft({
   enabled,
+  hasMultipleSelectableVersions = false,
   initialType,
   onResetToDefaults,
   paramProgramId,
@@ -187,6 +189,7 @@ export function useCycleCreateDraft({
 
   const isDirty = Boolean(
     hasUserChangedProgram ||
+    (hasMultipleSelectableVersions && Boolean(value.scoringRuleSetVersionId)) ||
     value.type !== initialType ||
     value.isNameCustomized ||
     (!paramProgramId && value.name.trim()) ||

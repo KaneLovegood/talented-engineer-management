@@ -50,7 +50,10 @@ export async function exportClassAppendixPdf(
       logging: false,
       scale: 2,
       useCORS: true,
-      onclone: (_clonedDoc, clonedEl) => {
+      onclone: (clonedDoc, clonedEl) => {
+        // Đảm bảo luôn xuất PDF nền trắng mực đen kể cả khi giao diện đang ở chế độ tối
+        clonedDoc.documentElement.classList.remove('dark');
+        clonedEl.classList.add('kstn-paper-light');
         // Đảm bảo định dạng chuẩn A4 không bị phụ thuộc vào kích thước màn hình preview
         clonedEl.style.setProperty('width', `${targetWidthPx}px`, 'important');
         clonedEl.style.setProperty('max-width', `${targetWidthPx}px`, 'important');
@@ -60,6 +63,7 @@ export async function exportClassAppendixPdf(
         clonedEl.style.setProperty('min-height', `${targetHeightPx}px`, 'important');
         clonedEl.style.setProperty('box-sizing', 'border-box', 'important');
         clonedEl.style.setProperty('background-color', '#ffffff', 'important');
+        clonedEl.style.setProperty('color', '#000000', 'important');
         clonedEl.style.setProperty('box-shadow', 'none', 'important');
         clonedEl.style.setProperty('border', 'none', 'important');
         clonedEl.style.setProperty('margin', '0 auto', 'important');

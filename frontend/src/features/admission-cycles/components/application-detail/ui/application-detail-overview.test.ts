@@ -179,8 +179,8 @@ describe('application detail overview UI', () => {
 
     expect(el.textContent).toContain('Tiêu chí đã nộp');
     expect(el.textContent).toContain('GPA & Số tín chỉ');
-    expect(el.textContent).toContain('130.00 / 145.00đ');
-    expect(el.textContent).toContain('10.00 / 10.00đ');
+    expect(el.textContent).toContain('130.00đ');
+    expect(el.textContent).toContain('10.00đ');
 
     const gridBtn = Array.from(el.querySelectorAll('button')).find(
       (b) => b.getAttribute('aria-label') === 'Chế độ lưới' || b.title === 'Chế độ lưới',
@@ -225,7 +225,8 @@ describe('application detail overview UI', () => {
       }),
     );
 
-    expect(el.textContent).toContain('130.00');
+    expect(el.textContent).toMatch(/Máy chấm\s*130\.00đ/);
+    expect(el.textContent).not.toContain('145.00');
     expect(el.textContent).toMatch(/Chấm tay\s*120\.00đ/);
     expect(el.textContent).not.toContain('Tự chấm');
     expect(el.textContent).not.toContain('Sửa điểm');
@@ -237,5 +238,6 @@ describe('application detail overview UI', () => {
       manualButton?.click();
     });
     expect(el.textContent).toContain('Đóng chấm tay');
+    expect(el.textContent).not.toContain('145.00');
   });
 });

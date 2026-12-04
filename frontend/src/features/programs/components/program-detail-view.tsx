@@ -8,13 +8,7 @@ import { type FormEvent, type MouseEvent, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { FormSkeleton } from '@/components/ui/skeleton';
-import {
-  ForwardProposalModal,
-  RectorDecisionModal,
-  RejectProposalModal,
-  ReturnProposalResultModal,
-  SubmitProposalModal,
-} from '@/features/final-results/components/proposal-action-modals';
+import { SubmitProposalModal } from '@/features/final-results/components/proposal-action-modals';
 import { ClassEditModal } from '@/features/programs/components/class-edit-modal';
 import { useProgramDetailData } from '@/features/programs/components/program-detail/hooks/use-program-detail-data';
 import { useProgramDetailEffects } from '@/features/programs/components/program-detail/hooks/use-program-detail-effects';
@@ -197,6 +191,7 @@ export function ProgramDetailView() {
             isSaving={form.isSaving}
             isSchoolLeadership={data.isSchoolLeadership}
             isStudent={data.isStudent}
+            isSystemAdmin={data.isSystemAdmin}
             onCancelEdit={form.handleCancelEdit}
             onDeleteProgram={() => {
               mutations.setDeletePassword('');
@@ -204,10 +199,6 @@ export function ProgramDetailView() {
               mutations.setDeleteError(null);
               mutations.setIsDeleteModalOpen(true);
             }}
-            onForwardModal={() => mutations.setIsForwardModalOpen(true)}
-            onRectorModal={() => mutations.setIsRectorModalOpen(true)}
-            onRejectModal={() => mutations.setIsRejectModalOpen(true)}
-            onReturnResultModal={() => mutations.setIsReturnResultModalOpen(true)}
             onSaveEdit={handleSaveEditClick}
             onStartEdit={form.handleStartEdit}
             onSubmitProposalModal={() => mutations.setIsSubmitProposalModalOpen(true)}
@@ -284,9 +275,10 @@ export function ProgramDetailView() {
           <ProgramSideSections
             canCreateCycle={data.canCreateCycle}
             canManageClasses={data.canManageClasses}
+            canViewCycleHistory={data.canViewCycleHistory}
             classes={data.classes}
             classesLoading={data.classesQuery.isLoading}
-            cyclesLoading={data.cyclesQuery.isLoading}
+            cyclesLoading={data.cyclesQuery.isLoading || data.cyclesQuery.isPlaceholderData}
             isEditing={form.isEditing}
             isStudent={data.isStudent}
             mismatchedClasses={form.suggestions.mismatchedClasses ?? []}
@@ -303,7 +295,7 @@ export function ProgramDetailView() {
             onDeleteClass={(cls) => mutations.setClassToDelete(cls)}
             onEditClass={(cls) => save.openEditClassModal(cls)}
             onOpenAddClass={save.handleOpenAddClassModal}
-            programCycles={data.activeProgramCycles}
+            programCycles={data.programCycles}
             programId={programId}
           />
         </form>
@@ -398,42 +390,6 @@ export function ProgramDetailView() {
             isPending={mutations.submitProposalMutation.isPending}
           />
         )}
-
-        {/* Rector Decision Modal for BGH approval */}
-        <RectorDecisionModal
-          isOpen={mutations.isRectorModalOpen}
-          onClose={() => mutations.setIsRectorModalOpen(false)}
-          onSubmit={(input) => mutations.decideProposalMutation.mutate(input)}
-          isPending={mutations.decideProposalMutation.isPending}
-        />
-
-        {/* Reject Proposal Modal */}
-        <RejectProposalModal
-          isOpen={mutations.isRejectModalOpen}
-          onClose={() => mutations.setIsRejectModalOpen(false)}
-          onSubmit={(notes) => mutations.decideProposalMutation.mutate({ action: 'REJECT', notes })}
-          isPending={mutations.decideProposalMutation.isPending}
-          roleName={data.isSchoolLeadership ? 'Ban Giám hiệu' : 'Phòng Đào tạo'}
-        />
-
-        {/* Forward Proposal Modal for Academic Affairs */}
-        <ForwardProposalModal
-          isOpen={mutations.isForwardModalOpen}
-          onClose={() => mutations.setIsForwardModalOpen(false)}
-          onSubmit={(notes) => mutations.forwardProposalMutation.mutate(notes)}
-          isPending={mutations.forwardProposalMutation.isPending}
-        />
-
-        {/* Return Result Modal for Academic Affairs to return result to program */}
-        <ReturnProposalResultModal
-          isOpen={mutations.isReturnResultModalOpen}
-          onClose={() => mutations.setIsReturnResultModalOpen(false)}
-          rectorDecision={data.proposalDetail?.proposal?.rectorDecision}
-          rectorDecisionNo={data.proposalDetail?.proposal?.rectorDecisionNo}
-          rectorNotes={data.proposalDetail?.proposal?.rectorNotes}
-          onSubmit={(notes) => mutations.returnResultMutation.mutate(notes)}
-          isPending={mutations.returnResultMutation.isPending}
-        />
       </div>
     </DriveSheetMain>
   );

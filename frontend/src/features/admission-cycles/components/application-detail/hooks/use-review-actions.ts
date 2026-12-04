@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { PreviewFile } from '@/components/ui/file-preview-modal';
 import {
+  downloadAchievementEvidence,
   getReviewerApplicationDetails,
   reviewApplicationAchievement,
   undoReviewerApplicationTransition,
@@ -13,11 +14,9 @@ import {
   updateSingleCriterionScore,
 } from '@/features/achievements/api/achievements.api';
 import { admissionCycleErrorMessage } from '@/features/admission-cycles/api/admission-cycles.api';
+import { resolveFinishSuccessMessage } from '@/features/admission-cycles/components/application-detail/lib/detail-helpers';
 import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
-import type {
-  ApplicationReviewDecision,
-  ApplicationReviewOutcome,
-} from '@/features/admission-cycles/lib/application-review-outcome';
+import type { ApplicationReviewOutcome } from '@/features/admission-cycles/lib/application-review-outcome';
 import { apiClient } from '@/features/auth/api/auth.api';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
@@ -39,22 +38,6 @@ interface UseReviewActionsArgs {
   selectedMatchedAch: any;
   setViewedSubmissionRevision: (value: number | null) => void;
   viewedSubmissionRevision: number | null;
-}
-
-function resolveFinishSuccessMessage(
-  decision: ApplicationReviewDecision,
-  rejectedOptionalCount: number,
-): string {
-  if (decision === 'REJECTED') {
-    return 'Đã kết luận hồ sơ Không đạt do có tiêu chí bắt buộc không đạt.';
-  }
-  if (decision === 'NEEDS_SUPPLEMENT') {
-    return 'Đã gửi yêu cầu nộp lại cho sinh viên.';
-  }
-  if (rejectedOptionalCount > 0) {
-    return `Đã duyệt Đạt, đã trừ điểm ${rejectedOptionalCount} tiêu chí tùy chọn không đạt.`;
-  }
-  return 'Đã chuyển hồ sơ sang tab Đã duyệt.';
 }
 
 // Thẩm định, chốt hồ sơ, revision guard, tệp — tách từ application-detail-view.tsx.
@@ -88,6 +71,7 @@ export function useReviewActions({
   });
   const [sendEmail, setSendEmail] = useState(true);
   const [finishMode, setFinishMode] = useState<'complete' | 'early-rejection' | null>(null);
+  const [pendingFinishOpen, setPendingFinishOpen] = useState(false);
   const isEarlyRejection = finishMode === 'early-rejection';
   const canConfirmFinish =
     !isStaleRevision && (isEarlyRejection ? reviewOutcome.canRejectEarly : reviewOutcome.canFinish);
@@ -295,11 +279,31 @@ export function useReviewActions({
     await updateScoreMutation.mutateAsync({ isAutoScored: true });
   };
 
-  const handleFinishClick = () => {
-    if (!guardStaleRevision() && reviewOutcome.canFinish) {
+  const handleFinishClick = (waitForOutcome = false) => {
+    if (guardStaleRevision()) {
+      return;
+    }
+    if (reviewOutcome.canFinish) {
+      setPendingFinishOpen(false);
       setFinishMode('complete');
+    } else if (waitForOutcome) {
+      setPendingFinishOpen(true);
     }
   };
+
+  useEffect(() => {
+    if (!pendingFinishOpen) {
+      return;
+    }
+    if (isStaleRevision) {
+      setPendingFinishOpen(false);
+      return;
+    }
+    if (reviewOutcome.canFinish) {
+      setPendingFinishOpen(false);
+      setFinishMode('complete');
+    }
+  }, [isStaleRevision, pendingFinishOpen, reviewOutcome.canFinish]);
 
   const handleRejectEarlyClick = () => {
     if (!guardStaleRevision() && reviewOutcome.canRejectEarly) {
@@ -434,17 +438,7 @@ export function useReviewActions({
 
   const handleDownloadFile = async (file: { fileId: string; originalName: string }) => {
     try {
-      const response = await apiClient.get<Blob>(`/achievement-evidence/${file.fileId}/download`, {
-        responseType: 'blob',
-      });
-      const url = URL.createObjectURL(response.data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = file.originalName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      await downloadAchievementEvidence(file.fileId, file.originalName);
     } catch {
       notification.error('Không thể tải tệp minh chứng xuống. Vui lòng thử lại.');
     }

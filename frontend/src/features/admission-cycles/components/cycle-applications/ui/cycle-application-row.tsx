@@ -1,7 +1,7 @@
 'use client';
 
-import { Eye } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import {
@@ -10,6 +10,7 @@ import {
   resolveCriterionDisplayEntries,
 } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-application-item';
 import { markCycleApplicationsReturn } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
+import { CycleApplicationQuickActions } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-quick-actions';
 import { CycleApplicationRowMenu } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-application-row-menu';
 import { CycleCriterionEvidence } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-criterion-evidence';
 import { CycleCriterionReview } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-criterion-review';
@@ -45,6 +46,11 @@ export function CycleApplicationRow({
   showStatusColumn = true,
 }: CycleApplicationItemProps) {
   const router = useRouter();
+  const [isHovered, setIsHovered] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSuppressed, setIsSuppressed] = useState(false);
+  const isActionsVisible = (isHovered || isMenuOpen) && !isSuppressed;
+
   const state = deriveCycleApplicationState({
     app,
     criterionCode: selectedCriterion?.code,
@@ -72,6 +78,16 @@ export function CycleApplicationRow({
   return (
     <tr
       tabIndex={state.canOpenDetail ? 0 : undefined}
+      onMouseEnter={() => {
+        setIsHovered(true);
+        if (isSuppressed) {
+          setIsSuppressed(false);
+        }
+      }}
+      onMouseLeave={() => {
+        setIsHovered(false);
+        setIsSuppressed(false);
+      }}
       onClick={(e) => {
         if (!state.canOpenDetail || shouldIgnoreCardActivation(e)) {
           return;
@@ -84,13 +100,13 @@ export function CycleApplicationRow({
       }`}
     >
       {/* Sinh viên kèm chấm trạng thái */}
-      <td className="max-w-[280px] px-4 py-2.5 text-left">
+      <td className="px-4 py-2.5 text-left">
         <div className="flex items-start gap-2.5">
           <div className="pt-1.5">
-            <SimpleTooltip content={state.statusLabel}>
+            <SimpleTooltip content={state.dotLabel}>
               <span
                 className={`block size-2 shrink-0 rounded-full ${state.dotClass}`}
-                aria-label={state.statusLabel}
+                aria-label={state.dotLabel}
               />
             </SimpleTooltip>
           </div>
@@ -151,14 +167,14 @@ export function CycleApplicationRow({
           criterionEntries.map((entry) => (
             <td
               key={entry.key}
-              className="max-w-[220px] min-w-[140px] px-4 py-2.5 text-left text-xs font-medium text-slate-800 sm:text-sm dark:text-neutral-200"
+              className="px-4 py-2.5 text-left text-xs font-medium text-slate-800 sm:text-sm dark:text-neutral-200"
               title={entry.text}
             >
               <span className="block truncate">{entry.text}</span>
             </td>
           ))
         ) : (
-          <td className="max-w-[220px] min-w-[140px] px-4 py-2.5 text-left text-xs text-slate-700 sm:text-sm dark:text-neutral-300">
+          <td className="px-4 py-2.5 text-left text-xs text-slate-700 sm:text-sm dark:text-neutral-300">
             <span
               className="block truncate font-medium"
               title={state.criterionSubmission?.title || 'Đã nộp'}
@@ -225,7 +241,7 @@ export function CycleApplicationRow({
         </td>
       )}
 
-      {/* Thao tác: Eye hiện khi hover, nút 3 chấm luôn hiện */}
+      {/* Thao tác: Các nút nhanh hiện khi trỏ vào dòng, nút 3 chấm luôn hiện */}
       <td className="px-4 py-2.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-end gap-0.5">
           {isCriterionMode && (
@@ -244,22 +260,33 @@ export function CycleApplicationRow({
             />
           )}
 
-          {state.canOpenDetail && (
-            <SimpleTooltip content="Xem chi tiết hồ sơ">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigateToDetail();
-                }}
-                title="Xem chi tiết hồ sơ"
-                aria-label={`Xem chi tiết hồ sơ ${app.studentName || ''}`}
-                className="pointer-events-none flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 opacity-0 transition-all duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
-              >
-                <Eye className="size-4" />
-              </button>
-            </SimpleTooltip>
-          )}
+          <CycleApplicationQuickActions
+            app={app}
+            canApprove={canApprove}
+            canConfirmApp={canConfirmApp}
+            canOpenDetail={state.canOpenDetail}
+            confirmActionLabel={confirmActionLabel}
+            hasUpdatePermission={hasUpdatePermission}
+            isClassAssigned={state.isClassAssigned}
+            isCycleEnded={isCycleEnded}
+            isFinishing={isFinishing}
+            isPaper={state.isPaper}
+            isPaperReceived={state.isPaperReceived}
+            isReadyForClass={isReadyForClass}
+            isReopening={isReopening}
+            isUnsubmitted={state.isUnsubmitted}
+            loadingDocId={loadingDocId}
+            onConfirmOutcome={onConfirmOutcome}
+            onOpenDetail={navigateToDetail}
+            onOpenLetter={onOpenLetter}
+            onOpenPaperDialog={onOpenPaperDialog}
+            onOpenPlan={onOpenPlan}
+            onOpenRemindModal={onOpenRemindModal}
+            onQuickFinish={onQuickFinish}
+            onQuickReopen={onQuickReopen}
+            onReceiptConfirm={onReceiptConfirm}
+            visible={isActionsVisible}
+          />
 
           {state.hasActionMenu && (
             <CycleApplicationRowMenu
@@ -272,6 +299,7 @@ export function CycleApplicationRow({
               isClassAssigned={state.isClassAssigned}
               isCycleEnded={isCycleEnded}
               isFinishing={isFinishing}
+              isOpen={isMenuOpen}
               isPaper={state.isPaper}
               isPaperReceived={state.isPaperReceived}
               isReadyForClass={isReadyForClass}
@@ -279,6 +307,15 @@ export function CycleApplicationRow({
               isUnsubmitted={state.isUnsubmitted}
               loadingDocId={loadingDocId}
               onConfirmOutcome={onConfirmOutcome}
+              onOpenChange={(open) => {
+                if (open) {
+                  setIsMenuOpen(true);
+                  setIsSuppressed(false);
+                } else {
+                  setIsMenuOpen(false);
+                  setIsSuppressed(true);
+                }
+              }}
               onOpenDetail={navigateToDetail}
               onOpenLetter={onOpenLetter}
               onOpenPaperDialog={onOpenPaperDialog}

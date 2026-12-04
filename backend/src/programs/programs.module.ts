@@ -19,6 +19,7 @@ import {
   ScoringRuleSetVersionSchema,
 } from '../scoring/schemas/scoring-set-version.schema';
 import { ProgramDeletionService } from './program-deletion.service';
+import { ProgramPendingActionsService } from './program-pending-actions.service';
 import { ProgramsController } from './programs.controller';
 import { ProgramsRepository } from './programs.repository';
 import { ProgramsService } from './programs.service';
@@ -41,7 +42,12 @@ import { ProgramEntity, ProgramSchema } from './schemas/program.schema';
     ]),
   ],
   controllers: [ProgramsController],
-  providers: [ProgramsRepository, ProgramsService, ProgramDeletionService],
+  providers: [
+    ProgramsRepository,
+    ProgramsService,
+    ProgramDeletionService,
+    ProgramPendingActionsService,
+  ],
   exports: [ProgramsService],
 })
 export class ProgramsModule {}

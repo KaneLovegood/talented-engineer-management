@@ -1,155 +1,35 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import {
-  AlertCircle,
-  ChevronDown,
-  ChevronRight,
-  Copy,
-  ExternalLink,
-  Eye,
-  FileText,
-  LoaderCircle,
-  X,
-} from 'lucide-react';
+import { AlertCircle, Copy, Eye, FileText, LoaderCircle, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { DetailSkeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
-import { DEFAULT_CANVAS_BLOCKS } from '@/features/admission-cycles/types/application-form-template.types';
 import { scoringErrorMessage } from '@/features/scoring/api/scoring.api';
-import { CriterionScoringSummary } from '@/features/scoring/components/scoring-criteria/criterion/criterion-scoring-summary';
 import {
   reusableCriteriaQueryOptions,
-  reusableCriterionQueryOptions,
   reusableSourceVersionsQueryOptions,
-  ruleSetFormTemplateQueryOptions,
+  versionFormTemplateQueryOptions,
 } from '@/features/scoring/hooks/scoring.queries';
-import type {
-  ReusableCriterionSummary,
-  ReusableSourceSummary,
-} from '@/features/scoring/types/scoring.types';
-import { openCriterionPreviewFromCriterion } from '@/features/scoring/utils/criterion-preview';
+import type { ReusableSourceSummary } from '@/features/scoring/types/scoring.types';
 import { TemplatePreviewLightbox } from '@/features/template-library/components/template-preview-lightbox';
 import type { TemplateLibraryItem } from '@/features/template-library/types/template-library.types';
 import { useOpenChildWorkspaceTab } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
 import { cn } from '@/lib/utils';
 
+import { ReuseSourceCriterionRow } from './reuse-source-criterion-row';
 import { formatReuseSourceSubtitle, REUSE_TEMPLATE_KIND_LABELS } from './reuse-source-toolbar';
 
 const REUSE_FORM_PREVIEW_ID = '__reuse_source_form_preview__';
-
-function DrawerCriterionRow({
-  checked,
-  criterion,
-  disabled,
-  onToggle,
-}: {
-  checked: boolean;
-  criterion: ReusableCriterionSummary;
-  disabled: boolean;
-  onToggle: () => void;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const detailQuery = useQuery(reusableCriterionQueryOptions(criterion.id, expanded));
-
-  return (
-    <div className="border-line/50 border-b last:border-b-0">
-      <div
-        className={cn(
-          'flex items-center gap-2.5 px-3 py-2.5 transition-colors',
-          checked ? 'bg-drive-blue-container/25' : 'hover:bg-surface-2/60',
-        )}
-      >
-        <input
-          type="checkbox"
-          checked={checked}
-          disabled={disabled}
-          onChange={onToggle}
-          aria-label={`Chọn tiêu chí ${criterion.name}`}
-          className="accent-drive-blue size-4 shrink-0 cursor-pointer disabled:cursor-not-allowed"
-        />
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={onToggle}
-          title={criterion.name}
-          className={cn(
-            'min-w-0 flex-1 cursor-pointer truncate text-left text-[13px] transition-colors disabled:cursor-default',
-            checked ? 'text-fg font-semibold' : 'text-fg hover:text-drive-blue font-medium',
-          )}
-        >
-          {criterion.name}
-        </button>
-        <span className="text-drive-blue shrink-0 text-xs font-bold whitespace-nowrap tabular-nums">
-          {criterion.maxScore} đ
-        </span>
-        <span className="text-fg-subtle w-7 shrink-0 text-right text-[11px] whitespace-nowrap tabular-nums">
-          ×{criterion.weight}
-        </span>
-        <button
-          type="button"
-          onClick={() => setExpanded((prev) => !prev)}
-          aria-expanded={expanded}
-          aria-label={expanded ? 'Thu gọn quy tắc' : 'Xem chi tiết quy tắc'}
-          title={expanded ? 'Thu gọn quy tắc' : 'Xem quy tắc tính điểm'}
-          className="text-fg-subtle hover:bg-surface-2 hover:text-fg focus-visible:ring-drive-blue/40 grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"
-        >
-          {expanded ? (
-            <ChevronDown className="size-4" aria-hidden="true" />
-          ) : (
-            <ChevronRight className="size-4" aria-hidden="true" />
-          )}
-        </button>
-      </div>
-
-      {expanded ? (
-        <div className="bg-surface-2/45 border-line/45 border-t px-4 py-3 pl-9">
-          {detailQuery.isPending ? (
-            <DetailSkeleton className="bg-drive-surface" label="Đang tải quy tắc..." />
-          ) : detailQuery.error ? (
-            <p role="alert" className="bg-danger-soft text-danger rounded-lg p-2.5 text-xs">
-              {scoringErrorMessage(detailQuery.error)}
-            </p>
-          ) : detailQuery.data ? (
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                {criterion.description ? (
-                  <p className="text-fg-muted min-w-0 flex-1 text-xs leading-relaxed">
-                    {criterion.description}
-                  </p>
-                ) : (
-                  <span className="flex-1" />
-                )}
-                <button
-                  type="button"
-                  onClick={() => openCriterionPreviewFromCriterion(detailQuery.data)}
-                  title="Mở biểu mẫu tiêu chí ở tab trình duyệt mới"
-                  className="border-line/80 bg-drive-surface text-drive-blue hover:bg-drive-blue-container/40 focus-visible:ring-drive-blue/40 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors outline-none focus-visible:ring-2"
-                >
-                  <span>Xem biểu mẫu</span>
-                  <ExternalLink className="size-3" aria-hidden="true" />
-                </button>
-              </div>
-              <CriterionScoringSummary
-                inputSchema={detailQuery.data.inputSchema}
-                scoring={detailQuery.data.scoring}
-              />
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 export interface ReuseSourceDrawerProps {
   error?: string | null;
   isCopying: boolean;
   onClose: () => void;
-  onCopyAllWithTemplate: (sourceId: string, sourceVersionId: string) => Promise<void> | void;
+  onCopyAllWithTemplate: (sourceVersionId: string) => Promise<void> | void;
   onCopySelected: (criterionIds: string[]) => Promise<void> | void;
   source: ReusableSourceSummary;
   targetName?: string;
@@ -189,23 +69,16 @@ export function ReuseSourceDrawer({
   const criteria = criteriaQuery.data?.items ?? [];
   const pagination = criteriaQuery.data?.pagination;
 
-  const formTemplateQuery = useQuery(
-    ruleSetFormTemplateQueryOptions(
-      source.id,
-      Boolean(source.id) && !versionsQuery.isPending,
-      activeVersionId || undefined,
-    ),
-  );
+  const formTemplateQuery = useQuery(versionFormTemplateQueryOptions(activeVersionId));
+  const savedBlocks = formTemplateQuery.data?.applicationFormTemplate?.blocks;
 
-  const formPreviewTemplate = useMemo<TemplateLibraryItem>(() => {
-    const blocks =
-      formTemplateQuery.data?.applicationFormTemplate?.blocks &&
-      formTemplateQuery.data.applicationFormTemplate.blocks.length > 0
-        ? formTemplateQuery.data.applicationFormTemplate.blocks
-        : DEFAULT_CANVAS_BLOCKS;
+  const formPreviewTemplate = useMemo<TemplateLibraryItem | null>(() => {
+    if (!savedBlocks?.length) {
+      return null;
+    }
     const versionSuffix = activeVersion ? ` (v${activeVersion.versionNumber})` : '';
     return {
-      content: { blocks },
+      content: { blocks: savedBlocks },
       createdAt: '',
       description: 'Biểu mẫu đơn xét tuyển đi kèm bộ tiêu chí nguồn.',
       facultyCode: null,
@@ -219,7 +92,7 @@ export function ReuseSourceDrawer({
       templateType: 'ADMISSION_FORM',
       updatedAt: '',
     };
-  }, [activeVersion, formTemplateQuery.data?.applicationFormTemplate?.blocks, source.name]);
+  }, [activeVersion, savedBlocks, source.name]);
 
   useEffect(() => {
     const previouslyFocused =
@@ -260,13 +133,17 @@ export function ReuseSourceDrawer({
   const totalCriteria = pagination?.total ?? criteria.length;
   const selectedInPage = criteria.filter((item) => selectedIds.includes(item.id));
   const allOnPageSelected = criteria.length > 0 && selectedInPage.length === criteria.length;
-  const allInSourceSelected = totalCriteria > 0 && selectedIds.length >= totalCriteria;
-  const hasSavedFormTemplate = source.hasFormTemplate !== false;
-  const canIncludeForm = hasSavedFormTemplate && allInSourceSelected && Boolean(activeVersionId);
-  const effectiveIncludeForm = canIncludeForm && includeFormTemplate;
+  const isFormPreviewLoading =
+    versionsQuery.isPending || (Boolean(activeVersionId) && formTemplateQuery.isLoading);
+  const canIncludeForm =
+    totalCriteria > 0 && Boolean(formPreviewTemplate) && !formTemplateQuery.error;
+  const canSubmitCopy = includeFormTemplate ? canIncludeForm : selectedIds.length > 0;
+  const selectedCount = includeFormTemplate ? totalCriteria : selectedIds.length;
   const showSelectedPoints = !pagination || pagination.totalPages <= 1;
-  const selectedPoints = selectedInPage.reduce((sum, item) => sum + (item.maxScore ?? 0), 0);
-  const isFormPreviewLoading = versionsQuery.isPending || formTemplateQuery.isLoading;
+  const selectedPoints = (includeFormTemplate ? criteria : selectedInPage).reduce(
+    (sum, item) => sum + (item.maxScore ?? 0),
+    0,
+  );
 
   const handleToggleCriterion = (id: string) =>
     setSelectedIds((prev) =>
@@ -277,7 +154,6 @@ export function ReuseSourceDrawer({
     const pageIds = criteria.map((item) => item.id);
     if (allOnPageSelected) {
       setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
-      setIncludeFormTemplate(false);
     } else {
       setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
     }
@@ -291,9 +167,12 @@ export function ReuseSourceDrawer({
   };
 
   const handleSubmitCopy = () => {
-    if (effectiveIncludeForm && activeVersionId) {
-      void onCopyAllWithTemplate(source.id, activeVersionId);
-    } else if (selectedIds.length > 0) {
+    if (!canSubmitCopy) {
+      return;
+    }
+    if (includeFormTemplate) {
+      void onCopyAllWithTemplate(activeVersionId);
+    } else {
       void onCopySelected(selectedIds);
     }
   };
@@ -398,7 +277,7 @@ export function ReuseSourceDrawer({
                 </button>
                 <button
                   type="button"
-                  disabled={isFormPreviewLoading}
+                  disabled={isFormPreviewLoading || !formPreviewTemplate}
                   onClick={() => setIsFormPreviewOpen(true)}
                   title="Xem mẫu đơn xét tuyển đi kèm bộ tiêu chí này"
                   className="border-line/80 bg-drive-surface text-fg hover:bg-surface-2 hover:text-drive-blue focus-visible:ring-drive-blue/40 inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50"
@@ -413,11 +292,11 @@ export function ReuseSourceDrawer({
                 {criteria.length > 0 ? (
                   <button
                     type="button"
-                    disabled={isCopying}
+                    disabled={isCopying || includeFormTemplate}
                     onClick={handleToggleAllOnPage}
                     className="text-drive-blue hover:bg-drive-blue-container/50 h-7.5 cursor-pointer rounded-full px-2.5 text-xs font-semibold transition-colors disabled:opacity-45"
                   >
-                    {allOnPageSelected ? 'Bỏ chọn hết' : 'Chọn hết'}
+                    {includeFormTemplate || allOnPageSelected ? 'Bỏ chọn hết' : 'Chọn hết'}
                   </button>
                 ) : null}
               </div>
@@ -447,11 +326,11 @@ export function ReuseSourceDrawer({
               ) : (
                 <div className="border-line/70 bg-drive-surface overflow-hidden rounded-2xl border">
                   {criteria.map((criterion) => (
-                    <DrawerCriterionRow
+                    <ReuseSourceCriterionRow
                       key={criterion.id}
                       criterion={criterion}
-                      checked={selectedIds.includes(criterion.id)}
-                      disabled={isCopying}
+                      checked={includeFormTemplate || selectedIds.includes(criterion.id)}
+                      disabled={isCopying || includeFormTemplate}
                       onToggle={() => handleToggleCriterion(criterion.id)}
                     />
                   ))}
@@ -491,7 +370,7 @@ export function ReuseSourceDrawer({
             <footer className="border-line/70 bg-drive-surface flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-5 py-3.5 sm:px-6">
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="text-fg-muted tabular-nums">
-                  <strong className="text-fg">{selectedIds.length}</strong>/{totalCriteria} tiêu chí
+                  <strong className="text-fg">{selectedCount}</strong>/{totalCriteria} tiêu chí
                   {showSelectedPoints && selectedPoints > 0 ? (
                     <>
                       {' '}
@@ -502,11 +381,13 @@ export function ReuseSourceDrawer({
 
                 <SimpleTooltip
                   content={
-                    !hasSavedFormTemplate
-                      ? 'Bộ tiêu chí nguồn chưa có mẫu đơn đã lưu'
-                      : canIncludeForm
-                        ? ''
-                        : 'Chọn tất cả tiêu chí của bộ này để mở khóa sao chép mẫu đơn'
+                    formTemplateQuery.error
+                      ? 'Không thể tải mẫu đơn nguồn'
+                      : isFormPreviewLoading
+                        ? 'Đang tải mẫu đơn nguồn'
+                        : formPreviewTemplate
+                          ? 'Sao chép toàn bộ tiêu chí và thay mẫu đơn đích bằng mẫu nguồn'
+                          : 'Phiên bản nguồn chưa có mẫu đơn đã lưu'
                   }
                   side="top"
                 >
@@ -520,8 +401,8 @@ export function ReuseSourceDrawer({
                   >
                     <input
                       type="checkbox"
-                      checked={effectiveIncludeForm}
-                      disabled={!canIncludeForm || isCopying}
+                      checked={includeFormTemplate}
+                      disabled={isCopying || (!canIncludeForm && !includeFormTemplate)}
                       onChange={(e) => setIncludeFormTemplate(e.target.checked)}
                       className="accent-drive-blue size-3.5 cursor-pointer disabled:cursor-not-allowed"
                     />
@@ -546,7 +427,7 @@ export function ReuseSourceDrawer({
                   variant="drive-primary"
                   shape="pill"
                   size="pill-sm"
-                  disabled={isCopying || selectedIds.length === 0}
+                  disabled={isCopying || !canSubmitCopy}
                   onClick={handleSubmitCopy}
                   title={targetName ? `Sao chép vào ${targetName}` : undefined}
                 >
@@ -556,10 +437,10 @@ export function ReuseSourceDrawer({
                     <Copy className="size-3.5" aria-hidden="true" />
                   )}
                   <span>
-                    {effectiveIncludeForm
-                      ? 'Sao chép trọn bộ'
-                      : selectedIds.length > 0
-                        ? `Sao chép (${selectedIds.length})`
+                    {includeFormTemplate
+                      ? 'Sao chép kèm mẫu đơn'
+                      : selectedCount > 0
+                        ? `Sao chép (${selectedCount})`
                         : 'Sao chép'}
                   </span>
                 </Button>
@@ -570,7 +451,7 @@ export function ReuseSourceDrawer({
         document.body,
       )}
 
-      {isFormPreviewOpen ? (
+      {isFormPreviewOpen && formPreviewTemplate ? (
         <TemplatePreviewLightbox
           initialTemplateId={REUSE_FORM_PREVIEW_ID}
           items={[formPreviewTemplate]}

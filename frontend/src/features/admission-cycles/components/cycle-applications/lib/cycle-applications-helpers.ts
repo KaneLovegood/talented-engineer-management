@@ -45,7 +45,7 @@ export interface CycleApplicationsReturnState {
   windowScrollY?: number;
 }
 
-const VALID_APP_LIST_TABS = new Set<AppListTab>(['PENDING', 'DECIDED', 'UNSUBMITTED']);
+const VALID_APP_LIST_TABS = new Set<AppListTab>(['ALL', 'PENDING', 'DECIDED', 'UNSUBMITTED']);
 const VALID_CYCLE_TABS = new Set<CycleTab>(['APPLICATIONS', 'CRITERIA_APPRAISAL']);
 const VALID_SORT_DIMENSIONS = new Set<Exclude<SortDimension, null>>([
   'name',
@@ -383,3 +383,85 @@ export const getCriterionScoreValueFor = (
   }
   return null;
 };
+
+/** Sorts loaded applications by the active column and slices the current page. */
+export function sliceVisibleCycleApplications({
+  applications,
+  criterionFilterCode,
+  criterionSubmissionByAppId,
+  isCriterionMode,
+  page,
+  pageSize,
+  readyForClassIds,
+  sortDimension,
+  sortDirection,
+}: {
+  applications: any[];
+  criterionFilterCode: string;
+  criterionSubmissionByAppId: Map<string, any>;
+  isCriterionMode: boolean;
+  page: number;
+  pageSize: number;
+  readyForClassIds: Set<string>;
+  sortDimension: SortDimension;
+  sortDirection: 'asc' | 'desc';
+}): any[] {
+  const baseList = [...applications];
+  let ordered: any[];
+
+  if (sortDimension === 'criterion') {
+    if (criterionFilterCode !== 'ALL' && criterionSubmissionByAppId.size > 0) {
+      ordered = baseList.filter((app: any) => {
+        const submission = criterionSubmissionByAppId.get(String(app.id));
+        if (submission) {
+          return Boolean(submission.hasSubmission);
+        }
+        if ((app as any).criterionHasSubmission !== undefined) {
+          return Boolean((app as any).criterionHasSubmission);
+        }
+        return true;
+      });
+    } else {
+      ordered = baseList;
+    }
+  } else if (!sortDimension) {
+    ordered = sortByReadyForClass(baseList, readyForClassIds);
+  } else {
+    const dir = sortDirection === 'asc' ? 1 : -1;
+    ordered = [...baseList].sort((a: any, b: any) => {
+      if (sortDimension === 'name') {
+        return compareByName(a, b) * dir;
+      }
+      if (sortDimension === 'submittedAt') {
+        const timeA = a.submittedAt ? new Date(a.submittedAt).getTime() : 0;
+        const timeB = b.submittedAt ? new Date(b.submittedAt).getTime() : 0;
+        return (timeA - timeB) * dir;
+      }
+      if (sortDimension === 'score') {
+        const rawA = a.score ?? a.totalScore;
+        const rawB = b.score ?? b.totalScore;
+        const hasScoreA =
+          rawA !== null && rawA !== undefined && !isNaN(Number(rawA)) && Number(rawA) > 0;
+        const hasScoreB =
+          rawB !== null && rawB !== undefined && !isNaN(Number(rawB)) && Number(rawB) > 0;
+        if (!hasScoreA && !hasScoreB) {
+          return 0;
+        }
+        if (!hasScoreA) {
+          return 1;
+        }
+        if (!hasScoreB) {
+          return -1;
+        }
+        return (Number(rawA) - Number(rawB)) * dir;
+      }
+      if (sortDimension === 'status') {
+        return compareByStatus(a, b, { criterionSubmissionByAppId, isCriterionMode }) * dir;
+      }
+      return 0;
+    });
+  }
+
+  const start = (page - 1) * pageSize;
+  return ordered.slice(start, start + pageSize);
+}

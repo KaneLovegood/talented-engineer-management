@@ -5,6 +5,7 @@ import { Archive, ChevronRight, FileCheck2, Sparkles, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React, { useState } from 'react';
 
+import { sortCriteriaMandatoryFirst } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
 import { admissionCyclesQueryOptions } from '@/features/achievements/hooks/achievements.queries';
 import type {
   ActiveCycle,
@@ -34,8 +35,8 @@ export function DeclareAchievementChoiceModal({
 
   const selectedCycle: ActiveCycle | null = cycles.find((c) => c.id === selectedCycleId) ?? null;
 
-  const selectableCriteria: ActiveCycleCriterion[] = (selectedCycle?.criteria ?? []).filter(
-    (criterion) => criterion.requiresStudentSelection,
+  const selectableCriteria: ActiveCycleCriterion[] = sortCriteriaMandatoryFirst(
+    (selectedCycle?.criteria ?? []).filter((criterion) => criterion.requiresStudentSelection),
   );
 
   if (!isOpen) {
@@ -76,10 +77,10 @@ export function DeclareAchievementChoiceModal({
             </div>
             <div>
               <h3 id="declare-choice-modal-title" className="text-base font-bold text-slate-900">
-                {selectedCycle ? 'Chọn tiêu chí xét tuyển' : 'Khai báo thành tích'}
+                {selectedCycle ? 'Chọn tiêu chí xét tuyển' : 'Thêm thành tích'}
               </h3>
               <p className="text-xs text-slate-500">
-                {selectedCycle ? selectedCycle.name : 'Chọn hình thức khai báo phù hợp với nhu cầu'}
+                {selectedCycle ? selectedCycle.name : 'Nộp cho đợt xét tuyển hoặc lưu vào kho'}
               </p>
             </div>
           </div>
@@ -106,13 +107,13 @@ export function DeclareAchievementChoiceModal({
                 ← Quay lại chọn đợt khác
               </button>
               <p className="text-xs text-slate-600">
-                Chọn một tiêu chí để mở biểu mẫu khai báo minh chứng cho đợt{' '}
+                Chọn tiêu chí để mở biểu mẫu nộp minh chứng cho đợt{' '}
                 <strong>{selectedCycle.name}</strong>:
               </p>
 
               {selectableCriteria.length === 0 ? (
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
-                  Đợt này không có tiêu chí nào yêu cầu khai báo thủ công.
+                  Đợt này không có tiêu chí nào cần nộp minh chứng thủ công.
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -151,17 +152,17 @@ export function DeclareAchievementChoiceModal({
           ) : (
             /* Two Primary Choices */
             <div className="space-y-3">
-              {/* Choice 1: Khai báo cho đợt xét tuyển */}
+              {/* Choice 1: Nộp cho đợt xét tuyển */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4 transition-all hover:border-blue-300 hover:shadow-xs">
                 <div className="flex items-start gap-3">
                   <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700">
                     <FileCheck2 className="size-5" />
                   </div>
                   <div className="flex-1 space-y-1">
-                    <h4 className="text-sm font-bold text-slate-900">Khai báo cho đợt xét tuyển</h4>
+                    <h4 className="text-sm font-bold text-slate-900">Nộp cho đợt xét tuyển</h4>
                     <p className="text-xs leading-relaxed text-slate-500">
-                      Khai báo trực tiếp theo mẫu và tiêu chí của đợt xét tuyển. Bản khai này phục
-                      vụ hồ sơ và không chiếm dung lượng kho cá nhân (trừ khi bạn chọn lưu thêm vào
+                      Nộp minh chứng theo mẫu và tiêu chí của đợt xét tuyển. Minh chứng này phục vụ
+                      hồ sơ và không chiếm dung lượng kho cá nhân (trừ khi bạn chọn lưu thêm vào
                       kho).
                     </p>
                   </div>

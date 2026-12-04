@@ -16,7 +16,19 @@ export function StaffStartHub() {
     isSearching && hub.searchEntries.length > 0 ? `start-hub-opt-${hub.selectedIndex}` : undefined;
 
   return (
-    <DriveSheetMain scrollClassName="flex flex-col">
+    <DriveSheetMain
+      scrollClassName="flex flex-col"
+      backdrop={
+        <div className="flex h-full w-full items-start justify-center px-6 pt-16 lg:items-center lg:pt-0">
+          <img
+            src="/iuh.svg"
+            alt=""
+            draggable={false}
+            className="h-auto w-[260px] opacity-[0.065] saturate-[0.65] sm:w-[340px] lg:w-[440px] lg:-translate-y-4 dark:opacity-[0.08] dark:brightness-150 dark:saturate-[0.45]"
+          />
+        </div>
+      }
+    >
       <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col items-center px-4 pt-10 pb-12 sm:px-6 sm:pt-14 sm:pb-16 lg:pt-16">
         <StartHubGreeting
           dateLabel={hub.dateLabel}

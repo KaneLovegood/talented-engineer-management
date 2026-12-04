@@ -20,6 +20,17 @@ export function useProgramDetailData(programId: string) {
   const isSystemAdmin = user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
   const roleCodes = user?.roleCodes ?? [];
   const isSchoolLeadership = roleCodes.includes('SCHOOL_LEADERSHIP') || isSystemAdmin;
+  // These roles receive ended cycles from the existing cycle list API.
+  const canViewCycleHistory = roleCodes.some((role) =>
+    [
+      'MAJOR_HEAD',
+      'KSTN_PROGRAM_COORDINATOR',
+      'FACULTY_LEADERSHIP_REPRESENTATIVE',
+      'SYSTEM_ADMINISTRATOR',
+      'SCHOOL_LEADERSHIP',
+      'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+    ].includes(role),
+  );
   const isAcademicAffairs =
     roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
     user?.permissions?.includes('PROGRAM_APPROVE') ||
@@ -64,7 +75,10 @@ export function useProgramDetailData(programId: string) {
   const cyclesQuery = useQuery(
     admissionCyclesQueryOptions({ programId: program?.id }, Boolean(program?.id)),
   );
-  const programCycles = useMemo(() => cyclesQuery.data ?? [], [cyclesQuery.data]);
+  const programCycles = useMemo(
+    () => (cyclesQuery.data ?? []).filter((cycle) => cycle.programId === program?.id),
+    [cyclesQuery.data, program?.id],
+  );
 
   const activeProgramCycles = useMemo(
     () => programCycles.filter((c) => c.status !== 'ENDED'),
@@ -142,11 +156,11 @@ export function useProgramDetailData(programId: string) {
 
   return {
     activeAdmissionCycle,
-    activeProgramCycles,
     canCreateCycle,
     canDeleteProgram,
     canEditProgram,
     canManageClasses,
+    canViewCycleHistory,
     capacityStats,
     classes,
     classesQuery,

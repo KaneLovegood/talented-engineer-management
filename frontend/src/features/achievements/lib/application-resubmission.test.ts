@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addedImpactLines,
   describeResubmissionImpact,
   invalidatedImpactLines,
+  mergeServerResubmissionImpact,
 } from '@/features/achievements/lib/application-resubmission';
 import type { StudentApplication } from '@/features/achievements/types/achievement.types';
 
@@ -71,5 +73,64 @@ describe('describeResubmissionImpact', () => {
     const invalidated = invalidatedImpactLines(impact);
     expect(invalidated.map((line) => line.sourceAchievementId)).toContain('ach-a');
     expect(invalidated.every((line) => line.previousReviewStatus !== 'PENDING')).toBe(true);
+  });
+
+  it('enriches added lines with criterion name and achievement title', () => {
+    const impact = describeResubmissionImpact({
+      achievements: [{ id: 'ach-c', title: 'Giải Nhất ICPC' }],
+      application: baseApplication,
+      criteria: [{ code: 'RES', name: 'Nghiên cứu khoa học' }],
+      draftSelections: [
+        { criterionCode: 'GPA', achievementIds: ['ach-a'] },
+        { criterionCode: 'ENG', achievementIds: ['ach-b'] },
+        { criterionCode: 'RES', achievementIds: ['ach-c'] },
+      ],
+      explicitResubmitIds: [],
+    });
+    expect(addedImpactLines(impact)).toEqual([
+      expect.objectContaining({
+        criterionCode: 'RES',
+        criterionName: 'Nghiên cứu khoa học',
+        kind: 'ADDED',
+        sourceAchievementId: 'ach-c',
+        title: 'Giải Nhất ICPC',
+      }),
+    ]);
+  });
+
+  it('merges server affected lines with client added lines for resubmission modal', () => {
+    const merged = mergeServerResubmissionImpact({
+      achievements: [
+        { id: 'ach-a', title: 'Bảng điểm' },
+        { id: 'ach-c', title: 'Bài báo Q1' },
+      ],
+      affectedAchievements: [
+        {
+          criterionCode: 'GPA',
+          previousReviewStatus: 'NEEDS_SUPPLEMENT',
+          sourceAchievementId: 'ach-a',
+        },
+      ],
+      application: baseApplication,
+      criteria: [
+        { code: 'GPA', name: 'Điểm GPA' },
+        { code: 'RES', name: 'Nghiên cứu khoa học' },
+      ],
+      draftSelections: [
+        { criterionCode: 'GPA', achievementIds: ['ach-a'] },
+        { criterionCode: 'ENG', achievementIds: ['ach-b'] },
+        { criterionCode: 'RES', achievementIds: ['ach-c'] },
+      ],
+      explicitResubmitIds: [],
+    });
+    expect(invalidatedImpactLines(merged)).toHaveLength(1);
+    expect(addedImpactLines(merged)).toEqual([
+      expect.objectContaining({
+        criterionCode: 'RES',
+        criterionName: 'Nghiên cứu khoa học',
+        sourceAchievementId: 'ach-c',
+        title: 'Bài báo Q1',
+      }),
+    ]);
   });
 });

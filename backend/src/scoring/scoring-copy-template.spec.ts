@@ -9,6 +9,12 @@ function fixture(template: Record<string, unknown> | null = { blocks: [{ content
     { _id: 'source-2', code: 'ENGLISH', scoringRuleSetVersionId: 'source-version' },
   ];
   const copied: Array<{ id: string; code: string }> = [];
+  const targetVersion = {
+    _id: 'target-version',
+    criteria: [] as Array<{ _id: string; code: string }>,
+    scoringRuleSetId: 'target-set',
+    status: 'DRAFT',
+  };
   const target = { applicationFormTemplate: { blocks: [{ content: 'Old form' }] } };
   const source = { _id: 'source-set', applicationFormTemplate: template };
   function query(value: unknown) {
@@ -39,9 +45,7 @@ function fixture(template: Record<string, unknown> | null = { blocks: [{ content
     },
   };
   const access = {
-    requireEditableVersion: jest
-      .fn()
-      .mockResolvedValue({ _id: 'target-version', criteria: [], scoringRuleSetId: 'target-set' }),
+    requireEditableVersion: jest.fn().mockResolvedValue(targetVersion),
   };
   const reusable = {
     requireReusableSourceVersion: jest
@@ -67,7 +71,11 @@ function fixture(template: Record<string, unknown> | null = { blocks: [{ content
             : [],
         ),
       findById: (id: string) =>
-        query(id === 'source-version' ? { _id: 'source-version', criteria: sourceCriteria } : null),
+        query(
+          id === 'source-version'
+            ? { _id: 'source-version', criteria: sourceCriteria }
+            : targetVersion,
+        ),
     },
     access,
     {},
@@ -95,7 +103,7 @@ function fixture(template: Record<string, unknown> | null = { blocks: [{ content
       ids,
       options,
     ]) as Promise<unknown>;
-  return { access, audit, copy, copied, reusable, source, sourceCriteria, target };
+  return { access, audit, copy, copied, reusable, source, sourceCriteria, target, targetVersion };
 }
 
 describe('Copy criteria with the application form template', () => {
@@ -132,6 +140,33 @@ describe('Copy criteria with the application form template', () => {
     const f = fixture();
     await f.copy(['source-1']);
     expect(f.copied.map((item) => item.code)).toEqual(['GPA']);
+    expect(f.target.applicationFormTemplate.blocks[0].content).toBe('Old form');
+  });
+
+  it('restores the source bindings when the draft already has the complete criteria set', async () => {
+    const form = { blocks: [{ content: '{{criterion:GPA}} {{criterion:ENGLISH}}' }] };
+    const f = fixture(form);
+    const previousCriteria = [
+      { _id: 'existing-gpa', code: 'GPA' },
+      { _id: 'existing-english', code: 'ENGLISH' },
+    ];
+    f.targetVersion.criteria = structuredClone(previousCriteria);
+
+    await expect(
+      f.copy([], { copyFormTemplate: true, sourceVersionId: 'source-version' }),
+    ).resolves.toEqual([]);
+    expect(f.targetVersion.criteria).toEqual(previousCriteria);
+    expect(f.copied).toEqual([]);
+    expect(f.target.applicationFormTemplate).toEqual(form);
+  });
+
+  it('rejects partial overlap when copying the full source with its form', async () => {
+    const f = fixture();
+    f.targetVersion.criteria = [{ _id: 'existing-gpa', code: 'GPA' }];
+    await expect(
+      f.copy([], { copyFormTemplate: true, sourceVersionId: 'source-version' }),
+    ).rejects.toThrow('đã tồn tại');
+    expect(f.copied).toEqual([]);
     expect(f.target.applicationFormTemplate.blocks[0].content).toBe('Old form');
   });
 

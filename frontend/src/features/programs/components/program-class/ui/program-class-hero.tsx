@@ -1,6 +1,8 @@
 'use client';
 
+import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
+import { useState } from 'react';
 
 import { CopyButton } from '@/components/ui/copy-button';
 import { MaterialOpenInNewIcon } from '@/components/ui/material-icons';
@@ -40,6 +42,7 @@ export function ProgramClassHero({
   proposalStatus,
   totalStudents,
 }: ProgramClassHeroProps) {
+  const [classInfoOpen, setClassInfoOpen] = useState(false);
   const classTitle = currentClass?.name || currentClass?.code || 'Danh sách lớp';
   const classCode = currentClass?.code ?? '';
   const capacity = currentClass?.capacity ?? null;
@@ -103,8 +106,51 @@ export function ProgramClassHero({
         </div>
       </div>
 
-      {/* 2. Clean 2-Card Class Overview Band (mirrors CycleProgramSummaryCard) */}
-      <CycleFormBand title="Thông tin lớp">
+      {/* 2. Clean 2-Card Class Overview Band (collapsible, matching application DetailHero) */}
+      <CycleFormBand
+        title="Thông tin lớp"
+        collapsed={!classInfoOpen}
+        contentId="program-class-overview-info"
+        action={
+          <button
+            type="button"
+            onClick={() => setClassInfoOpen((open) => !open)}
+            aria-expanded={classInfoOpen}
+            aria-controls="program-class-overview-info"
+            aria-label={`${classInfoOpen ? 'Thu gọn' : 'Mở'} thông tin lớp`}
+            title={`${classInfoOpen ? 'Thu gọn' : 'Mở'} thông tin lớp`}
+            className="text-fg-muted hover:bg-surface-2 focus-visible:ring-accent/40 -mt-1 inline-flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2"
+          >
+            <ChevronDown
+              className={cn('size-4 transition-transform', classInfoOpen && 'rotate-180')}
+              aria-hidden="true"
+            />
+          </button>
+        }
+        collapsedSummary={
+          <p className="text-fg-muted flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs leading-relaxed sm:text-sm">
+            <Link
+              href={`/dashboard/programs/${program.id}`}
+              className="text-drive-blue hover:text-drive-blue-hover font-semibold transition-colors hover:underline dark:text-blue-300"
+            >
+              {program.name}
+            </Link>
+            <span aria-hidden="true">·</span>
+            <span>
+              <strong className="text-fg font-semibold">{cohortDisplay}</strong> (Năm{' '}
+              {program.talentedEngineerYear ?? 1})
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">
+              Sĩ số{' '}
+              <strong className="text-fg font-semibold">
+                {totalStudents}
+                {capacity ? ` / ${capacity}` : ''}
+              </strong>
+            </span>
+          </p>
+        }
+      >
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
           {/* Card 1: Chương trình & đơn vị quản lý */}
           <div className="bg-drive-card/60 flex min-w-0 flex-col justify-between gap-2 rounded-2xl p-4 sm:px-5 sm:py-4 lg:col-span-7 dark:bg-neutral-800/60">

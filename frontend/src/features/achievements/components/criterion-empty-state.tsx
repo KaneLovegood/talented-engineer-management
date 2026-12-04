@@ -36,8 +36,8 @@ export function CriterionEmptyState({
               ? 'Hồ sơ đã nộp không có minh chứng được đính kèm cho tiêu chí bắt buộc này.'
               : 'Tiêu chí này là tự chọn và không có minh chứng nào được đính kèm trong hồ sơ đã nộp.'
             : criterion.isMandatory
-              ? 'Đây là tiêu chí bắt buộc. Bạn có thể chọn từ Kho thành tích hoặc khai báo mới để hoàn thiện hồ sơ.'
-              : 'Tiêu chí này là tự chọn. Bạn có thể chọn từ kho, khai báo thêm hoặc bỏ qua nếu chưa có minh chứng.'}
+              ? 'Chọn từ kho thành tích hoặc nộp minh chứng mới cho tiêu chí bắt buộc này.'
+              : 'Chọn từ kho, nộp minh chứng mới hoặc bỏ qua tiêu chí này.'}
         </p>
       </div>
       {!disabled && (
@@ -58,7 +58,7 @@ export function CriterionEmptyState({
             className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-blue-500/50 focus-visible:outline-none active:scale-95 active:bg-blue-800"
           >
             <Plus className="size-3.5" strokeWidth={2.5} />
-            <span>Khai báo mới</span>
+            <span>Nộp minh chứng mới</span>
           </button>
         </div>
       )}

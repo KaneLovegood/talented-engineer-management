@@ -119,8 +119,8 @@ export class EvaluationCycleEntity {
   @Prop({ default: null, type: Date })
   endedAt!: Date | null;
 
-  @Prop({ default: null, enum: ['MANUAL', 'DEADLINE', null], type: String })
-  endReason!: 'MANUAL' | 'DEADLINE' | null;
+  @Prop({ default: null, enum: ['MANUAL', 'DEADLINE', 'CANCELLED', null], type: String })
+  endReason!: 'MANUAL' | 'DEADLINE' | 'CANCELLED' | null;
 
   @Prop({ default: null, type: Date })
   publishedAt!: Date | null;

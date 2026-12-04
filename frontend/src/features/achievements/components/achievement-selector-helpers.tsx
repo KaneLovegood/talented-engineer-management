@@ -21,6 +21,7 @@ import type {
 export interface CriterionSupplementInfo {
   evidenceCount: number;
   comments: string[];
+  returnedIds: string[];
 }
 
 export function isAchievementMatchingCriterion(
@@ -413,7 +414,7 @@ export function getAchievementAttributeSummary(
     }
   }
 
-  return parts.join('; ') || 'Đã khai báo';
+  return parts.join('; ') || 'Đã có minh chứng';
 }
 
 export function resolveFieldValue(

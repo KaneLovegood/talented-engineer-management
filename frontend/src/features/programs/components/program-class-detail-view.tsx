@@ -105,24 +105,18 @@ export function ProgramClassDetailView() {
 
           <ProgramClassHeaderActions
             isStudent={vm.isStudent}
-            isSchoolLeadership={vm.isSchoolLeadership}
-            isAcademicAffairs={vm.isAcademicAffairs}
+            isSystemAdmin={vm.isSystemAdmin}
             canManageClasses={vm.canManageClasses}
+            canSubmitProposal={vm.canSubmitProposal}
             proposalStatus={vm.proposalStatus}
             proposalDetail={vm.proposalDetail}
             currentClass={vm.currentClass}
             primaryCycle={vm.primaryCycle}
             studentsCount={vm.students.length}
-            isPreparingExport={vm.isPreparingExport}
             isSubmitProposalPending={vm.submitProposalMutation.isPending}
             isAnnouncePending={vm.announceMutation.isPending}
             onOpenSubmitProposalModal={() => vm.setIsSubmitProposalModalOpen(true)}
-            onOpenForwardModal={() => vm.setIsForwardModalOpen(true)}
-            onOpenRectorModal={() => vm.setIsRectorModalOpen(true)}
-            onOpenRejectModal={() => vm.setIsRejectModalOpen(true)}
-            onOpenReturnResultModal={() => vm.setIsReturnResultModalOpen(true)}
             onOpenAnnounceModal={() => vm.setIsAnnounceModalOpen(true)}
-            onOpenExportPdf={vm.handleOpenExportPdf}
             onOpenEditClass={() => vm.setIsEditClassModalOpen(true)}
           />
         </header>
@@ -140,7 +134,7 @@ export function ProgramClassDetailView() {
             totalStudents={totalStudents}
           />
 
-          {/* Workflow & Retention Alert Banners */}
+          {/* Status & Retention Alert Banners (approvals moved to /dashboard/final-results) */}
           <ProgramClassBanners
             canManageClasses={vm.canManageClasses}
             proposalDetail={vm.proposalDetail}
@@ -151,16 +145,19 @@ export function ProgramClassDetailView() {
           {/* Student Roster Section (Google Drive Toolbar + Cards / Table) */}
           <ProgramClassStudentsSection
             candidateByStudentCodeMap={vm.candidateByStudentCodeMap}
+            canExport={Boolean(vm.currentClass)}
             canManageStudents={vm.canManageStudents}
             contactFilter={vm.contactFilter}
             hasOtherClasses={vm.otherClasses.length > 0}
             isFetching={vm.studentsQuery.isFetching}
             isLoading={vm.studentsQuery.isLoading}
+            isPreparingExport={vm.isPreparingExport}
             isSearching={vm.isSearching}
             onContactFilterChange={vm.handleContactFilterChange}
             onEditStudent={vm.openEditModal}
             onInspectStudent={vm.handleInspectStudent}
             onMoveStudent={vm.openMoveModal}
+            onOpenExportPdf={vm.handleOpenExportPdf}
             onRefresh={vm.handleRefreshStudents}
             onRemoveStudent={vm.setStudentToRemove}
             onResetFilters={vm.handleResetFilters}

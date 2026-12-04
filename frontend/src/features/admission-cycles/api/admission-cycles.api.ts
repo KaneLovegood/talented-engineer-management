@@ -23,6 +23,7 @@ import type {
   UpdateAdmissionCycleInput,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import { apiClient } from '@/features/auth/api/auth.api';
+import type { ProposalQueueResponse } from '@/features/final-results/types/proposal-queue.types';
 import { getApiErrorMessage } from '@/lib/api-error';
 
 export async function getCycleCreationPrograms(
@@ -148,11 +149,18 @@ export async function updateAdmissionCycleIntakePaused(
   ).data;
 }
 
-export async function deleteAdmissionCycle(id: string, adminReason?: string): Promise<null> {
+export async function deleteAdmissionCycle(
+  id: string,
+  adminReason?: string,
+  finalizePromotion?: boolean,
+): Promise<null> {
   const trimmedReason = adminReason?.trim();
   return (
     await apiClient.delete<null>(`/program-cycles/${id}`, {
-      data: trimmedReason ? { adminReason: trimmedReason } : undefined,
+      data: {
+        ...(trimmedReason ? { adminReason: trimmedReason } : {}),
+        ...(finalizePromotion !== undefined ? { finalizePromotion } : {}),
+      },
     })
   ).data;
 }
@@ -181,6 +189,10 @@ export async function confirmPaperApplication(
       input,
     )
   ).data;
+}
+
+export async function listCycleProposals(): Promise<ProposalQueueResponse> {
+  return (await apiClient.get<ProposalQueueResponse>('/program-cycles/proposals')).data;
 }
 
 export async function getCycleProposal(cycleId: string): Promise<CycleProposalDetail> {

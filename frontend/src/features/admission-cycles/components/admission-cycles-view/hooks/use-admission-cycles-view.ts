@@ -268,8 +268,15 @@ export function useAdmissionCyclesView() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: ({ cycleId, reason }: { cycleId: string; reason?: string }) =>
-      deleteAdmissionCycle(cycleId, reason),
+    mutationFn: ({
+      cycleId,
+      finalizePromotion,
+      reason,
+    }: {
+      cycleId: string;
+      finalizePromotion?: boolean;
+      reason?: string;
+    }) => deleteAdmissionCycle(cycleId, reason, finalizePromotion),
     onError: (error: unknown) => {
       notification.error(admissionCycleErrorMessage(error));
     },

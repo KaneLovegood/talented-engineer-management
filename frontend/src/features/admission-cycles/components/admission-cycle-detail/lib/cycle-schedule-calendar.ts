@@ -46,6 +46,23 @@ export interface DayRoleCommitEvaluation {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_CALENDAR_WEEKS = 5;
+const END_IN_PAST_MESSAGE = 'Thời gian kết thúc không được ở trong quá khứ.';
+
+export function getCycleScheduleError(
+  startDate: string,
+  endDate: string,
+  nowMs = Date.now(),
+): string | null {
+  const start = new Date(startDate).getTime();
+  const end = new Date(endDate).getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end)) {
+    return 'Vui lòng kiểm tra lại khung thời gian.';
+  }
+  if (end <= start) {
+    return 'Thời gian kết thúc phải sau thời gian bắt đầu.';
+  }
+  return end < nowMs ? END_IN_PAST_MESSAGE : null;
+}
 
 function toLocalDayStart(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -356,11 +373,18 @@ export function validateDayRoleCommit(params: {
   clickedDayKey: string;
   currentEndDate: string;
   currentStartDate: string;
-  minStartDate?: string | null;
+  nowMs?: number;
   role: 'start' | 'end';
   time: string;
 }): DayRoleCommitEvaluation {
-  const { clickedDayKey, currentEndDate, currentStartDate, minStartDate, role, time } = params;
+  const {
+    clickedDayKey,
+    currentEndDate,
+    currentStartDate,
+    nowMs = Date.now(),
+    role,
+    time,
+  } = params;
   const clickedDate = parseDayKey(clickedDayKey);
   if (!clickedDate) {
     return { error: 'Ngày chọn không hợp lệ.', info: null };
@@ -373,24 +397,18 @@ export function validateDayRoleCommit(params: {
   }
 
   if (role === 'start') {
-    if (minStartDate) {
-      const minMs = new Date(minStartDate).getTime();
-      if (Number.isFinite(minMs) && candidateMs < minMs) {
-        return {
-          error: 'Thời gian bắt đầu không được ở trong quá khứ.',
-          info: null,
-        };
-      }
-    }
-
     const endMs = currentEndDate ? new Date(currentEndDate).getTime() : Number.NaN;
     if (!Number.isFinite(endMs) || candidateMs >= endMs) {
       const endTimeStr = extractLocalTime(currentEndDate, '23:59');
       const shiftedEndDay = addDays(clickedDate, 14);
+      const nextEndDate = combineLocalDateAndTime(formatDayKey(shiftedEndDay), endTimeStr);
+      if (new Date(nextEndDate).getTime() < nowMs) {
+        return { error: null, info: null, nextStartDate: candidate };
+      }
       return {
         error: null,
         info: 'Ngày kết thúc sẽ tự dịch sang +14 ngày.',
-        nextEndDate: combineLocalDateAndTime(formatDayKey(shiftedEndDay), endTimeStr),
+        nextEndDate,
         nextStartDate: candidate,
       };
     }
@@ -410,6 +428,9 @@ export function validateDayRoleCommit(params: {
     };
   }
 
+  if (candidateMs < nowMs) {
+    return { error: END_IN_PAST_MESSAGE, info: null };
+  }
   return { error: null, info: null, nextEndDate: candidate };
 }
 

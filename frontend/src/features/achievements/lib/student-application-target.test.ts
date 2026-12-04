@@ -33,6 +33,49 @@ describe('resolveStudentApplicationTarget', () => {
     ).toEqual({ cycleId: 'cycle-c', kind: 'CURRENT' });
   });
 
+  it('resolves a NEEDS_SUPPLEMENT or editable current application id to CURRENT instead of read-only HISTORY', () => {
+    expect(
+      resolveStudentApplicationTarget({
+        applications: [
+          {
+            attemptNumber: 1,
+            canEdit: true,
+            cycleId: 'cycle-c',
+            id: 'app-supplement',
+            status: 'NEEDS_SUPPLEMENT',
+          },
+        ],
+        cycleId: 'cycle-c',
+        id: 'app-supplement',
+        isPending: false,
+      }),
+    ).toEqual({ cycleId: 'cycle-c', kind: 'CURRENT' });
+
+    expect(
+      resolveStudentApplicationTarget({
+        applications: [
+          {
+            attemptNumber: 1,
+            canEdit: true,
+            cycleId: 'cycle-c',
+            id: 'app-old',
+            status: 'NEEDS_SUPPLEMENT',
+          },
+          {
+            attemptNumber: 2,
+            canEdit: false,
+            cycleId: 'cycle-c',
+            id: 'app-new',
+            status: 'APPROVED',
+          },
+        ],
+        cycleId: 'cycle-c',
+        id: 'app-old',
+        isPending: false,
+      }),
+    ).toEqual({ applicationId: 'app-old', cycleId: 'cycle-c', kind: 'HISTORY' });
+  });
+
   it('resolves an exact application id without a cycle parameter', () => {
     expect(
       resolveStudentApplicationTarget({

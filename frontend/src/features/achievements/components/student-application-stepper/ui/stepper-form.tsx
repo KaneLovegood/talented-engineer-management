@@ -21,10 +21,13 @@ import {
 import { StepperDraftBanner } from '@/features/achievements/components/student-application-stepper/ui/stepper-draft-banner';
 import { StepperFeedbackAlerts } from '@/features/achievements/components/student-application-stepper/ui/stepper-feedback-alerts';
 import { StudyPlanForm } from '@/features/achievements/components/study-plan-form';
-import type { ActiveCycleCriterion } from '@/features/achievements/types/achievement.types';
+import type {
+  ActiveCycleCriterion,
+  StudentApplication,
+} from '@/features/achievements/types/achievement.types';
 
 interface StepperFormProps {
-  application: any;
+  application: StudentApplication | null;
   applicationCriteria: any[];
   applicationForm: Partial<ApplicationFormData>;
   cycle: any;
@@ -99,14 +102,16 @@ export function StepperForm({
   supplementGroups,
 }: StepperFormProps) {
   // Giữ nguyên thứ tự tiêu chí gốc của đợt. Không tự sắp xếp lại theo trạng
-  // thái khai báo: mỗi lần tick/bỏ tick mà thẻ đổi chỗ sẽ làm người dùng mất
+  // thái nộp: mỗi lần tick/bỏ tick mà thẻ đổi chỗ sẽ làm người dùng mất
   // dấu và thao tác nhầm. Tiến độ được phản ánh bằng bộ đếm ở thanh công cụ.
-  const declaredCount = applicationCriteria.reduce(
-    (count, criterion) => count + ((selections[criterion.code]?.length ?? 0) > 0 ? 1 : 0),
-    0,
-  );
-  const allDeclared =
-    declaredCount === applicationCriteria.length && applicationCriteria.length > 0;
+  const selectedCount = applicationCriteria.filter((criterion) => {
+    const returnedIds = readOnly
+      ? undefined
+      : supplementGroups.find((group) => group.criterionCode === criterion.code)?.returnedIds;
+    return selections[criterion.code]?.some((id) => !returnedIds?.includes(id));
+  }).length;
+  const allSelected =
+    selectedCount === applicationCriteria.length && applicationCriteria.length > 0;
 
   const activeChipRef = useRef<HTMLButtonElement | null>(null);
 
@@ -339,13 +344,13 @@ export function StepperForm({
               </h3>
               <span
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                  allDeclared
+                  allSelected
                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                     : 'border-blue-200/80 bg-blue-50 text-blue-700'
                 }`}
               >
-                {allDeclared && <Check className="size-3" strokeWidth={3} />}
-                Đã khai báo {declaredCount}/{applicationCriteria.length}
+                {allSelected && <Check className="size-3" strokeWidth={3} />}
+                Đã chọn {selectedCount}/{applicationCriteria.length}
               </span>
 
               {missingMandatoryCriteria && missingMandatoryCriteria.length > 0 && (
@@ -380,10 +385,12 @@ export function StepperForm({
           <div className="grid w-full grid-cols-1 gap-3">
             {applicationCriteria.map((criterion) => {
               const supplement = supplementGroups.find((g) => g.criterionCode === criterion.code);
-              const approvedIds = (application?.selections ?? [])
-                .flatMap((s: any) => s.items ?? [])
-                .filter((item: any) => item.reviewStatus === 'APPROVED')
-                .map((item: any) => String(item.sourceAchievementId ?? ''));
+              const submittedSelection = application?.selections?.find(
+                (selection) => selection.criterionCode === criterion.code,
+              );
+              const approvedIds = submittedSelection?.items
+                ?.filter((item) => item.reviewStatus === 'APPROVED')
+                .map((item) => String(item.sourceAchievementId ?? ''));
               return (
                 <AchievementSelector
                   key={criterion.code}
@@ -393,14 +400,11 @@ export function StepperForm({
                   disabled={readOnly || !criterion.requiresStudentSelection}
                   immutableIds={approvedIds}
                   selectedIds={selections[criterion.code] ?? []}
+                  submittedIds={submitted ? submittedSelection?.achievementIds : undefined}
                   isExpanded={Boolean(expandedCriteria[criterion.code])}
                   onToggleExpand={() => onToggleExpand(criterion.code)}
                   onChange={(ids) => onSelect(criterion.code, ids)}
-                  supplement={
-                    supplement && !readOnly
-                      ? { comments: supplement.comments, evidenceCount: supplement.evidenceCount }
-                      : null
-                  }
+                  supplement={readOnly ? null : supplement}
                 />
               );
             })}

@@ -143,7 +143,7 @@ export function StepperFooter({
                   ) : (
                     <Trash2 className="size-4 text-slate-400 transition-colors group-hover:text-rose-500" />
                   )}
-                  <span>Hủy bản nháp</span>
+                  <span>Hủy nháp</span>
                 </Button>
 
                 {/* Secondary Action: Save Draft (same text-button style as Discard) */}
@@ -202,7 +202,7 @@ export function StepperFooter({
                     : requiresCriteriaResubmission
                       ? 'Nộp lại hồ sơ theo tiêu chí mới'
                       : isSupplementMode
-                        ? 'Nộp lại hồ sơ bổ sung'
+                        ? 'Nộp lại hồ sơ'
                         : 'Nộp hồ sơ xét tuyển'}
                 </span>
               </Button>
@@ -360,7 +360,7 @@ export function StepperFooter({
                   : requiresCriteriaResubmission
                     ? 'Nộp lại'
                     : isSupplementMode
-                      ? 'Bổ sung'
+                      ? 'Nộp lại'
                       : 'Nộp hồ sơ'}
               </span>
             </button>

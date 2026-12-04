@@ -49,6 +49,7 @@ export function IconTile({ className, ...props }: HTMLAttributes<HTMLDivElement>
  * like Google Drive. Falls back to standard document scroll below `lg`.
  */
 export function DriveSheetMain({
+  backdrop,
   children,
   className,
   footer,
@@ -56,6 +57,7 @@ export function DriveSheetMain({
   scrollClassName,
   ...props
 }: HTMLAttributes<HTMLElement> & {
+  backdrop?: ReactNode;
   footer?: ReactNode;
   header?: ReactNode;
   scrollClassName?: string;
@@ -68,7 +70,15 @@ export function DriveSheetMain({
       )}
       {...props}
     >
-      <div className="drive-sheet-clip">
+      <div className="drive-sheet-clip relative">
+        {backdrop ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none"
+          >
+            {backdrop}
+          </div>
+        ) : null}
         {header ? (
           <div
             data-drive-sheet-header=""
@@ -77,7 +87,9 @@ export function DriveSheetMain({
             {header}
           </div>
         ) : null}
-        <div className={cn('drive-sheet-scroll', scrollClassName)}>{children}</div>
+        <div className={cn('drive-sheet-scroll', backdrop && 'relative z-10', scrollClassName)}>
+          {children}
+        </div>
         {footer ? (
           <div data-drive-sheet-footer="" className="shrink-0">
             {footer}

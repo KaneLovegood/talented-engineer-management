@@ -1,9 +1,17 @@
 'use client';
 
-import { FileCheck, Send, ShieldAlert, ShieldCheck, X } from 'lucide-react';
-import React, { useState } from 'react';
+import { FileCheck, Send, ShieldAlert } from 'lucide-react';
+import React, { useId, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { ProposalModalPortal } from '@/features/final-results/components/return-proposal-result-modal';
+
+const MODAL_SURFACE_CLASS =
+  'rounded-2xl bg-white p-5 text-left shadow-2xl ring-1 ring-slate-200/70 sm:rounded-[28px] sm:p-7 dark:bg-[#1e1f20] dark:ring-neutral-800';
+const CANCEL_BTN_CLASS =
+  'h-10 w-full px-5 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:w-auto dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white';
+const TEXTAREA_CLASS =
+  'border-line/90 text-fg placeholder:text-fg-subtle focus:border-accent focus:ring-accent/15 w-full rounded-2xl border bg-white px-3.5 py-2.5 text-sm outline-none focus:ring-2 dark:border-neutral-700 dark:bg-neutral-800/80';
 
 interface SubmitProposalModalProps {
   candidateCount: number;
@@ -21,67 +29,77 @@ export function SubmitProposalModal({
   onSubmit,
 }: SubmitProposalModalProps) {
   const [notes, setNotes] = useState('');
+  const notesId = useId();
 
   if (!isOpen) {
     return null;
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <div className="flex items-center gap-2.5">
-            <Send className="text-accent size-5" />
-            <h3 className="text-base font-bold text-slate-900">Trình Dự thảo DS Trúng tuyển</h3>
-          </div>
-          <button onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-100">
-            <X className="size-5" />
-          </button>
+    <ProposalModalPortal isOpen={isOpen} disabled={isPending} onClose={onClose}>
+      <section className={MODAL_SURFACE_CLASS}>
+        <div className="flex items-start gap-3 sm:items-center sm:gap-3.5">
+          <span className="bg-accent-soft text-accent grid size-9 shrink-0 place-items-center rounded-xl sm:size-10 sm:rounded-2xl dark:bg-blue-950/60 dark:text-blue-300">
+            <Send className="size-4.5 sm:size-5" aria-hidden="true" />
+          </span>
+          <h3 className="text-fg min-w-0 flex-1 pt-1 text-base leading-snug font-bold tracking-tight sm:pt-0 sm:text-xl">
+            Gửi danh sách lên Phòng Đào tạo
+          </h3>
         </div>
 
-        <div className="mt-4 space-y-4">
-          <div className="rounded-xl border border-blue-200/80 bg-blue-50/80 p-3.5 text-xs text-blue-900">
-            <p className="font-semibold">Quy định Điều 10 - Khoản 1:</p>
-            <p className="mt-1">
-              Đơn vị đào tạo dự thảo Danh sách sinh viên trúng tuyển chương trình Kỹ sư/Cử nhân tài
-              năng; trình Ban Giám hiệu (thông qua Phòng Đào tạo) xem xét, phê duyệt.
-            </p>
-          </div>
+        <div className="mt-3.5 space-y-3.5 sm:mt-4">
+          <p className="text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-neutral-300">
+            Chuyển danh sách sinh viên đến Phòng Đào tạo kiểm tra và trình Ban Giám hiệu phê duyệt.
+          </p>
 
-          <div className="text-sm text-slate-700">
-            Số lượng sinh viên trong dự thảo đề xuất:{' '}
-            <strong className="text-slate-900">{candidateCount} sinh viên</strong>
+          <div className="bg-drive-card flex items-center justify-between gap-3 rounded-2xl px-4 py-3 dark:bg-neutral-800/70">
+            <span className="text-xs font-medium text-slate-600 sm:text-sm dark:text-neutral-300">
+              Số lượng sinh viên
+            </span>
+            <strong className="text-fg text-sm font-bold tabular-nums sm:text-base">
+              {candidateCount} sinh viên
+            </strong>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700 uppercase">
-              Ý kiến / Giải trình của Đơn vị đào tạo (tùy chọn)
+            <label htmlFor={notesId} className="text-fg mb-1.5 block text-xs font-semibold">
+              Ghi chú <span className="text-fg-subtle font-normal">(không bắt buộc)</span>
             </label>
             <textarea
+              id={notesId}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Nhập ghi chú hoặc ý kiến gửi đến Phòng Đào tạo..."
+              placeholder="Nhập ghi chú cho Phòng Đào tạo"
               rows={3}
-              className="focus:border-accent w-full rounded-lg border border-slate-300 p-3 text-xs text-slate-900 outline-none"
+              className={TEXTAREA_CLASS}
             />
           </div>
         </div>
 
-        <div className="mt-6 flex justify-end gap-2.5 border-t border-slate-100 pt-4">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={isPending}>
+        <div className="mt-5 flex flex-col-reverse items-stretch justify-end gap-2 sm:mt-6 sm:flex-row sm:items-center sm:gap-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            shape="pill"
+            onClick={onClose}
+            disabled={isPending}
+            className={CANCEL_BTN_CLASS}
+          >
             Hủy
           </Button>
           <Button
-            size="sm"
+            type="button"
+            variant="drive-primary"
+            shape="pill"
             onClick={() => onSubmit(notes)}
             disabled={isPending}
-            className="bg-accent hover:bg-accent-strong font-semibold text-white"
+            className="h-10 w-full px-6 text-sm font-semibold shadow-xs sm:w-auto"
           >
-            {isPending ? 'Đang gửi...' : 'Gửi Phòng Đào tạo thẩm định'}
+            {isPending ? 'Đang gửi...' : 'Gửi Phòng Đào tạo'}
           </Button>
         </div>
-      </div>
-    </div>
+      </section>
+    </ProposalModalPortal>
   );
 }
 
@@ -99,254 +117,79 @@ export function ForwardProposalModal({
   onSubmit,
 }: ForwardProposalModalProps) {
   const [notes, setNotes] = useState(
-    'Phòng Đào tạo đã thẩm định danh sách, các tiêu chí và chỉ tiêu phù hợp quy chế.',
+    'Phòng Đào tạo đã kiểm tra danh sách, các tiêu chí và chỉ tiêu đúng quy định.',
   );
+  const notesId = useId();
 
   if (!isOpen) {
     return null;
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <div className="flex items-center gap-2.5">
-            <FileCheck className="size-5 text-indigo-600" />
-            <h3 className="text-base font-bold text-slate-900">
-              Phòng Đào tạo Thẩm định & Trình Ban Giám hiệu
-            </h3>
-          </div>
-          <button onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-100">
-            <X className="size-5" />
-          </button>
+    <ProposalModalPortal isOpen={isOpen} disabled={isPending} onClose={onClose}>
+      <section className={MODAL_SURFACE_CLASS}>
+        <div className="flex items-start gap-3 sm:items-center sm:gap-3.5">
+          <span className="bg-accent-soft text-accent grid size-9 shrink-0 place-items-center rounded-xl sm:size-10 sm:rounded-2xl dark:bg-blue-950/60 dark:text-blue-300">
+            <FileCheck className="size-4.5 sm:size-5" aria-hidden="true" />
+          </span>
+          <h3 className="text-fg min-w-0 flex-1 pt-1 text-base leading-snug font-bold tracking-tight sm:pt-0 sm:text-xl">
+            Trình Ban Giám hiệu phê duyệt
+          </h3>
         </div>
 
-        <div className="mt-4 space-y-4">
-          <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3.5 text-xs text-indigo-900">
-            Xác nhận kết quả thẩm định danh sách trúng tuyển từ Khoa/Viện và kính trình Ban Giám
-            hiệu xem xét, phê duyệt.
-          </div>
+        <div className="mt-3.5 space-y-3.5 sm:mt-4">
+          <p className="text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-neutral-300">
+            Xác nhận danh sách đạt tiêu chí, chỉ tiêu và chuyển Ban Giám hiệu quyết định.
+          </p>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700 uppercase">
-              Ý kiến thẩm định của Phòng Đào tạo
+            <label htmlFor={notesId} className="text-fg mb-1.5 block text-xs font-semibold">
+              Ý kiến của Phòng Đào tạo{' '}
+              <span className="text-fg-subtle font-normal">(không bắt buộc)</span>
             </label>
             <textarea
+              id={notesId}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Nhập ý kiến thẩm định..."
+              placeholder="Nhập ý kiến trình Ban Giám hiệu"
               rows={3}
-              className="w-full rounded-lg border border-slate-300 p-3 text-xs text-slate-900 outline-none focus:border-indigo-600"
+              className={TEXTAREA_CLASS}
             />
           </div>
         </div>
 
-        <div className="mt-6 flex justify-end gap-2.5 border-t border-slate-100 pt-4">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={isPending}>
+        <div className="mt-5 flex flex-col-reverse items-stretch justify-end gap-2 sm:mt-6 sm:flex-row sm:items-center sm:gap-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            shape="pill"
+            onClick={onClose}
+            disabled={isPending}
+            className={CANCEL_BTN_CLASS}
+          >
             Hủy
           </Button>
           <Button
-            size="sm"
+            type="button"
+            variant="drive-primary"
+            shape="pill"
             onClick={() => onSubmit(notes)}
             disabled={isPending}
-            className="bg-indigo-600 font-semibold text-white hover:bg-indigo-700"
+            className="h-10 w-full px-6 text-sm font-semibold shadow-xs sm:w-auto"
           >
-            {isPending ? 'Đang trình...' : 'Trình Ban Giám hiệu phê duyệt'}
+            {isPending ? 'Đang trình...' : 'Trình Ban Giám hiệu'}
           </Button>
         </div>
-      </div>
-    </div>
+      </section>
+    </ProposalModalPortal>
   );
 }
 
-interface RectorDecisionModalProps {
-  isOpen: boolean;
-  isPending: boolean;
-  onClose: () => void;
-  onSubmit: (input: {
-    action: 'APPROVE' | 'REJECT';
-    decisionDate?: string;
-    decisionNo?: string;
-    notes?: string;
-    signerName?: string;
-  }) => void;
-}
-
-export function RectorDecisionModal({
-  isOpen,
-  isPending,
-  onClose,
-  onSubmit,
-}: RectorDecisionModalProps) {
-  const [action, setAction] = useState<'APPROVE' | 'REJECT'>('APPROVE');
-  const [decisionNo, setDecisionNo] = useState('242/QĐ-ĐHCN');
-  const [decisionDate, setDecisionDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [signerName, setSignerName] = useState('TS. Phan Hồng Hải - Hiệu trưởng');
-  const [notes, setNotes] = useState(
-    'Đồng ý phê duyệt danh sách sinh viên trúng tuyển như dự thảo đề xuất.',
-  );
-
-  if (!isOpen) {
-    return null;
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <div className="flex items-center gap-2.5">
-            {action === 'APPROVE' ? (
-              <ShieldCheck className="size-6 text-emerald-600" />
-            ) : (
-              <ShieldAlert className="size-6 text-rose-600" />
-            )}
-            <div>
-              <h3 className="text-base font-bold text-slate-900">
-                Ban Giám hiệu Xem xét & Phê duyệt Danh sách
-              </h3>
-              <p className="text-xs text-slate-500">
-                Thẩm quyền phê duyệt cấp cao nhất theo Điều 10
-              </p>
-            </div>
-          </div>
-          <button onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-100">
-            <X className="size-5" />
-          </button>
-        </div>
-
-        <div className="mt-4 space-y-4">
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setAction('APPROVE')}
-              className={`flex-1 rounded-lg border px-3 py-2.5 text-xs font-bold transition-all ${
-                action === 'APPROVE'
-                  ? 'border-emerald-600 bg-emerald-50 text-emerald-800 ring-2 ring-emerald-500/20'
-                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              ✓ Phê duyệt danh sách trúng tuyển
-            </button>
-            <button
-              type="button"
-              onClick={() => setAction('REJECT')}
-              className={`flex-1 rounded-lg border px-3 py-2.5 text-xs font-bold transition-all ${
-                action === 'REJECT'
-                  ? 'border-rose-600 bg-rose-50 text-rose-800 ring-2 ring-rose-500/20'
-                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              ✕ Yêu cầu điều chỉnh lại danh sách
-            </button>
-          </div>
-
-          {action === 'APPROVE' ? (
-            <div className="space-y-3.5 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700 uppercase">
-                    Số Quyết định <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={decisionNo}
-                    onChange={(e) => setDecisionNo(e.target.value)}
-                    placeholder="vd: 242/QĐ-ĐHCN"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 outline-none focus:border-emerald-600"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700 uppercase">
-                    Ngày ký Quyết định
-                  </label>
-                  <input
-                    type="date"
-                    value={decisionDate}
-                    onChange={(e) => setDecisionDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-emerald-600"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700 uppercase">
-                  Người ký quyết định
-                </label>
-                <input
-                  type="text"
-                  value={signerName}
-                  onChange={(e) => setSignerName(e.target.value)}
-                  placeholder="TS. Phan Hồng Hải - Hiệu trưởng"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-emerald-600"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700 uppercase">
-                  Ý kiến chỉ đạo / Ghi chú
-                </label>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  rows={2}
-                  className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900 outline-none focus:border-emerald-600"
-                />
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3 rounded-xl border border-rose-100 bg-rose-50/40 p-4">
-              <label className="block text-xs font-semibold text-rose-900 uppercase">
-                Lý do yêu cầu điều chỉnh / Chỉ đạo của Ban Giám hiệu{' '}
-                <span className="text-rose-600">*</span>
-              </label>
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Nhập lý do hoặc chỉ đạo yêu cầu rà soát lại..."
-                rows={3}
-                className="w-full rounded-lg border border-slate-300 bg-white p-3 text-xs text-slate-900 outline-none focus:border-rose-600"
-              />
-            </div>
-          )}
-        </div>
-
-        <div className="mt-6 flex justify-end gap-2.5 border-t border-slate-100 pt-4">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={isPending}>
-            Hủy
-          </Button>
-          <Button
-            size="sm"
-            onClick={() =>
-              onSubmit({
-                action,
-                decisionDate: action === 'APPROVE' ? decisionDate : undefined,
-                decisionNo: action === 'APPROVE' ? decisionNo : undefined,
-                notes,
-                signerName: action === 'APPROVE' ? signerName : undefined,
-              })
-            }
-            disabled={
-              isPending ||
-              (action === 'APPROVE' && !decisionNo.trim()) ||
-              (action === 'REJECT' && !notes.trim())
-            }
-            className={`font-semibold text-white ${
-              action === 'APPROVE'
-                ? 'bg-emerald-600 hover:bg-emerald-700'
-                : 'bg-rose-600 hover:bg-rose-700'
-            }`}
-          >
-            {isPending
-              ? 'Đang xử lý...'
-              : action === 'APPROVE'
-                ? 'Xác nhận Phê duyệt'
-                : 'Gửi yêu cầu điều chỉnh'}
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
+export {
+  type RectorDecisionInput,
+  RectorDecisionModal,
+  type RectorDecisionModalProps,
+} from '@/features/final-results/components/rector-decision-modal';
 
 export interface RejectProposalModalProps {
   isOpen: boolean;
@@ -364,61 +207,67 @@ export function RejectProposalModal({
   onSubmit,
 }: RejectProposalModalProps) {
   const [notes, setNotes] = useState('');
+  const notesId = useId();
 
   if (!isOpen) {
     return null;
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-          <div className="flex items-center gap-2.5">
-            <ShieldAlert className="size-5 text-rose-600" />
-            <h3 className="text-base font-bold text-slate-900">Yêu cầu điều chỉnh lại danh sách</h3>
-          </div>
-          <button onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-100">
-            <X className="size-5" />
-          </button>
+    <ProposalModalPortal isOpen={isOpen} disabled={isPending} onClose={onClose}>
+      <section className={MODAL_SURFACE_CLASS}>
+        <div className="flex items-start gap-3 sm:items-center sm:gap-3.5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-rose-100/80 text-rose-600 sm:size-10 sm:rounded-2xl dark:bg-rose-950/60 dark:text-rose-300">
+            <ShieldAlert className="size-4.5 sm:size-5" aria-hidden="true" />
+          </span>
+          <h3 className="text-fg min-w-0 flex-1 pt-1 text-base leading-snug font-bold tracking-tight sm:pt-0 sm:text-xl">
+            Yêu cầu điều chỉnh danh sách
+          </h3>
         </div>
 
-        <div className="mt-4 space-y-4">
-          <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900">
-            Dự thảo danh sách trúng tuyển sẽ được chuyển về trạng thái{' '}
-            <strong>Yêu cầu điều chỉnh</strong>. Đơn vị xét tuyển sẽ nhận được thông báo để rà soát
-            lại danh sách theo ý kiến chỉ đạo.
-          </div>
+        <div className="mt-3.5 space-y-3.5 sm:mt-4">
+          <p className="text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-neutral-300">
+            Trả danh sách về đơn vị phụ trách để rà soát và cập nhật lại.
+          </p>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700 uppercase">
-              Lý do yêu cầu điều chỉnh / Chỉ đạo của {roleName}{' '}
-              <span className="text-rose-600">*</span>
+            <label htmlFor={notesId} className="text-fg mb-1.5 block text-xs font-semibold">
+              Nội dung yêu cầu ({roleName}) <span className="text-rose-600">*</span>
             </label>
             <textarea
+              id={notesId}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Nhập lý do hoặc chỉ đạo yêu cầu đơn vị rà soát lại..."
+              placeholder="Nêu rõ nội dung đơn vị cần chỉnh sửa"
               rows={3}
-              className="w-full rounded-lg border border-slate-300 p-3 text-xs text-slate-900 outline-none focus:border-rose-600"
+              className="border-line/90 text-fg placeholder:text-fg-subtle w-full rounded-2xl border bg-white px-3.5 py-2.5 text-sm outline-none focus:border-rose-600 dark:border-neutral-700 dark:bg-neutral-800/80"
             />
           </div>
         </div>
 
-        <div className="mt-6 flex justify-end gap-2.5 border-t border-slate-100 pt-4">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={isPending}>
+        <div className="mt-5 flex flex-col-reverse items-stretch justify-end gap-2 sm:mt-6 sm:flex-row sm:items-center sm:gap-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            shape="pill"
+            onClick={onClose}
+            disabled={isPending}
+            className={CANCEL_BTN_CLASS}
+          >
             Hủy
           </Button>
           <Button
-            size="sm"
+            type="button"
+            shape="pill"
             onClick={() => onSubmit(notes)}
             disabled={isPending || !notes.trim()}
-            className="bg-rose-600 font-semibold text-white hover:bg-rose-700"
+            className="h-10 w-full bg-rose-600 px-6 text-sm font-semibold text-white shadow-xs hover:bg-rose-700 sm:w-auto"
           >
-            {isPending ? 'Đang gửi...' : 'Gửi yêu cầu điều chỉnh'}
+            {isPending ? 'Đang gửi...' : 'Gửi yêu cầu'}
           </Button>
         </div>
-      </div>
-    </div>
+      </section>
+    </ProposalModalPortal>
   );
 }
 

@@ -166,7 +166,7 @@ export function ProgramsListMode({ vm }: ProgramsListModeProps) {
                 }}
                 className="grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,0.9fr)_212px]"
               >
-                {/* Cột 1: Tên chương trình & mã (mã viết dạng chữ nhỏ ở dưới tên như ngành & khoa, tuân thủ font-size cấu hình giao diện) */}
+                {/* Cột 1: Tên chương trình & mã */}
                 <div role="cell" className="min-w-0 pr-2">
                   <div className="flex items-start gap-2">
                     <div className="pt-1">
@@ -185,11 +185,13 @@ export function ProgramsListMode({ vm }: ProgramsListModeProps) {
                         </div>
                       </SimpleTooltip>
 
-                      <SimpleTooltip content={`Mã chương trình: ${program.code}`}>
-                        <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
-                          {program.code}
-                        </div>
-                      </SimpleTooltip>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <SimpleTooltip content={`Mã chương trình: ${program.code}`}>
+                          <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
+                            {program.code}
+                          </div>
+                        </SimpleTooltip>
+                      </div>
                     </div>
                   </div>
                 </div>

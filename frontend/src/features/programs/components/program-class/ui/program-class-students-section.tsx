@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { DriveFilterDropdown } from '@/components/ui/drive-filter-dropdown';
 import {
+  MaterialDownloadIcon,
   MaterialGroupIcon,
   MaterialRefreshIcon,
   MaterialReplayIcon,
@@ -25,16 +26,19 @@ import { ProgramClassStudentTable } from './program-class-student-table';
 
 interface ProgramClassStudentsSectionProps {
   candidateByStudentCodeMap: Map<string, CycleProposalCandidate>;
+  canExport?: boolean;
   canManageStudents: boolean;
   contactFilter: ContactFilter;
   hasOtherClasses: boolean;
   isFetching: boolean;
   isLoading: boolean;
+  isPreparingExport?: boolean;
   isSearching: boolean;
   onContactFilterChange: (value: ContactFilter) => void;
   onEditStudent: (student: ClassStudent) => void;
   onInspectStudent: (student: ClassStudent) => void;
   onMoveStudent: (student: ClassStudent) => void;
+  onOpenExportPdf?: () => void | Promise<void>;
   onRefresh: () => void;
   onRemoveStudent: (student: ClassStudent) => void;
   onResetFilters: () => void;
@@ -56,16 +60,19 @@ interface ProgramClassStudentsSectionProps {
  */
 export function ProgramClassStudentsSection({
   candidateByStudentCodeMap,
+  canExport = false,
   canManageStudents,
   contactFilter,
   hasOtherClasses,
   isFetching,
   isLoading,
+  isPreparingExport = false,
   isSearching,
   onContactFilterChange,
   onEditStudent,
   onInspectStudent,
   onMoveStudent,
+  onOpenExportPdf,
   onRefresh,
   onRemoveStudent,
   onResetFilters,
@@ -103,7 +110,23 @@ export function ProgramClassStudentsSection({
           </span>
         </h2>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {canExport && onOpenExportPdf ? (
+            <Button
+              type="button"
+              variant="drive-outline"
+              shape="pill"
+              size="pill-sm"
+              onClick={() => void onOpenExportPdf()}
+              disabled={isPreparingExport || totalCount === 0}
+              title="Xuất danh sách sinh viên lớp ra PDF"
+              className="h-8.5 px-2.5 sm:px-3.5"
+            >
+              <MaterialDownloadIcon className="text-drive-blue size-4 dark:text-blue-300" />
+              <span>{isPreparingExport ? 'Đang tải...' : 'Xuất PDF'}</span>
+            </Button>
+          ) : null}
+
           <Button
             type="button"
             variant="drive-outline"

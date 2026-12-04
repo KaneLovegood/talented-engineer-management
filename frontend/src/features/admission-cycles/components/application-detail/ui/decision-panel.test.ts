@@ -28,6 +28,7 @@ function mountInteractivePanel(options?: {
   currentReviewStatus?: string | null;
   hasNextCriterion?: boolean;
   initialComment?: string;
+  isLastPendingCriterion?: boolean;
   onAdvanceToNext?: () => void;
   onCompleteAllCriteria?: () => void;
   onConfirmAccept?: (saveAndNext?: boolean) => Promise<boolean> | void;
@@ -51,6 +52,7 @@ function mountInteractivePanel(options?: {
       decisionBusy: null,
       hasNextCriterion: options?.hasNextCriterion ?? true,
       isDecisionDisabled: false,
+      isLastPendingCriterion: options?.isLastPendingCriterion ?? false,
       onAdvanceToNext,
       onCommentChange: setComment,
       onCompleteAllCriteria,
@@ -232,6 +234,37 @@ describe('criterion decision panel', () => {
       doneBtn?.click();
     });
     expect(onConfirmNotPass).toHaveBeenCalledWith(true, false);
+    expect(onCompleteAllCriteria).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows Xong immediately on the last pending criterion and saves before completing', async () => {
+    const onConfirmAccept = vi.fn().mockResolvedValue(true);
+    const { onCompleteAllCriteria } = mountInteractivePanel({
+      allCriteriaReviewed: false,
+      currentReviewStatus: 'PENDING',
+      hasNextCriterion: false,
+      isLastPendingCriterion: true,
+      onConfirmAccept,
+    });
+
+    const doneBtn = Array.from(document.body.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Xong',
+    );
+    expect(doneBtn).toBeDefined();
+    expect(doneBtn?.disabled).toBe(true);
+
+    const passBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Đạt'),
+    );
+    act(() => {
+      passBtn?.click();
+    });
+
+    expect(doneBtn?.disabled).toBe(false);
+    await act(async () => {
+      doneBtn?.click();
+    });
+    expect(onConfirmAccept).toHaveBeenCalledWith(false);
     expect(onCompleteAllCriteria).toHaveBeenCalledTimes(1);
   });
 });

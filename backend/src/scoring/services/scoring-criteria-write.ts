@@ -19,9 +19,9 @@ import type { ScoringAccessScope } from './scoring-access-scope';
 import type { ScoringAudit } from './scoring-audit';
 import {
   applyCopiedFormTemplate,
-  assertCopyCriteriaNoDuplicates,
   copyCriteriaFromLibraryHelper,
   resolveCopyCriteriaBundle,
+  resolveCriteriaToCopy,
 } from './scoring-criteria-copy-helper';
 import type { CriterionInput } from './scoring-criterion-input';
 import type { CriterionSnapshot } from './scoring-criterion-snapshot';
@@ -187,14 +187,20 @@ export class CriteriaWrite {
       criterionIds,
       options,
     );
-    assertCopyCriteriaNoDuplicates(targetVersion.criteria ?? [], sourceCriteria);
-
     const copiedCriterionIds: string[] = [];
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        copiedCriterionIds.length = 0;
+        const criteriaToCopy = await resolveCriteriaToCopy(
+          this.versionModel,
+          targetVersion,
+          sourceCriteria,
+          Boolean(formTemplate) && options.sourceVersionId !== targetVersionId,
+          session,
+        );
         await this.backfillPublishedEndedSnapshots(targetVersionId, session, targetVersion);
-        for (const sourceCriterion of sourceCriteria) {
+        for (const sourceCriterion of criteriaToCopy) {
           copiedCriterionIds.push(
             await this.snapshot.createCriterionSnapshot(sourceCriterion, targetVersionId, session),
           );

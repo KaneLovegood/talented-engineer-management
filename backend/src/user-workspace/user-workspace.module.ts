@@ -22,6 +22,7 @@ import { CalendarService } from './services/calendar.service';
 import { ContactsService } from './services/contacts.service';
 import { NotesService } from './services/notes.service';
 import { TasksService } from './services/tasks.service';
+import { WorkflowTasksService } from './services/workflow-tasks.service';
 
 @Module({
   imports: [
@@ -36,7 +37,7 @@ import { TasksService } from './services/tasks.service';
     ]),
   ],
   controllers: [NotesController, TasksController, CalendarController, ContactsController],
-  providers: [NotesService, TasksService, CalendarService, ContactsService],
+  providers: [NotesService, TasksService, WorkflowTasksService, CalendarService, ContactsService],
   exports: [CalendarService, TasksService],
 })
 export class UserWorkspaceModule {}

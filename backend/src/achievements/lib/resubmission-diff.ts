@@ -144,6 +144,30 @@ export function computeResubmissionDiff(input: {
       message: 'Thành tích đã duyệt đạt không thể chỉnh sửa hoặc nộp lại.',
     });
   }
+
+  if (lockedAlreadySubmitted && lockedApplicationStatus === 'NEEDS_SUPPLEMENT') {
+    const returnedLinks = currentLinks.filter((link) => link.reviewStatus === 'NEEDS_SUPPLEMENT');
+    const unchanged = submissionLines.find((line) =>
+      returnedLinks.some((link) => {
+        if (link.criterionCode !== line.criterionCode) {
+          return false;
+        }
+        const previousFingerprint = fingerprintOfPreviousLink(link);
+        return previousFingerprint
+          ? previousFingerprint === line.contentFingerprint
+          : link.sourceAchievementId === line.sourceAchievementId;
+      }),
+    );
+    if (unchanged) {
+      throw new BadRequestException({
+        code: 'RETURNED_CRITERION_UNCHANGED',
+        criterionCode: unchanged.criterionCode,
+        message:
+          'Minh chứng bị trả về chưa thay đổi. Hãy nộp minh chứng đã bổ sung hoặc bỏ tiêu chí nếu tiêu chí đó là tùy chọn.',
+      });
+    }
+  }
+
   const affectedDetails = [
     ...[...affectedKeys].map((key) => {
       const previous = previousByKey.get(key);

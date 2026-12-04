@@ -3,35 +3,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileBadge, Plus } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
-import {
-  deleteAchievement,
-  updateAchievement,
-  uploadAchievementAttachment,
-} from '@/features/achievements/api/achievements.api';
-import { AchievementErrorBoundary } from '@/features/achievements/components/achievement-error-boundary';
-import { AchievementForm } from '@/features/achievements/components/achievement-form';
+import { deleteAchievement } from '@/features/achievements/api/achievements.api';
 import { AchievementsFilters } from '@/features/achievements/components/achievements-filters';
 import { AchievementsList } from '@/features/achievements/components/achievements-list';
 import { DeclareAchievementChoiceModal } from '@/features/achievements/components/declare-achievement-choice-modal';
-import {
-  achievementWarehouseSummaryQueryOptions,
-  warehouseQueryKeys,
-} from '@/features/achievements/hooks/achievement-warehouse.queries';
+import { achievementWarehouseSummaryQueryOptions } from '@/features/achievements/hooks/achievement-warehouse.queries';
 import {
   achievementQueryKeys,
   achievementTypesQueryOptions,
   myAchievementsQueryOptions,
 } from '@/features/achievements/hooks/achievements.queries';
 import { useSaveAchievement } from '@/features/achievements/hooks/use-save-achievement';
-import type {
-  AchievementInput,
-  StudentAchievement,
-} from '@/features/achievements/types/achievement.types';
+import type { StudentAchievement } from '@/features/achievements/types/achievement.types';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
@@ -39,6 +28,7 @@ import { notification, notifyApiError } from '@/lib/notification';
 export function AchievementsView() {
   const { user, canRead, canCreate } = useRbac();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
 
   const hasReadPermission = canRead('ACHIEVEMENT');
@@ -59,7 +49,6 @@ export function AchievementsView() {
   });
   const warehouseSummary = warehouseSummaryQuery.data ?? null;
   const [isChoiceModalOpen, setIsChoiceModalOpen] = useState(false);
-  const [editing, setEditing] = useState<StudentAchievement | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [yearFilter, setYearFilter] = useState('ALL');
@@ -84,25 +73,6 @@ export function AchievementsView() {
     setIssuedFrom('');
     setIssuedTo('');
   };
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, input }: { id: string; input: AchievementInput }) =>
-      updateAchievement(id, input),
-    onError: (error) =>
-      notifyApiError(error, {
-        fallback: 'Không thể cập nhật thành tích. Vui lòng thử lại.',
-        id: 'update-achievement-error',
-      }),
-    onSuccess: (saved) => {
-      queryClient.setQueryData<StudentAchievement[]>(achievementQueryKeys.mine(), (current = []) =>
-        current.map((item) => (item.id === saved.id ? saved : item)),
-      );
-      void queryClient.invalidateQueries({ queryKey: achievementQueryKeys.mine() });
-      void queryClient.invalidateQueries({ queryKey: warehouseQueryKeys.summary() });
-      setEditing(null);
-      notification.success('Đã cập nhật thành tích.');
-    },
-  });
 
   const deleteMutation = useMutation({
     mutationFn: deleteAchievement,
@@ -170,12 +140,6 @@ export function AchievementsView() {
       }),
     [achievements, issuedFrom, issuedTo, typeFilter, searchQuery, yearFilter, evidenceFilter],
   );
-
-  async function save(input: AchievementInput, id?: string) {
-    if (id) {
-      await updateMutation.mutateAsync({ id, input });
-    }
-  }
 
   async function upload(id: string, file: File) {
     const results = await evidenceSaver.uploadFiles(id, [file]);
@@ -249,25 +213,6 @@ export function AchievementsView() {
           }
         />
 
-        {/* Edit Achievement Form in-place */}
-        {editing && (
-          <div id="achievement-edit-panel" className="scroll-mt-24">
-            <AchievementErrorBoundary>
-              <AchievementForm
-                key={editing.id}
-                achievement={editing}
-                achievementTypes={achievementTypes}
-                directSubmission={false}
-                onCancel={() => setEditing(null)}
-                onSave={save}
-                onUploadAttachment={(file, onProgress) =>
-                  uploadAchievementAttachment(file, { onProgress })
-                }
-              />
-            </AchievementErrorBoundary>
-          </div>
-        )}
-
         {/* Achievements List and filters */}
         <section aria-labelledby="achievement-list-title" className="flex flex-1 flex-col">
           <AchievementsFilters
@@ -318,10 +263,12 @@ export function AchievementsView() {
               busyId={busyId}
               uploads={evidenceSaver.uploads}
               onDelete={remove}
-              onEdit={(achievement) => {
-                setEditing(achievement);
-                window.scrollTo({ behavior: 'smooth', top: 0 });
-              }}
+              onEdit={(achievement) =>
+                router.push(`/dashboard/achievements/${achievement.id}/edit`)
+              }
+              onViewDetail={(achievement) =>
+                router.push(`/dashboard/achievements/${achievement.id}`)
+              }
               onUpload={upload}
               onReplace={replaceEvidence}
             />

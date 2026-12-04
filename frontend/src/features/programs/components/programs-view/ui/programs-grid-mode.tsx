@@ -76,8 +76,8 @@ export function ProgramsGridMode({ vm }: ProgramsGridModeProps) {
                 </div>
               </div>
 
-              {/* Chân thẻ chuẩn Google Drive: Chấm trạng thái tinh gọn */}
-              <div className="mt-3.5 flex items-center text-xs">
+              {/* Chân thẻ chuẩn Google Drive */}
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-medium text-slate-500 dark:text-neutral-400">
                   <span className={`size-1.5 rounded-full ${statusMeta.dotClass}`} />
                   {statusMeta.label}
