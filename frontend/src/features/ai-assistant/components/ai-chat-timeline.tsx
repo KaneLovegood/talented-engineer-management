@@ -4,6 +4,7 @@ import { ArrowDown, RotateCcw } from 'lucide-react';
 import type { RefObject } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { SimpleTooltip } from '@/components/ui/tooltip';
 
 import {
   type AiChatMessage,
@@ -99,7 +100,7 @@ export function AiChatTimeline({
       <div
         ref={containerRef}
         onScroll={onScroll}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3.5 pb-6"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3.5 pb-9"
       >
         <div ref={contentRef} className="space-y-5">
           {isHistoryLoading && !effectiveFreshSession && messages.length === 0 && (
@@ -183,15 +184,18 @@ export function AiChatTimeline({
       </div>
 
       {showScrollBottom && (
-        <button
-          type="button"
-          onClick={onScrollToBottom}
-          aria-label="Cuộn xuống tin nhắn mới nhất"
-          className="bg-surface/95 text-fg hover:bg-surface-2 focus-visible:ring-surface-tint/40 ai-msg-enter absolute bottom-3 left-1/2 z-10 inline-flex h-7.5 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 px-3 text-[11px] font-semibold shadow-md backdrop-blur-xs transition-colors outline-none focus-visible:ring-2 dark:border-white/12"
-        >
-          <ArrowDown className="text-drive-blue size-3.5" />
-          <span>Mới nhất</span>
-        </button>
+        <div className="ai-msg-enter absolute right-4 bottom-2.5 z-10">
+          <SimpleTooltip side="left" content="Cuộn xuống mới nhất">
+            <button
+              type="button"
+              onClick={onScrollToBottom}
+              aria-label="Cuộn xuống tin nhắn mới nhất"
+              className="bg-surface/95 text-fg hover:bg-surface-2 hover:text-drive-blue focus-visible:ring-surface-tint/40 inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-black/10 shadow-md backdrop-blur-xs transition-colors outline-none focus-visible:ring-2 dark:border-white/12"
+            >
+              <ArrowDown className="size-4" />
+            </button>
+          </SimpleTooltip>
+        </div>
       )}
 
       <div

@@ -3,6 +3,7 @@ import type {
   AssistantProviderKind,
 } from '../system-config/assistant-config.defaults';
 import type { AiAgentHealthCheckResponse, AiHealthCheckProviderItem } from './ai-assistant.types';
+import { DEFAULT_OLLAMA_KEEP_ALIVE, DEFAULT_OLLAMA_NUM_CTX } from './ai-ollama-stream.helper';
 import {
   DEFAULT_PROVIDER_BASE_URLS,
   normalizeChatCompletionsUrl,
@@ -108,9 +109,10 @@ export async function testProviderConnection(params: {
       const url = `${baseUrl.replace(/\/v1$/i, '')}/api/chat`;
       const res = await fetch(url, {
         body: JSON.stringify({
+          keep_alive: DEFAULT_OLLAMA_KEEP_ALIVE,
           messages: [{ content: 'Trả lời 1 từ: OK', role: 'user' }],
           model,
-          options: { num_predict: 16, temperature: 0 },
+          options: { num_ctx: DEFAULT_OLLAMA_NUM_CTX, num_predict: 16, temperature: 0 },
           stream: false,
         }),
         headers: { 'Content-Type': 'application/json' },

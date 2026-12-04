@@ -27,7 +27,6 @@ import type {
   AiStatusResponse,
   AiStreamStatusEvent,
   AiSuggestedAction,
-  AiVisualGuide,
   SendAiMessageResponse,
 } from './ai-assistant.types';
 import {
@@ -37,6 +36,7 @@ import {
   mergePermittedActions,
 } from './ai-assistant-prompt.helper';
 import { AiCacheService } from './ai-cache.service';
+import { parseEntityFromPath } from './ai-entity-context.helper';
 import {
   buildQuickPrompts,
   filterPermittedGuides,
@@ -74,6 +74,20 @@ export interface StreamCallbacks {
 
 const CONFIG_L1_TTL_MS = 15_000;
 const mapMessage = mapAiChatMessage;
+const STATIC_SAFE_TOOLS = new Set([
+  'get_app_navigation_guide',
+  'get_system_guide_and_rules',
+  'search_knowledge_base',
+]);
+const canCacheReply = (toolsUsed: ReadonlySet<string>, content: string, user: AuthUser) => {
+  if (Array.from(toolsUsed).some((tool) => !STATIC_SAFE_TOOLS.has(tool))) {
+    return false;
+  }
+  const lower = content.toLowerCase();
+  return ![user.institutionalCode, user.name].some(
+    (v) => v && v.trim().length >= 4 && lower.includes(v.trim().toLowerCase()),
+  );
+};
 
 @Injectable()
 export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
@@ -228,12 +242,17 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
 
     const startedAt = Date.now();
     const conversationId = dto.conversationId ?? uuidv7();
-    const recentHistory = await loadRecentConversationTurns(
-      this.messageModel,
-      user.id,
-      conversationId,
-    );
-    const userDoc = await createUserMessageDocSafe(this.messageModel, user.id, conversationId, dto);
+    const [rawHistory, userDoc, preloadedConfig] = await Promise.all([
+      dto.conversationId
+        ? loadRecentConversationTurns(this.messageModel, user.id, conversationId)
+        : Promise.resolve<AiConversationTurn[]>([]),
+      createUserMessageDocSafe(this.messageModel, user.id, conversationId, dto),
+      this.getCachedSystemConfig(),
+    ]);
+    const recentHistory =
+      rawHistory.at(-1)?.role === 'user' && rawHistory.at(-1)?.content === dto.content
+        ? rawHistory.slice(0, -1)
+        : rawHistory;
     const agentOutput = await this.runAgent(
       user,
       dto.content,
@@ -241,6 +260,7 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
       dto.currentPath,
       callbacks,
       dto.attachment,
+      preloadedConfig,
     );
     const assistantDoc = await createAssistantMessageRecord(
       this.messageModel,
@@ -333,6 +353,7 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
     currentPath: string | undefined,
     callbacks: StreamCallbacks,
     attachment?: AiImageAttachmentInput,
+    preloadedConfig?: SystemConfigDocument | null,
   ) {
     const { onDelta, onStatus, signal } = callbacks;
     const violation = detectSecurityViolation(user, userMessage);
@@ -344,23 +365,8 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
       return buildSystemFallbackReply(violation.reply, 'kstn-security-guard');
     }
 
-    const isStudent = user.roleCodes.includes('STUDENT');
-    const toolsUsed = new Set<string>();
-    const collectedActions: AiSuggestedAction[] = [];
-    const collectedCitations: AiCitation[] = [];
-    let resolvedVisualGuide: AiVisualGuide | null = null;
-    const permittedHrefs = new Set(filterPermittedGuides(user).map((g) => g.href));
-    const scopeCacheKey = computeScopeCacheFingerprint(user);
-    const isCacheableStatic =
-      !attachment &&
-      (this.cacheService?.isStaticCacheableQuery(userMessage, history.length) ?? false);
-
-    const [config, cached] = await Promise.all([
-      this.getCachedSystemConfig(),
-      isCacheableStatic && this.cacheService
-        ? this.cacheService.getStaticQaResponse(scopeCacheKey, userMessage)
-        : Promise.resolve(null),
-    ]);
+    const config =
+      preloadedConfig !== undefined ? preloadedConfig : await this.getCachedSystemConfig();
 
     if (config?.assistantConfig?.enabled === false) {
       const disabledMsg = buildSystemFallbackReply(
@@ -381,6 +387,20 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
       onDelta?.(fb.content);
       return fb;
     }
+
+    const toolsUsed = new Set<string>();
+    const collectedActions: AiSuggestedAction[] = [];
+    const collectedCitations: AiCitation[] = [];
+    const permittedHrefs = new Set(filterPermittedGuides(user).map((g) => g.href));
+    const scopeCacheKey = computeScopeCacheFingerprint(user);
+    const isCacheableStatic =
+      !attachment &&
+      !parseEntityFromPath(currentPath) &&
+      (this.cacheService?.isStaticCacheableQuery(userMessage, history.length) ?? false);
+    const cached =
+      isCacheableStatic && this.cacheService
+        ? await this.cacheService.getStaticQaResponse(scopeCacheKey, userMessage)
+        : null;
 
     if (cached) {
       mergePermittedActions(collectedActions, cached.suggestedActions, permittedHrefs);
@@ -417,10 +437,8 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
       user,
       userMessage,
     });
-    const llmResult = orchestrated.llmResult;
-    if (orchestrated.visualGuide && !resolvedVisualGuide) {
-      resolvedVisualGuide = orchestrated.visualGuide;
-    }
+    const { llmResult, pendingAction } = orchestrated;
+    let resolvedVisualGuide = orchestrated.visualGuide;
 
     if (llmResult) {
       const safeContent = polishGroundedOutput(sanitizeAssistantOutput(llmResult.content));
@@ -434,7 +452,7 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
         onDelta?.(safeContent);
       }
 
-      if (collectedActions.length === 0 || !resolvedVisualGuide) {
+      if (collectedActions.length === 0 && !toolsUsed.has('get_app_navigation_guide')) {
         const navResult = await this.toolsService.executeTool(
           user,
           'get_app_navigation_guide',
@@ -449,20 +467,21 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
       }
 
       const toolsList = Array.from(toolsUsed);
+      const isStudent = user.roleCodes.includes('STUDENT');
       const finalResult = {
         citations: collectedCitations.slice(0, 4),
         content: safeContent,
         followUpPrompts: buildFollowUpPrompts({ isStudent, toolsUsed: toolsList, userMessage }),
         model: llmResult.model,
-        pendingAction: orchestrated.pendingAction,
+        pendingAction,
         provider: llmResult.provider,
         suggestedActions: collectedActions.slice(0, 3),
         tokenUsage: llmResult.usage ?? null,
         toolsUsed: toolsList,
         visualGuide: resolvedVisualGuide,
       };
-      if (isCacheableStatic && !orchestrated.pendingAction && this.cacheService) {
-        void this.cacheService.setStaticQaResponse(scopeCacheKey, userMessage, finalResult);
+      if (isCacheableStatic && !pendingAction && canCacheReply(toolsUsed, safeContent, user)) {
+        void this.cacheService?.setStaticQaResponse(scopeCacheKey, userMessage, finalResult);
       }
       return finalResult;
     }

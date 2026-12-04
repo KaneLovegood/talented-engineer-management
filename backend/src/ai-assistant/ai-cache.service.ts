@@ -20,93 +20,52 @@ const KB_CHUNKS_KEY = 'ai:kb:chunks:v2';
 const KB_VERSION_KEY = 'ai:kb:version';
 const KB_TTL_SECONDS = 3600;
 const QA_TTL_SECONDS = 43_200;
+const QA_STATS_TTL_SECONDS = 2_592_000;
+const VERSION_CACHE_TTL_MS = 10_000;
+const LOCAL_QA_TTL_MS = 10 * 60_000;
+const USER_REPEAT_TTL_MS = 30_000;
+const MAX_USER_REPEAT_TTL_MS = 60_000;
 const MAX_LOCAL_QA_ENTRIES = 160;
+const MAX_USER_REPEAT_ENTRIES = 100;
 
 const PERSONAL_OR_LIVE_KEYWORDS = [
-  'cua toi',
-  'cua em',
-  'cua minh',
-  'cua ban than',
-  'ho so cua',
-  'trang thai',
-  'kiem tra',
-  'tom tat',
-  'thong ke',
-  'bao nhieu',
-  'so luong',
-  'cho duyet',
-  'can duyet',
-  'tien do',
-  'dang mo',
-  'sap het han',
-  'han nop',
-  'deadline',
-  'diem cua',
-  'uoc tinh',
-  'tinh thu',
-  'du kien',
-  'ket qua cua',
-  'lop cua',
-  'dieu phoi vien',
-  'thong bao',
-  'chua doc',
-  'lich cua',
-  'su kien',
-  'nhiem vu',
-  'tuan nay',
-  'hom nay',
-  'thang nay',
-  'dot nao',
-  'thanh tich cua',
-  'kho thanh tich cua',
-];
+  'cua toi|cua em|cua minh|cua ban than|ho so cua|diem cua|ket qua cua|lop cua',
+  'lich cua|thanh tich cua|kho thanh tich cua|dieu phoi vien cua|ai la dieu phoi vien',
+  'dieu phoi vien phu trach|thong bao chua doc|thong bao moi|thong bao cua|chua doc',
+  'trang thai|kiem tra|tom tat|thong ke|cho duyet|can duyet|tien do|dang mo',
+  'sap het han|han nop|deadline|uoc tinh|tinh thu|du kien|su kien|nhiem vu',
+  'tuan nay|hom nay|thang nay|ngay mai|dot nao|dot nay|dot hien tai|dot xet tuyen hien tai',
+  'con bao nhieu|con lai bao nhieu|con trong|dang co bao nhieu|hien co bao nhieu',
+  'toi co bao nhieu|em co bao nhieu|minh co bao nhieu|toi da nop|em da nop|minh da nop',
+  'toi da luu|em da luu|minh da luu|toi da co|toi da dat|toi da tao|toi da gui',
+  'tao lich|nhac toi|nhac em|nhac minh|toi ten|em ten|minh ten|ten toi|ten em|ten minh',
+  'mssv|ma so sinh vien|ma giang vien|ma so cua|ma so la gi|toi thuoc|em thuoc|minh thuoc',
+  'khoa nao|nganh nao|toi phu trach|em phu trach|minh phu trach|pham vi phu trach|pham vi cua',
+  'ho so nay|chuong trinh nay|trang nay|lop nay|sinh vien nay|tieu chi nay|dang xem|dang o trang',
+  'da luu bao nhieu|hien tai co|may diem|bao nhieu diem',
+].flatMap((group) => group.split('|'));
 
-const FOLLOW_UP_ANAPHORA = [
-  'cai do',
-  'viec do',
-  'buoc tren',
-  'vua roi',
-  'tiep theo',
-  'con lai',
-  'nhu vay',
-  'o tren',
-  'phan do',
-  'dot do',
-  'tieu chi do',
-];
+const QUANTITY_KEYWORDS = ['bao nhieu', 'so luong'];
 
-const QA_KEY_STOP_WORDS = new Set([
-  'la',
-  'gi',
-  'the',
-  'nao',
-  'cho',
-  'hoi',
-  'cach',
-  'huong',
-  'dan',
-  'toi',
-  'em',
-  'minh',
-  'xin',
-  'duoc',
-  'voi',
-  'nhu',
-  'va',
-  'cua',
-  'de',
-  'lam',
-  'sao',
-  'trong',
-  've',
-]);
+const STATIC_POLICY_NOUNS =
+  'toi da|mb|dung luong|muc|dinh dang|quy dinh|phuong phap|buoc|gioi han|kho thanh tich'.split('|');
+
+const PERSONAL_PAST_ACTION_REGEX = /(?:^|\s)(?:tôi|em|mình)\s+đã(?:\s|$)/i;
+
+const QA_KEY_STOP_WORDS = new Set(
+  'la gi the nao cho hoi cach huong dan toi em minh xin duoc voi nhu va cua de lam sao trong ve'.split(
+    ' ',
+  ),
+);
 
 @Injectable()
 export class AiCacheService implements OnModuleDestroy {
   private readonly logger = new Logger(AiCacheService.name);
   private readonly redis: Redis | null = null;
   private localVersion = 1;
+  private versionCachedAt = 0;
   private localQaCache = new Map<string, { expiresAt: number; value: AiAgentRunResult }>();
+  private userRepeatCache = new Map<string, { expiresAt: number; value: AiAgentRunResult }>();
   private qaHits = 0;
   private qaMisses = 0;
 
@@ -152,26 +111,66 @@ export class AiCacheService implements OnModuleDestroy {
     redisReady: boolean;
     version: number;
   }> {
+    const version = await this.getVersion();
+    const redisReady = this.isRedisReady();
+    let hits = this.qaHits;
+    let misses = this.qaMisses;
+
+    if (redisReady && this.redis) {
+      try {
+        const hitsKey = this.buildStatsKey(version, 'hits');
+        const missesKey = this.buildStatsKey(version, 'misses');
+        const rawValues =
+          typeof this.redis.mget === 'function'
+            ? await this.redis.mget(hitsKey, missesKey)
+            : await Promise.all([this.redis.get(hitsKey), this.redis.get(missesKey)]);
+        const parsedHits = this.parseNonNegativeCounter(rawValues?.[0]);
+        const parsedMisses = this.parseNonNegativeCounter(rawValues?.[1]);
+        if (parsedHits !== null) {
+          hits = Math.max(parsedHits, this.qaHits);
+        }
+        if (parsedMisses !== null) {
+          misses = Math.max(parsedMisses, this.qaMisses);
+        }
+      } catch (err) {
+        this.logger.debug(`Redis getCacheStats failed: ${String(err)}`);
+      }
+    }
+
     return {
-      hits: this.qaHits,
+      hits,
       localEntries: this.localQaCache.size,
-      misses: this.qaMisses,
-      redisReady: this.isRedisReady(),
-      version: await this.getVersion(),
+      misses,
+      redisReady,
+      version,
     };
   }
 
-  async getVersion(): Promise<number> {
+  async getVersion(forceRefresh = false): Promise<number> {
+    const now = Date.now();
+    if (
+      !forceRefresh &&
+      this.versionCachedAt > 0 &&
+      now - this.versionCachedAt < VERSION_CACHE_TTL_MS
+    ) {
+      return this.localVersion;
+    }
+
     if (this.isRedisReady() && this.redis) {
       try {
         const raw = await this.redis.get(KB_VERSION_KEY);
         if (raw) {
           const parsed = Number.parseInt(raw, 10);
-          if (Number.isFinite(parsed) && parsed > 0) {
+          if (Number.isFinite(parsed) && parsed > 0 && parsed !== this.localVersion) {
             this.localVersion = parsed;
-            return parsed;
+            this.qaHits = 0;
+            this.qaMisses = 0;
+            this.localQaCache.clear();
+            this.userRepeatCache.clear();
           }
         }
+        this.versionCachedAt = now;
+        return this.localVersion;
       } catch (err) {
         this.logger.debug(`Redis getVersion failed: ${String(err)}`);
       }
@@ -208,14 +207,22 @@ export class AiCacheService implements OnModuleDestroy {
   }
 
   async invalidateAll(): Promise<void> {
-    this.localVersion += 1;
+    const previousVersion = this.localVersion;
+    this.localVersion = previousVersion + 1;
+    this.versionCachedAt = 0;
+    this.qaHits = 0;
+    this.qaMisses = 0;
     this.localQaCache.clear();
+    this.userRepeatCache.clear();
     if (!this.isRedisReady() || !this.redis) {
       return;
     }
     try {
-      const nextVersion = await this.redis.incr(KB_VERSION_KEY);
-      this.localVersion = nextVersion;
+      let nextVersion = await this.redis.incr(KB_VERSION_KEY);
+      if (nextVersion <= previousVersion) {
+        nextVersion = await this.redis.incr(KB_VERSION_KEY);
+      }
+      this.localVersion = Math.max(nextVersion, previousVersion + 1);
       await this.redis.del(KB_CHUNKS_KEY);
     } catch (err) {
       this.logger.warn(`Redis invalidateAll failed: ${String(err)}`);
@@ -227,15 +234,30 @@ export class AiCacheService implements OnModuleDestroy {
     if (trimmed.length < 8 || trimmed.length > 500) {
       return false;
     }
-    const normalized = normalizeVietnameseText(trimmed);
-    if (PERSONAL_OR_LIVE_KEYWORDS.some((kw) => normalized.includes(kw))) {
-      return false;
-    }
     const isSelfContainedTourStep =
       trimmed.startsWith('Giải thích chi tiết cách làm đúng ở Bước ') ||
       trimmed.startsWith('Về Bước ');
     if (historyLength > 0 && !isSelfContainedTourStep) {
-      return !FOLLOW_UP_ANAPHORA.some((kw) => normalized.includes(kw));
+      return false;
+    }
+    if (PERSONAL_PAST_ACTION_REGEX.test(trimmed)) {
+      return false;
+    }
+    const normalized = normalizeVietnameseText(trimmed);
+    const normalizedClean = normalized.replaceAll(/[^a-z0-9]+/g, ' ').trim();
+    const normalizedPadded = ` ${normalizedClean} `;
+
+    if (PERSONAL_OR_LIVE_KEYWORDS.some((kw) => normalizedClean.includes(kw))) {
+      return false;
+    }
+    const hasQuantityKeyword = QUANTITY_KEYWORDS.some((kw) => normalizedClean.includes(kw));
+    if (hasQuantityKeyword) {
+      const hasStaticPolicyNoun = STATIC_POLICY_NOUNS.some((noun) =>
+        normalizedPadded.includes(` ${noun} `),
+      );
+      if (!hasStaticPolicyNoun) {
+        return false;
+      }
     }
     return true;
   }
@@ -249,7 +271,7 @@ export class AiCacheService implements OnModuleDestroy {
 
     const localHit = this.localQaCache.get(key);
     if (localHit && localHit.expiresAt > Date.now()) {
-      this.qaHits += 1;
+      this.recordQaStat(version, 'hits');
       return localHit.value;
     }
     if (localHit) {
@@ -257,25 +279,25 @@ export class AiCacheService implements OnModuleDestroy {
     }
 
     if (!this.isRedisReady() || !this.redis) {
-      this.qaMisses += 1;
+      this.recordQaStat(version, 'misses');
       return null;
     }
     try {
       const raw = await this.redis.get(key);
       if (!raw) {
-        this.qaMisses += 1;
+        this.recordQaStat(version, 'misses');
         return null;
       }
       const parsed = JSON.parse(raw) as AiAgentRunResult;
       if (parsed && typeof parsed.content === 'string' && parsed.content.trim()) {
         this.writeLocalQa(key, parsed);
-        this.qaHits += 1;
+        this.recordQaStat(version, 'hits');
         return parsed;
       }
     } catch (err) {
       this.logger.debug(`Redis getStaticQaResponse failed: ${String(err)}`);
     }
-    this.qaMisses += 1;
+    this.recordQaStat(version, 'misses');
     return null;
   }
 
@@ -284,7 +306,7 @@ export class AiCacheService implements OnModuleDestroy {
     userMessage: string,
     result: AiAgentRunResult,
   ): Promise<void> {
-    if (!result.content?.trim()) {
+    if (!result.content?.trim() || result.pendingAction) {
       return;
     }
     const version = await this.getVersion();
@@ -301,6 +323,61 @@ export class AiCacheService implements OnModuleDestroy {
     }
   }
 
+  getUserRepeatResponse(userId: string, userMessage: string): AiAgentRunResult | null {
+    const trimmedUserId = userId.trim();
+    const trimmedMessage = userMessage.trim();
+    if (!trimmedUserId || !trimmedMessage) {
+      return null;
+    }
+    const key = this.buildUserRepeatKey(trimmedUserId, trimmedMessage);
+    const hit = this.userRepeatCache.get(key);
+    if (hit && hit.expiresAt > Date.now()) {
+      return hit.value;
+    }
+    if (hit) {
+      this.userRepeatCache.delete(key);
+    }
+    return null;
+  }
+
+  setUserRepeatResponse(
+    userId: string,
+    userMessage: string,
+    result: AiAgentRunResult,
+    ttlMs = USER_REPEAT_TTL_MS,
+  ): void {
+    const trimmedUserId = userId.trim();
+    const trimmedMessage = userMessage.trim();
+    if (!trimmedUserId || !trimmedMessage || !result.content?.trim() || result.pendingAction) {
+      return;
+    }
+    const effectiveTtlMs =
+      Number.isFinite(ttlMs) && ttlMs > 0
+        ? Math.min(ttlMs, MAX_USER_REPEAT_TTL_MS)
+        : USER_REPEAT_TTL_MS;
+    const key = this.buildUserRepeatKey(trimmedUserId, trimmedMessage);
+    this.writeBoundedEntry(
+      this.userRepeatCache,
+      MAX_USER_REPEAT_ENTRIES,
+      key,
+      result,
+      effectiveTtlMs,
+    );
+  }
+
+  invalidateUserRepeatCache(userId?: string): void {
+    if (!userId) {
+      this.userRepeatCache.clear();
+      return;
+    }
+    const marker = `:${userId.trim()}:`;
+    for (const key of this.userRepeatCache.keys()) {
+      if (key.includes(marker)) {
+        this.userRepeatCache.delete(key);
+      }
+    }
+  }
+
   private buildQaKey(version: number, scopeKey: string, userMessage: string): string {
     const normalized = normalizeVietnameseText(userMessage).replaceAll(/\s+/g, ' ').trim();
     const tokens = Array.from(
@@ -313,15 +390,70 @@ export class AiCacheService implements OnModuleDestroy {
     return `ai:qa:v${String(version)}:${scopeKey}:${digest}`;
   }
 
+  private buildUserRepeatKey(userId: string, userMessage: string): string {
+    const normalized = normalizeVietnameseText(userMessage)
+      .replaceAll(/[^a-z0-9]+/g, ' ')
+      .trim();
+    const canonical = normalized || userMessage.trim();
+    const digest = createHash('sha256').update(canonical).digest('hex').slice(0, 24);
+    return `u:${String(this.localVersion)}:${userId}:${digest}`;
+  }
+
+  private buildStatsKey(version: number, metric: 'hits' | 'misses'): string {
+    return `ai:qa:stats:v${String(version)}:${metric}`;
+  }
+
+  private parseNonNegativeCounter(raw: string | null | undefined): number | null {
+    if (raw === null || raw === undefined) {
+      return null;
+    }
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  }
+
+  private recordQaStat(version: number, metric: 'hits' | 'misses'): void {
+    if (metric === 'hits') {
+      this.qaHits += 1;
+    } else {
+      this.qaMisses += 1;
+    }
+    if (!this.isRedisReady() || !this.redis) {
+      return;
+    }
+    const key = this.buildStatsKey(version, metric);
+    const redis = this.redis;
+    void redis
+      .incr(key)
+      .then(() => {
+        if (typeof redis.expire === 'function') {
+          return redis.expire(key, QA_STATS_TTL_SECONDS);
+        }
+        return undefined;
+      })
+      .catch((err: unknown) => {
+        this.logger.debug(`Redis recordQaStat(${metric}) failed: ${String(err)}`);
+      });
+  }
+
   private writeLocalQa(key: string, value: AiAgentRunResult): void {
-    if (this.localQaCache.size >= MAX_LOCAL_QA_ENTRIES) {
-      const oldestKey = this.localQaCache.keys().next().value;
+    this.writeBoundedEntry(this.localQaCache, MAX_LOCAL_QA_ENTRIES, key, value, LOCAL_QA_TTL_MS);
+  }
+
+  private writeBoundedEntry(
+    cache: Map<string, { expiresAt: number; value: AiAgentRunResult }>,
+    maxEntries: number,
+    key: string,
+    value: AiAgentRunResult,
+    ttlMs: number,
+  ): void {
+    if (cache.size >= maxEntries && !cache.has(key)) {
+      const oldestKey = cache.keys().next().value;
       if (oldestKey) {
-        this.localQaCache.delete(oldestKey);
+        cache.delete(oldestKey);
       }
     }
-    this.localQaCache.set(key, {
-      expiresAt: Date.now() + 10 * 60_000,
+    cache.set(key, {
+      expiresAt: Date.now() + ttlMs,
       value,
     });
   }

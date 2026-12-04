@@ -77,11 +77,18 @@ export class AiAssistantController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
+    req.socket?.setNoDelay?.(true);
     res.flushHeaders?.();
+
+    const flushableRes = res as Response & { flush?: () => void };
+    if (!res.writableEnded) {
+      res.write(': open\n\n');
+      flushableRes.flush?.();
+    }
 
     const abortController = new AbortController();
     const onClose = () => {
@@ -89,11 +96,12 @@ export class AiAssistantController {
         abortController.abort(new Error('Client disconnected'));
       }
     };
-    req.on('close', onClose);
+    res.on('close', onClose);
 
     const safeWrite = (payload: Record<string, unknown>) => {
       if (!res.writableEnded && !abortController.signal.aborted) {
         res.write(`data: ${JSON.stringify(payload)}\n\n`);
+        flushableRes.flush?.();
       }
     };
 
@@ -111,7 +119,7 @@ export class AiAssistantController {
         safeWrite({ message, type: 'error' });
       }
     } finally {
-      req.off('close', onClose);
+      res.off('close', onClose);
       if (!res.writableEnded) {
         res.end();
       }
