@@ -1,13 +1,13 @@
 'use client';
 
 import {
+  ArrowRight,
   ArrowUpRight,
   BookOpen,
   Check,
   Copy,
   Pencil,
   RotateCcw,
-  Sparkles,
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react';
@@ -90,10 +90,10 @@ export function AiMessageBubble({
   if (isUser) {
     return (
       <div className="ai-msg-enter group flex flex-col items-end gap-1">
-        <div className="bg-drive-blue-container/65 text-fg border-drive-blue/15 max-w-[88%] rounded-2xl rounded-br-xs border px-3.5 py-2.5 text-[13.5px] leading-relaxed wrap-anywhere whitespace-pre-wrap">
+        <div className="bg-drive-blue-container/70 text-fg max-w-[85%] rounded-[20px] rounded-br-md px-3.5 py-2 text-[13.5px] leading-relaxed wrap-anywhere whitespace-pre-wrap">
           {message.content}
         </div>
-        <div className="flex items-center gap-0.5 pr-1 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+        <div className="flex items-center gap-0.5 pr-0.5 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
           {onEditUserMessage && !disabled && (
             <SimpleTooltip side="top" content="Chỉnh sửa & hỏi lại">
               <button
@@ -125,26 +125,26 @@ export function AiMessageBubble({
   const followUps = isLatestAssistant && !isStreaming ? (message.followUpPrompts ?? []) : [];
 
   return (
-    <article className="ai-msg-enter group space-y-2 py-0.5">
+    <article className="ai-msg-enter group space-y-2">
       {/* Compact Editorial Assistant Header */}
       <div className="flex items-center gap-2">
-        <AssistantRobotIcon className="size-6 shrink-0" />
+        <AssistantRobotIcon className="size-5.5 shrink-0" />
         <span className="text-fg text-xs font-semibold">{assistantName}</span>
         {isStreaming ? (
           <span className="text-drive-blue text-[11px] font-medium">đang trả lời...</span>
         ) : (
           message.latencyMs &&
           message.latencyMs > 0 && (
-            <span className="text-fg-subtle text-[10px] tabular-nums">
+            <span className="text-fg-subtle text-[10.5px] tabular-nums">
               {(message.latencyMs / 1000).toFixed(1)}s
             </span>
           )
         )}
       </div>
 
-      {/* Airy Full-Width Editorial Body */}
-      <div className="min-w-0 space-y-2.5 pl-8">
-        <div className="text-fg text-[13.5px] leading-[1.65]">
+      {/* Full-Width Airy Editorial Body */}
+      <div className="min-w-0 space-y-2.5">
+        <div className="text-fg text-[13.5px] leading-[1.68]">
           <AiMarkdownContent content={message.content} onNavigate={onNavigate} />
           {isStreaming && (
             <span
@@ -156,11 +156,11 @@ export function AiMessageBubble({
 
         {/* Source Citations */}
         {citations.length > 0 && !isStreaming && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {citations.slice(0, 3).map((cite) => (
               <span
                 key={`${cite.source}-${cite.label}`}
-                className="border-line/70 bg-drive-bg text-fg-subtle inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-medium"
+                className="bg-surface-2/80 text-fg-subtle inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-medium"
               >
                 <BookOpen className="text-drive-blue size-2.5 shrink-0" />
                 <span className="max-w-[200px] truncate">{cite.label}</span>
@@ -174,7 +174,7 @@ export function AiMessageBubble({
           <AiVisualGuideCard conversationId={message.conversationId} guide={message.visualGuide} />
         )}
 
-        {/* Quick Navigation Pills */}
+        {/* Understated Quick Navigation Pills */}
         {message.suggestedActions.length > 0 && !isStreaming && (
           <div className="flex flex-wrap gap-1.5 pt-0.5">
             {message.suggestedActions.map((action) => (
@@ -182,19 +182,19 @@ export function AiMessageBubble({
                 key={action.href}
                 href={action.href}
                 onClick={onNavigate}
-                className="bg-drive-blue-container/60 text-drive-blue-on-container hover:bg-drive-blue-container focus-visible:ring-surface-tint/40 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors outline-none focus-visible:ring-2"
+                className="bg-surface-2/85 text-fg hover:bg-drive-blue-container/65 hover:text-drive-blue-on-container focus-visible:ring-surface-tint/40 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors outline-none focus-visible:ring-2"
               >
                 <span>{action.label}</span>
-                <ArrowUpRight className="size-3" />
+                <ArrowUpRight className="text-drive-blue size-3 shrink-0" />
               </Link>
             ))}
           </div>
         )}
 
-        {/* Quiet Action Bar */}
+        {/* Quiet Flush-Left Action Bar */}
         {!isStreaming && (
           <div
-            className={`flex items-center gap-1 pt-0.5 transition-opacity duration-150 ${
+            className={`-ml-1.5 flex items-center gap-0.5 transition-opacity duration-150 ${
               isLatestAssistant || showDownNote || message.feedback
                 ? 'opacity-100'
                 : 'opacity-70 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100'
@@ -234,7 +234,7 @@ export function AiMessageBubble({
 
             {canRate && (
               <>
-                <span aria-hidden="true" className="bg-line/70 mx-0.5 h-3 w-px" />
+                <span aria-hidden="true" className="mx-1 h-3 w-px bg-black/10 dark:bg-white/12" />
                 <SimpleTooltip side="top" content="Hữu ích">
                   <button
                     type="button"
@@ -272,7 +272,7 @@ export function AiMessageBubble({
 
         {/* Optional Negative Feedback Note */}
         {showDownNote && (
-          <div className="border-line bg-drive-bg flex items-center gap-1.5 rounded-2xl border p-1.5">
+          <div className="bg-surface-2/80 focus-within:border-drive-blue focus-within:bg-surface flex items-center gap-1.5 rounded-full border border-black/8 p-1 pl-3 transition-colors dark:border-white/10">
             <input
               type="text"
               value={downComment}
@@ -285,7 +285,7 @@ export function AiMessageBubble({
                   submitDownNote();
                 }
               }}
-              className="text-fg placeholder:text-fg-subtle min-w-0 flex-1 bg-transparent px-2.5 py-1 text-xs outline-none"
+              className="text-fg placeholder:text-fg-subtle min-w-0 flex-1 bg-transparent py-1 text-xs outline-none"
             />
             <Button
               type="button"
@@ -300,21 +300,21 @@ export function AiMessageBubble({
           </div>
         )}
 
-        {/* Contextual Follow-up Prompts */}
+        {/* Sleek Borderless Follow-Up List */}
         {followUps.length > 0 && onFollowUp && (
-          <div className="space-y-1.5 pt-1">
-            <p className="text-fg-subtle text-[10px] font-semibold">Gợi ý hỏi tiếp</p>
-            <div className="flex flex-col gap-1.5">
+          <div className="border-t border-black/6 pt-2.5 dark:border-white/8">
+            <p className="text-fg-subtle mb-1 text-[10.5px] font-semibold">Hỏi tiếp</p>
+            <div className="flex flex-col">
               {followUps.slice(0, 2).map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
                   disabled={disabled}
                   onClick={() => onFollowUp(prompt)}
-                  className="border-line/70 bg-drive-bg text-fg-muted hover:border-drive-blue/40 hover:bg-surface hover:text-fg focus-visible:ring-surface-tint/40 flex w-full cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-all duration-150 outline-none focus-visible:ring-2 disabled:opacity-50"
+                  className="group/fu text-fg-muted hover:bg-surface-2/75 hover:text-fg focus-visible:ring-surface-tint/40 -mx-2 flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-[12.5px] transition-colors outline-none focus-visible:ring-2 disabled:opacity-50"
                 >
-                  <Sparkles className="text-drive-blue size-3.5 shrink-0" />
                   <span className="leading-snug">{prompt}</span>
+                  <ArrowRight className="text-fg-subtle group-hover/fu:text-drive-blue size-3.5 shrink-0 transition-transform duration-150 group-hover/fu:translate-x-0.5" />
                 </button>
               ))}
             </div>

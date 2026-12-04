@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import { type RefObject, useEffect, useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 
 import { type AiSlashCommand, getSlashCommands } from '../ai-quick-commands.data';
@@ -101,13 +100,13 @@ export function AiAssistantComposer({
   const showCounter = value.length >= 1500;
 
   return (
-    <div className="bg-surface relative shrink-0 px-3 pt-1.5 pb-3">
+    <div className="bg-surface relative shrink-0 px-3.5 pt-1 pb-3.5">
       {/* Floating Slash-Command Menu */}
       {isSlashMenuOpen && filteredCommands.length > 0 && (
         <div
           role="listbox"
           aria-label="Lệnh nhanh Trợ lý ảo"
-          className="border-line/80 bg-surface ai-msg-enter absolute right-3 bottom-full left-3 z-20 mb-2 overflow-hidden rounded-2xl border p-1.5 shadow-lg"
+          className="bg-surface ai-msg-enter absolute right-3.5 bottom-full left-3.5 z-20 mb-2 overflow-hidden rounded-2xl border border-black/8 p-1.5 shadow-[0_12px_36px_-8px_rgba(15,23,42,0.18)] dark:border-white/10"
         >
           <div className="text-fg-subtle flex items-center justify-between px-2.5 py-1 text-[10px] font-semibold">
             <span>Lệnh nhanh KSTN</span>
@@ -153,7 +152,7 @@ export function AiAssistantComposer({
           }
         }}
       >
-        <div className="border-line/80 bg-drive-bg focus-within:border-drive-blue focus-within:bg-surface focus-within:ring-drive-blue/15 flex items-end gap-1.5 rounded-[24px] border px-2.5 py-2 shadow-2xs transition-all duration-150 focus-within:ring-3">
+        <div className="bg-surface-2/75 focus-within:border-drive-blue/70 focus-within:bg-surface focus-within:ring-drive-blue/12 flex items-end gap-1.5 rounded-[22px] border border-black/8 px-2 py-1.5 transition-all duration-150 focus-within:shadow-xs focus-within:ring-3 dark:border-white/10">
           <SimpleTooltip side="top" content="Lệnh nhanh (/)">
             <button
               type="button"
@@ -167,7 +166,7 @@ export function AiAssistantComposer({
               className={`focus-visible:ring-surface-tint/40 mb-0.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 disabled:opacity-40 ${
                 isSlashMenuOpen
                   ? 'bg-drive-blue-container text-drive-blue-on-container'
-                  : 'text-fg-muted hover:bg-surface-2 hover:text-drive-blue'
+                  : 'text-fg-subtle hover:bg-surface-3/60 hover:text-drive-blue'
               }`}
             >
               <Slash className="size-3.5" />
@@ -242,30 +241,24 @@ export function AiAssistantComposer({
 
           {disabled && onStop ? (
             <SimpleTooltip side="top" content="Dừng trả lời">
-              <Button
+              <button
                 type="button"
-                variant="destructive"
-                shape="pill"
-                size="icon"
                 aria-label="Dừng tạo câu trả lời"
                 onClick={onStop}
-                className="mb-0.5 size-8.5 shrink-0"
+                className="bg-danger/12 text-danger hover:bg-danger/20 focus-visible:ring-surface-tint/40 mb-0.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2"
               >
                 <Square className="size-3.5 fill-current" />
-              </Button>
+              </button>
             </SimpleTooltip>
           ) : (
-            <Button
+            <button
               type="submit"
-              variant="drive-primary"
-              shape="pill"
-              size="icon"
               aria-label="Gửi câu hỏi"
               disabled={!value.trim() || disabled}
-              className="mb-0.5 size-8.5 shrink-0 transition-transform active:scale-95"
+              className="bg-drive-blue text-drive-blue-on hover:bg-drive-blue-hover disabled:bg-surface-3/85 disabled:text-fg-subtle focus-visible:ring-surface-tint/40 mb-0.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full shadow-2xs transition-all outline-none focus-visible:ring-2 active:scale-95 disabled:cursor-not-allowed disabled:shadow-none"
             >
               <ArrowUp className="size-4" />
-            </Button>
+            </button>
           )}
         </div>
 

@@ -12,7 +12,9 @@ export function AiAssistantLauncher() {
   const { config: systemConfig } = useSystemConfig();
   const assistantConfig = systemConfig?.assistantConfig;
   const isOpen = useAiAssistantStore((state) => state.isOpen);
+  const isMinimized = useAiAssistantStore((state) => state.isMinimized);
   const toggleAi = useAiAssistantStore((state) => state.toggleAi);
+  const isExpandedOpen = isOpen && !isMinimized;
 
   const isDisabled = assistantConfig?.enabled === false;
 
@@ -42,10 +44,10 @@ export function AiAssistantLauncher() {
         type="button"
         data-header-icon-btn
         onClick={toggleAi}
-        aria-label={isOpen ? `Đóng ${assistantName}` : `Mở ${assistantName}`}
-        aria-pressed={isOpen}
+        aria-label={isExpandedOpen ? `Đóng ${assistantName}` : `Mở ${assistantName}`}
+        aria-pressed={isExpandedOpen}
         className={`group focus-visible:ring-surface-tint/40 flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-all duration-200 outline-none focus-visible:ring-2 sm:px-3.5 ${
-          isOpen
+          isExpandedOpen
             ? 'bg-drive-blue-container text-drive-blue-on-container ring-drive-blue/25 shadow-2xs ring-1'
             : 'text-drive-blue hover:bg-drive-blue-container/45'
         }`}

@@ -4,6 +4,7 @@ import { query } from '../../test/helpers/workspace';
 import type { AuthUser } from '../auth/auth.types';
 import { AiAgentToolsService } from './ai-agent-tools.service';
 import { AiAssistantService } from './ai-assistant.service';
+import { isGreetingOrIdentityQuery } from './ai-knowledge.data';
 import { AiKnowledgeBaseService } from './ai-knowledge-base.service';
 import { AiLocalFallbackService } from './ai-local-fallback.service';
 import { isModelCompatibleWithProvider } from './ai-provider-config.helper';
@@ -422,5 +423,23 @@ describe('AiAssistantService & AiAgentToolsService', () => {
       rating: 'up',
     });
     expect(rated.feedback).toMatchObject({ comment: 'Rất rõ ràng', rating: 'up' });
+  });
+
+  it('distinguishes pure greetings/identity queries from feature or spotlight tour step questions', () => {
+    expect(isGreetingOrIdentityQuery('Xin chào')).toBe(true);
+    expect(isGreetingOrIdentityQuery('bạn là ai?')).toBe(true);
+    expect(isGreetingOrIdentityQuery('Bạn làm được gì?')).toBe(true);
+    expect(isGreetingOrIdentityQuery('Trợ lý ảo có thể giúp được gì cho em?')).toBe(true);
+
+    expect(
+      isGreetingOrIdentityQuery(
+        'Về Bước 2/2 "Chỉnh thông số / Cẩm nang & Lưu" (Các tab cấu hình) trong "Cấu hình hệ thống & Cẩm nang hướng dẫn". Mô tả bước này: Chuyển giữa các tab. Câu hỏi: bước này làm được gì',
+      ),
+    ).toBe(false);
+    expect(isGreetingOrIdentityQuery('Bước này làm được gì?')).toBe(false);
+    expect(isGreetingOrIdentityQuery('Tab cấu hình làm được gì?')).toBe(false);
+    expect(isGreetingOrIdentityQuery('Điều phối viên là ai?')).toBe(false);
+    expect(isGreetingOrIdentityQuery('Chào bạn, hướng dẫn mình nộp hồ sơ xét tuyển')).toBe(false);
+    expect(isGreetingOrIdentityQuery('Bắt đầu nộp hồ sơ như thế nào?')).toBe(false);
   });
 });

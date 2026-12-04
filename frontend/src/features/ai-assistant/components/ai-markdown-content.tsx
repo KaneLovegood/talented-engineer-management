@@ -41,7 +41,7 @@ function renderInlineTokens(text: string, onNavigate?: () => void): ReactNode[] 
       return (
         <code
           key={index}
-          className="bg-surface-2 text-fg border-line/60 rounded-md border px-1.5 py-0.5 font-mono text-[11px]"
+          className="bg-surface-2 text-fg rounded-md border border-black/8 px-1.5 py-0.5 font-mono text-[11px] dark:border-white/10"
         >
           {part.slice(1, -1)}
         </code>
@@ -117,8 +117,8 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
   };
 
   return (
-    <div className="border-line/70 bg-surface my-2 overflow-hidden rounded-xl border">
-      <div className="border-line/60 bg-surface-2/80 flex items-center justify-between border-b px-2.5 py-1">
+    <div className="bg-surface my-2 overflow-hidden rounded-xl border border-black/8 dark:border-white/10">
+      <div className="bg-surface-2/80 flex items-center justify-between border-b border-black/6 px-2.5 py-1 dark:border-white/8">
         <span className="text-fg-subtle font-mono text-[10px] uppercase">{lang || 'text'}</span>
         <button
           type="button"
@@ -167,7 +167,7 @@ export function AiMarkdownContent({ content, className, onNavigate }: AiMarkdown
       <Tag
         key={`list-${key}`}
         className={cn(
-          'my-1.5 space-y-1 pl-4 text-[13px] leading-relaxed',
+          'marker:text-fg-subtle/75 my-2 space-y-1.5 pl-4.5 text-[13.5px] leading-[1.65] first:mt-0 last:mb-0',
           rootOrdered ? 'list-decimal' : 'list-disc',
         )}
       >
@@ -221,11 +221,11 @@ export function AiMarkdownContent({ content, className, onNavigate }: AiMarkdown
       blocks.push(
         <div
           key={`table-${i}`}
-          className="border-line/70 bg-surface my-2 overflow-x-auto rounded-xl border"
+          className="bg-surface my-2 overflow-x-auto rounded-xl border border-black/8 dark:border-white/10"
         >
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-line/70 bg-surface-2/80 border-b">
+              <tr className="bg-surface-2/80 border-b border-black/6 dark:border-white/8">
                 {headers.map((header, hIdx) => (
                   <th key={hIdx} className="text-fg px-2.5 py-1.5 font-semibold whitespace-nowrap">
                     {renderInlineTokens(header, onNavigate)}
@@ -233,7 +233,7 @@ export function AiMarkdownContent({ content, className, onNavigate }: AiMarkdown
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-line/50 divide-y">
+            <tbody className="divide-y divide-black/6 dark:divide-white/8">
               {rows.map((row, rIdx) => (
                 <tr key={rIdx} className="hover:bg-surface-2/40">
                   {headers.map((_, cIdx) => (
@@ -270,7 +270,7 @@ export function AiMarkdownContent({ content, className, onNavigate }: AiMarkdown
     flushList(String(i));
 
     if (/^-{3,}$/.test(trimmed)) {
-      blocks.push(<hr key={i} className="border-line/70 my-2.5" />);
+      blocks.push(<hr key={i} className="my-2.5 border-black/8 dark:border-white/10" />);
     } else if (trimmed.startsWith('### ')) {
       blocks.push(
         <h4 key={i} className="text-fg mt-2.5 mb-1 text-[13px] font-bold first:mt-0">
@@ -293,14 +293,14 @@ export function AiMarkdownContent({ content, className, onNavigate }: AiMarkdown
       blocks.push(
         <blockquote
           key={i}
-          className="border-drive-blue/30 bg-surface-2/70 text-fg-muted my-2 rounded-r-lg border-l-2 px-2.5 py-1.5 text-[11px] leading-relaxed"
+          className="border-drive-blue/35 bg-surface-2/65 text-fg-muted my-2 rounded-r-xl border-l-2 px-3 py-2 text-xs leading-relaxed"
         >
           {renderInlineTokens(trimmed.slice(2), onNavigate)}
         </blockquote>,
       );
     } else if (trimmed.length > 0) {
       blocks.push(
-        <p key={i} className="my-1 text-[13px] leading-relaxed">
+        <p key={i} className="my-1.5 text-[13.5px] leading-[1.68] first:mt-0 last:mb-0">
           {renderInlineTokens(trimmed, onNavigate)}
         </p>,
       );
