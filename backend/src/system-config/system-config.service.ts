@@ -122,16 +122,33 @@ export class SystemConfigService {
     return config;
   }
 
+  private toPublicAssistantConfig(raw: unknown): Record<string, unknown> | undefined {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return undefined;
+    }
+    const conf = raw as Record<string, unknown>;
+    return {
+      assistantName: typeof conf.assistantName === 'string' ? conf.assistantName : '',
+      enabled: conf.enabled !== false,
+      welcomeGreeting: typeof conf.welcomeGreeting === 'string' ? conf.welcomeGreeting : '',
+    };
+  }
+
   async getPublicConfig(): Promise<SafeConfigResponse> {
     const loader = async (): Promise<SafeConfigResponse> => {
       const config = await this.getConfig();
       const plain = this.toPlainConfig(config);
 
       return Object.fromEntries(
-        PUBLIC_CONFIG_FIELDS.filter((field) => plain[field] !== undefined).map((field) => [
-          field,
-          field === 'appearance' ? DEFAULT_APPEARANCE_THEME : plain[field],
-        ]),
+        PUBLIC_CONFIG_FIELDS.filter((field) => plain[field] !== undefined).map((field) => {
+          if (field === 'appearance') {
+            return [field, DEFAULT_APPEARANCE_THEME];
+          }
+          if (field === 'assistantConfig') {
+            return [field, this.toPublicAssistantConfig(plain[field])];
+          }
+          return [field, plain[field]];
+        }),
       );
     };
 

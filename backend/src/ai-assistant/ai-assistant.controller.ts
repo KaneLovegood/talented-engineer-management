@@ -1,27 +1,47 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RequireAnyPermission } from '../auth/decorators/permissions.decorator';
+import { AiAdminOpsService } from './ai-admin-ops.service';
 import { AiAssistantService } from './ai-assistant.service';
 import {
   AiConversationParamsDto,
   AiHistoryQueryDto,
+  AiMessageParamsDto,
+  AiPlaygroundDto,
+  AiStatusQueryDto,
   SendAiMessageDto,
+  SubmitAiFeedbackDto,
 } from './dto/ai-assistant.dto';
 
 @ApiTags('AI Support Assistant')
 @ApiCookieAuth('access_token')
 @Controller('ai-assistant')
 export class AiAssistantController {
-  constructor(private readonly aiAssistant: AiAssistantService) {}
+  constructor(
+    private readonly aiAssistant: AiAssistantService,
+    private readonly adminOps: AiAdminOpsService,
+  ) {}
 
   @Get('status')
-  @ApiOperation({ summary: 'Lấy trạng thái Trợ lý ảo và gợi ý câu hỏi theo vai trò' })
-  status(@CurrentUser() user: AuthUser) {
-    return this.aiAssistant.getStatus(user);
+  @ApiOperation({ summary: 'Lấy trạng thái Trợ lý ảo và gợi ý câu hỏi theo vai trò và trang' })
+  status(@CurrentUser() user: AuthUser, @Query() query: AiStatusQueryDto) {
+    return this.aiAssistant.getStatus(user, query.currentPath);
   }
 
   @Get('conversations')
@@ -46,23 +66,61 @@ export class AiAssistantController {
   @Post('messages/stream')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({ summary: 'Gửi câu hỏi tới Trợ lý ảo với luồng dữ liệu thời gian thực (SSE)' })
-  async stream(@CurrentUser() user: AuthUser, @Body() dto: SendAiMessageDto, @Res() res: Response) {
+  async stream(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: SendAiMessageDto,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
 
+    const abortController = new AbortController();
+    const onClose = () => {
+      if (!res.writableEnded) {
+        abortController.abort(new Error('Client disconnected'));
+      }
+    };
+    req.on('close', onClose);
+
+    const safeWrite = (payload: Record<string, unknown>) => {
+      if (!res.writableEnded && !abortController.signal.aborted) {
+        res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      }
+    };
+
     try {
-      const response = await this.aiAssistant.sendMessageStream(user, dto, (delta) => {
-        res.write(`data: ${JSON.stringify({ delta, type: 'delta' })}\n\n`);
+      const response = await this.aiAssistant.sendMessageStream(user, dto, {
+        onDelta: (delta) => safeWrite({ delta, type: 'delta' }),
+        onStatus: (status) =>
+          safeWrite({ label: status.label, stage: status.stage, type: 'status' }),
+        signal: abortController.signal,
       });
-      res.write(`data: ${JSON.stringify({ response, type: 'done' })}\n\n`);
+      safeWrite({ response, type: 'done' });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Lỗi khi xử lý câu hỏi.';
-      res.write(`data: ${JSON.stringify({ message, type: 'error' })}\n\n`);
+      if (!abortController.signal.aborted) {
+        const message = error instanceof Error ? error.message : 'Lỗi khi xử lý câu hỏi.';
+        safeWrite({ message, type: 'error' });
+      }
     } finally {
-      res.end();
+      req.off('close', onClose);
+      if (!res.writableEnded) {
+        res.end();
+      }
     }
+  }
+
+  @Post('messages/:messageId/feedback')
+  @ApiOperation({ summary: 'Gửi đánh giá hữu ích / chưa chính xác cho câu trả lời Trợ lý ảo' })
+  submitFeedback(
+    @CurrentUser() user: AuthUser,
+    @Param() params: AiMessageParamsDto,
+    @Body() dto: SubmitAiFeedbackDto,
+  ) {
+    return this.aiAssistant.submitFeedback(user, params.messageId, dto);
   }
 
   @Delete('conversations/:conversationId')
@@ -70,5 +128,27 @@ export class AiAssistantController {
   @ApiOperation({ summary: 'Xóa một hội thoại Trợ lý ảo của tài khoản hiện tại' })
   deleteConversation(@CurrentUser() user: AuthUser, @Param() params: AiConversationParamsDto) {
     return this.aiAssistant.deleteConversation(user, params.conversationId);
+  }
+
+  @Get('admin/analytics')
+  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE')
+  @ApiOperation({ summary: 'Thống kê chất lượng, bộ nhớ đệm và trạng thái Trợ lý ảo (Quản trị)' })
+  adminAnalytics() {
+    return this.adminOps.getAdminAnalytics();
+  }
+
+  @Post('admin/cache/clear')
+  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE')
+  @ApiOperation({ summary: 'Xóa bộ nhớ đệm tri thức và Q&A của Trợ lý ảo (Quản trị)' })
+  clearCache() {
+    return this.adminOps.clearCache();
+  }
+
+  @Post('admin/playground')
+  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE')
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Kiểm thử truy xuất RAG và phản hồi Trợ lý ảo (Quản trị)' })
+  playground(@Body() dto: AiPlaygroundDto) {
+    return this.adminOps.runPlayground(dto);
   }
 }

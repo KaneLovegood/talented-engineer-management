@@ -79,7 +79,7 @@ function computeCalloutPosition(
 ) {
   const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1024;
   const viewportH = typeof window !== 'undefined' ? window.innerHeight : 768;
-  const cardWidth = Math.min(hasInlineChat ? 388 : 340, viewportW - 24);
+  const cardWidth = Math.min(hasInlineChat ? 424 : 356, viewportW - 24);
   const cardHeight = Math.min(Math.max(measuredCardHeight, 220), viewportH - 24);
 
   if (!rect) {
@@ -161,17 +161,37 @@ export function AiSpotlightTour() {
       });
     };
 
+    let rafScheduled = false;
+    const scheduleMeasure = () => {
+      if (cancelled || rafScheduled) {
+        return;
+      }
+      rafScheduled = true;
+      window.requestAnimationFrame(() => {
+        rafScheduled = false;
+        measure();
+      });
+    };
+
     const rafId = window.requestAnimationFrame(measure);
-    const intervalId = window.setInterval(measure, 250);
-    window.addEventListener('resize', measure);
-    window.addEventListener('scroll', measure, true);
+    const observer = new MutationObserver(scheduleMeasure);
+    observer.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['class', 'style', 'aria-expanded', 'hidden'],
+      childList: true,
+      subtree: true,
+    });
+    const fallbackTimerId = window.setInterval(scheduleMeasure, 1000);
+    window.addEventListener('resize', scheduleMeasure);
+    window.addEventListener('scroll', scheduleMeasure, true);
 
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(rafId);
-      window.clearInterval(intervalId);
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('scroll', measure, true);
+      observer.disconnect();
+      window.clearInterval(fallbackTimerId);
+      window.removeEventListener('resize', scheduleMeasure);
+      window.removeEventListener('scroll', scheduleMeasure, true);
     };
   }, [activeTour, step, stepKey, pathname, router]);
 
@@ -180,13 +200,22 @@ export function AiSpotlightTour() {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      const isEditingInput = tag === 'INPUT' || tag === 'TEXTAREA';
+
       if (event.key === 'Escape') {
         stopTour(false);
+      } else if (!isEditingInput && event.key === 'ArrowRight') {
+        event.preventDefault();
+        nextTourStep();
+      } else if (!isEditingInput && event.key === 'ArrowLeft') {
+        event.preventDefault();
+        prevTourStep();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTour, stopTour]);
+  }, [activeTour, nextTourStep, prevTourStep, stopTour]);
 
   useEffect(() => {
     const node = calloutRef.current;
@@ -233,17 +262,17 @@ export function AiSpotlightTour() {
       {paddedRect ? (
         <>
           <div
-            className="pointer-events-auto fixed inset-x-0 top-0 bg-slate-950/45 transition-all"
+            className="pointer-events-auto fixed inset-x-0 top-0 bg-slate-950/40 transition-all duration-200"
             style={{ height: paddedRect.top }}
             onClick={() => stopTour(false)}
           />
           <div
-            className="pointer-events-auto fixed top-0 left-0 bg-slate-950/45 transition-all"
+            className="pointer-events-auto fixed top-0 left-0 bg-slate-950/40 transition-all duration-200"
             style={{ height: paddedRect.height, top: paddedRect.top, width: paddedRect.left }}
             onClick={() => stopTour(false)}
           />
           <div
-            className="pointer-events-auto fixed right-0 bg-slate-950/45 transition-all"
+            className="pointer-events-auto fixed right-0 bg-slate-950/40 transition-all duration-200"
             style={{
               height: paddedRect.height,
               left: paddedRect.left + paddedRect.width,
@@ -252,15 +281,15 @@ export function AiSpotlightTour() {
             onClick={() => stopTour(false)}
           />
           <div
-            className="pointer-events-auto fixed inset-x-0 bottom-0 bg-slate-950/45 transition-all"
+            className="pointer-events-auto fixed inset-x-0 bottom-0 bg-slate-950/40 transition-all duration-200"
             style={{ top: paddedRect.top + paddedRect.height }}
             onClick={() => stopTour(false)}
           />
 
-          {/* Glowing Spotlight Frame */}
+          {/* Spotlight Focus Frame */}
           <div
             aria-hidden="true"
-            className="pointer-events-none fixed rounded-xl border-2 border-[#0B57D0] ring-4 ring-[#0B57D0]/30 transition-all duration-200"
+            className="border-drive-blue pointer-events-none fixed rounded-xl border-2 shadow-[0_0_0_4px_rgba(11,87,208,0.22)] transition-all duration-200"
             style={{
               height: paddedRect.height,
               left: paddedRect.left,
@@ -268,14 +297,14 @@ export function AiSpotlightTour() {
               width: paddedRect.width,
             }}
           >
-            <span className="bg-drive-blue text-drive-blue-on absolute -top-3 -left-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-md">
+            <span className="bg-drive-blue text-drive-blue-on absolute -top-3 -left-2 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold shadow-sm">
               Bước {step.stepNumber}
             </span>
           </div>
         </>
       ) : (
         <div
-          className="pointer-events-auto fixed inset-0 bg-slate-950/45"
+          className="pointer-events-auto fixed inset-0 bg-slate-950/40"
           onClick={() => stopTour(false)}
         />
       )}
@@ -283,120 +312,142 @@ export function AiSpotlightTour() {
       {/* Floating Tour Callout Card */}
       <div
         ref={calloutRef}
-        className="border-line bg-surface pointer-events-auto fixed flex max-h-[calc(100vh-24px)] flex-col rounded-2xl border p-4 shadow-2xl transition-all duration-200"
+        className="bg-surface ai-msg-enter pointer-events-auto fixed flex max-h-[calc(100vh-24px)] flex-col overflow-hidden rounded-[22px] border border-black/8 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] transition-[width,top,left] duration-200 dark:border-white/10"
         style={{
           left: calloutPos.left,
           top: calloutPos.top,
           width: calloutPos.width,
         }}
       >
-        <div className="flex shrink-0 items-start justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <span className="bg-drive-blue-container text-drive-blue-on-container inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold">
-              <Navigation className="size-3" />
-              Bước {tourStepIndex + 1} / {activeTour.steps.length}
-            </span>
-            <span className="text-fg-subtle truncate text-[11px] font-medium">
-              {step.hotspotLabel}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => stopTour(false)}
-            aria-label="Thoát chỉ đường"
-            className="text-fg-subtle hover:bg-surface-3 hover:text-fg flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full"
-          >
-            <X className="size-3.5" />
-          </button>
-        </div>
+        <div className="flex min-h-0 flex-1 flex-col p-4">
+          {/* Header Row */}
+          <div className="flex shrink-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="bg-drive-blue-container/75 text-drive-blue-on-container inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
+                <Navigation className="size-3" />
+                Bước {tourStepIndex + 1}/{activeTour.steps.length}
+              </span>
+              <span className="text-fg-subtle truncate text-xs font-medium">
+                {step.hotspotLabel}
+              </span>
+            </div>
 
-        <h3 className="text-fg mt-2 text-sm font-bold">{step.title}</h3>
-        <p className="text-fg-muted mt-1 text-xs leading-relaxed">{step.description}</p>
-
-        {!paddedRect && (
-          <p className="text-fg-subtle bg-surface-2 mt-2 rounded-lg px-2.5 py-1.5 text-[11px]">
-            Gợi ý: Nếu chưa thấy nút trên màn hình này, bạn có thể nhấn &quot;Đi tới trang&quot;
-            hoặc mở mục menu tương ứng.
-          </p>
-        )}
-
-        {/* In-tour interactive ask & inline answer box */}
-        <AiTourStepChat
-          key={stepKey}
-          activeTour={activeTour}
-          step={step}
-          pathname={pathname}
-          onNavigate={() => stopTour(false)}
-          onHasMessagesChange={(hasMsgs) => {
-            if (hasMsgs) {
-              setExpandedStepKey(stepKey);
-            }
-          }}
-        />
-
-        <div className="mt-3.5 flex shrink-0 flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="drive-ghost"
-              size="xs"
-              shape="pill"
-              onClick={() => stopTour(true)}
-            >
-              <AssistantRobotIcon className="size-3.5" />
-              Về Trợ lý ảo
-            </Button>
-            {!pathname.startsWith(step.href) && (
-              <Button
-                type="button"
-                variant="drive-outline"
-                size="xs"
-                shape="pill"
-                onClick={() => router.push(step.href)}
-              >
-                Đi tới trang
-              </Button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {tourStepIndex > 0 && (
-              <Button
-                type="button"
-                variant="drive-outline"
-                size="xs"
-                shape="pill"
-                onClick={prevTourStep}
-              >
-                <ArrowLeft className="size-3" />
-                Trước
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="drive-primary"
-              size="xs"
-              shape="pill"
-              onClick={() => {
-                if (isLastStep) {
-                  stopTour(false);
-                } else {
-                  nextTourStep();
-                }
-              }}
-            >
-              {isLastStep ? (
-                <>
-                  <Check className="size-3" />
-                  Hoàn tất
-                </>
-              ) : (
-                <>
-                  Tiếp theo
-                  <ArrowRight className="size-3" />
-                </>
+            <div className="flex shrink-0 items-center gap-2">
+              {activeTour.steps.length > 1 && (
+                <div className="flex items-center gap-1" aria-hidden="true">
+                  {activeTour.steps.map((s, idx) => (
+                    <span
+                      key={s.stepNumber}
+                      className={`h-1.5 rounded-full transition-all duration-200 ${
+                        idx === tourStepIndex
+                          ? 'bg-drive-blue w-4'
+                          : idx < tourStepIndex
+                            ? 'bg-drive-blue/40 w-1.5'
+                            : 'bg-surface-3 w-1.5'
+                      }`}
+                    />
+                  ))}
+                </div>
               )}
-            </Button>
+
+              <button
+                type="button"
+                onClick={() => stopTour(false)}
+                aria-label="Thoát chỉ đường"
+                className="text-fg-subtle hover:bg-surface-2 hover:text-fg focus-visible:ring-surface-tint/40 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Step Heading & Description */}
+          <h3 className="text-fg mt-3 text-[15px] leading-snug font-semibold tracking-tight">
+            {step.title}
+          </h3>
+          <p className="text-fg-muted mt-1 text-[13px] leading-relaxed">{step.description}</p>
+
+          {!paddedRect && (
+            <p className="text-fg-subtle bg-surface-2/80 mt-2.5 rounded-xl px-3 py-2 text-[11.5px] leading-relaxed">
+              Gợi ý: Nếu chưa thấy mục này trên màn hình, bạn có thể nhấn &quot;Đi tới trang&quot;
+              hoặc mở menu điều hướng tương ứng.
+            </p>
+          )}
+
+          {/* In-tour interactive ask & inline answer area */}
+          <AiTourStepChat
+            key={stepKey}
+            activeTour={activeTour}
+            step={step}
+            pathname={pathname}
+            onNavigate={() => stopTour(false)}
+            onHasMessagesChange={(hasMsgs) => {
+              if (hasMsgs) {
+                setExpandedStepKey(stepKey);
+              }
+            }}
+          />
+
+          {/* Footer Navigation */}
+          <div className="mt-3.5 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-black/6 pt-3 dark:border-white/8">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => stopTour(true)}
+                className="text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-surface-tint/40 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2"
+              >
+                <AssistantRobotIcon className="size-4 shrink-0" />
+                <span>Về Trợ lý ảo</span>
+              </button>
+              {!pathname.startsWith(step.href) && (
+                <button
+                  type="button"
+                  onClick={() => router.push(step.href)}
+                  className="bg-surface-2/85 text-fg hover:bg-surface-3 focus-visible:ring-surface-tint/40 inline-flex h-8 cursor-pointer items-center rounded-full px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2"
+                >
+                  Đi tới trang
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {tourStepIndex > 0 && (
+                <button
+                  type="button"
+                  onClick={prevTourStep}
+                  className="bg-surface-2/85 text-fg hover:bg-surface-3 focus-visible:ring-surface-tint/40 inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2"
+                >
+                  <ArrowLeft className="size-3.5" />
+                  <span>Trước</span>
+                </button>
+              )}
+              <Button
+                type="button"
+                variant="drive-primary"
+                size="sm"
+                shape="pill"
+                className="h-8 px-3.5 text-xs font-semibold"
+                onClick={() => {
+                  if (isLastStep) {
+                    stopTour(false);
+                  } else {
+                    nextTourStep();
+                  }
+                }}
+              >
+                {isLastStep ? (
+                  <>
+                    <Check className="size-3.5" />
+                    Hoàn tất
+                  </>
+                ) : (
+                  <>
+                    Tiếp theo
+                    <ArrowRight className="size-3.5" />
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         </div>
       </div>

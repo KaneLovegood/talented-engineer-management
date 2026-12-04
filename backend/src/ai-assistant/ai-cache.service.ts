@@ -12,19 +12,21 @@ export interface CachedKnowledgeChunk {
   content: string;
   heading: string;
   normalizedSearchText: string;
+  priority?: number;
   source: string;
 }
 
-const KB_CHUNKS_KEY = 'ai:kb:chunks:v1';
+const KB_CHUNKS_KEY = 'ai:kb:chunks:v2';
 const KB_VERSION_KEY = 'ai:kb:version';
 const KB_TTL_SECONDS = 3600;
 const QA_TTL_SECONDS = 43_200;
-const MAX_LOCAL_QA_ENTRIES = 120;
+const MAX_LOCAL_QA_ENTRIES = 160;
 
 const PERSONAL_OR_LIVE_KEYWORDS = [
   'cua toi',
   'cua em',
   'cua minh',
+  'cua ban than',
   'ho so cua',
   'trang thai',
   'kiem tra',
@@ -37,11 +39,26 @@ const PERSONAL_OR_LIVE_KEYWORDS = [
   'tien do',
   'dang mo',
   'sap het han',
-  'han nop cua',
+  'han nop',
+  'deadline',
   'diem cua',
+  'uoc tinh',
+  'tinh thu',
+  'du kien',
   'ket qua cua',
-  'lop cua toi',
-  'dieu phoi vien cua',
+  'lop cua',
+  'dieu phoi vien',
+  'thong bao',
+  'chua doc',
+  'lich cua',
+  'su kien',
+  'nhiem vu',
+  'tuan nay',
+  'hom nay',
+  'thang nay',
+  'dot nao',
+  'thanh tich cua',
+  'kho thanh tich cua',
 ];
 
 const FOLLOW_UP_ANAPHORA = [
@@ -54,6 +71,8 @@ const FOLLOW_UP_ANAPHORA = [
   'nhu vay',
   'o tren',
   'phan do',
+  'dot do',
+  'tieu chi do',
 ];
 
 const QA_KEY_STOP_WORDS = new Set([
@@ -71,7 +90,6 @@ const QA_KEY_STOP_WORDS = new Set([
   'minh',
   'xin',
   'duoc',
-  'khong',
   'voi',
   'nhu',
   'va',
@@ -89,6 +107,8 @@ export class AiCacheService implements OnModuleDestroy {
   private readonly redis: Redis | null = null;
   private localVersion = 1;
   private localQaCache = new Map<string, { expiresAt: number; value: AiAgentRunResult }>();
+  private qaHits = 0;
+  private qaMisses = 0;
 
   constructor(private readonly configService: ConfigService) {
     const redisUrl = this.configService.get<string>('REDIS_URL');
@@ -123,6 +143,22 @@ export class AiCacheService implements OnModuleDestroy {
 
   isRedisReady(): boolean {
     return this.redis?.status === 'ready';
+  }
+
+  async getCacheStats(): Promise<{
+    hits: number;
+    localEntries: number;
+    misses: number;
+    redisReady: boolean;
+    version: number;
+  }> {
+    return {
+      hits: this.qaHits,
+      localEntries: this.localQaCache.size,
+      misses: this.qaMisses,
+      redisReady: this.isRedisReady(),
+      version: await this.getVersion(),
+    };
   }
 
   async getVersion(): Promise<number> {
@@ -205,14 +241,15 @@ export class AiCacheService implements OnModuleDestroy {
   }
 
   async getStaticQaResponse(
-    audience: 'STUDENT' | 'STAFF',
+    scopeKey: string,
     userMessage: string,
   ): Promise<AiAgentRunResult | null> {
     const version = await this.getVersion();
-    const key = this.buildQaKey(version, audience, userMessage);
+    const key = this.buildQaKey(version, scopeKey, userMessage);
 
     const localHit = this.localQaCache.get(key);
     if (localHit && localHit.expiresAt > Date.now()) {
+      this.qaHits += 1;
       return localHit.value;
     }
     if (localHit) {
@@ -220,26 +257,30 @@ export class AiCacheService implements OnModuleDestroy {
     }
 
     if (!this.isRedisReady() || !this.redis) {
+      this.qaMisses += 1;
       return null;
     }
     try {
       const raw = await this.redis.get(key);
       if (!raw) {
+        this.qaMisses += 1;
         return null;
       }
       const parsed = JSON.parse(raw) as AiAgentRunResult;
       if (parsed && typeof parsed.content === 'string' && parsed.content.trim()) {
         this.writeLocalQa(key, parsed);
+        this.qaHits += 1;
         return parsed;
       }
     } catch (err) {
       this.logger.debug(`Redis getStaticQaResponse failed: ${String(err)}`);
     }
+    this.qaMisses += 1;
     return null;
   }
 
   async setStaticQaResponse(
-    audience: 'STUDENT' | 'STAFF',
+    scopeKey: string,
     userMessage: string,
     result: AiAgentRunResult,
   ): Promise<void> {
@@ -247,7 +288,7 @@ export class AiCacheService implements OnModuleDestroy {
       return;
     }
     const version = await this.getVersion();
-    const key = this.buildQaKey(version, audience, userMessage);
+    const key = this.buildQaKey(version, scopeKey, userMessage);
     this.writeLocalQa(key, result);
 
     if (!this.isRedisReady() || !this.redis) {
@@ -260,7 +301,7 @@ export class AiCacheService implements OnModuleDestroy {
     }
   }
 
-  private buildQaKey(version: number, audience: 'STUDENT' | 'STAFF', userMessage: string): string {
+  private buildQaKey(version: number, scopeKey: string, userMessage: string): string {
     const normalized = normalizeVietnameseText(userMessage).replaceAll(/\s+/g, ' ').trim();
     const tokens = Array.from(
       new Set(
@@ -269,7 +310,7 @@ export class AiCacheService implements OnModuleDestroy {
     ).sort();
     const canonical = tokens.length >= 2 ? tokens.join(' ') : normalized;
     const digest = createHash('sha256').update(canonical).digest('hex').slice(0, 24);
-    return `ai:qa:v${String(version)}:${audience}:${digest}`;
+    return `ai:qa:v${String(version)}:${scopeKey}:${digest}`;
   }
 
   private writeLocalQa(key: string, value: AiAgentRunResult): void {

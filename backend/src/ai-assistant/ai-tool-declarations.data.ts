@@ -1,0 +1,180 @@
+import type { AuthUser } from '../auth/auth.types';
+import type { AiConversationTurn, AiToolDeclaration } from './ai-assistant.types';
+import { normalizeVietnameseText } from './ai-knowledge.data';
+
+export function buildAllToolDeclarations(user: AuthUser): AiToolDeclaration[] {
+  const isStudent = user.roleCodes.includes('STUDENT');
+  const tools: AiToolDeclaration[] = [
+    {
+      description:
+        'Lấy thông tin cẩm nang hướng dẫn sử dụng hệ thống KSTN (sinh viên hoặc cán bộ/giảng viên), quy định nộp minh chứng (dung lượng tối đa, định dạng file) và thông tin liên hệ hỗ trợ.',
+      name: 'get_system_guide_and_rules',
+      parameters: { properties: {}, type: 'object' },
+    },
+    {
+      description:
+        'Xem thông tin vai trò, phạm vi Khoa/Ngành/Chương trình và danh sách các chức năng mà người dùng hiện tại được phép sử dụng.',
+      name: 'get_my_profile_and_permissions',
+      parameters: { properties: {}, type: 'object' },
+    },
+    {
+      description:
+        'Tra cứu hướng dẫn thao tác từng bước và đường dẫn điều hướng chính xác trong ứng dụng KSTN theo chủ đề hoặc câu hỏi (nộp hồ sơ, bổ sung minh chứng, thành tích, lớp học, mở đợt, chấm điểm, phân quyền, cấu hình...).',
+      name: 'get_app_navigation_guide',
+      parameters: {
+        properties: {
+          topic: {
+            description:
+              'Từ khóa hoặc chủ đề cần hướng dẫn (ví dụ: bo sung minh chung, kho thanh tich, cham diem, mo dot xet duyet, xep lop).',
+            type: 'string',
+          },
+        },
+        type: 'object',
+      },
+    },
+    {
+      description:
+        'Tìm kiếm trong tài liệu hướng dẫn và quy tắc hệ thống KSTN (quy trình sinh viên, nghiệp vụ giảng viên, thang điểm theo bậc/tuyến tính/ma trận, phạm vi và bảo mật dữ liệu).',
+      name: 'search_knowledge_base',
+      parameters: {
+        properties: {
+          query: {
+            description: 'Câu hỏi hoặc từ khóa cần tra cứu trong bộ tài liệu nghiệp vụ KSTN.',
+            type: 'string',
+          },
+        },
+        required: ['query'],
+        type: 'object',
+      },
+    },
+    {
+      description:
+        'Tra cứu chi tiết một đợt xét tuyển/xét duyệt cụ thể: mốc thời gian, chỉ tiêu, bộ tiêu chí đánh giá, phương pháp chấm điểm và yêu cầu minh chứng từng tiêu chí.',
+      name: 'get_cycle_details_and_criteria',
+      parameters: {
+        properties: {
+          cycleQuery: {
+            description:
+              'Tên, mã hoặc từ khóa của đợt cần tra cứu (có thể bỏ trống để lấy đợt gần nhất).',
+            type: 'string',
+          },
+        },
+        type: 'object',
+      },
+    },
+    {
+      description:
+        'Xem chi tiết hồ sơ xét tuyển (với sinh viên: từng tiêu chí, trạng thái duyệt và nhận xét giảng viên; với giảng viên: danh sách ưu tiên các hồ sơ đang chờ duyệt, yêu cầu bổ sung hoặc sinh viên vừa nộp lại trong phạm vi phụ trách).',
+      name: 'get_application_review_details',
+      parameters: {
+        properties: {
+          cycleQuery: {
+            description: 'Tên hoặc từ khóa đợt xét duyệt cần lọc hồ sơ (tùy chọn).',
+            type: 'string',
+          },
+        },
+        type: 'object',
+      },
+    },
+    {
+      description:
+        'Xem lịch sắp tới trong 14 ngày (mốc đợt xét tuyển + sự kiện cá nhân), danh sách nhiệm vụ chưa hoàn thành và các thông báo chưa đọc gần nhất của tài khoản hiện tại.',
+      name: 'get_my_schedule_and_notifications',
+      parameters: { properties: {}, type: 'object' },
+    },
+  ];
+
+  if (isStudent) {
+    tools.push(
+      {
+        description:
+          'Tra cứu tổng quan dữ liệu thực tế của sinh viên đang đăng nhập: các đợt xét tuyển đang mở phù hợp, trạng thái hồ sơ xét tuyển, số lượng thành tích trong kho (tối đa 20), thông tin lớp KSTN đã công bố và điều phối viên phụ trách.',
+        name: 'get_student_status',
+        parameters: { properties: {}, type: 'object' },
+      },
+      {
+        description:
+          'Ước tính điểm xét tuyển tham khảo dựa trên công thức tính điểm thực tế của đợt đang mở (theo bậc, tuyến tính, ma trận) từ các thông số sinh viên cung cấp (VD: GPA, IELTS, giải thưởng...).',
+        name: 'estimate_student_score',
+        parameters: {
+          properties: {
+            cycleQuery: {
+              description:
+                'Tên đợt xét tuyển cần ước tính (bỏ trống để chọn đợt đang mở đầu tiên).',
+              type: 'string',
+            },
+            entries: {
+              description:
+                'Chuỗi JSON ánh xạ mã tiêu chí hoặc tên trường sang giá trị (VD: {"gpa": 3.6, "ielts": 6.5}).',
+              type: 'string',
+            },
+          },
+          type: 'object',
+        },
+      },
+    );
+  } else {
+    tools.push({
+      description:
+        'Tra cứu tổng quan dữ liệu thực tế thuộc phạm vi phụ trách của giảng viên/cán bộ: số chương trình, đợt xét duyệt đang mở/chờ, thống kê hồ sơ theo trạng thái và số thông báo chưa đọc.',
+      name: 'get_staff_workspace_overview',
+      parameters: { properties: {}, type: 'object' },
+    });
+  }
+
+  return tools;
+}
+
+export function selectScopedToolDeclarations(
+  user: AuthUser,
+  userMessage: string,
+  history: AiConversationTurn[] = [],
+): AiToolDeclaration[] {
+  const all = buildAllToolDeclarations(user);
+  const recentContext = history
+    .slice(-2)
+    .filter((t) => t.role === 'user')
+    .map((t) => t.content)
+    .join(' ');
+  const normalized = normalizeVietnameseText(`${recentContext} ${userMessage}`);
+
+  const coreNames = new Set(['get_app_navigation_guide', 'search_knowledge_base']);
+  const isStudent = user.roleCodes.includes('STUDENT');
+
+  if (/quyen|vai tro|pham vi|khoa|nganh|profile|tai khoan/.test(normalized)) {
+    coreNames.add('get_my_profile_and_permissions');
+  }
+  if (
+    /quy dinh|file|tep|minh chung|dung luong|dinh dang|lien he|email|hotline|zalo/.test(normalized)
+  ) {
+    coreNames.add('get_system_guide_and_rules');
+  }
+  if (
+    /cua toi|cua em|cua minh|ho so|trang thai|thong ke|bao nhieu|dot|diem|lop|cho duyet|kiem tra|thanh tich|dieu phoi|han nop|chua doc/.test(
+      normalized,
+    )
+  ) {
+    coreNames.add(isStudent ? 'get_student_status' : 'get_staff_workspace_overview');
+  }
+  if (/tieu chi|thang diem|barem|cong thuc|chi tieu|dot|yeu cau minh chung/.test(normalized)) {
+    coreNames.add('get_cycle_details_and_criteria');
+  }
+  if (
+    /chi tiet ho so|nhan xet|bo sung|nop lai|cho duyet|liet ke ho so|uu tien|can cham/.test(
+      normalized,
+    )
+  ) {
+    coreNames.add('get_application_review_details');
+  }
+  if (
+    /lich|su kien|nhiem vu|deadline|han chot|tuan nay|hom nay|thong bao|chua doc/.test(normalized)
+  ) {
+    coreNames.add('get_my_schedule_and_notifications');
+  }
+  if (isStudent && /uoc tinh|tinh thu|duoc may diem|bao nhieu diem|gpa|ielts/.test(normalized)) {
+    coreNames.add('estimate_student_score');
+    coreNames.add('get_cycle_details_and_criteria');
+  }
+
+  return all.filter((tool) => coreNames.has(tool.name));
+}

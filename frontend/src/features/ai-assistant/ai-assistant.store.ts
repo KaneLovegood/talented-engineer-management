@@ -13,13 +13,16 @@ export interface AiAssistantStoreState {
   autoSendPrompt: string | null;
   draftPrompt: string | null;
   isExpanded: boolean;
+  isMinimized: boolean;
   isOpen: boolean;
   tourStepIndex: number;
   clearAutoSendPrompt: () => void;
   closeAi: () => void;
+  minimizeAi: () => void;
   nextTourStep: () => void;
   openAi: (initialPrompt?: string, options?: { autoSend?: boolean }) => void;
   prevTourStep: () => void;
+  restoreAi: () => void;
   setActiveConversationId: (conversationId: string | null) => void;
   setDraftPrompt: (prompt: string | null) => void;
   setTourStepIndex: (index: number) => void;
@@ -44,10 +47,12 @@ export const useAiAssistantStore = create<AiAssistantStoreState>()((set) => ({
   autoSendPrompt: null,
   draftPrompt: null,
   isExpanded: false,
+  isMinimized: false,
   isOpen: false,
   tourStepIndex: 0,
   clearAutoSendPrompt: () => set({ autoSendPrompt: null }),
-  closeAi: () => set({ isOpen: false }),
+  closeAi: () => set({ isMinimized: false, isOpen: false }),
+  minimizeAi: () => set((state) => (state.isOpen ? { isMinimized: true } : state)),
   nextTourStep: () =>
     set((state) => {
       if (!state.activeTour) {
@@ -66,6 +71,7 @@ export const useAiAssistantStore = create<AiAssistantStoreState>()((set) => ({
       activeTour: null,
       autoSendPrompt: shouldAutoSend ? (initialPrompt?.trim() ?? null) : null,
       draftPrompt: shouldAutoSend ? null : (initialPrompt ?? state.draftPrompt),
+      isMinimized: false,
       isOpen: true,
     }));
   },
@@ -73,6 +79,10 @@ export const useAiAssistantStore = create<AiAssistantStoreState>()((set) => ({
     set((state) => ({
       tourStepIndex: Math.max(0, state.tourStepIndex - 1),
     })),
+  restoreAi: () => {
+    dismissCompetingPanels();
+    set({ activeTour: null, isMinimized: false, isOpen: true });
+  },
   setActiveConversationId: (conversationId) => set({ activeConversationId: conversationId }),
   setDraftPrompt: (prompt) => set({ draftPrompt: prompt }),
   setTourStepIndex: (index) => set({ tourStepIndex: Math.max(0, index) }),
@@ -86,6 +96,7 @@ export const useAiAssistantStore = create<AiAssistantStoreState>()((set) => ({
     set((state) => ({
       activeConversationId: validConversationId ?? state.activeConversationId,
       activeTour: guide,
+      isMinimized: false,
       isOpen: false,
       tourStepIndex: Math.max(0, Math.min(stepIndex, Math.max(0, guide.steps.length - 1))),
     }));
@@ -93,15 +104,17 @@ export const useAiAssistantStore = create<AiAssistantStoreState>()((set) => ({
   stopTour: (reopenAi = false) =>
     set({
       activeTour: null,
+      isMinimized: false,
       isOpen: reopenAi,
       tourStepIndex: 0,
     }),
   toggleAi: () =>
     set((state) => {
-      if (!state.isOpen) {
+      if (!state.isOpen || state.isMinimized) {
         dismissCompetingPanels();
+        return { activeTour: null, isMinimized: false, isOpen: true };
       }
-      return { activeTour: null, isOpen: !state.isOpen };
+      return { activeTour: null, isMinimized: false, isOpen: false };
     }),
   toggleExpanded: () => set((state) => ({ isExpanded: !state.isExpanded })),
 }));
