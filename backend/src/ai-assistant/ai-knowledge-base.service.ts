@@ -16,6 +16,13 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { AiCacheService } from './ai-cache.service';
 import { normalizeRagText, rankKnowledgeChunks } from './ai-rag-scorer';
 import { sanitizeUntrustedText } from './ai-security-guard';
+import {
+  cosineSimilarity,
+  embedTextsBatch,
+  expandColloquialVietnameseQuery,
+  fuseBm25AndVectorRanks,
+  resolveEmbeddingProvider,
+} from './ai-semantic-rag.helper';
 
 export interface KnowledgeChunk {
   audience: 'STUDENT' | 'STAFF' | 'BOTH';
@@ -134,6 +141,9 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
   private cachedChunks: KnowledgeChunk[] = [];
   private cacheLoadedAt = 0;
   private cachedVersion = 0;
+  private chunkVectors = new Map<string, number[]>();
+  private vectorCacheTag = '';
+  private vectorFailedUntil = 0;
   private unsubscribeConfigListener: (() => void) | null = null;
 
   constructor(
@@ -163,6 +173,9 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     this.cachedChunks = [];
     this.cacheLoadedAt = 0;
     this.cachedVersion = 0;
+    this.chunkVectors.clear();
+    this.vectorCacheTag = '';
+    this.vectorFailedUntil = 0;
     await this.cacheService?.invalidateAll();
   }
 
@@ -201,20 +214,81 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     const isStudent = audience === 'STUDENT';
     const chunks = await this.loadAllChunks();
     const allowedChunks = chunks.filter((chunk) => this.isChunkAllowed(chunk.audience, isStudent));
+    const expandedQuery = expandColloquialVietnameseQuery(trimmed);
 
-    const ranked = rankKnowledgeChunks({
+    const bm25Ranked = rankKnowledgeChunks({
       chunks: allowedChunks,
       currentPath,
-      maxResults,
-      query: trimmed,
+      maxResults: Math.max(maxResults * 2, 8),
+      query: expandedQuery,
     });
 
-    return ranked.map(({ chunk, score }) => ({
+    const vectorRanked = await this.rankChunksByVector(allowedChunks, trimmed, maxResults * 2);
+    const finalRanked =
+      vectorRanked.length > 0
+        ? fuseBm25AndVectorRanks({
+            bm25Ranked,
+            getChunkId: (c) => `${c.source}::${c.heading}`,
+            maxResults,
+            vectorRanked,
+          })
+        : bm25Ranked.slice(0, maxResults);
+
+    return finalRanked.map(({ chunk, score }) => ({
       excerpt: chunk.content.length > 1200 ? `${chunk.content.slice(0, 1200)}...` : chunk.content,
       heading: chunk.heading,
       score,
       source: chunk.source,
     }));
+  }
+
+  private async rankChunksByVector(
+    allowedChunks: KnowledgeChunk[],
+    query: string,
+    maxResults: number,
+  ): Promise<Array<{ chunk: KnowledgeChunk; score: number }>> {
+    if (allowedChunks.length === 0 || Date.now() < this.vectorFailedUntil) {
+      return [];
+    }
+    const config = await this.systemConfigService.getConfig().catch(() => null);
+    const target = resolveEmbeddingProvider(this.configService, config?.assistantConfig?.providers);
+    if (!target) {
+      return [];
+    }
+
+    const cacheTag = `${target.key}:${this.cachedVersion}:${this.cachedChunks.length}`;
+    if (this.vectorCacheTag !== cacheTag || this.chunkVectors.size === 0) {
+      const all = this.cachedChunks.slice(0, 120);
+      const texts = all.map((c) => `${c.heading}\n${c.content.slice(0, 600)}`);
+      const vectors = await embedTextsBatch(target, texts);
+      if (!vectors) {
+        this.vectorFailedUntil = Date.now() + 120_000;
+        return [];
+      }
+      this.chunkVectors.clear();
+      all.forEach((chunk, idx) => {
+        if (vectors[idx]?.length) {
+          this.chunkVectors.set(`${chunk.source}::${chunk.heading}`, vectors[idx]);
+        }
+      });
+      this.vectorCacheTag = cacheTag;
+    }
+
+    const queryVecs = await embedTextsBatch(target, [query], 5_000);
+    const qVec = queryVecs?.[0];
+    if (!qVec?.length) {
+      this.vectorFailedUntil = Date.now() + 60_000;
+      return [];
+    }
+
+    return allowedChunks
+      .map((chunk) => {
+        const vec = this.chunkVectors.get(`${chunk.source}::${chunk.heading}`);
+        return { chunk, score: vec ? cosineSimilarity(qVec, vec) : 0 };
+      })
+      .filter((item) => item.score >= 0.38)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, maxResults);
   }
 
   private isChunkAllowed(audience: KnowledgeChunk['audience'], isStudent: boolean): boolean {

@@ -9,6 +9,7 @@ import { SidebarBrand } from '@/components/layout/sidebar-brand';
 import { useSidebar } from '@/components/layout/sidebar-context';
 import { ThemeModeToggle } from '@/components/layout/theme-mode-toggle';
 import { SimpleTooltip } from '@/components/ui/tooltip';
+import { minimizeAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
 import { AiAssistantLauncher } from '@/features/ai-assistant/components/ai-assistant-launcher';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { NotificationBell } from '@/features/notifications/components/notification-center';
@@ -104,7 +105,10 @@ export function DashboardHeader({
           <button
             type="button"
             data-header-icon-btn
-            onClick={() => setIsGuideOpen(true)}
+            onClick={() => {
+              minimizeAiAssistant();
+              setIsGuideOpen(true);
+            }}
             aria-label="Hướng dẫn sử dụng hệ thống"
             title="Hướng dẫn sử dụng hệ thống"
             className="hover:bg-surface-3 focus-visible:ring-surface-tint/40 grid size-9 place-items-center rounded-full transition-colors outline-none focus-visible:ring-2"
@@ -120,7 +124,12 @@ export function DashboardHeader({
           <SimpleTooltip side="bottom" content={userName} sideOffset={6}>
             <button
               type="button"
-              onClick={() => setIsDropdownOpen((prev) => !prev)}
+              onClick={() => {
+                if (!isDropdownOpen) {
+                  minimizeAiAssistant();
+                }
+                setIsDropdownOpen((prev) => !prev);
+              }}
               aria-expanded={isDropdownOpen}
               aria-haspopup="true"
               aria-label={`Tài khoản ${userName}`}

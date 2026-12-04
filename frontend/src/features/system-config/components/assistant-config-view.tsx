@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, BookOpen, FlaskConical, RotateCcw, Save, Sliders } from 'lucide-react';
+import { BarChart3, BookOpen, FlaskConical, Plug, RotateCcw, Save, Sliders } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
 import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
@@ -22,11 +22,13 @@ import { AssistantAnalyticsTab } from './tabs/assistant-analytics-tab';
 import { AssistantGeneralTab } from './tabs/assistant-general-tab';
 import { AssistantKnowledgeTab } from './tabs/assistant-knowledge-tab';
 import { AssistantPlaygroundTab } from './tabs/assistant-playground-tab';
+import { AssistantProvidersTab } from './tabs/assistant-providers-tab';
 
-type AssistantTabKey = 'general' | 'knowledge' | 'playground' | 'analytics';
+type AssistantTabKey = 'general' | 'providers' | 'knowledge' | 'playground' | 'analytics';
 
 const ASSISTANT_TABS: ReadonlyArray<DrivePillTab<AssistantTabKey>> = [
   { icon: Sliders, key: 'general', label: 'Cấu hình chung & Chỉ đạo' },
+  { icon: Plug, key: 'providers', label: 'Kết nối API & Điều phối' },
   { icon: BookOpen, key: 'knowledge', label: 'Kho tài liệu tri thức động' },
   { icon: FlaskConical, key: 'playground', label: 'Kiểm thử RAG' },
   { icon: BarChart3, key: 'analytics', label: 'Thống kê & Vận hành' },
@@ -82,6 +84,7 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
       queryClient.setQueryData(['system-config', 'admin'], updated);
       queryClient.setQueryData(['system-config'], updated);
       void queryClient.invalidateQueries({ queryKey: ['system-config'] });
+      void queryClient.invalidateQueries({ queryKey: ['ai-assistant', 'admin', 'analytics'] });
       toast.success('Đã lưu cấu hình và tài liệu huấn luyện Trợ lý ảo thành công');
     },
     onError: (error) => {
@@ -137,6 +140,13 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
             onChange={(patch) => setAssistantState((prev) => ({ ...prev, ...patch }))}
           />
         )}
+        {activeTab === 'providers' && (
+          <AssistantProvidersTab
+            config={assistantState}
+            isDirty={isDirty}
+            onChange={(patch) => setAssistantState((prev) => ({ ...prev, ...patch }))}
+          />
+        )}
         {activeTab === 'knowledge' && (
           <AssistantKnowledgeTab
             documents={assistantState.knowledgeDocuments}
@@ -146,7 +156,9 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
           />
         )}
         {activeTab === 'playground' && <AssistantPlaygroundTab />}
-        {activeTab === 'analytics' && <AssistantAnalyticsTab />}
+        {activeTab === 'analytics' && (
+          <AssistantAnalyticsTab onOpenProvidersTab={() => setActiveTab('providers')} />
+        )}
       </div>
 
       {/* Floating Save Bar */}

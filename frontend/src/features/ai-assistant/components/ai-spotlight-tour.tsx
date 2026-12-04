@@ -254,6 +254,7 @@ export function AiSpotlightTour() {
 
   return createPortal(
     <div
+      data-ai-assistant-overlay="true"
       className="pointer-events-none fixed inset-0 z-[120]"
       role="dialog"
       aria-label={step.title}

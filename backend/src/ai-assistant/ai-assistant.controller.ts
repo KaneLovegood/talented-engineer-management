@@ -20,13 +20,18 @@ import { RequireAnyPermission } from '../auth/decorators/permissions.decorator';
 import { AiAdminOpsService } from './ai-admin-ops.service';
 import { AiAssistantService } from './ai-assistant.service';
 import {
+  AiAgentHealthCheckDto,
   AiConversationParamsDto,
   AiHistoryQueryDto,
   AiMessageParamsDto,
   AiPlaygroundDto,
   AiStatusQueryDto,
+  ConfirmAiPersonalActionDto,
+  ListAiProviderModelsDto,
+  RunAiEvalSuiteDto,
   SendAiMessageDto,
   SubmitAiFeedbackDto,
+  TestAiProviderDto,
 } from './dto/ai-assistant.dto';
 
 @ApiTags('AI Support Assistant')
@@ -123,6 +128,14 @@ export class AiAssistantController {
     return this.aiAssistant.submitFeedback(user, params.messageId, dto);
   }
 
+  @Post('actions/confirm')
+  @ApiOperation({
+    summary: 'Xác nhận thực thi đề xuất cá nhân an toàn (tạo Nhiệm vụ hoặc Lịch cá nhân)',
+  })
+  confirmPersonalAction(@CurrentUser() user: AuthUser, @Body() dto: ConfirmAiPersonalActionDto) {
+    return this.aiAssistant.confirmPersonalAction(user, dto);
+  }
+
   @Delete('conversations/:conversationId')
   @HttpCode(204)
   @ApiOperation({ summary: 'Xóa một hội thoại Trợ lý ảo của tài khoản hiện tại' })
@@ -150,5 +163,41 @@ export class AiAssistantController {
   @ApiOperation({ summary: 'Kiểm thử truy xuất RAG và phản hồi Trợ lý ảo (Quản trị)' })
   playground(@Body() dto: AiPlaygroundDto) {
     return this.adminOps.runPlayground(dto);
+  }
+
+  @Post('admin/providers/test')
+  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE')
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Kiểm tra kết nối trực tiếp tới API LLM đã cấu hình (Quản trị)' })
+  testProvider(@Body() dto: TestAiProviderDto) {
+    return this.adminOps.testProvider(dto);
+  }
+
+  @Post('admin/providers/models')
+  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Lấy danh sách model khả dụng từ OpenRouter / Gemini / Groq / Ollama' })
+  listProviderModels(@Body() dto: ListAiProviderModelsDto) {
+    return this.adminOps.listProviderModels(dto);
+  }
+
+  @Post('admin/health-check')
+  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE')
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Kiểm tra sức khỏe tổng thể (Health Check) Agent đang dùng hoặc bản nháp sắp dùng',
+  })
+  healthCheck(@Body() dto: AiAgentHealthCheckDto) {
+    return this.adminOps.runAgentHealthCheck(dto);
+  }
+
+  @Post('admin/eval')
+  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE')
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Chạy bộ chấm điểm chất lượng tự động (Golden Eval Suite) cho Trợ lý ảo',
+  })
+  runEvalSuite(@Body() dto: RunAiEvalSuiteDto) {
+    return this.adminOps.runEvalSuite(dto);
   }
 }

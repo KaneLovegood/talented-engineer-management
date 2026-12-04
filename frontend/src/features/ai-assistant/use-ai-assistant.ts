@@ -2,10 +2,14 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { getApiErrorMessage } from '@/lib/api-error';
+import { notification } from '@/lib/notification';
 import { useAuthSessionStore } from '@/stores/auth.store';
 
 import {
   AiStreamHttpError,
+  confirmAiPersonalAction,
+  type ConfirmAiPersonalActionInput,
   deleteAiConversation,
   getAiAssistantStatus,
   getAiHistory,
@@ -192,6 +196,38 @@ export function useDeleteAiConversation() {
         state.startNewConversation();
       }
       void queryClient.invalidateQueries({ queryKey: ['ai-assistant', userId] });
+    },
+  });
+}
+
+export function useConfirmAiAction() {
+  const userId = useAuthSessionStore((state) => state.user?.id);
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: ConfirmAiPersonalActionInput) => confirmAiPersonalAction(input),
+    onError: (error) => {
+      notification.error(
+        getApiErrorMessage(error, { fallback: 'Không thể tạo mục cá nhân. Vui lòng thử lại.' }),
+      );
+    },
+    onSuccess: (res) => {
+      queryClient.setQueriesData<AiHistoryResponse>(
+        { queryKey: ['ai-assistant', userId, 'history'] },
+        (prev) => {
+          if (!prev) {
+            return prev;
+          }
+          return {
+            ...prev,
+            messages: prev.messages.map((msg) => (msg.id === res.message.id ? res.message : msg)),
+          };
+        },
+      );
+      void queryClient.invalidateQueries({ queryKey: ['companion'] });
+      notification.success(
+        res.type === 'CREATE_TASK' ? 'Đã thêm vào Nhiệm vụ cá nhân.' : 'Đã thêm vào Lịch cá nhân.',
+      );
     },
   });
 }

@@ -82,6 +82,48 @@ export function buildAllToolDeclarations(user: AuthUser): AiToolDeclaration[] {
       name: 'get_my_schedule_and_notifications',
       parameters: { properties: {}, type: 'object' },
     },
+    {
+      description:
+        'Đọc chi tiết đúng đối tượng (Đợt xét duyệt/xét tuyển, Hồ sơ xét tuyển hoặc Chương trình KSTN) mà người dùng đang mở trực tiếp trên màn hình hiện tại.',
+      name: 'get_current_page_entity_context',
+      parameters: { properties: {}, type: 'object' },
+    },
+    {
+      description:
+        'Tạo thẻ đề xuất nhắc việc / sự kiện cá nhân (chưa lưu ngay, chờ người dùng bấm Xác nhận trên khung chat). Gọi khi người dùng nhờ nhắc hạn nộp, tạo nhiệm vụ hoặc thêm lịch cá nhân.',
+      name: 'propose_personal_reminder',
+      parameters: {
+        properties: {
+          dueDate: {
+            description: 'Thời hạn ISO-8601 (VD: 2026-12-10T17:00:00+07:00) cho nhiệm vụ.',
+            type: 'string',
+          },
+          endTime: {
+            description: 'Thời gian kết thúc ISO-8601 cho sự kiện lịch (tùy chọn).',
+            type: 'string',
+          },
+          location: {
+            description: 'Địa điểm hoặc ghi chú ngắn cho sự kiện (tùy chọn).',
+            type: 'string',
+          },
+          startTime: {
+            description: 'Thời gian bắt đầu ISO-8601 cho sự kiện lịch (CREATE_CALENDAR_EVENT).',
+            type: 'string',
+          },
+          title: {
+            description: 'Tiêu đề ngắn gọn, rõ ràng cho nhiệm vụ hoặc sự kiện nhắc lịch.',
+            type: 'string',
+          },
+          type: {
+            description:
+              'Loại nhắc việc: CREATE_TASK (nhiệm vụ) hoặc CREATE_CALENDAR_EVENT (lịch).',
+            type: 'string',
+          },
+        },
+        required: ['type', 'title'],
+        type: 'object',
+      },
+    },
   ];
 
   if (isStudent) {
@@ -170,6 +212,16 @@ export function selectScopedToolDeclarations(
     /lich|su kien|nhiem vu|deadline|han chot|tuan nay|hom nay|thong bao|chua doc/.test(normalized)
   ) {
     coreNames.add('get_my_schedule_and_notifications');
+  }
+  if (
+    /nay|hien tai|trang nay|dot nay|ho so nay|chuong trinh nay|dang xem|dang mo/.test(normalized)
+  ) {
+    coreNames.add('get_current_page_entity_context');
+  }
+  if (
+    /nhac|tao nhiem vu|tao lich|them lich|dat lich|hen gio|ghi nho|task|reminder/.test(normalized)
+  ) {
+    coreNames.add('propose_personal_reminder');
   }
   if (isStudent && /uoc tinh|tinh thu|duoc may diem|bao nhieu diem|gpa|ielts/.test(normalized)) {
     coreNames.add('estimate_student_score');

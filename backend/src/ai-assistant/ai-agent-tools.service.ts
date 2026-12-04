@@ -28,6 +28,10 @@ import {
   runScheduleAndNotificationsTool,
 } from './ai-domain-tools.helper';
 import {
+  buildPersonalReminderProposal,
+  resolveCurrentPageEntityContext,
+} from './ai-entity-context.helper';
+import {
   filterPermittedGuides,
   matchGuidesByTopic,
   ROLE_DISPLAY_LABELS,
@@ -161,12 +165,39 @@ export class AiAgentToolsService {
         );
       case 'get_my_schedule_and_notifications':
         return runScheduleAndNotificationsTool(domainDeps, user);
+      case 'get_current_page_entity_context':
+        return this.runCurrentPageEntityTool(user, currentPath);
+      case 'propose_personal_reminder':
+        return buildPersonalReminderProposal(args);
       default:
         return {
           data: { error: `Công cụ "${toolName}" không tồn tại hoặc không được phép gọi.` },
           name: toolName,
         };
     }
+  }
+
+  private async runCurrentPageEntityTool(
+    user: AuthUser,
+    currentPath?: string,
+  ): Promise<AiToolExecutionResult> {
+    const resolved = await resolveCurrentPageEntityContext(
+      {
+        cyclesService: this.cyclesService,
+        programsService: this.programsService,
+        reviewerScope: this.reviewerScope,
+        safeCall: (fn, fallback) => this.safeCall(fn, fallback),
+        studentApplications: this.studentApplications,
+      },
+      user,
+      currentPath,
+    );
+    return (
+      resolved ?? {
+        data: { message: 'Trang hiện tại không trỏ tới một đợt, hồ sơ hay chương trình cụ thể.' },
+        name: 'get_current_page_entity_context',
+      }
+    );
   }
 
   private async runSystemGuideTool(user: AuthUser): Promise<AiToolExecutionResult> {

@@ -1,21 +1,26 @@
 'use client';
 
-import { ArrowDown, RotateCcw } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { useSystemConfig } from '@/features/system-config/hooks/use-system-config';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { useAuthSessionStore } from '@/stores/auth.store';
 
 import { useAiAssistantStore } from '../ai-assistant.store';
 import { resolvePageContextLabel } from '../ai-quick-commands.data';
-import { type AiChatMessage, type AiStreamStatusEvent, createOptimisticMessage } from '../types';
+import {
+  type AiChatMessage,
+  type AiImageAttachmentInput,
+  type AiPendingAction,
+  type AiStreamStatusEvent,
+  createOptimisticMessage,
+} from '../types';
 import {
   useAiConversations,
   useAiHistory,
   useAiStatus,
+  useConfirmAiAction,
   useDeleteAiConversation,
   useSendAiMessage,
   useSubmitAiFeedback,
@@ -24,10 +29,8 @@ import { useChatAutoScroll } from '../use-chat-auto-scroll';
 import { useSmoothStreamText } from '../use-smooth-stream';
 import { AiAssistantComposer } from './ai-assistant-composer';
 import { AiAssistantHeader } from './ai-assistant-header';
+import { AiChatTimeline, type FailedSendPayload } from './ai-chat-timeline';
 import { AiHistoryList } from './ai-history-list';
-import { AiMessageBubble } from './ai-message-bubble';
-import { AiThinkingIndicator } from './ai-thinking-indicator';
-import { AiWelcomePanel } from './ai-welcome-panel';
 
 interface AiAssistantPanelProps {
   embedded?: boolean;
@@ -71,13 +74,11 @@ export function AiAssistantPanel({
   const [viewMode, setViewMode] = useState<'chat' | 'history'>('chat');
   const [isFreshSession, setIsFreshSession] = useState(false);
   const [draft, setDraft] = useState('');
+  const [attachment, setAttachment] = useState<AiImageAttachmentInput | null>(null);
   const [optimisticUserMessage, setOptimisticUserMessage] = useState<AiChatMessage | null>(null);
   const [streamStatus, setStreamStatus] = useState<AiStreamStatusEvent | null>(null);
   const [completedStages, setCompletedStages] = useState<string[]>([]);
-  const [failedInput, setFailedInput] = useState<{
-    clientMessageId: string;
-    content: string;
-  } | null>(null);
+  const [failedInput, setFailedInput] = useState<FailedSendPayload | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -109,6 +110,7 @@ export function AiAssistantPanel({
   });
   const feedbackMutation = useSubmitAiFeedback();
   const deleteMutation = useDeleteAiConversation();
+  const confirmActionMutation = useConfirmAiAction();
 
   const resolvedConversationId = activeConversationId ?? historyQuery.data?.conversationId ?? null;
   const serverMessages = effectiveFreshSession ? [] : (historyQuery.data?.messages ?? []);
@@ -165,14 +167,30 @@ export function AiAssistantPanel({
   }, []);
 
   const handleSend = useCallback(
-    async (overrideText?: string, retryPayload?: { clientMessageId: string; content: string }) => {
-      const text = (retryPayload?.content ?? overrideText ?? inputValue).trim();
+    async (
+      overrideText?: string,
+      retryPayload?: {
+        attachment?: AiImageAttachmentInput;
+        clientMessageId: string;
+        content: string;
+      },
+    ) => {
+      const activeAttachment = retryPayload ? retryPayload.attachment : attachment;
+      const rawText = (retryPayload?.content ?? overrideText ?? inputValue).trim();
+      const text =
+        rawText ||
+        (activeAttachment ? 'Hãy kiểm tra và phân tích nội dung ảnh minh chứng này giúp tôi.' : '');
       if (!text || sendMutation.isPending) {
         return;
       }
 
       const clientMessageId = retryPayload?.clientMessageId ?? crypto.randomUUID();
       const targetConversationId = effectiveFreshSession ? null : resolvedConversationId;
+      const rawFullPath =
+        typeof window !== 'undefined' && window.location.search
+          ? `${pathname}${window.location.search}`
+          : pathname;
+      const fullCurrentPath = rawFullPath.slice(0, 235);
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
@@ -185,20 +203,28 @@ export function AiAssistantPanel({
       if (!retryPayload) {
         setDraft('');
         setDraftPrompt(null);
+        setAttachment(null);
       }
 
       resetScrollState();
       setOptimisticUserMessage(
-        createOptimisticMessage('user', text, targetConversationId ?? 'pending', clientMessageId),
+        createOptimisticMessage(
+          'user',
+          text,
+          targetConversationId ?? 'pending',
+          clientMessageId,
+          activeAttachment?.name ?? (activeAttachment ? 'Ảnh minh chứng' : null),
+        ),
       );
       requestAnimationFrame(() => textareaRef.current?.focus());
 
       try {
         await sendMutation.mutateAsync({
+          attachment: activeAttachment ?? undefined,
           clientMessageId,
           content: text,
           conversationId: targetConversationId,
-          currentPath: pathname,
+          currentPath: fullCurrentPath,
           signal: controller.signal,
         });
         setIsFreshSession(false);
@@ -207,7 +233,11 @@ export function AiAssistantPanel({
           controller.signal.aborted ||
           (error instanceof DOMException && error.name === 'AbortError');
         if (!isAborted) {
-          setFailedInput({ clientMessageId, content: text });
+          setFailedInput({
+            attachment: activeAttachment ?? undefined,
+            clientMessageId,
+            content: text,
+          });
           setErrorText(
             getApiErrorMessage(error, {
               fallback: 'Không thể kết nối Trợ lý ảo. Vui lòng thử lại.',
@@ -224,6 +254,7 @@ export function AiAssistantPanel({
       }
     },
     [
+      attachment,
       effectiveFreshSession,
       flushAndClear,
       inputValue,
@@ -290,12 +321,25 @@ export function AiAssistantPanel({
   const resetChatState = () => {
     handleStop();
     flushAndClear();
+    setAttachment(null);
     setOptimisticUserMessage(null);
     setFailedInput(null);
     setErrorText(null);
     setStreamStatus(null);
     setCompletedStages([]);
     resetScrollState();
+  };
+
+  const handleConfirmAction = (messageId: string, action: AiPendingAction) => {
+    confirmActionMutation.mutate({
+      dueDate: action.dueDate ?? undefined,
+      endTime: action.endTime ?? undefined,
+      location: action.location ?? undefined,
+      messageId,
+      startTime: action.startTime ?? undefined,
+      title: action.title,
+      type: action.type,
+    });
   };
 
   const handleStartNew = () => {
@@ -344,125 +388,57 @@ export function AiAssistantPanel({
           onStartNew={handleStartNew}
         />
       ) : (
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-          {/* Soft top edge fade under header */}
-          <div
-            aria-hidden="true"
-            className="from-surface pointer-events-none absolute inset-x-0 top-0 z-10 h-3.5 bg-linear-to-b to-transparent"
-          />
-
-          <div
-            ref={messagesContainerRef}
-            onScroll={handleScroll}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3.5 pb-6"
-          >
-            <div ref={messagesContentRef} className="space-y-5">
-              {historyQuery.isLoading && !effectiveFreshSession && messages.length === 0 && (
-                <div className="space-y-3 py-4">
-                  <div className="bg-surface-2 ml-auto h-11 w-3/4 animate-pulse rounded-2xl" />
-                  <div className="bg-surface-2 h-24 w-11/12 animate-pulse rounded-2xl" />
-                </div>
-              )}
-
-              {messages.length === 0 && !historyQuery.isLoading && (
-                <AiWelcomePanel
-                  customGreeting={assistantConfig?.welcomeGreeting}
-                  disabled={sendMutation.isPending}
-                  isExpanded={isExpanded}
-                  isStudent={isStudent}
-                  onSelectPrompt={(prompt) => void handleSend(prompt)}
-                  pageContextLabel={pageContextLabel}
-                  quickPrompts={quickPrompts}
-                  userName={user.name}
-                />
-              )}
-
-              {messages.map((msg, index) => (
-                <AiMessageBubble
-                  key={msg.id}
-                  assistantName={assistantName}
-                  disabled={sendMutation.isPending}
-                  isLatestAssistant={index === latestAssistantIndex && !streamingContent}
-                  message={msg}
-                  onEditUserMessage={handleEditUserMessage}
-                  onFeedback={(messageId, rating, comment) => {
-                    feedbackMutation.mutate({ comment, messageId, rating });
-                  }}
-                  onFollowUp={(prompt) => void handleSend(prompt)}
-                  onNavigate={isMobile && onClose ? onClose : undefined}
-                  onRegenerate={handleRegenerate}
-                />
-              ))}
-
-              {streamingContent && (
-                <AiMessageBubble
-                  assistantName={assistantName}
-                  isStreaming
-                  message={createOptimisticMessage(
-                    'assistant',
-                    streamingContent,
-                    resolvedConversationId ?? 'streaming',
-                  )}
-                />
-              )}
-
-              {sendMutation.isPending && !streamingContent && (
-                <AiThinkingIndicator
-                  assistantName={assistantName}
-                  completedStages={completedStages}
-                  currentStatus={streamStatus}
-                />
-              )}
-
-              {errorText && (
-                <div
-                  role="alert"
-                  className="border-danger/30 bg-danger-soft text-danger ai-msg-enter flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs"
-                >
-                  <span>{errorText}</span>
-                  {failedInput && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      shape="pill"
-                      onClick={() => void handleSend(undefined, failedInput)}
-                    >
-                      <RotateCcw className="size-3" />
-                      Thử lại
-                    </Button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Floating Scroll-to-Bottom Pill */}
-          {showScrollBottom && (
-            <button
-              type="button"
-              onClick={scrollToBottom}
-              aria-label="Cuộn xuống tin nhắn mới nhất"
-              className="bg-surface/95 text-fg hover:bg-surface-2 focus-visible:ring-surface-tint/40 ai-msg-enter absolute bottom-3 left-1/2 z-10 inline-flex h-7.5 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 px-3 text-[11px] font-semibold shadow-md backdrop-blur-xs transition-colors outline-none focus-visible:ring-2 dark:border-white/12"
-            >
-              <ArrowDown className="text-drive-blue size-3.5" />
-              <span>Mới nhất</span>
-            </button>
-          )}
-
-          {/* Soft bottom edge fade above docked composer */}
-          <div
-            aria-hidden="true"
-            className="from-surface pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-linear-to-t to-transparent"
-          />
-        </div>
+        <AiChatTimeline
+          assistantName={assistantName}
+          completedStages={completedStages}
+          confirmingActionMessageId={
+            confirmActionMutation.isPending
+              ? (confirmActionMutation.variables?.messageId ?? null)
+              : null
+          }
+          containerRef={messagesContainerRef}
+          contentRef={messagesContentRef}
+          customGreeting={assistantConfig?.welcomeGreeting}
+          effectiveFreshSession={effectiveFreshSession}
+          errorText={errorText}
+          failedInput={failedInput}
+          isBusy={sendMutation.isPending}
+          isExpanded={isExpanded}
+          isHistoryLoading={historyQuery.isLoading}
+          isStudent={isStudent}
+          latestAssistantIndex={latestAssistantIndex}
+          messages={messages}
+          onConfirmAction={handleConfirmAction}
+          onEditUserMessage={handleEditUserMessage}
+          onFeedback={(messageId, rating, comment) => {
+            feedbackMutation.mutate({ comment, messageId, rating });
+          }}
+          onFollowUp={(prompt) => void handleSend(prompt)}
+          onNavigate={isMobile && onClose ? onClose : undefined}
+          onRegenerate={handleRegenerate}
+          onRetryFailed={(payload) => void handleSend(undefined, payload)}
+          onScroll={handleScroll}
+          onScrollToBottom={scrollToBottom}
+          pageContextLabel={pageContextLabel}
+          quickPrompts={quickPrompts}
+          resolvedConversationId={resolvedConversationId}
+          showScrollBottom={showScrollBottom}
+          streamingContent={streamingContent}
+          streamStatus={streamStatus}
+          userName={user.name}
+        />
       )}
 
       {viewMode === 'chat' && (
         <AiAssistantComposer
+          attachment={attachment}
           disabled={sendMutation.isPending}
           isStudent={isStudent}
           lastUserQuestion={lastUserQuestion}
+          onAttachImage={(nextImg) => {
+            setAttachment(nextImg);
+            setErrorText(null);
+          }}
           onChange={(nextValue) => {
             setDraft(nextValue);
             if (draftPrompt) {
@@ -470,6 +446,8 @@ export function AiAssistantPanel({
             }
             setErrorText(null);
           }}
+          onImageError={(msg) => setErrorText(msg)}
+          onRemoveAttachment={() => setAttachment(null)}
           onSelectCommand={(prompt) => void handleSend(prompt)}
           onStop={handleStop}
           onSubmit={() => void handleSend()}
