@@ -2,7 +2,13 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import type { AiSuggestedAction, AiVisualGuide } from '../ai-assistant.types';
+import type { AiCitation, AiSuggestedAction, AiVisualGuide } from '../ai-assistant.types';
+
+export interface AiStoredFeedback {
+  comment?: string | null;
+  rating: 'up' | 'down';
+  updatedAt: Date;
+}
 
 @Schema({ collection: 'ai_chat_messages', timestamps: true, versionKey: false })
 export class AiChatMessageEntity {
@@ -36,11 +42,23 @@ export class AiChatMessageEntity {
   @Prop({ default: [], type: [Object] })
   suggestedActions!: AiSuggestedAction[];
 
+  @Prop({ default: [], type: [Object] })
+  citations!: AiCitation[];
+
+  @Prop({ default: [], type: [String] })
+  followUpPrompts!: string[];
+
   @Prop({ default: null, type: Object })
   visualGuide!: AiVisualGuide | null;
 
   @Prop({ default: null, type: String })
   currentPath!: string | null;
+
+  @Prop({ default: null, type: Number })
+  latencyMs!: number | null;
+
+  @Prop({ default: null, type: Object })
+  feedback!: AiStoredFeedback | null;
 
   createdAt!: Date;
   updatedAt!: Date;
@@ -51,6 +69,7 @@ export const AiChatMessageSchema = SchemaFactory.createForClass(AiChatMessageEnt
 
 AiChatMessageSchema.index({ userId: 1, conversationId: 1, createdAt: 1 });
 AiChatMessageSchema.index({ userId: 1, updatedAt: -1 });
+AiChatMessageSchema.index({ 'feedback.rating': 1, createdAt: -1 });
 AiChatMessageSchema.index(
   { userId: 1, clientMessageId: 1, role: 1 },
   {

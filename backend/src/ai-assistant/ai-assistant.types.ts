@@ -8,6 +8,22 @@ export interface AiSuggestedAction {
   label: string;
 }
 
+export interface AiCitation {
+  label: string;
+  source: string;
+}
+
+export interface AiMessageFeedback {
+  comment: string | null;
+  rating: 'up' | 'down';
+  updatedAt: string;
+}
+
+export interface AiStreamStatusEvent {
+  label: string;
+  stage: 'searching_kb' | 'checking_data' | 'estimating' | 'generating';
+}
+
 export type AiVisualTargetArea = 'sidebar' | 'header' | 'main' | 'companion' | 'bottom-nav';
 
 export interface AiVisualStep {
@@ -40,6 +56,7 @@ export interface AiToolDeclaration {
 }
 
 export interface AiToolExecutionResult {
+  citations?: AiCitation[];
   data: unknown;
   name: string;
   suggestedActions?: AiSuggestedAction[];
@@ -47,11 +64,15 @@ export interface AiToolExecutionResult {
 }
 
 export interface AiChatMessageResponse {
+  citations: AiCitation[];
   clientMessageId: string | null;
   content: string;
   conversationId: string;
   createdAt: string;
+  feedback: AiMessageFeedback | null;
+  followUpPrompts: string[];
   id: string;
+  latencyMs: number | null;
   model: string | null;
   provider: string | null;
   role: 'user' | 'assistant';
@@ -92,7 +113,10 @@ export interface SendAiMessageResponse {
 }
 
 export interface AiAgentRunResult {
+  citations?: AiCitation[];
   content: string;
+  followUpPrompts?: string[];
+  latencyMs?: number;
   model: string;
   provider: AiProviderKind;
   suggestedActions: AiSuggestedAction[];
@@ -103,4 +127,77 @@ export interface AiAgentRunResult {
 export interface AiConversationTurn {
   content: string;
   role: 'user' | 'assistant';
+}
+
+export interface AiProviderHealthItem {
+  cooldownUntil: string | null;
+  lastError: string | null;
+  model: string;
+  provider: Exclude<AiProviderKind, 'local-fallback'>;
+  status: 'healthy' | 'cooldown';
+}
+
+export interface AiAdminAnalyticsResponse {
+  cache: {
+    hits: number;
+    localEntries: number;
+    misses: number;
+    redisReady: boolean;
+    version: number;
+  };
+  feedback: {
+    downCount: number;
+    recentDownvoted: Array<{
+      assistantExcerpt: string;
+      comment: string | null;
+      createdAt: string;
+      messageId: string;
+      userQuestion: string;
+    }>;
+    satisfactionRate: number | null;
+    upCount: number;
+  };
+  knowledgeBase: {
+    customDocCount: number;
+    totalChunks: number;
+  };
+  provider: {
+    activeModel: string;
+    activeProvider: AiProviderKind;
+    candidates: AiProviderHealthItem[];
+    isExternalLlmConfigured: boolean;
+    mode: string;
+  };
+  usageLast30Days: {
+    avgLatencyMs: number | null;
+    totalAssistantReplies: number;
+    totalConversations: number;
+    totalUserMessages: number;
+  };
+}
+
+export interface AiPlaygroundResponse {
+  kbHits: Array<{
+    excerpt: string;
+    heading: string;
+    score: number;
+    source: string;
+  }>;
+  latencyMs: number;
+  llmReply: {
+    content: string;
+    model: string;
+    provider: AiProviderKind;
+    toolsUsed: string[];
+  } | null;
+  matchedGuides: Array<{
+    href: string;
+    label: string;
+    topic: string;
+  }>;
+  securityVerdict: {
+    category: string;
+    reply: string;
+  } | null;
+  visualGuide: AiVisualGuide | null;
 }

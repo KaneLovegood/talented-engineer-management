@@ -12,6 +12,7 @@ import {
 } from 'class-validator';
 
 import { IsAppearanceThemeConstraint } from '../appearance-theme.validator';
+import { IsAssistantConfigConstraint } from '../assistant-config.validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -31,6 +32,7 @@ export class UpdateSystemConfigDto {
 
   @IsOptional()
   @IsObject()
+  @Validate(IsAssistantConfigConstraint)
   assistantConfig?: Record<string, unknown>;
 
   @IsOptional()

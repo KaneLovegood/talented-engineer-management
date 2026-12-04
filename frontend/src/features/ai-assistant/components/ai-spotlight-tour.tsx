@@ -161,17 +161,37 @@ export function AiSpotlightTour() {
       });
     };
 
+    let rafScheduled = false;
+    const scheduleMeasure = () => {
+      if (cancelled || rafScheduled) {
+        return;
+      }
+      rafScheduled = true;
+      window.requestAnimationFrame(() => {
+        rafScheduled = false;
+        measure();
+      });
+    };
+
     const rafId = window.requestAnimationFrame(measure);
-    const intervalId = window.setInterval(measure, 250);
-    window.addEventListener('resize', measure);
-    window.addEventListener('scroll', measure, true);
+    const observer = new MutationObserver(scheduleMeasure);
+    observer.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['class', 'style', 'aria-expanded', 'hidden'],
+      childList: true,
+      subtree: true,
+    });
+    const fallbackTimerId = window.setInterval(scheduleMeasure, 1000);
+    window.addEventListener('resize', scheduleMeasure);
+    window.addEventListener('scroll', scheduleMeasure, true);
 
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(rafId);
-      window.clearInterval(intervalId);
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('scroll', measure, true);
+      observer.disconnect();
+      window.clearInterval(fallbackTimerId);
+      window.removeEventListener('resize', scheduleMeasure);
+      window.removeEventListener('scroll', scheduleMeasure, true);
     };
   }, [activeTour, step, stepKey, pathname, router]);
 
@@ -180,13 +200,22 @@ export function AiSpotlightTour() {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      const isEditingInput = tag === 'INPUT' || tag === 'TEXTAREA';
+
       if (event.key === 'Escape') {
         stopTour(false);
+      } else if (!isEditingInput && event.key === 'ArrowRight') {
+        event.preventDefault();
+        nextTourStep();
+      } else if (!isEditingInput && event.key === 'ArrowLeft') {
+        event.preventDefault();
+        prevTourStep();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTour, stopTour]);
+  }, [activeTour, nextTourStep, prevTourStep, stopTour]);
 
   useEffect(() => {
     const node = calloutRef.current;

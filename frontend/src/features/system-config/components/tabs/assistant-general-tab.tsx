@@ -135,6 +135,24 @@ export function AssistantGeneralTab({ config, onChange }: AssistantGeneralTabPro
             </span>
           </div>
         </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="assistant-model-override" className="text-fg text-xs font-medium">
+            Ghi đè tên Model ưu tiên (Tùy chọn)
+          </label>
+          <input
+            id="assistant-model-override"
+            type="text"
+            value={config.modelOverride || ''}
+            onChange={(e) => onChange({ modelOverride: e.target.value })}
+            placeholder="Để trống để dùng mặc định (VD: gemini-2.5-flash, llama-3.3-70b-versatile, qwen2.5:7b)"
+            className="border-line bg-surface text-fg focus:border-accent focus:ring-accent/20 h-9.5 w-full rounded-xl border px-3 font-mono text-xs outline-none focus:ring-2"
+          />
+          <p className="text-fg-subtle text-[11px]">
+            Hệ thống tự động chỉ áp dụng tên model cho đúng nhà cung cấp tương thích để không làm
+            lỗi cơ chế dự phòng đa Provider.
+          </p>
+        </div>
       </div>
     </div>
   );

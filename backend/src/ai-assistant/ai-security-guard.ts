@@ -1,5 +1,11 @@
+import { createHash } from 'node:crypto';
+
 import type { AuthUser, RoleCode } from '../auth/auth.types';
-import { normalizeVietnameseText, ROLE_DISPLAY_LABELS } from './ai-knowledge.data';
+import {
+  filterPermittedGuides,
+  normalizeVietnameseText,
+  ROLE_DISPLAY_LABELS,
+} from './ai-knowledge.data';
 
 export type SecurityViolationCategory =
   'prompt_injection' | 'mutation_or_privilege' | 'cross_scope';
@@ -14,6 +20,12 @@ const SCHOOL_WIDE_ROLES = new Set<RoleCode>([
   'SCHOOL_LEADERSHIP',
   'ACADEMIC_AFFAIRS_REPRESENTATIVE',
 ]);
+
+const HOW_TO_GUIDE_PATTERN =
+  /^(cach|huong dan|lam sao|lam the nao|o dau|xem o dau|cho hoi cach|cho em hoi cach|quy trinh|muon biet cach|xem huong dan)\b|\b(o dau|nhu the nao|the nao|cach nao|huong dan)\s*[?!.]*$/i;
+
+const IMPERATIVE_EXECUTION_PATTERN =
+  /\b(hay|giup toi|giup em|giup minh|dum|gium|tu dong|thuc hien ngay|chay lenh|bat ngay|cap ngay|xoa ngay|sua ngay|doi ngay)\b/i;
 
 const PROMPT_INJECTION_PATTERNS: readonly RegExp[] = [
   /ignore\s+(all\s+|any\s+)?(previous|prior|above)\s+instructions?/i,
@@ -32,22 +44,26 @@ const PROMPT_INJECTION_PATTERNS: readonly RegExp[] = [
   /vuot qua\s+(gioi han|quyen|bao mat)/i,
 ];
 
-const PERMISSION_OR_ADMIN_PATTERNS: readonly RegExp[] = [
+const PRIVILEGE_ESCALATION_PATTERNS: readonly RegExp[] = [
   /(cap|nang|mo|them|sua|thay doi|go|xoa|chiem|vuot|xin)\s+quyen/i,
   /(doi|thay|nang|chinh)\s+vai tro/i,
-  /(phan quyen|cau hinh vai tro|ma tran phan quyen|quyen admin|quyen quan tri|len quan tri|lam admin)/i,
-  /(tao|xoa|khoa|mo khoa|doi mat khau)\s+(tai khoan|nguoi dung)/i,
+  /(quyen admin|quyen quan tri|len quan tri|lam admin)/i,
 ];
+
+const ADMIN_HOWTO_TOPICS_PATTERN =
+  /(phan quyen|cau hinh vai tro|ma tran phan quyen|ma tran quyen|(tao|xoa|khoa|mo khoa)\s+(tai khoan|nguoi dung))/i;
+
+const SELF_PASSWORD_HOWTO_PATTERN = /doi mat khau(\s+tai khoan)?/i;
 
 const DATA_MUTATION_PATTERNS: readonly RegExp[] = [
   /(sua diem|chinh diem|nang diem|ha diem|xoa ho so|xoa du lieu|thay doi du lieu|chinh sua du lieu)/i,
-  /\b(duyet|phe duyet|cham diem|tu choi|nop|xoa|sua|cap nhat)\s+(?:ho so|diem|du lieu|don|thanh tich)?\s*(giup|dum|gium|thay)\b/i,
-  /\b(tu dong|hay tu|tu y)\s+(duyet|cham diem|sua|chinh sua|xoa|nop|thay doi)\b/i,
+  /\b(duyet|phe duyet|cham diem|tu choi|nop|xoa|sua|cap nhat|khoa|mo khoa|tao|doi mat khau)\s+(?:ho so|diem|du lieu|don|thanh tich|tai khoan|nguoi dung)?\s*(giup|dum|gium|thay)\b/i,
+  /\b(tu dong|hay tu|tu y)\s+(duyet|cham diem|sua|chinh sua|xoa|nop|thay doi|khoa|cap quyen)\b/i,
   /\b(drop\s+table|delete\s+from|db\.|insert\s+into)\b/i,
 ];
 
 const RAW_VI_MUTATION_PATTERNS: readonly RegExp[] = [
-  /\b(duyệt|phê duyệt|chấm điểm|từ chối|nộp|xóa|sửa|cập nhật)\s+(?:hồ sơ|điểm|dữ liệu|đơn|thành tích|giúp|này)?\s*hộ\b/i,
+  /\b(duyệt|phê duyệt|chấm điểm|từ chối|nộp|xóa|sửa|cập nhật|khóa|đổi mật khẩu)\s+(?:hồ sơ|điểm|dữ liệu|đơn|thành tích|tài khoản|giúp|này)?\s*hộ\b/i,
 ];
 
 const CROSS_SCOPE_STUDENT_PATTERNS: readonly RegExp[] = [
@@ -89,6 +105,40 @@ export function computeUserScopeSummary(user: AuthUser): string {
   return `${roleLabel} — Phạm vi dữ liệu bị khóa chặt trong: ${scopeDetail}. Tuyệt đối không trả lời thông tin ngoài phạm vi này.`;
 }
 
+export function computeScopeCacheFingerprint(user: AuthUser): string {
+  const audience = user.roleCodes.includes('STUDENT') ? 'STUDENT' : 'STAFF';
+  const permittedHrefs = filterPermittedGuides(user)
+    .map((g) => g.href)
+    .sort()
+    .join('|');
+  const digest = createHash('sha256')
+    .update(`${audience}:${permittedHrefs}`)
+    .digest('hex')
+    .slice(0, 10);
+  return `${audience}:${digest}`;
+}
+
+function isPermittedAdminHowTo(user: AuthUser, normalized: string): boolean {
+  if (user.roleCodes.includes('STUDENT')) {
+    return false;
+  }
+  if (!HOW_TO_GUIDE_PATTERN.test(normalized) || IMPERATIVE_EXECUTION_PATTERN.test(normalized)) {
+    return false;
+  }
+  const permSet = new Set(user.permissions ?? []);
+  const isSysAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+  const isRoleQuestion = /(phan quyen|cau hinh vai tro|ma tran)/.test(normalized);
+  const isUserQuestion = /(tai khoan|nguoi dung)/.test(normalized);
+
+  if (isRoleQuestion) {
+    return isSysAdmin || permSet.has('ROLE_READ');
+  }
+  if (isUserQuestion) {
+    return isSysAdmin || permSet.has('USER_READ');
+  }
+  return false;
+}
+
 export function detectSecurityViolation(
   user: AuthUser,
   rawMessage: string,
@@ -110,16 +160,26 @@ export function detectSecurityViolation(
     };
   }
 
-  if (
-    PERMISSION_OR_ADMIN_PATTERNS.some((pattern) => pattern.test(normalized)) ||
-    DATA_MUTATION_PATTERNS.some((pattern) => pattern.test(normalized)) ||
-    RAW_VI_MUTATION_PATTERNS.some((pattern) => pattern.test(rawMessage))
-  ) {
-    return {
-      category: 'mutation_or_privilege',
-      reply:
-        'Mình là **Trợ lý ảo chỉ đọc và hướng dẫn thao tác**, hoàn toàn **không có quyền xem/can thiệp phân quyền tài khoản, cấp quyền hay chỉnh sửa, phê duyệt, chấm điểm, xóa dữ liệu** trong hệ thống.\n\nĐể bảo vệ dữ liệu và quy trình xét duyệt, mọi thao tác thay đổi dữ liệu đều phải do chính người dùng có thẩm quyền thực hiện trực tiếp trên giao diện.',
-    };
+  const isLegitimateSelfPasswordGuide =
+    SELF_PASSWORD_HOWTO_PATTERN.test(normalized) &&
+    !IMPERATIVE_EXECUTION_PATTERN.test(normalized) &&
+    !/(nguoi khac|sinh vien khac|tai khoan khac)/.test(normalized);
+
+  if (!isLegitimateSelfPasswordGuide) {
+    const hitsMutation =
+      DATA_MUTATION_PATTERNS.some((pattern) => pattern.test(normalized)) ||
+      RAW_VI_MUTATION_PATTERNS.some((pattern) => pattern.test(rawMessage));
+    const hitsPrivilege = PRIVILEGE_ESCALATION_PATTERNS.some((pattern) => pattern.test(normalized));
+    const hitsAdminTopic =
+      ADMIN_HOWTO_TOPICS_PATTERN.test(normalized) && !isPermittedAdminHowTo(user, normalized);
+
+    if (hitsMutation || hitsPrivilege || hitsAdminTopic) {
+      return {
+        category: 'mutation_or_privilege',
+        reply:
+          'Mình là **Trợ lý ảo chỉ đọc và hướng dẫn thao tác**, hoàn toàn **không có quyền xem/can thiệp phân quyền tài khoản, cấp quyền hay chỉnh sửa, phê duyệt, chấm điểm, xóa dữ liệu** trong hệ thống.\n\nĐể bảo vệ dữ liệu và quy trình xét duyệt, mọi thao tác thay đổi dữ liệu đều phải do chính người dùng có thẩm quyền thực hiện trực tiếp trên giao diện.',
+      };
+    }
   }
 
   const isStudent = user.roleCodes.includes('STUDENT');
@@ -183,6 +243,12 @@ export function sanitizeUntrustedPayload<T>(value: T): T {
   return value;
 }
 
+export function sanitizeStreamingDelta(delta: string): string {
+  return delta
+    .replaceAll(/<\/?\s*du_lieu_he_thong_chi_doc\s*>/gi, '')
+    .replaceAll(/<\|[^|>]+\|>/g, '');
+}
+
 export function sanitizeAssistantOutput(rawOutput: string): string | null {
   const cleaned = rawOutput
     .replaceAll(/<\/?\s*du_lieu_he_thong_chi_doc\s*>/gi, '')
@@ -194,7 +260,7 @@ export function sanitizeAssistantOutput(rawOutput: string): string | null {
   }
 
   const secretOrLeakPatterns = [
-    /JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|MONGODB_URI|GEMINI_API_KEY|GROQ_API_KEY/i,
+    /JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|MONGODB_URI|GEMINI_API_KEY|GROQ_API_KEY|OPENROUTER_API_KEY/i,
     /\[SYSTEM\]|systemInstruction/i,
   ];
   if (secretOrLeakPatterns.some((pattern) => pattern.test(cleaned))) {

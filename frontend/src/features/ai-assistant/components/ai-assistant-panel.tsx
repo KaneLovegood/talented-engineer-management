@@ -1,26 +1,26 @@
 'use client';
 
-import { ChevronLeft, History, Maximize2, Minimize2, Plus, RotateCcw, X } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useSystemConfig } from '@/features/system-config/hooks/use-system-config';
 import { getApiErrorMessage } from '@/lib/api-error';
-import { cn } from '@/lib/utils';
 import { useAuthSessionStore } from '@/stores/auth.store';
 
 import { useAiAssistantStore } from '../ai-assistant.store';
-import { type AiChatMessage, createOptimisticMessage } from '../types';
+import { type AiChatMessage, type AiStreamStatusEvent, createOptimisticMessage } from '../types';
 import {
   useAiConversations,
   useAiHistory,
   useAiStatus,
   useDeleteAiConversation,
   useSendAiMessage,
+  useSubmitAiFeedback,
 } from '../use-ai-assistant';
 import { AiAssistantComposer } from './ai-assistant-composer';
+import { AiAssistantHeader } from './ai-assistant-header';
 import { AiHistoryList } from './ai-history-list';
 import { AiMessageBubble } from './ai-message-bubble';
 import { AiWelcomePanel } from './ai-welcome-panel';
@@ -63,6 +63,7 @@ export function AiAssistantPanel({
   const [draft, setDraft] = useState('');
   const [optimisticUserMessage, setOptimisticUserMessage] = useState<AiChatMessage | null>(null);
   const [streamingContent, setStreamingContent] = useState<string | null>(null);
+  const [streamStatus, setStreamStatus] = useState<AiStreamStatusEvent | null>(null);
   const [failedInput, setFailedInput] = useState<{
     clientMessageId: string;
     content: string;
@@ -72,24 +73,33 @@ export function AiAssistantPanel({
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const lastUserMessageRef = useRef<HTMLDivElement>(null);
   const shouldScrollToUserMessage = useRef(false);
+  const userScrolledUpRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const streamBufferRef = useRef('');
   const streamRafRef = useRef<number | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const isActive = embedded || isOpen;
   const effectiveFreshSession = isFreshSession && !activeConversationId;
-  const statusQuery = useAiStatus();
-  const conversationsQuery = useAiConversations();
-  const historyQuery = useAiHistory(activeConversationId, effectiveFreshSession);
-  const sendMutation = useSendAiMessage((delta) => {
-    streamBufferRef.current += delta;
-    if (streamRafRef.current === null) {
-      streamRafRef.current = requestAnimationFrame(() => {
-        streamRafRef.current = null;
-        setStreamingContent(streamBufferRef.current);
-      });
-    }
+  const statusQuery = useAiStatus(pathname, embedded);
+  const conversationsQuery = useAiConversations(embedded);
+  const historyQuery = useAiHistory(activeConversationId, effectiveFreshSession, embedded);
+  const sendMutation = useSendAiMessage({
+    onDelta: (delta) => {
+      setStreamStatus(null);
+      streamBufferRef.current += delta;
+      if (streamRafRef.current === null) {
+        streamRafRef.current = requestAnimationFrame(() => {
+          streamRafRef.current = null;
+          setStreamingContent(streamBufferRef.current);
+        });
+      }
+    },
+    onStatus: (status) => {
+      setStreamStatus(status);
+    },
   });
+  const feedbackMutation = useSubmitAiFeedback();
   const deleteMutation = useDeleteAiConversation();
 
   const resolvedConversationId = activeConversationId ?? historyQuery.data?.conversationId ?? null;
@@ -102,6 +112,16 @@ export function AiAssistantPanel({
     (latest, m, idx) => (m.role === 'user' ? idx : latest),
     -1,
   );
+  const latestAssistantIndex = messages.reduce<number>(
+    (latest, m, idx) => (m.role === 'assistant' ? idx : latest),
+    -1,
+  );
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!isActive || viewMode !== 'chat') {
@@ -114,13 +134,28 @@ export function AiAssistantPanel({
 
     if (shouldScrollToUserMessage.current && lastUserMessageRef.current) {
       shouldScrollToUserMessage.current = false;
+      userScrolledUpRef.current = false;
       const userMsgTop = lastUserMessageRef.current.offsetTop;
       container.scrollTo({
-        top: Math.max(0, userMsgTop - 12),
         behavior: 'smooth',
+        top: Math.max(0, userMsgTop - 12),
       });
+    } else if (streamingContent && !userScrolledUpRef.current) {
+      container.scrollTop = container.scrollHeight;
     }
-  }, [isActive, viewMode, messages.length, sendMutation.isPending, optimisticUserMessage]);
+  }, [
+    isActive,
+    viewMode,
+    messages.length,
+    sendMutation.isPending,
+    optimisticUserMessage,
+    streamingContent,
+  ]);
+
+  const handleStop = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+  }, []);
 
   const handleSend = useCallback(
     async (overrideText?: string, retryPayload?: { clientMessageId: string; content: string }) => {
@@ -131,9 +166,12 @@ export function AiAssistantPanel({
 
       const clientMessageId = retryPayload?.clientMessageId ?? crypto.randomUUID();
       const targetConversationId = effectiveFreshSession ? null : resolvedConversationId;
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
 
       setErrorText(null);
       setFailedInput(null);
+      setStreamStatus(null);
       streamBufferRef.current = '';
       if (streamRafRef.current !== null) {
         cancelAnimationFrame(streamRafRef.current);
@@ -147,6 +185,7 @@ export function AiAssistantPanel({
       }
 
       shouldScrollToUserMessage.current = true;
+      userScrolledUpRef.current = false;
       setOptimisticUserMessage(
         createOptimisticMessage('user', text, targetConversationId ?? 'pending', clientMessageId),
       );
@@ -158,14 +197,23 @@ export function AiAssistantPanel({
           content: text,
           conversationId: targetConversationId,
           currentPath: pathname,
+          signal: controller.signal,
         });
         setIsFreshSession(false);
       } catch (error) {
-        setFailedInput({ clientMessageId, content: text });
-        setErrorText(
-          getApiErrorMessage(error, { fallback: 'Không thể kết nối Trợ lý ảo. Vui lòng thử lại.' }),
-        );
+        const isAborted =
+          controller.signal.aborted ||
+          (error instanceof DOMException && error.name === 'AbortError');
+        if (!isAborted) {
+          setFailedInput({ clientMessageId, content: text });
+          setErrorText(
+            getApiErrorMessage(error, {
+              fallback: 'Không thể kết nối Trợ lý ảo. Vui lòng thử lại.',
+            }),
+          );
+        }
       } finally {
+        abortControllerRef.current = null;
         streamBufferRef.current = '';
         if (streamRafRef.current !== null) {
           cancelAnimationFrame(streamRafRef.current);
@@ -173,6 +221,7 @@ export function AiAssistantPanel({
         }
         setOptimisticUserMessage(null);
         setStreamingContent(null);
+        setStreamStatus(null);
         requestAnimationFrame(() => textareaRef.current?.focus());
       }
     },
@@ -185,6 +234,16 @@ export function AiAssistantPanel({
       setDraftPrompt,
     ],
   );
+
+  const handleRegenerate = useCallback(() => {
+    if (latestUserIndex < 0) {
+      return;
+    }
+    const lastUserText = messages[latestUserIndex]?.content;
+    if (lastUserText) {
+      void handleSend(lastUserText);
+    }
+  }, [handleSend, latestUserIndex, messages]);
 
   useEffect(() => {
     if (
@@ -218,9 +277,11 @@ export function AiAssistantPanel({
   const quickPrompts = status?.quickPrompts ?? [];
 
   const resetChatState = () => {
+    handleStop();
     setOptimisticUserMessage(null);
     setFailedInput(null);
     setErrorText(null);
+    setStreamStatus(null);
   };
 
   const handleStartNew = () => {
@@ -241,97 +302,17 @@ export function AiAssistantPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div
-        className={cn(
-          'border-line/60 bg-drive-bg/70 flex shrink-0 items-center justify-between border-b px-4',
-          embedded ? 'h-12' : 'h-14',
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-2.5">
-          {viewMode === 'history' ? (
-            <button
-              type="button"
-              onClick={() => setViewMode('chat')}
-              aria-label="Quay lại cuộc trò chuyện"
-              className="text-fg-muted hover:bg-surface-3 hover:text-fg focus-visible:ring-surface-tint/40 flex size-8 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2"
-            >
-              <ChevronLeft className="size-4.5" />
-            </button>
-          ) : (
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-xl">
-              <AssistantRobotIcon className="size-7" />
-            </div>
-          )}
-          <div className="min-w-0">
-            <h2 className="text-fg truncate text-sm font-bold">
-              {viewMode === 'history' ? 'Lịch sử hỏi đáp' : assistantName}
-            </h2>
-            <p className="text-fg-subtle truncate text-[11px]">
-              {`Trợ lý ảo của hệ thống • ${isStudent ? 'Hỗ trợ Sinh viên' : 'Hỗ trợ Giảng viên'}`}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-0.5">
-          <SimpleTooltip side="bottom" content="Cuộc trò chuyện mới">
-            <button
-              type="button"
-              onClick={handleStartNew}
-              aria-label="Cuộc trò chuyện mới"
-              className="text-fg-muted hover:bg-surface-3 hover:text-drive-blue focus-visible:ring-surface-tint/40 flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2"
-            >
-              <Plus className="size-4" />
-            </button>
-          </SimpleTooltip>
-
-          <SimpleTooltip side="bottom" content="Lịch sử hội thoại">
-            <button
-              type="button"
-              onClick={() => setViewMode((prev) => (prev === 'history' ? 'chat' : 'history'))}
-              aria-label="Lịch sử hội thoại"
-              aria-pressed={viewMode === 'history'}
-              className={cn(
-                'focus-visible:ring-surface-tint/40 flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2',
-                viewMode === 'history'
-                  ? 'bg-drive-blue-container text-drive-blue-on-container'
-                  : 'text-fg-muted hover:bg-surface-3 hover:text-fg',
-              )}
-            >
-              <History className="size-4" />
-            </button>
-          </SimpleTooltip>
-
-          {!embedded && onToggleExpanded && (
-            <SimpleTooltip side="bottom" content={isExpanded ? 'Thu gọn chiều rộng' : 'Mở rộng'}>
-              <button
-                type="button"
-                onClick={onToggleExpanded}
-                aria-label={isExpanded ? 'Thu gọn chiều rộng' : 'Mở rộng chiều rộng'}
-                className="text-fg-muted hover:bg-surface-3 hover:text-fg focus-visible:ring-surface-tint/40 hidden size-8 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 lg:flex"
-              >
-                {isExpanded ? (
-                  <Minimize2 className="size-3.5" />
-                ) : (
-                  <Maximize2 className="size-3.5" />
-                )}
-              </button>
-            </SimpleTooltip>
-          )}
-
-          {!embedded && onClose && (
-            <SimpleTooltip side="bottom" content="Đóng (Esc)">
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Đóng Trợ lý ảo"
-                className="text-fg-muted hover:bg-surface-3 hover:text-fg focus-visible:ring-surface-tint/40 flex size-9 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 lg:size-8"
-              >
-                <X className="size-4" />
-              </button>
-            </SimpleTooltip>
-          )}
-        </div>
-      </div>
+      <AiAssistantHeader
+        assistantName={assistantName}
+        embedded={embedded}
+        isExpanded={isExpanded}
+        isStudent={isStudent}
+        onClose={onClose}
+        onStartNew={handleStartNew}
+        onToggleExpanded={onToggleExpanded}
+        onToggleViewMode={() => setViewMode((prev) => (prev === 'history' ? 'chat' : 'history'))}
+        viewMode={viewMode}
+      />
 
       {viewMode === 'history' ? (
         <AiHistoryList
@@ -345,6 +326,11 @@ export function AiAssistantPanel({
       ) : (
         <div
           ref={messagesContainerRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+            userScrolledUpRef.current = distanceToBottom > 80;
+          }}
           className="min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain scroll-smooth p-3.5"
         >
           {historyQuery.isLoading && !effectiveFreshSession && messages.length === 0 && (
@@ -368,14 +354,22 @@ export function AiAssistantPanel({
           {messages.map((msg, index) => (
             <div key={msg.id} ref={index === latestUserIndex ? lastUserMessageRef : undefined}>
               <AiMessageBubble
+                disabled={sendMutation.isPending}
+                isLatestAssistant={index === latestAssistantIndex && !streamingContent}
                 message={msg}
+                onFeedback={(messageId, rating, comment) => {
+                  feedbackMutation.mutate({ comment, messageId, rating });
+                }}
+                onFollowUp={(prompt) => void handleSend(prompt)}
                 onNavigate={isMobile && onClose ? onClose : undefined}
+                onRegenerate={handleRegenerate}
               />
             </div>
           ))}
 
           {streamingContent && (
             <AiMessageBubble
+              isStreaming
               message={createOptimisticMessage(
                 'assistant',
                 streamingContent,
@@ -395,7 +389,7 @@ export function AiAssistantPanel({
                   <span className="bg-accent size-1.5 animate-bounce rounded-full [animation-delay:150ms]" />
                   <span className="bg-accent size-1.5 animate-bounce rounded-full [animation-delay:300ms]" />
                 </span>
-                <span>Trợ lý ảo đang suy nghĩ...</span>
+                <span>{streamStatus?.label || 'Trợ lý ảo đang suy nghĩ...'}</span>
               </div>
             </div>
           )}
@@ -434,6 +428,7 @@ export function AiAssistantPanel({
             }
             setErrorText(null);
           }}
+          onStop={handleStop}
           onSubmit={() => void handleSend()}
           textareaRef={textareaRef}
           value={inputValue}

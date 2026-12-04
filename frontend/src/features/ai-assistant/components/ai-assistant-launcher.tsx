@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect } from 'react';
+
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { useSystemConfig } from '@/features/system-config/hooks/use-system-config';
 
@@ -12,14 +14,30 @@ export function AiAssistantLauncher() {
   const isOpen = useAiAssistantStore((state) => state.isOpen);
   const toggleAi = useAiAssistantStore((state) => state.toggleAi);
 
-  if (assistantConfig?.enabled === false) {
+  const isDisabled = assistantConfig?.enabled === false;
+
+  useEffect(() => {
+    if (isDisabled) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyI') {
+        event.preventDefault();
+        toggleAi();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDisabled, toggleAi]);
+
+  if (isDisabled) {
     return null;
   }
 
   const assistantName = assistantConfig?.assistantName?.trim() || 'Trợ lý ảo';
 
   return (
-    <SimpleTooltip side="bottom" content={assistantName} sideOffset={6}>
+    <SimpleTooltip side="bottom" content={`${assistantName} (Alt+I)`} sideOffset={6}>
       <button
         type="button"
         data-header-icon-btn
