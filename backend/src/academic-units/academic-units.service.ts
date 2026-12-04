@@ -159,6 +159,39 @@ export class AcademicUnitsService {
     return major;
   }
 
+  /**
+   * Enforces student-management RBAC:
+   * - SYSTEM_ADMINISTRATOR: full control across all majors.
+   * - MAJOR_HEAD & KSTN_PROGRAM_COORDINATOR: full control within their assigned major(s).
+   * - Faculty representatives, Academic Affairs, School Leadership: read-only.
+   */
+  private async assertCanManageMajorStudents(
+    user: AuthUser,
+    majorCode: string,
+  ): Promise<MajorRecord> {
+    const major = await this.assertMajorInScope(user, majorCode);
+    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+      return major;
+    }
+
+    const canManageOwnMajor =
+      user.roleCodes.includes('MAJOR_HEAD') ||
+      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
+    if (!canManageOwnMajor) {
+      throw new ForbiddenException(
+        'Vai trò của bạn chỉ có quyền xem danh sách sinh viên theo ngành.',
+      );
+    }
+
+    if (!user.majorCodes.includes(major.code)) {
+      throw new ForbiddenException(
+        'Bạn chỉ có quyền quản lý sinh viên trong ngành được phân công.',
+      );
+    }
+
+    return major;
+  }
+
   private toStudentResponse(accountId: string, profile: EmbeddedStudentProfile) {
     return {
       _id: accountId,
@@ -441,7 +474,9 @@ export class AcademicUnitsService {
 
   // ---------------- Students (Sinh viên) ----------------
   async getStudents(user: AuthUser, query: ListStudentsQueryDto) {
-    const allMajors = await this.loadAllMajors();
+    const allFaculties = await this.loadAllFaculties();
+    const allMajors = sortMajors(flattenFacultyMajors(allFaculties));
+    const facultyNameMap = new Map(allFaculties.map((f) => [f.code, f.name]));
     const upperMajor = query.majorCode?.toUpperCase();
     const upperFaculty = query.facultyCode?.toUpperCase();
 
@@ -504,6 +539,7 @@ export class AcademicUnitsService {
           { 'studentProfile.studentCode': regex },
           { 'studentProfile.fullName': regex },
           { 'studentProfile.className': regex },
+          { institutionalEmail: regex },
         ],
       });
     }
@@ -526,13 +562,20 @@ export class AcademicUnitsService {
     const items = studentUsers.map((u, index) => {
       const s = u.studentProfile!;
       const major = majorMap.get(s.majorId);
+      const facultyCode = major?.facultyCode ?? u.facultyCodes?.[0] ?? '';
       const dob = s.dateOfBirth ?? u.dateOfBirth;
       const dobStr = dob ? new Date(dob).toISOString().split('T')[0] : undefined;
+      const avatarUrl =
+        u.avatarUrl ?? (u.avatarStorageKey ? `/api/auth/avatar/${u._id.toString()}` : null);
 
       return {
+        avatarUrl,
         className: s.className ?? '',
         cohort: resolveStudentCohort(s.cohort, s.className, s.studentCode),
         dateOfBirth: dobStr ?? '',
+        email: u.institutionalEmail ?? '',
+        facultyCode,
+        facultyName: facultyNameMap.get(facultyCode) ?? '',
         fullName: s.fullName,
         gender: s.gender ?? '',
         id: u._id.toString(),
@@ -540,6 +583,7 @@ export class AcademicUnitsService {
         majorName: major?.name ?? '',
         phone: s.phone ?? u.phone ?? '',
         placeOfBirth: s.placeOfBirth ?? '',
+        status: u.status ?? 'ACTIVE',
         stt: skip + index + 1,
         studentCode: s.studentCode,
       };
@@ -559,7 +603,7 @@ export class AcademicUnitsService {
   }
 
   async createStudent(user: AuthUser, majorCode: string, dto: CreateStudentDto) {
-    const major = await this.assertMajorInScope(user, majorCode);
+    const major = await this.assertCanManageMajorStudents(user, majorCode);
     const studentCode = dto.studentCode.trim().toUpperCase();
 
     const existing = await this.authUserModel
@@ -594,6 +638,9 @@ export class AcademicUnitsService {
     };
 
     if (existing) {
+      if (existing.role !== 'STUDENT') {
+        throw new ConflictException(`Mã ${studentCode} đã được sử dụng bởi tài khoản khác.`);
+      }
       existing.facultyCodes = [major.facultyCode];
       existing.majorCodes = [major.code];
       existing.name = fullName;
@@ -634,7 +681,7 @@ export class AcademicUnitsService {
     studentCode: string,
     dto: UpdateStudentDto,
   ) {
-    const major = await this.assertMajorInScope(user, majorCode);
+    const major = await this.assertCanManageMajorStudents(user, majorCode);
     const normalizedCode = studentCode.trim().toUpperCase();
 
     const account = await this.authUserModel
@@ -685,7 +732,7 @@ export class AcademicUnitsService {
   }
 
   async deleteStudent(user: AuthUser, majorCode: string, studentCode: string) {
-    const major = await this.assertMajorInScope(user, majorCode);
+    const major = await this.assertCanManageMajorStudents(user, majorCode);
     const normalizedCode = studentCode.trim().toUpperCase();
 
     const account = await this.authUserModel
@@ -708,7 +755,7 @@ export class AcademicUnitsService {
 
   // ---------------- Excel Import / Export ----------------
   async importStudents(user: AuthUser, majorCode: string, rows: ImportStudentRowDto[]) {
-    const major = await this.assertMajorInScope(user, majorCode);
+    const major = await this.assertCanManageMajorStudents(user, majorCode);
     let importedCount = 0;
     const errors: string[] = [];
 
@@ -728,7 +775,20 @@ export class AcademicUnitsService {
           .exec();
 
         if (existing) {
+          if (existing.role !== 'STUDENT') {
+            errors.push(`MSSV ${studentCode}: Mã đã được sử dụng bởi tài khoản không phải sinh viên.`);
+            continue;
+          }
           const prev = existing.studentProfile;
+          const prevMajorId = prev?.majorId;
+          const belongsToSameMajor =
+            !prevMajorId || prevMajorId === major._id || prevMajorId === major.code;
+          if (!belongsToSameMajor && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+            errors.push(
+              `MSSV ${studentCode}: Sinh viên đã thuộc ngành khác, bạn không có quyền chuyển ngành.`,
+            );
+            continue;
+          }
           const nextDob = dateOfBirth ?? prev?.dateOfBirth ?? existing.dateOfBirth;
           const nextPhone = row.phone?.trim() ?? prev?.phone ?? existing.phone;
           existing.name = fullName;

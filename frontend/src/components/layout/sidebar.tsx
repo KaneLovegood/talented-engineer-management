@@ -1,5 +1,6 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import {
   BookOpen,
   Bot,
@@ -8,6 +9,7 @@ import {
   CalendarRange,
   ClipboardList,
   FileBadge,
+  FileCheck2,
   FileUser,
   Globe,
   GraduationCap,
@@ -27,6 +29,7 @@ import { useEffect, useState } from 'react';
 
 import { SidebarBrand } from '@/components/layout/sidebar-brand';
 import { useSidebar } from '@/components/layout/sidebar-context';
+import { proposalQueueQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
 import { canAccessDashboardPath } from '@/features/auth/authorization';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 
@@ -91,6 +94,11 @@ const staffNavigationGroups: NavigationGroup[] = [
         icon: GraduationCap,
         label: 'Quản lý ngành',
       },
+      {
+        href: '/dashboard/departments/students',
+        icon: UsersRound,
+        label: 'Quản lý sinh viên',
+      },
     ],
   },
   {
@@ -150,34 +158,65 @@ export function DashboardSidebar({
   };
 
   const isStudent = roleCodes.includes('STUDENT');
+  const isApproverLead =
+    !isStudent &&
+    (roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+      roleCodes.includes('SCHOOL_LEADERSHIP')) &&
+    !roleCodes.includes('SYSTEM_ADMINISTRATOR');
+  const canAccessProposals =
+    !isStudent && canAccessDashboardPath(roleCodes, '/dashboard/final-results', permissions);
+
+  const proposalQueueQuery = useQuery(proposalQueueQueryOptions(canAccessProposals));
+  const pendingProposalCount = proposalQueueQuery.data?.pendingActionCount ?? 0;
 
   const permittedStudentItems = studentNavigationItems.filter((item) =>
     canAccessDashboardPath(roleCodes, item.href, permissions),
   );
 
+  const proposalNavItem: NavigationItem = {
+    badgeCount: pendingProposalCount,
+    href: '/dashboard/final-results',
+    icon: FileCheck2,
+    label: 'Phê duyệt',
+  };
+
   // Filter groups and their permitted items for staff
   const filteredGroups = staffNavigationGroups
-    .map((group) => ({
-      ...group,
-      items: group.items
-        .map((item) => {
-          const itemPath = item.href.split('?')[0];
-          if (item.children && item.children.length > 0) {
-            const filteredChildren = item.children.filter((child) =>
-              canAccessDashboardPath(roleCodes, child.href.split('?')[0], permissions),
-            );
-            if (filteredChildren.length === 0) {
-              return null;
+    .map((group) => {
+      const baseItems =
+        group.id === 'programs'
+          ? isApproverLead
+            ? [proposalNavItem, ...group.items]
+            : [
+                group.items[0],
+                group.items[1],
+                proposalNavItem,
+                ...group.items.slice(2),
+              ]
+          : group.items;
+
+      return {
+        ...group,
+        items: baseItems
+          .map((item) => {
+            const itemPath = item.href.split('?')[0];
+            if (item.children && item.children.length > 0) {
+              const filteredChildren = item.children.filter((child) =>
+                canAccessDashboardPath(roleCodes, child.href.split('?')[0], permissions),
+              );
+              if (filteredChildren.length === 0) {
+                return null;
+              }
+              return {
+                ...item,
+                children: filteredChildren,
+              };
             }
-            return {
-              ...item,
-              children: filteredChildren,
-            };
-          }
-          return canAccessDashboardPath(roleCodes, itemPath, permissions) ? item : null;
-        })
-        .filter((item): item is NavigationItem => item !== null),
-    }))
+            return canAccessDashboardPath(roleCodes, itemPath, permissions) ? item : null;
+          })
+          .filter((item): item is NavigationItem => item !== null),
+      };
+    })
     .filter((group) => !isStudent && group.items.length > 0);
 
   return (

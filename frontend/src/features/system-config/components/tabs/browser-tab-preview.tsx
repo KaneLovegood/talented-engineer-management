@@ -57,10 +57,23 @@ export function BrowserTabPreview({ formState }: BrowserTabPreviewProps) {
           <button
             type="button"
             onClick={() => setIsDarkMode((prev) => !prev)}
-            title={isDarkMode ? 'Xem chế độ sáng' : 'Xem chế độ tối'}
+            aria-label={
+              isDarkMode
+                ? 'Chế độ tối, nhấp để xem chế độ sáng'
+                : 'Chế độ sáng, nhấp để xem chế độ tối'
+            }
+            title={
+              isDarkMode
+                ? 'Chế độ tối • Nhấp để xem chế độ sáng'
+                : 'Chế độ sáng • Nhấp để xem chế độ tối'
+            }
             className="flex size-6 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
           >
-            {isDarkMode ? <Sun className="size-3" /> : <Moon className="size-3" />}
+            {isDarkMode ? (
+              <Moon className="size-3" aria-hidden="true" />
+            ) : (
+              <Sun className="size-3" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>

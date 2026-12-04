@@ -7,7 +7,7 @@ export const DEFAULT_ROLE_LABELS: Record<string, string> = {
   FACULTY_ADMINISTRATOR: 'Giáo vụ Khoa',
   FACULTY_LEADERSHIP_REPRESENTATIVE: 'Lãnh đạo Khoa',
   KSTN_PROGRAM_COORDINATOR: 'Người phụ trách chương trình',
-  MAJOR_HEAD: 'Trưởng Ngành',
+  MAJOR_HEAD: 'Chủ nhiệm ngành',
   SCHOOL_LEADERSHIP: 'Ban giám hiệu',
   SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
 };

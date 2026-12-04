@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { getCycleProposal } from '@/features/admission-cycles/api/admission-cycles.api';
@@ -31,9 +31,12 @@ const PAGE_LIMIT = 20;
 
 export function useProgramClassDetail() {
   const params = useParams();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const programId = (params?.programId as string) || '';
   const classId = (params?.classId as string) || '';
+  const requestedCycleId = searchParams.get('cycleId')?.trim() || null;
 
   const { user } = useRbac();
   const roleCodes = user?.roleCodes ?? [];
@@ -86,7 +89,15 @@ export function useProgramClassDetail() {
       ) ?? null
     );
   }, [programCycles]);
-  const primaryCycle = activeAdmissionCycle ?? programCycles[0] ?? null;
+  const primaryCycle = useMemo(() => {
+    if (requestedCycleId) {
+      const requested = programCycles.find((cycle) => cycle.id === requestedCycleId);
+      if (requested) {
+        return requested;
+      }
+    }
+    return activeAdmissionCycle ?? programCycles[0] ?? null;
+  }, [activeAdmissionCycle, programCycles, requestedCycleId]);
 
   const proposalQuery = useQuery({
     enabled: Boolean(primaryCycle?.id),
@@ -134,6 +145,18 @@ export function useProgramClassDetail() {
     return false;
   }, [user, program]);
   const canManageClasses = canManageStudents;
+  const canSubmitProposal = useMemo(() => {
+    if (!user || !program) {
+      return false;
+    }
+    if (canManageClasses) {
+      return true;
+    }
+    return Boolean(
+      user.roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE') &&
+      user.facultyCodes?.includes(program.facultyCode),
+    );
+  }, [canManageClasses, program, user]);
 
   const unapprovedStudents = useMemo(() => {
     return students.filter(
@@ -158,20 +181,11 @@ export function useProgramClassDetail() {
   const [isAnnounceModalOpen, setIsAnnounceModalOpen] = useState(false);
   const [exportStudentsList, setExportStudentsList] = useState<ClassStudent[]>([]);
   const [isPreparingExport, setIsPreparingExport] = useState(false);
-  const [selectedStudentForView, setSelectedStudentForView] = useState<ClassStudent | null>(null);
   const [studentToEdit, setStudentToEdit] = useState<ClassStudent | null>(null);
   const [studentToMove, setStudentToMove] = useState<ClassStudent | null>(null);
   const [studentToRemove, setStudentToRemove] = useState<ClassStudent | null>(null);
 
   const [isSubmitProposalModalOpen, setIsSubmitProposalModalOpen] = useState(false);
-  const [isForwardModalOpen, setIsForwardModalOpen] = useState(false);
-  const [isRectorModalOpen, setIsRectorModalOpen] = useState(false);
-  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
-  const [isReturnResultModalOpen, setIsReturnResultModalOpen] = useState(false);
-  const [selectedCandidateModal, setSelectedCandidateModal] = useState<{
-    id: string;
-    tab: 'LETTER' | 'CRITERIA';
-  } | null>(null);
 
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
@@ -179,17 +193,13 @@ export function useProgramClassDetail() {
   const [adminReason, setAdminReason] = useState('');
   const [targetMoveClassId, setTargetMoveClassId] = useState('');
 
-  const getTargetCycleId = () => activeAdmissionCycle?.id ?? primaryCycle?.id;
+  const getTargetCycleId = () => primaryCycle?.id ?? activeAdmissionCycle?.id;
 
   const mutations = useProgramClassMutations({
     classId,
     getTargetCycleId,
     programId,
     setIsAnnounceModalOpen,
-    setIsForwardModalOpen,
-    setIsRectorModalOpen,
-    setIsRejectModalOpen,
-    setIsReturnResultModalOpen,
     setIsSubmitProposalModalOpen,
     setStudentToEdit,
     setStudentToMove,
@@ -245,12 +255,7 @@ export function useProgramClassDetail() {
   };
 
   const handleInspectStudent = (student: ClassStudent) => {
-    const candidate = candidateByStudentCodeMap.get(student.studentCode);
-    if (candidate) {
-      setSelectedCandidateModal({ id: candidate.id, tab: 'LETTER' });
-    } else {
-      setSelectedStudentForView(student);
-    }
+    router.push(`/dashboard/programs/${programId}/classes/${classId}/students/${student.id}`);
   };
 
   const openEditModal = (student: ClassStudent) => {
@@ -319,6 +324,7 @@ export function useProgramClassDetail() {
     candidateByStudentCodeMap,
     canManageClasses,
     canManageStudents,
+    canSubmitProposal,
     classId,
     classes,
     classesQuery,
@@ -344,11 +350,7 @@ export function useProgramClassDetail() {
     isAnnounceModalOpen,
     isEditClassModalOpen,
     isExportPdfModalOpen,
-    isForwardModalOpen,
     isPreparingExport,
-    isRectorModalOpen,
-    isRejectModalOpen,
-    isReturnResultModalOpen,
     isSchoolLeadership,
     isSearching: searchQuery !== debouncedSearch,
     isStudent,
@@ -364,9 +366,8 @@ export function useProgramClassDetail() {
     programQuery,
     proposalDetail,
     proposalStatus,
+    requestedCycleId,
     searchQuery,
-    selectedCandidateModal,
-    selectedStudentForView,
     setAdminReason,
     setCurrentPage,
     setEditDob,
@@ -375,13 +376,7 @@ export function useProgramClassDetail() {
     setIsAnnounceModalOpen,
     setIsEditClassModalOpen,
     setIsExportPdfModalOpen,
-    setIsForwardModalOpen,
-    setIsRectorModalOpen,
-    setIsRejectModalOpen,
-    setIsReturnResultModalOpen,
     setIsSubmitProposalModalOpen,
-    setSelectedCandidateModal,
-    setSelectedStudentForView,
     setStudentToEdit,
     setStudentToMove,
     setStudentToRemove,

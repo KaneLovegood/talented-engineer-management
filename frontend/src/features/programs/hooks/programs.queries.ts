@@ -1,6 +1,7 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import {
+  getClassStudent,
   getMyClass,
   getMyStudentProfile,
   getPaginatedPrograms,
@@ -19,6 +20,8 @@ import type {
 export const programQueryKeys = {
   all: ['programs'] as const,
   classes: (programId: string) => ['programs', programId, 'classes'] as const,
+  classStudent: (programId: string, classId: string, studentId: string) =>
+    ['programs', programId, 'classes', classId, 'students', 'detail', studentId] as const,
   classStudents: (programId: string, classId: string, params?: ListClassStudentsParams) =>
     params !== undefined
       ? (['programs', programId, 'classes', classId, 'students', params] as const)
@@ -65,6 +68,18 @@ export const programClassesQueryOptions = (programId: string, enabled = true) =>
     enabled: enabled && Boolean(programId),
     queryFn: () => listProgramClasses(programId),
     queryKey: programQueryKeys.classes(programId),
+  });
+
+export const classStudentDetailQueryOptions = (
+  programId: string,
+  classId: string,
+  studentId: string,
+  enabled = true,
+) =>
+  queryOptions({
+    enabled: enabled && Boolean(programId) && Boolean(classId) && Boolean(studentId),
+    queryFn: () => getClassStudent(programId, classId, studentId),
+    queryKey: programQueryKeys.classStudent(programId, classId, studentId),
   });
 
 export const classStudentsQueryOptions = (

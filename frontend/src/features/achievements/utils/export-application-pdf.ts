@@ -116,12 +116,17 @@ export async function exportApplicationAndStudyPlanPdf(
         logging: false,
         backgroundColor: '#ffffff',
         onclone: (clonedDoc, clonedEl) => {
-          // 0. Hiện lại tài liệu đang bị ẩn bởi toggle xem trước
+          // 0. Hiện lại tài liệu đang bị ẩn bởi toggle xem trước & bỏ chế độ đọc di động để xuất chuẩn A4
           clonedDoc.querySelectorAll('[data-preview-doc].hidden').forEach((node) => {
             if (node instanceof HTMLElement) {
               node.style.setProperty('display', 'block', 'important');
             }
           });
+          clonedDoc
+            .querySelectorAll('.kstn-canvas-mobile-reflow, .kstn-doc-mobile-reflow')
+            .forEach((node) => {
+              node.classList.remove('kstn-canvas-mobile-reflow', 'kstn-doc-mobile-reflow');
+            });
 
           // 1. Reset vị trí cha nếu có relative / fixed
           let parent: HTMLElement | null = clonedEl;
@@ -138,6 +143,10 @@ export async function exportApplicationAndStudyPlanPdf(
             if (parent.style.transform && parent.style.transform !== 'none') {
               parent.style.transform = 'none';
               parent.style.transformOrigin = 'top left';
+            }
+            if (parent.classList.contains('kstn-a4-mobile-sizer')) {
+              parent.style.width = 'auto';
+              parent.style.height = 'auto';
             }
             parent = parent.parentElement;
           }

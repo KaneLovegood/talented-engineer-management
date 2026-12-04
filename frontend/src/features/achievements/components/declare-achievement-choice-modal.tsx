@@ -5,6 +5,7 @@ import { Archive, ChevronRight, FileCheck2, Sparkles, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React, { useState } from 'react';
 
+import { sortCriteriaMandatoryFirst } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
 import { admissionCyclesQueryOptions } from '@/features/achievements/hooks/achievements.queries';
 import type {
   ActiveCycle,
@@ -34,8 +35,8 @@ export function DeclareAchievementChoiceModal({
 
   const selectedCycle: ActiveCycle | null = cycles.find((c) => c.id === selectedCycleId) ?? null;
 
-  const selectableCriteria: ActiveCycleCriterion[] = (selectedCycle?.criteria ?? []).filter(
-    (criterion) => criterion.requiresStudentSelection,
+  const selectableCriteria: ActiveCycleCriterion[] = sortCriteriaMandatoryFirst(
+    (selectedCycle?.criteria ?? []).filter((criterion) => criterion.requiresStudentSelection),
   );
 
   if (!isOpen) {

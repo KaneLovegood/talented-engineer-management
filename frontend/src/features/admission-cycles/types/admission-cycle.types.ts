@@ -314,14 +314,20 @@ export interface CycleProposalCandidateAchievement {
 export interface CycleProposalCandidate {
   academicScore: string;
   achievements?: CycleProposalCandidateAchievement[];
+  avatarUrl?: string | null;
+  classId?: string | null;
   className: string;
+  cohort?: string;
   conductScore: string;
+  dateOfBirth?: string;
+  email?: string;
   id: string;
   isProposed: boolean;
   languageCert: string;
   major: string;
   name: string;
   note: string;
+  phone?: string;
   rank: number | null;
   recommendationStatus: string;
   researchAchievements: string;

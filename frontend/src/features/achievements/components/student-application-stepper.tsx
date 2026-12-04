@@ -279,7 +279,7 @@ export function StudentApplicationStepper({
             profileBlocked: viewState?.profileBlocked === true,
           }) ? (
             <StepperCriteriaPanel
-              criteria={cycle.criteria}
+              criteria={data.orderedCriteria}
               cycle={cycle}
               expandedCriteria={expandedCriteria}
               hasClass={data.hasClass}

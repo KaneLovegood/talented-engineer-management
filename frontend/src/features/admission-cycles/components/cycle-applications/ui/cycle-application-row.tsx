@@ -100,7 +100,7 @@ export function CycleApplicationRow({
       }`}
     >
       {/* Sinh viên kèm chấm trạng thái */}
-      <td className="max-w-[280px] px-4 py-2.5 text-left">
+      <td className="px-4 py-2.5 text-left">
         <div className="flex items-start gap-2.5">
           <div className="pt-1.5">
             <SimpleTooltip content={state.dotLabel}>
@@ -167,14 +167,14 @@ export function CycleApplicationRow({
           criterionEntries.map((entry) => (
             <td
               key={entry.key}
-              className="max-w-[220px] min-w-[140px] px-4 py-2.5 text-left text-xs font-medium text-slate-800 sm:text-sm dark:text-neutral-200"
+              className="px-4 py-2.5 text-left text-xs font-medium text-slate-800 sm:text-sm dark:text-neutral-200"
               title={entry.text}
             >
               <span className="block truncate">{entry.text}</span>
             </td>
           ))
         ) : (
-          <td className="max-w-[220px] min-w-[140px] px-4 py-2.5 text-left text-xs text-slate-700 sm:text-sm dark:text-neutral-300">
+          <td className="px-4 py-2.5 text-left text-xs text-slate-700 sm:text-sm dark:text-neutral-300">
             <span
               className="block truncate font-medium"
               title={state.criterionSubmission?.title || 'Đã nộp'}

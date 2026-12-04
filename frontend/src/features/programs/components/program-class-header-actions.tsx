@@ -12,13 +12,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   MaterialCampaignIcon,
-  MaterialDownloadIcon,
   MaterialEditIcon,
-  MaterialErrorIcon,
   MaterialEventIcon,
-  MaterialMoreHorizIcon,
+  MaterialMoreVertIcon,
   MaterialSendIcon,
-  MaterialVerifiedUserIcon,
 } from '@/components/ui/material-icons';
 import type {
   AdmissionCycle,
@@ -26,23 +23,24 @@ import type {
   CycleProposalStatus,
 } from '@/features/admission-cycles/types/admission-cycle.types';
 import type { ProgramClass } from '@/features/programs/types/programs.types';
+import { cn } from '@/lib/utils';
 
 export interface ProgramClassHeaderActionsProps {
   canManageClasses: boolean;
+  canSubmitProposal?: boolean;
   currentClass?: ProgramClass;
-  isAcademicAffairs: boolean;
+  isAcademicAffairs?: boolean;
   isAnnouncePending?: boolean;
-  isPreparingExport: boolean;
-  isSchoolLeadership: boolean;
+  isSchoolLeadership?: boolean;
   isStudent: boolean;
   isSubmitProposalPending?: boolean;
+  isSystemAdmin?: boolean;
   onOpenAnnounceModal: () => void;
   onOpenEditClass: () => void;
-  onOpenExportPdf: () => void | Promise<void>;
-  onOpenForwardModal: () => void;
-  onOpenRectorModal: () => void;
-  onOpenRejectModal: () => void;
-  onOpenReturnResultModal: () => void;
+  onOpenForwardModal?: () => void;
+  onOpenRectorModal?: () => void;
+  onOpenRejectModal?: () => void;
+  onOpenReturnResultModal?: () => void;
   onOpenSubmitProposalModal: () => void;
   primaryCycle?: AdmissionCycle | null;
   proposalDetail?: CycleProposalDetail | null;
@@ -51,25 +49,20 @@ export interface ProgramClassHeaderActionsProps {
 }
 
 /**
- * Google Material 3 pill action toolbar for the class detail header.
- * Non-interactive workflow states are displayed as tonal chips in `ProgramClassHero`.
+ * Google Drive M3 header action bar for class detail:
+ * - Desktop (`lg+`): all actions displayed directly inline (no overflow menu needed), primary CTA anchored on the right.
+ * - Tablet & mobile (`< lg`): primary CTA stays inline; secondary management links fold into a compact `⋮` button so the header stays a single crisp row.
  */
 export function ProgramClassHeaderActions({
   canManageClasses,
+  canSubmitProposal = canManageClasses,
   currentClass,
-  isAcademicAffairs,
   isAnnouncePending = false,
-  isPreparingExport,
-  isSchoolLeadership,
   isStudent,
   isSubmitProposalPending = false,
+  isSystemAdmin = false,
   onOpenAnnounceModal,
   onOpenEditClass,
-  onOpenExportPdf,
-  onOpenForwardModal,
-  onOpenRectorModal,
-  onOpenRejectModal,
-  onOpenReturnResultModal,
   onOpenSubmitProposalModal,
   primaryCycle,
   proposalDetail,
@@ -80,6 +73,14 @@ export function ProgramClassHeaderActions({
 
   const canGoToCycle = Boolean(primaryCycle && primaryCycle.status !== 'ENDED');
   const canEditClass = Boolean(canManageClasses && currentClass);
+  const canActAsFaculty = isSystemAdmin || canSubmitProposal;
+  const hasProposalCycle = Boolean(primaryCycle);
+
+  const canSubmitDraft =
+    !isStudent &&
+    hasProposalCycle &&
+    canActAsFaculty &&
+    (proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED');
   const canAnnounceInitial = Boolean(
     !isStudent &&
     canManageClasses &&
@@ -97,200 +98,156 @@ export function ProgramClassHeaderActions({
     currentClass.isAnnounced,
   );
 
-  const hasDropdownActions = canEditClass || canGoToCycle || canAnnounceAgain;
+  const hasPrimaryWorkflow = canSubmitDraft || canAnnounceInitial;
+
+  const secondaryCount = Number(canEditClass) + Number(canGoToCycle) + Number(canAnnounceAgain);
+  const hasAnyAction = hasPrimaryWorkflow || secondaryCount > 0;
+  if (!hasAnyAction) {
+    return null;
+  }
+
+  // Nếu chỉ có đúng 1 nút phụ và không có nút quy trình chính, hiện trực tiếp ở mọi kích thước màn hình.
+  const keepSingleSecondaryInline = !hasPrimaryWorkflow && secondaryCount === 1;
+  const foldSecondaryOnCompact = secondaryCount > 0 && !keepSingleSecondaryInline;
+  const secondaryInlineClass = keepSingleSecondaryInline ? 'inline-flex' : 'hidden lg:inline-flex';
+  const compactMenuVisibilityClass = foldSecondaryOnCompact ? 'inline-flex lg:hidden' : null;
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-      {!isStudent ? (
-        <>
-          {/* Ban Giám hiệu */}
-          {isSchoolLeadership && proposalStatus === 'SUBMITTED_TO_RECTOR' ? (
-            <>
-              <Button
-                type="button"
-                shape="pill"
-                size="pill-sm"
-                onClick={onOpenRectorModal}
-                className="h-9 bg-emerald-700 px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-800 sm:h-10 sm:px-5 sm:text-sm"
-                title="Ban Giám hiệu phê duyệt danh sách trúng tuyển chính thức"
-              >
-                <MaterialVerifiedUserIcon className="size-4" />
-                <span className="sm:hidden">Phê duyệt</span>
-                <span className="hidden sm:inline">Phê duyệt danh sách</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                shape="pill"
-                size="pill-sm"
-                onClick={onOpenRejectModal}
-                className="h-9 border-rose-300/90 bg-rose-50/70 px-3.5 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 sm:h-10 sm:px-4 sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
-                title="Yêu cầu điều chỉnh lại danh sách"
-              >
-                <MaterialErrorIcon className="size-4 text-rose-600 dark:text-rose-400" />
-                <span className="sm:hidden">Điều chỉnh</span>
-                <span className="hidden sm:inline">Yêu cầu điều chỉnh</span>
-              </Button>
-            </>
-          ) : null}
-
-          {/* Phòng Đào tạo (nếu không phải BGH) */}
-          {isAcademicAffairs && !isSchoolLeadership ? (
-            <>
-              {proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS' ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="drive-primary"
-                    shape="pill"
-                    size="pill"
-                    onClick={onOpenForwardModal}
-                    title="Phòng Đào tạo thẩm định và trình Ban Giám hiệu phê duyệt"
-                  >
-                    <MaterialVerifiedUserIcon className="size-4" />
-                    <span className="sm:hidden">Trình BGH</span>
-                    <span className="hidden sm:inline">Trình BGH phê duyệt</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    shape="pill"
-                    size="pill-sm"
-                    onClick={onOpenRejectModal}
-                    className="h-9 border-rose-300/90 bg-rose-50/70 px-3.5 text-xs font-semibold text-rose-700 shadow-2xs hover:bg-rose-100 sm:h-10 sm:px-4 sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
-                    title="Yêu cầu điều chỉnh lại danh sách"
-                  >
-                    <MaterialErrorIcon className="size-4 text-rose-600 dark:text-rose-400" />
-                    <span className="sm:hidden">Điều chỉnh</span>
-                    <span className="hidden sm:inline">Yêu cầu điều chỉnh</span>
-                  </Button>
-                </>
-              ) : null}
-              {proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' ? (
-                <Button
-                  type="button"
-                  shape="pill"
-                  size="pill-sm"
-                  onClick={onOpenReturnResultModal}
-                  className="h-9 bg-purple-700 px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-purple-800 sm:h-10 sm:px-5 sm:text-sm"
-                  title="Phòng Đào tạo trả kết quả từ Ban Giám hiệu cho đơn vị phụ trách"
-                >
-                  <MaterialSendIcon className="size-4" />
-                  <span className="sm:hidden">Trả kết quả</span>
-                  <span className="hidden sm:inline">Trả kết quả cho đơn vị</span>
-                </Button>
-              ) : null}
-            </>
-          ) : null}
-
-          {/* Khoa / Quản lý lớp */}
-          {canManageClasses && !isSchoolLeadership && !isAcademicAffairs ? (
-            proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED' ? (
-              <Button
-                type="button"
-                variant="drive-primary"
-                shape="pill"
-                size="pill"
-                onClick={onOpenSubmitProposalModal}
-                disabled={
-                  isSubmitProposalPending || (proposalDetail?.candidates?.length ?? 0) === 0
-                }
-                title={
-                  (proposalDetail?.candidates?.length ?? 0) === 0
-                    ? 'Chưa có sinh viên nào được đưa vào lớp để gửi lên Phòng Đào tạo'
-                    : 'Gửi danh sách sinh viên trúng tuyển toàn chương trình lên Phòng Đào tạo'
-                }
-              >
-                <MaterialSendIcon className="size-4" />
-                <span className="sm:hidden">Gửi PĐT</span>
-                <span className="hidden sm:inline">Gửi danh sách lên PĐT</span>
-              </Button>
-            ) : null
-          ) : null}
-
-          {/* Nút Công bố danh sách lớp (khi chưa công bố) */}
-          {canAnnounceInitial ? (
-            <Button
-              type="button"
-              shape="pill"
-              size="pill-sm"
-              onClick={onOpenAnnounceModal}
-              disabled={isAnnouncePending || studentsCount === 0}
-              className="h-9 bg-emerald-700 px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-800 sm:h-10 sm:px-5 sm:text-sm"
-            >
-              <MaterialCampaignIcon className="size-4" />
-              <span className="sm:hidden">Công bố</span>
-              <span className="hidden sm:inline">Công bố danh sách lớp</span>
-            </Button>
-          ) : null}
-        </>
-      ) : null}
-
-      {/* Nút Xuất danh sách lớp */}
-      {currentClass ? (
+    <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+      {/* 1. Các nút quản lý & điều hướng: hiện trực tiếp trên desktop (lg+), thu gọn vào menu ở mobile/tablet */}
+      {canGoToCycle && primaryCycle ? (
         <Button
           type="button"
           variant="drive-outline"
           shape="pill"
           size="pill"
-          onClick={() => void onOpenExportPdf()}
-          disabled={isPreparingExport || studentsCount === 0}
-          className="px-3.5 sm:px-4.5"
+          onClick={() => router.push(`/dashboard/admission-cycles/${primaryCycle.id}/applications`)}
+          className={cn(secondaryInlineClass, 'px-3.5 sm:px-4')}
+          title="Xem danh sách hồ sơ của đợt xét tuyển"
         >
-          <MaterialDownloadIcon className="text-drive-blue size-4 dark:text-blue-300" />
-          <span className="sm:hidden">{isPreparingExport ? 'Đang tải...' : 'Xuất DS'}</span>
-          <span className="hidden sm:inline">
-            {isPreparingExport ? 'Đang chuẩn bị...' : 'Xuất danh sách lớp'}
-          </span>
+          <MaterialEventIcon className="text-fg-muted size-4" />
+          <span>Xem đợt xét tuyển</span>
         </Button>
       ) : null}
 
-      {/* Menu dropdown gom nhóm các tác vụ phụ & quản trị */}
-      {hasDropdownActions ? (
+      {canEditClass ? (
+        <Button
+          type="button"
+          variant="drive-outline-accent"
+          shape="pill"
+          size="pill"
+          onClick={onOpenEditClass}
+          className={cn(secondaryInlineClass, 'px-3.5 sm:px-4')}
+          title="Chỉnh sửa thông tin lớp học"
+        >
+          <MaterialEditIcon className="size-4" />
+          <span>Chỉnh sửa</span>
+        </Button>
+      ) : null}
+
+      {canAnnounceAgain ? (
+        <Button
+          type="button"
+          variant="drive-outline"
+          shape="pill"
+          size="pill"
+          disabled={isAnnouncePending}
+          onClick={onOpenAnnounceModal}
+          className={cn(secondaryInlineClass, 'px-3.5 sm:px-4')}
+          title="Gửi lại thông báo danh sách lớp cho sinh viên"
+        >
+          <MaterialCampaignIcon className="text-drive-blue size-4 dark:text-blue-300" />
+          <span>Gửi lại thông báo</span>
+        </Button>
+      ) : null}
+
+      {/* 2. Hành động quy trình lớp học (đơn vị quản lý gửi danh sách & công bố lớp) */}
+      {canSubmitDraft ? (
+        <Button
+          type="button"
+          variant="drive-primary"
+          shape="pill"
+          size="pill"
+          onClick={onOpenSubmitProposalModal}
+          disabled={isSubmitProposalPending || (proposalDetail?.candidates?.length ?? 0) === 0}
+          className="px-3.5 sm:px-4.5"
+          title={
+            (proposalDetail?.candidates?.length ?? 0) === 0
+              ? 'Chưa có sinh viên nào được đưa vào lớp để gửi lên Phòng Đào tạo'
+              : 'Gửi danh sách sinh viên trúng tuyển toàn chương trình lên Phòng Đào tạo'
+          }
+        >
+          <MaterialSendIcon className="size-4" />
+          <span>Gửi Phòng Đào tạo</span>
+        </Button>
+      ) : null}
+
+      {canAnnounceInitial ? (
+        <Button
+          type="button"
+          shape="pill"
+          size="pill"
+          onClick={onOpenAnnounceModal}
+          disabled={isAnnouncePending || studentsCount === 0}
+          className="bg-emerald-700 px-3.5 text-white hover:bg-emerald-800 sm:px-4.5"
+          title="Công bố danh sách lớp học chính thức đến sinh viên"
+        >
+          <MaterialCampaignIcon className="size-4" />
+          <span>Công bố lớp</span>
+        </Button>
+      ) : null}
+
+      {/* 4. Menu tràn gọn chỉ xuất hiện trên mobile/tablet (< lg) khi cần thu gọn nút phụ */}
+      {compactMenuVisibilityClass ? (
         <DropdownMenu>
           <DropdownMenuTrigger
             type="button"
-            className="border-line-strong bg-drive-surface text-fg hover:bg-surface-2 dark:hover:bg-surface-3 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold shadow-2xs transition-colors outline-none sm:h-10 sm:px-4 sm:text-sm"
+            aria-label="Thao tác khác"
+            title="Thao tác khác"
+            className={cn(
+              compactMenuVisibilityClass,
+              'border-line-strong/85 bg-drive-surface text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:ring-accent/35 data-[popup-open]:border-line-strong data-[popup-open]:bg-surface-2 data-[popup-open]:text-fg dark:hover:bg-surface-3 size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border shadow-2xs transition-colors outline-none focus-visible:ring-2 sm:size-10',
+            )}
           >
-            <MaterialMoreHorizIcon className="size-4 text-slate-500 dark:text-neutral-400" />
-            <span>Thao tác</span>
+            <MaterialMoreVertIcon className="size-4.5" aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
             side="bottom"
             align="end"
-            className="w-56 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-xl dark:border-neutral-700 dark:bg-[#1e1f20]"
+            sideOffset={8}
+            className="border-line/80 bg-drive-surface w-56 rounded-2xl p-1.5 shadow-[0_10px_28px_rgba(15,23,42,0.10)] dark:border-neutral-700/90 dark:bg-[#1e1f20] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
           >
-            {canEditClass ? (
+            {foldSecondaryOnCompact && canEditClass ? (
               <DropdownMenuItem
                 onClick={onOpenEditClass}
-                className="rounded-xl px-3 py-2 text-xs sm:text-sm"
+                className="min-h-10 gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium sm:min-h-9"
               >
-                <MaterialEditIcon className="size-4 text-slate-500 dark:text-neutral-400" />
-                <span>Tùy chỉnh thông tin</span>
+                <MaterialEditIcon className="text-fg-muted size-4.5 shrink-0" />
+                <span>Chỉnh sửa</span>
               </DropdownMenuItem>
             ) : null}
 
-            {canGoToCycle && primaryCycle ? (
+            {foldSecondaryOnCompact && canGoToCycle && primaryCycle ? (
               <DropdownMenuItem
                 onClick={() =>
                   router.push(`/dashboard/admission-cycles/${primaryCycle.id}/applications`)
                 }
-                className="rounded-xl px-3 py-2 text-xs sm:text-sm"
+                className="min-h-10 gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium sm:min-h-9"
               >
-                <MaterialEventIcon className="size-4 text-slate-500 dark:text-neutral-400" />
-                <span>Đi đến đợt xét tuyển</span>
+                <MaterialEventIcon className="text-fg-muted size-4.5 shrink-0" />
+                <span>Xem đợt xét tuyển</span>
               </DropdownMenuItem>
             ) : null}
 
-            {canAnnounceAgain ? (
+            {foldSecondaryOnCompact && canAnnounceAgain ? (
               <>
                 {canEditClass || canGoToCycle ? <DropdownMenuSeparator /> : null}
                 <DropdownMenuItem
                   onClick={onOpenAnnounceModal}
                   disabled={isAnnouncePending}
-                  className="rounded-xl px-3 py-2 text-xs sm:text-sm"
+                  className="min-h-10 gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium sm:min-h-9"
                 >
-                  <MaterialCampaignIcon className="text-drive-blue size-4 dark:text-blue-300" />
+                  <MaterialCampaignIcon className="text-drive-blue size-4.5 shrink-0 dark:text-blue-300" />
                   <span>Gửi lại thông báo</span>
                 </DropdownMenuItem>
               </>

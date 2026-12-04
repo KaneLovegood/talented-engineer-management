@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { notification } from '@/lib/notification';
 
+import { resolveFormKeyFromHref } from '../lib/route-meta';
 import { MAX_WORKSPACE_TABS, type WorkspaceFormKey } from '../types';
 import { useWorkspaceTabsStore } from '../workspace-tabs.store';
 
@@ -34,22 +35,48 @@ export function useWorkspaceFormDraft<T>({
   restoredFromDraft: boolean;
 } {
   const activeTabId = useWorkspaceTabsStore((state) => state.activeTabId);
+  const activeTabHref = useWorkspaceTabsStore(
+    (state) => state.tabs.find((tab) => tab.id === state.activeTabId)?.href ?? '',
+  );
   const isHydrated = useWorkspaceTabsStore((state) => state.isHydrated);
   const setFormDraft = useWorkspaceTabsStore((state) => state.setFormDraft);
   const clearFormDraft = useWorkspaceTabsStore((state) => state.clearFormDraft);
 
   const [restoredFromDraft, setRestoredFromDraft] = useState(false);
+  const ownerTabIdRef = useRef('');
   const restoredTabKeyRef = useRef<string | null>(null);
   const skipNextSaveRef = useRef(false);
+  const hasPendingSaveRef = useRef(false);
+  const suppressedFlushRef = useRef(false);
   const onRestoreRef = useRef(onRestore);
-  onRestoreRef.current = onRestore;
+  const latestValueRef = useRef(value);
+  const latestMetaRef = useRef({ enabled, isDirty, serializedValue: '' });
 
   const serializedValue = JSON.stringify(value);
+
+  useEffect(() => {
+    onRestoreRef.current = onRestore;
+  }, [onRestore]);
+
+  useEffect(() => {
+    latestValueRef.current = value;
+  }, [value]);
 
   useEffect(() => {
     if (!enabled || !isHydrated || !activeTabId) {
       return;
     }
+    // Avoid re-binding to a newly activated tab that does not own this form (e.g. a child tab
+    // opened from this form while Next.js is still unmounting the parent route).
+    if (
+      ownerTabIdRef.current &&
+      ownerTabIdRef.current !== activeTabId &&
+      resolveFormKeyFromHref(activeTabHref) !== formKey
+    ) {
+      return;
+    }
+    ownerTabIdRef.current = activeTabId;
+
     const tabKey = `${activeTabId}:${formKey}`;
     if (restoredTabKeyRef.current === tabKey) {
       return;
@@ -62,13 +89,18 @@ export function useWorkspaceFormDraft<T>({
       onRestoreRef.current(saved);
       setRestoredFromDraft(true);
     }
-  }, [activeTabId, formKey, enabled, isHydrated]);
+  }, [activeTabHref, activeTabId, enabled, formKey, isHydrated]);
 
   useEffect(() => {
+    latestMetaRef.current = { enabled, isDirty, serializedValue };
     if (!enabled || !isHydrated || !activeTabId) {
       return;
     }
-    const tabKey = `${activeTabId}:${formKey}`;
+    const targetTabId = ownerTabIdRef.current;
+    if (!targetTabId || targetTabId !== activeTabId) {
+      return;
+    }
+    const tabKey = `${targetTabId}:${formKey}`;
     if (restoredTabKeyRef.current !== tabKey) {
       return;
     }
@@ -77,16 +109,24 @@ export function useWorkspaceFormDraft<T>({
       return;
     }
 
+    suppressedFlushRef.current = false;
+    hasPendingSaveRef.current = true;
+
     const timer = window.setTimeout(() => {
-      if (isDirty) {
+      hasPendingSaveRef.current = false;
+      const latest = latestMetaRef.current;
+      if (!latest.enabled || suppressedFlushRef.current) {
+        return;
+      }
+      if (latest.isDirty) {
         try {
-          const parsed = JSON.parse(serializedValue) as T;
-          setFormDraft(activeTabId, formKey, parsed);
+          const parsed = JSON.parse(latest.serializedValue) as T;
+          setFormDraft(targetTabId, formKey, parsed);
         } catch {
-          setFormDraft(activeTabId, formKey, value);
+          setFormDraft(targetTabId, formKey, latestValueRef.current);
         }
       } else {
-        clearFormDraft(activeTabId, formKey);
+        clearFormDraft(targetTabId, formKey);
       }
     }, DRAFT_SAVE_DEBOUNCE_MS);
 
@@ -100,12 +140,42 @@ export function useWorkspaceFormDraft<T>({
     isHydrated,
     serializedValue,
     setFormDraft,
-    value,
   ]);
 
+  // Synchronously flush any pending debounced draft to the owning tab when switching away
+  // (e.g. clicking a child-tab link such as "Cấu hình") or unmounting the form.
+  useEffect(() => {
+    const capturedOwnerTabId = ownerTabIdRef.current;
+    return () => {
+      const flushTabId =
+        ownerTabIdRef.current.length > 0 ? ownerTabIdRef.current : capturedOwnerTabId;
+      if (!flushTabId || !hasPendingSaveRef.current || suppressedFlushRef.current) {
+        return;
+      }
+      const latest = latestMetaRef.current;
+      if (!latest.enabled) {
+        return;
+      }
+      hasPendingSaveRef.current = false;
+      if (latest.isDirty) {
+        try {
+          const parsed = JSON.parse(latest.serializedValue) as T;
+          setFormDraft(flushTabId, formKey, parsed);
+        } catch {
+          setFormDraft(flushTabId, formKey, latestValueRef.current);
+        }
+      } else {
+        clearFormDraft(flushTabId, formKey);
+      }
+    };
+  }, [activeTabId, clearFormDraft, formKey, setFormDraft]);
+
   const clearDraft = useCallback(() => {
-    if (activeTabId) {
-      clearFormDraft(activeTabId, formKey);
+    suppressedFlushRef.current = true;
+    hasPendingSaveRef.current = false;
+    const targetTabId = ownerTabIdRef.current.length > 0 ? ownerTabIdRef.current : activeTabId;
+    if (targetTabId) {
+      clearFormDraft(targetTabId, formKey);
     }
   }, [activeTabId, clearFormDraft, formKey]);
 

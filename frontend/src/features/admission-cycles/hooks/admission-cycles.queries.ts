@@ -8,6 +8,7 @@ import {
   getCycleRosterPreview,
   listAdmissionCycles,
   listCycleApplications,
+  listCycleProposals,
   listPaginatedAdmissionCycles,
 } from '@/features/admission-cycles/api/admission-cycles.api';
 import type {
@@ -69,6 +70,7 @@ export const admissionCycleQueryKeys = {
       },
     ] as const,
   endSummary: (cycleId: string) => ['admission-cycles', cycleId, 'end-summary'] as const,
+  proposals: () => ['admission-cycles', 'proposals'] as const,
   publicationSummary: (cycleId: string) => ['admission-cycles', cycleId, 'end-summary'] as const,
   rosterPreview: (programId: string) => ['admission-cycles', 'roster-preview', programId] as const,
 };
@@ -153,5 +155,13 @@ export const cycleApplicationsQueryOptions = (cycleId: string, enabled = true) =
     enabled: enabled && Boolean(cycleId),
     queryFn: () => listCycleApplications(cycleId),
     queryKey: admissionCycleQueryKeys.applications(cycleId),
+    staleTime: 15_000,
+  });
+
+export const proposalQueueQueryOptions = (enabled = true) =>
+  queryOptions({
+    enabled,
+    queryFn: () => listCycleProposals(),
+    queryKey: admissionCycleQueryKeys.proposals(),
     staleTime: 15_000,
   });

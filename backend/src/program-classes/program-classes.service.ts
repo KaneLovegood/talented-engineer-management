@@ -10,6 +10,7 @@ import {
 
 import type { AuthUser } from '../auth/auth.types';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ClassStudentApplicationsService } from './class-student-applications.service';
 import { ProgramClassesRepository } from './program-classes.repository';
 
 interface ProgramRecord {
@@ -146,6 +147,8 @@ export class ProgramClassesService {
     private readonly repository: ProgramClassesRepositoryPort,
     @Optional()
     private readonly notificationsService?: NotificationsService,
+    @Optional()
+    private readonly studentApplicationsService?: ClassStudentApplicationsService,
   ) {}
 
   async listClasses(user: AuthUser, programId: string) {
@@ -384,14 +387,21 @@ export class ProgramClassesService {
     const programClass = await this.getClass(programId, classId);
     await this.assertCanReadClass(user, program, programClass);
     const enrollment = await this.assertStudentInClass(programId, classId, studentId);
-    const [student, profile] = await Promise.all([
+    const isStaff = !user.roleCodes.includes('STUDENT');
+    const [student, profile, applications] = await Promise.all([
       this.repository.findStudent(studentId),
       this.repository.findProfile(studentId),
+      isStaff && this.studentApplicationsService
+        ? this.studentApplicationsService.findStudentApplications(programId, studentId)
+        : Promise.resolve([]),
     ]);
     if (!student) {
       throw new NotFoundException('Không tìm thấy sinh viên.');
     }
-    return this.presentStudent(user, { enrollment, profile, user: student });
+    return {
+      ...this.presentStudent(user, { enrollment, profile, user: student }),
+      applications,
+    };
   }
 
   async getMyProfile(user: AuthUser) {

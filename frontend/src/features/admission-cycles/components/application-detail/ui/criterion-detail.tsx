@@ -54,7 +54,6 @@ export function CriterionDetail({
 }: CriterionDetailProps) {
   const displayAutoScore = Number(autoScore ?? 0);
   const displayMaxScore = Number(maxScore ?? selectedCriterion?.maxScore ?? 10);
-  const displayMaxScoreLabel = displayMaxScore.toFixed(2);
   const currentActiveScore = Number(
     isAutoScored === false ? (activeScore ?? displayAutoScore) : displayAutoScore,
   );
@@ -63,6 +62,7 @@ export function CriterionDetail({
   const criterionTitle = selectedCriterion?.name || selectedSnap?.title || 'Chi tiết tiêu chí';
   const snapTitle = selectedSnap?.title || selectedSnap?.name || '';
   const showDistinctSnapTitle = Boolean(snapTitle && snapTitle !== criterionTitle);
+  const hasBadges = Boolean(selectedCriterion?.isMandatory || reviewStatus || isResubmitted);
 
   const toggleScoreEditor = () => {
     setDraftScore(currentActiveScore);
@@ -78,73 +78,80 @@ export function CriterionDetail({
       >
         <div className="bg-drive-blue h-2.5 w-full" aria-hidden="true" />
 
-        <div className="p-5 sm:px-6 sm:py-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="p-4 sm:px-6 sm:py-5">
+          <div className="flex flex-col gap-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
             <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {selectedCriterion?.isMandatory && (
-                  <span className="inline-flex items-center rounded-full border border-rose-200/90 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300">
-                    Bắt buộc
-                  </span>
-                )}
+              {hasBadges && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {selectedCriterion?.isMandatory && (
+                    <span className="inline-flex shrink-0 items-center rounded-full border border-rose-200/90 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-rose-700 sm:px-2.5 sm:text-xs dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300">
+                      Bắt buộc
+                    </span>
+                  )}
 
-                {reviewStatus ? (
-                  <span
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
-                      reviewStatusClass(reviewStatus),
-                    )}
-                  >
+                  {reviewStatus ? (
                     <span
-                      className={cn('size-1.5 rounded-full', reviewStatusDotClass(reviewStatus))}
-                      aria-hidden="true"
-                    />
-                    <span>{reviewStatusNames[reviewStatus] || reviewStatus}</span>
-                  </span>
-                ) : null}
+                      className={cn(
+                        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap sm:px-2.5 sm:text-xs',
+                        reviewStatusClass(reviewStatus),
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'size-1.5 shrink-0 rounded-full',
+                          reviewStatusDotClass(reviewStatus),
+                        )}
+                        aria-hidden="true"
+                      />
+                      <span>{reviewStatusNames[reviewStatus] || reviewStatus}</span>
+                    </span>
+                  ) : null}
 
-                {isResubmitted && (
-                  <span className="inline-flex items-center rounded-full border border-amber-200/90 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200">
-                    Nộp lại
-                  </span>
-                )}
-              </div>
+                  {isResubmitted && (
+                    <span className="inline-flex shrink-0 items-center rounded-full border border-amber-200/90 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-amber-800 sm:px-2.5 sm:text-xs dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200">
+                      Nộp lại
+                    </span>
+                  )}
+                </div>
+              )}
 
-              <h1 className="text-lg leading-snug font-bold text-slate-900 sm:text-xl dark:text-neutral-100">
+              <h1 className="text-base leading-snug font-bold text-slate-900 [overflow-wrap:anywhere] sm:text-xl dark:text-neutral-100">
                 {criterionTitle}
               </h1>
 
               {showDistinctSnapTitle && (
-                <p className="text-xs font-medium text-slate-500 dark:text-neutral-400">
+                <p className="text-xs font-medium text-slate-500 [overflow-wrap:anywhere] dark:text-neutral-400">
                   {snapTitle}
                 </p>
               )}
             </div>
 
-            <div className="flex shrink-0 flex-col items-end gap-1.5">
-              <div className="bg-drive-bg flex items-baseline gap-1 rounded-xl px-3.5 py-2 tabular-nums dark:bg-neutral-800">
-                <span className="text-drive-blue text-xl font-bold tracking-tight dark:text-blue-300">
-                  {displayAutoScore.toFixed(2)}
-                </span>
-                <span className="text-xs font-semibold text-slate-500 dark:text-neutral-400">
-                  / {displayMaxScoreLabel}đ
-                </span>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 sm:shrink-0 sm:flex-col sm:items-end sm:justify-start sm:gap-1.5 sm:border-t-0 sm:pt-0 dark:border-neutral-800">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:flex-col sm:items-end sm:gap-1.5">
+                <div className="bg-drive-bg inline-flex items-baseline gap-1.5 rounded-xl px-3 py-1.5 tabular-nums sm:flex-col sm:items-end sm:gap-0.5 sm:px-3.5 sm:py-2 dark:bg-neutral-800">
+                  <span className="text-[11px] font-semibold whitespace-nowrap text-slate-500 dark:text-neutral-400">
+                    Máy chấm
+                  </span>{' '}
+                  <span className="text-drive-blue text-lg leading-none font-bold tracking-tight sm:text-xl dark:text-blue-300">
+                    {displayAutoScore.toFixed(2)}đ
+                  </span>
+                </div>
 
-              {isAutoScored === false && (
-                <span className="text-fg-muted inline-flex items-baseline gap-1 text-[11px] font-semibold tabular-nums">
-                  Chấm tay
-                  <strong className="text-accent text-xs font-bold">
-                    {currentActiveScore.toFixed(2)}đ
-                  </strong>
-                </span>
-              )}
+                {isAutoScored === false && (
+                  <span className="text-fg-muted inline-flex items-baseline gap-1 text-[11px] font-semibold whitespace-nowrap tabular-nums">
+                    Chấm tay{' '}
+                    <strong className="text-accent text-xs font-bold">
+                      {currentActiveScore.toFixed(2)}đ
+                    </strong>
+                  </span>
+                )}
+              </div>
 
               {canEditScore && onSaveManualScore && (
                 <button
                   type="button"
                   onClick={toggleScoreEditor}
-                  className="text-drive-blue hover:bg-drive-blue-container/40 inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors dark:text-blue-300"
+                  className="text-drive-blue hover:bg-drive-blue-container/40 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:py-1 dark:text-blue-300"
                 >
                   <Pencil className="size-3" aria-hidden="true" />
                   <span>{isEditingScore ? 'Đóng chấm tay' : 'Chấm tay'}</span>
@@ -154,8 +161,8 @@ export function CriterionDetail({
           </div>
 
           {canEditScore && isEditingScore && onSaveManualScore && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-3.5 dark:border-neutral-800">
-              <div className="flex items-center gap-2 tabular-nums">
+            <div className="mt-3.5 flex flex-col gap-3 border-t border-slate-200/70 pt-3.5 sm:mt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between dark:border-neutral-800">
+              <div className="flex flex-wrap items-center gap-2 tabular-nums">
                 <label
                   htmlFor="criterion-manual-score"
                   className="text-xs font-semibold text-slate-600 dark:text-neutral-300"
@@ -179,11 +186,11 @@ export function CriterionDetail({
                   className="focus:border-drive-blue focus:ring-drive-blue/15 h-9 w-24 rounded-lg border border-slate-300 bg-white px-2.5 text-center text-base font-bold text-slate-900 focus:ring-2 focus:outline-none sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
                 />
                 <span className="text-xs text-slate-500 dark:text-neutral-400">
-                  / {displayMaxScoreLabel}đ (Hệ thống: {displayAutoScore.toFixed(2)}đ)
+                  đ (Máy chấm: {displayAutoScore.toFixed(2)}đ)
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 {isAutoScored === false && onRestoreAutoScore && (
                   <Button
                     type="button"
@@ -237,7 +244,7 @@ export function CriterionDetail({
       {/* Thẻ tệp minh chứng đính kèm */}
       <section
         aria-label="Minh chứng đính kèm"
-        className="rounded-xl border border-[#dadce0] bg-white px-5 py-4 shadow-2xs sm:px-6 sm:py-5 dark:border-neutral-800 dark:bg-neutral-900"
+        className="rounded-xl border border-[#dadce0] bg-white px-4 py-4 shadow-2xs sm:px-6 sm:py-5 dark:border-neutral-800 dark:bg-neutral-900"
       >
         <h3 className="text-sm font-medium text-slate-800 dark:text-neutral-200">
           Minh chứng đính kèm ({evidenceFiles.length})

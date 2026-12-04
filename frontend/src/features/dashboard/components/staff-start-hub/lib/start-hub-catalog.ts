@@ -159,9 +159,9 @@ export const MODULE_ITEMS: StartHubItem[] = [
   },
   {
     id: 'final-results',
-    title: 'Kết quả xét tuyển',
-    shortTitle: 'Kết quả xét',
-    description: 'Danh sách trúng tuyển, phê duyệt tờ trình và công bố kết quả',
+    title: 'Phê duyệt',
+    shortTitle: 'Phê duyệt',
+    description: 'Danh sách trúng tuyển, phê duyệt và công bố kết quả',
     href: '/dashboard/final-results',
     icon: Award,
     keywords: 'ket qua xet tuyen trung tuyen dau to trinh phe duyet cong bo',

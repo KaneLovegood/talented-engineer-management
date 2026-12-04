@@ -71,6 +71,12 @@ export class ProgramCyclesController {
     return this.cyclesService.getRosterPreview(user, programId);
   }
 
+  @Get('proposals')
+  @RequireAnyPermission('PROGRAM_CYCLE_READ', 'PROGRAM_APPROVE')
+  listProposals(@CurrentUser() user: AuthUser) {
+    return this.cyclesService.listCycleProposals(user);
+  }
+
   @Get()
   @RequirePermission('PROGRAM_CYCLE_READ')
   list(@CurrentUser() user: AuthUser, @Query() query: ListCyclesQueryDto) {

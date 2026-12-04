@@ -835,6 +835,12 @@ table thead th {
   white-space: nowrap;
 }
 
+/* Printed A4 appendix sheets keep crisp document ink color and allow multi-line column headers. */
+.appendix-page-sheet table thead th {
+  color: inherit;
+  white-space: normal;
+}
+
 .tnum {
   font-variant-numeric: tabular-nums;
 }
@@ -972,6 +978,64 @@ table thead th {
   }
 }
 
+@keyframes task-strike-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes task-rail-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ok) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+
+@keyframes task-badge-countdown {
+  0% {
+    opacity: 0.35;
+    transform: translateY(-4px) scale(1.22);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(1px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes task-check-fill {
+  0% {
+    transform: scale(0.75);
+  }
+  55% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes task-title-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-4px);
+  }
+  72% {
+    transform: translateY(1px);
+  }
+}
+
 .review-complete-ring {
   opacity: 0;
 }
@@ -1027,6 +1091,27 @@ table thead th {
 
   .review-complete-progress {
     animation: review-complete-progress 2000ms linear forwards;
+  }
+
+  .task-strike-draw {
+    transform-origin: left center;
+    animation: task-strike-draw 380ms cubic-bezier(0.22, 1, 0.36, 1) 240ms backwards;
+  }
+
+  .task-rail-pulse {
+    animation: task-rail-pulse 900ms cubic-bezier(0.16, 1, 0.3, 1) 2;
+  }
+
+  .task-badge-countdown {
+    animation: task-badge-countdown 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .task-check-fill {
+    animation: task-check-fill 340ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  .task-title-hop {
+    animation: task-title-hop 460ms cubic-bezier(0.34, 1.56, 0.64, 1) 180ms both;
   }
 }
 
@@ -1089,6 +1174,8 @@ table thead th {
   --theme-toast-error-bg: #ffefed;
   --theme-toast-error-text: #a3221a;
   --theme-toast-error-border: #f0b7b2;
+  --theme-table-header: #d3e3fd;
+  --theme-table-header-text: #041e49;
   --theme-table-row-hover: #f4f8fe;
   --color-blue-50: #eaf3ff;
   --color-blue-100: #d3e3fd;

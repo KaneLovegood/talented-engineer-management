@@ -250,3 +250,22 @@ export function buildSupplementGroups(
   }
   return [...groups.values()];
 }
+
+/**
+ * Đưa toàn bộ tiêu chí bắt buộc lên đầu danh sách nhưng vẫn giữ nguyên thứ tự tương đối
+ * bên trong nhóm bắt buộc và nhóm tùy chọn.
+ */
+export function sortCriteriaMandatoryFirst<T extends { isMandatory?: boolean }>(
+  criteria: readonly T[],
+): T[] {
+  const mandatory: T[] = [];
+  const optional: T[] = [];
+  for (const criterion of criteria) {
+    if (criterion.isMandatory) {
+      mandatory.push(criterion);
+    } else {
+      optional.push(criterion);
+    }
+  }
+  return [...mandatory, ...optional];
+}

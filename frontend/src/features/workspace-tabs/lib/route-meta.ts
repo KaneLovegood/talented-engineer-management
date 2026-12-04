@@ -8,6 +8,7 @@ import {
   CalendarRange,
   ClipboardList,
   FileBadge,
+  FileCheck,
   FileText,
   FileUser,
   Globe,
@@ -42,6 +43,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   'calendar-range': CalendarRange,
   'clipboard-list': ClipboardList,
   'file-badge': FileBadge,
+  'file-check': FileCheck,
   'file-text': FileText,
   'file-user': FileUser,
   globe: Globe,
@@ -75,6 +77,11 @@ const EXACT_ROUTE_META: Record<string, WorkspaceRouteMeta> = {
     iconKey: 'calendar-plus',
     formKey: 'admission-cycle-create',
   },
+  '/dashboard/final-results': {
+    title: 'Phê duyệt',
+    iconKey: 'file-check',
+    formKey: null,
+  },
   '/dashboard/scoring': { title: 'Tiêu chí đánh giá', iconKey: 'clipboard-list', formKey: null },
   '/dashboard/templates': { title: 'Thư viện mẫu', iconKey: 'book-open', formKey: null },
   '/dashboard/templates/new': {
@@ -90,6 +97,11 @@ const EXACT_ROUTE_META: Record<string, WorkspaceRouteMeta> = {
   '/dashboard/departments/majors': {
     title: 'Quản lý ngành',
     iconKey: 'graduation-cap',
+    formKey: null,
+  },
+  '/dashboard/departments/students': {
+    title: 'Quản lý sinh viên',
+    iconKey: 'users-round',
     formKey: null,
   },
   '/dashboard/departments': { title: 'Cơ cấu tổ chức', iconKey: 'building-2', formKey: null },
@@ -126,10 +138,17 @@ const EXACT_ROUTE_META: Record<string, WorkspaceRouteMeta> = {
     iconKey: 'user-check',
     formKey: null,
   },
-  '/dashboard/final-results': { title: 'Kết quả xét tuyển', iconKey: 'award', formKey: null },
 };
 
 const DYNAMIC_ROUTE_META: Array<{ pattern: RegExp; meta: WorkspaceRouteMeta }> = [
+  {
+    pattern: /^\/dashboard\/final-results\/[^/]+$/,
+    meta: { title: 'Chi tiết phê duyệt', iconKey: 'file-check', formKey: null },
+  },
+  {
+    pattern: /^\/dashboard\/programs\/[^/]+\/classes\/[^/]+\/students\/[^/]+$/,
+    meta: { title: 'Hồ sơ sinh viên', iconKey: 'user', formKey: null },
+  },
   {
     pattern: /^\/dashboard\/programs\/[^/]+\/classes\/[^/]+$/,
     meta: { title: 'Chi tiết lớp học', iconKey: 'users-round', formKey: null },

@@ -94,7 +94,10 @@ export function CycleCreateDetailsSurface({
     };
 
   const selectedCriteriaVersion = useMemo(
-    () => availableVersions.find((version) => version.id === scoringRuleSetVersionId) ?? null,
+    () =>
+      availableVersions.find(
+        (version) => version.id === scoringRuleSetVersionId && version.selectable !== false,
+      ) ?? null,
     [availableVersions, scoringRuleSetVersionId],
   );
   const selectableCount = useMemo(
@@ -215,8 +218,11 @@ export function CycleCreateDetailsSurface({
         {criteriaContent}
       </CycleFormBand>
 
-      {!isRosterCycle && (
-        <CycleFormBand title="Mẫu giấy tờ">
+      {!isRosterCycle && selectedCriteriaVersion && (
+        <CycleFormBand
+          title="Mẫu giấy tờ"
+          className="animate-in fade-in-0 slide-in-from-top-1 duration-200 motion-reduce:animate-none"
+        >
           <CycleCreateTemplatesSection
             isLoadingTemplates={isLoadingTemplates}
             isTemplatesError={isTemplatesError}

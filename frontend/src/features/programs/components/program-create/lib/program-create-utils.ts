@@ -14,6 +14,8 @@ import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admis
 import { updateProgramStatus } from '@/features/programs/api/programs.api';
 import { programQueryKeys } from '@/features/programs/hooks/programs.queries';
 import type { CreatedProgram } from '@/features/programs/types/programs.types';
+import { MAX_WORKSPACE_TABS } from '@/features/workspace-tabs/types';
+import { useWorkspaceTabsStore } from '@/features/workspace-tabs/workspace-tabs.store';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
@@ -247,6 +249,47 @@ interface CreateWithDraftCycleParams {
   totalCapacity: number;
 }
 
+interface OpenDraftCycleInWorkspaceTabParams {
+  cycleEditHref: string;
+  programDetailHref: string;
+  router: AppRouterInstance;
+}
+
+/**
+ * Transitions the current workspace tab from program creation to the newly created program detail
+ * and opens the newly created draft admission cycle in a sibling child tab right beside it so the
+ * user can quickly switch back to the program tab.
+ */
+export function openDraftCycleInWorkspaceTab({
+  cycleEditHref,
+  programDetailHref,
+  router,
+}: OpenDraftCycleInWorkspaceTabParams): void {
+  const workspaceStore = useWorkspaceTabsStore.getState();
+
+  if (workspaceStore.isHydrated && workspaceStore.tabs.length > 0) {
+    if (workspaceStore.tabs.length >= MAX_WORKSPACE_TABS) {
+      notification.warning(
+        `Đã đạt tối đa ${MAX_WORKSPACE_TABS} tab đang mở. Đang chuyển sang đợt xét tuyển trong tab hiện tại.`,
+      );
+      router.push(cycleEditHref);
+      router.refresh();
+      return;
+    }
+
+    const parentTabId = workspaceStore.activeTabId.length > 0 ? workspaceStore.activeTabId : null;
+    workspaceStore.syncActiveTabRoute(programDetailHref);
+    workspaceStore.openNewTab(cycleEditHref, {
+      activate: true,
+      insertAfterActive: true,
+      openerTabId: parentTabId,
+    });
+  }
+
+  router.push(cycleEditHref);
+  router.refresh();
+}
+
 export async function createProgramWithDraftCycleAction({
   created,
   queryClient,
@@ -298,8 +341,11 @@ export async function createProgramWithDraftCycleAction({
     notification.success(
       'Đã tạo chương trình, kích hoạt và tạo đợt xét tuyển nháp. Hãy cấu hình thêm cho đợt này.',
     );
-    router.push(`/dashboard/admission-cycles/${cycle.id}/edit`);
-    router.refresh();
+    openDraftCycleInWorkspaceTab({
+      cycleEditHref: `/dashboard/admission-cycles/${cycle.id}/edit`,
+      programDetailHref: `/dashboard/programs/${created.id}`,
+      router,
+    });
   } catch (cause) {
     notification.error(
       getApiErrorMessage(cause, {

@@ -185,7 +185,7 @@ export function ProgramClassStudentCards({
                 #{stt}
               </span>
               <span className="text-drive-blue font-semibold group-hover:underline dark:text-blue-300">
-                {hasCandidate ? 'Xem hồ sơ ứng viên' : 'Xem hồ sơ'}
+                Xem hồ sơ
               </span>
             </div>
           </article>

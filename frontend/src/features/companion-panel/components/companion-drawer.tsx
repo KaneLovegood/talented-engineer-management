@@ -14,6 +14,7 @@ interface CompanionDrawerProps {
   onClose: () => void;
   onSelectTool?: (tool: CompanionTool) => void;
   unreadMessagesCount?: number;
+  pendingTasksCount?: number;
   fullView?: boolean;
   children: ReactNode;
 }
@@ -34,6 +35,7 @@ export function CompanionDrawer({
   onClose,
   onSelectTool,
   unreadMessagesCount = 0,
+  pendingTasksCount = 0,
   fullView = false,
   children,
 }: CompanionDrawerProps) {
@@ -139,15 +141,27 @@ export function CompanionDrawer({
                   const Icon = tool.icon;
                   const normalizedActive = activeTool === 'contacts' ? 'messages' : activeTool;
                   const isActive = normalizedActive === tool.id;
-                  const badgeCount = tool.id === 'messages' ? unreadMessagesCount : 0;
+                  const badgeCount =
+                    tool.id === 'messages'
+                      ? unreadMessagesCount
+                      : tool.id === 'tasks'
+                        ? pendingTasksCount
+                        : 0;
+                  const badgeClass =
+                    tool.id === 'tasks' ? 'bg-accent text-accent-on' : 'bg-danger text-white';
                   const label =
-                    badgeCount > 0 ? `${tool.label} (${badgeCount} chưa đọc)` : tool.label;
+                    badgeCount > 0
+                      ? tool.id === 'tasks'
+                        ? `${tool.label} (${badgeCount} việc cần làm)`
+                        : `${tool.label} (${badgeCount} chưa đọc)`
+                      : tool.label;
 
                   return (
                     <button
                       key={tool.id}
                       type="button"
                       role="tab"
+                      data-companion-tool={tool.id}
                       aria-selected={isActive}
                       aria-label={label}
                       title={label}
@@ -165,7 +179,7 @@ export function CompanionDrawer({
                       {badgeCount > 0 && (
                         <span
                           aria-hidden="true"
-                          className="bg-danger absolute top-0.5 right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-1 text-[9px] leading-none font-bold text-white"
+                          className={`${badgeClass} absolute top-0.5 right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-1 text-[9px] leading-none font-bold`}
                         >
                           {badgeCount > 99 ? '99+' : badgeCount}
                         </span>

@@ -225,7 +225,8 @@ describe('application detail overview UI', () => {
       }),
     );
 
-    expect(el.textContent).toContain('130.00');
+    expect(el.textContent).toMatch(/Máy chấm\s*130\.00đ/);
+    expect(el.textContent).not.toContain('145.00');
     expect(el.textContent).toMatch(/Chấm tay\s*120\.00đ/);
     expect(el.textContent).not.toContain('Tự chấm');
     expect(el.textContent).not.toContain('Sửa điểm');
@@ -237,5 +238,6 @@ describe('application detail overview UI', () => {
       manualButton?.click();
     });
     expect(el.textContent).toContain('Đóng chấm tay');
+    expect(el.textContent).not.toContain('145.00');
   });
 });

@@ -61,6 +61,7 @@ import { CycleCriteriaScope } from './services/cycle-criteria-scope';
 import { CycleLifecycle } from './services/cycle-lifecycle';
 import { mapCycle } from './services/cycle-mapper';
 import { CycleMutations } from './services/cycle-mutations';
+import { CycleProposalList } from './services/cycle-proposal-list';
 import { CycleProposalRead } from './services/cycle-proposal-read';
 import { CycleProposalWorkflow } from './services/cycle-proposal-workflow';
 import { CycleQueries } from './services/cycle-queries';
@@ -80,6 +81,7 @@ export class ProgramCyclesService {
   private readonly mutations: CycleMutations;
   private readonly applications: CycleApplications;
   private readonly paper: PaperIntake;
+  private readonly proposalList: CycleProposalList;
   private readonly proposalRead: CycleProposalRead;
   private readonly proposals: CycleProposalWorkflow;
 
@@ -172,6 +174,13 @@ export class ProgramCyclesService {
       applicationLookups,
       this.access,
       this.audit,
+    );
+    this.proposalList = new CycleProposalList(
+      cycleModel,
+      programModel,
+      facultyModel,
+      authUserModel,
+      enrollmentModel,
     );
     this.proposalRead = new CycleProposalRead(
       cycleModel,
@@ -271,6 +280,10 @@ export class ProgramCyclesService {
 
   getEndSummary(user: AuthUser, cycleId: string) {
     return this.applications.getEndSummary(user, cycleId);
+  }
+
+  listCycleProposals(user: AuthUser) {
+    return this.proposalList.listCycleProposals(user);
   }
 
   getCycleProposal(user: AuthUser, cycleId: string) {

@@ -7,6 +7,7 @@ import type { ApplicationFormData } from '@/features/achievements/components/app
 import {
   achievementFromSnapshot,
   buildSupplementGroups,
+  sortCriteriaMandatoryFirst,
 } from '@/features/achievements/components/student-application-stepper/lib/stepper-helpers';
 import {
   achievementByIdQueryOptions,
@@ -124,12 +125,19 @@ export function useStepperData({
     [knownAchievements, selectedAchievements.data],
   );
 
+  const orderedCriteria = useMemo(
+    () => sortCriteriaMandatoryFirst(cycle?.criteria ?? []),
+    [cycle?.criteria],
+  );
+
   const applicationCriteria = useMemo(
     () =>
       cycle
-        ? isHistory
-          ? includeHistoricalApplicationCriteria(cycle.criteria, application?.selections ?? [])
-          : cycle.criteria
+        ? sortCriteriaMandatoryFirst(
+            isHistory
+              ? includeHistoricalApplicationCriteria(cycle.criteria, application?.selections ?? [])
+              : cycle.criteria,
+          )
         : [],
     [application?.selections, cycle, isHistory],
   );
@@ -197,7 +205,7 @@ export function useStepperData({
     const missingCodes = new Set(
       (validation.missingMandatoryCriteria ?? []).map((item) => item.code),
     );
-    return (cycle?.criteria ?? []).filter((criterion) => {
+    return orderedCriteria.filter((criterion) => {
       if (missingCodes.has(criterion.code)) {
         return true;
       }
@@ -208,7 +216,7 @@ export function useStepperData({
       return ids.some((id) => validAchievementIds.has(id));
     });
   }, [
-    cycle?.criteria,
+    orderedCriteria,
     selections,
     validation.missingMandatoryCriteria,
     validAchievementIds,
@@ -286,6 +294,7 @@ export function useStepperData({
     mandatoryCount,
     missingMandatory,
     myAchievementsQuery,
+    orderedCriteria,
     payloadSelections,
     prefill,
     prefillQuery,

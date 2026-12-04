@@ -51,6 +51,11 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     roles: STAFF_ROLES,
   },
   {
+    path: '/dashboard/departments/students',
+    requiredPermission: 'MAJOR_READ',
+    roles: STAFF_ROLES,
+  },
+  {
     path: '/dashboard/departments',
     requiredAnyPermissions: ['PROGRAM_READ', 'USER_READ', 'FACULTY_READ'],
     roles: STAFF_ROLES,

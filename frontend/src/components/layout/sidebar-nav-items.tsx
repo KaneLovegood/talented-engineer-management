@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 
 export interface NavigationItem {
+  badgeCount?: number;
   children?: NavigationItem[];
   href: string;
   icon?: LucideIcon;
@@ -123,16 +124,23 @@ export function StaffNavItem({
   const isActive = isActivePath(pathname, item.href, search);
   const Icon = item.icon || LayoutGrid;
 
+  const hasBadge = typeof item.badgeCount === 'number' && item.badgeCount > 0;
+  const badgeText = hasBadge ? (item.badgeCount! > 99 ? '99+' : String(item.badgeCount)) : null;
+
   if (!isSidebarExpanded) {
     return (
       <div className="flex justify-center py-0.5">
-        <SimpleTooltip side="right" content={item.label} sideOffset={12}>
+        <SimpleTooltip
+          side="right"
+          content={hasBadge ? `${item.label} (${item.badgeCount} chờ xử lý)` : item.label}
+          sideOffset={12}
+        >
           <Link
             href={item.href}
             onClick={onClick}
-            aria-label={item.label}
+            aria-label={hasBadge ? `${item.label} (${item.badgeCount} chờ xử lý)` : item.label}
             aria-current={isActive ? 'page' : undefined}
-            className={`focus-visible:ring-accent/40 flex h-8 w-11 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
+            className={`focus-visible:ring-accent/40 relative flex h-8 w-11 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 ${
               isActive
                 ? 'bg-accent-soft text-accent ring-accent/30 font-semibold ring-1'
                 : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white'
@@ -140,6 +148,14 @@ export function StaffNavItem({
             style={isActive ? { color: 'var(--color-accent)' } : undefined}
           >
             <Icon className="size-4.5 shrink-0" />
+            {hasBadge ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-0.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] leading-none font-bold text-white tabular-nums"
+              >
+                {badgeText}
+              </span>
+            ) : null}
           </Link>
         </SimpleTooltip>
       </div>
@@ -150,9 +166,9 @@ export function StaffNavItem({
     <Link
       href={item.href}
       onClick={onClick}
-      title={item.label}
+      title={hasBadge ? `${item.label} (${item.badgeCount} chờ xử lý)` : item.label}
       aria-current={isActive ? 'page' : undefined}
-      className={`group focus-visible:ring-accent/40 flex min-h-8.5 w-full cursor-pointer items-center rounded-full px-3 py-1.5 text-[0.8125rem] font-medium transition-colors outline-none focus-visible:ring-2 ${
+      className={`group focus-visible:ring-accent/40 flex min-h-8.5 w-full cursor-pointer items-center justify-between gap-2 rounded-full px-3 py-1.5 text-[0.8125rem] font-medium transition-colors outline-none focus-visible:ring-2 ${
         isActive
           ? 'bg-accent-soft text-accent font-semibold'
           : 'text-slate-700 hover:bg-slate-200/50 hover:text-slate-900 dark:text-neutral-300 dark:hover:bg-neutral-800/60 dark:hover:text-white'
@@ -163,6 +179,14 @@ export function StaffNavItem({
       }}
     >
       <span className="truncate">{item.label}</span>
+      {hasBadge ? (
+        <span
+          aria-label={`${item.badgeCount} tờ trình cần xử lý`}
+          className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-100 px-1.5 text-[11px] leading-none font-bold text-amber-900 tabular-nums dark:bg-amber-900/60 dark:text-amber-200"
+        >
+          {badgeText}
+        </span>
+      ) : null}
     </Link>
   );
 }

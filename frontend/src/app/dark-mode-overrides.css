@@ -590,6 +590,48 @@
     color: color-mix(in srgb, var(--color-accent) 58%, white) !important;
   }
 
+  /* Fix dark:text-blue-100..400 contrast: --color-blue-100..400 in @theme mix with dark --color-surface */
+  :is(.dark *):is(
+      [class^='dark:text-blue-100'],
+      [class*=' dark:text-blue-100'],
+      [class^='dark:text-blue-200'],
+      [class*=' dark:text-blue-200']
+    ):not(.login-theme, .login-theme *, .kstn-paper-light, .kstn-paper-light *) {
+    color: color-mix(in srgb, var(--color-accent) 68%, white) !important;
+  }
+
+  :is(.dark *):is(
+      [class^='dark:text-blue-300'],
+      [class*=' dark:text-blue-300']
+    ):not(.login-theme, .login-theme *, .kstn-paper-light, .kstn-paper-light *) {
+    color: color-mix(in srgb, var(--color-accent) 88%, white) !important;
+  }
+
+  :is(.dark *):is(
+      [class^='dark:text-blue-400'],
+      [class*=' dark:text-blue-400']
+    ):not(.login-theme, .login-theme *, .kstn-paper-light, .kstn-paper-light *) {
+    color: var(--color-accent) !important;
+  }
+
+  :is(.dark *):is(
+      [class^='dark:text-blue-300'],
+      [class*=' dark:text-blue-300'],
+      [class^='dark:text-blue-400'],
+      [class*=' dark:text-blue-400'],
+      [class^='dark:hover:text-blue-200'],
+      [class*=' dark:hover:text-blue-200'],
+      [class^='dark:hover:text-blue-300'],
+      [class*=' dark:hover:text-blue-300']
+    ):is(a, button, [role='button']):not(
+      .login-theme,
+      .login-theme *,
+      .kstn-paper-light,
+      .kstn-paper-light *
+    ):hover {
+    color: color-mix(in srgb, var(--color-accent) 60%, white) !important;
+  }
+
   /* Semantic subtle borders */
   :is(.dark *):is(
       [class^='border-amber-100'],

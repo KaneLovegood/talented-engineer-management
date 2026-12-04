@@ -14,6 +14,7 @@ import {
   ProgramEnrollmentEntity,
 } from '../../enrollments/schemas/program-enrollment.schema';
 import { type ProgramDocument } from '../../programs/schemas/program.schema';
+import { matchesStudentCohort } from '../lib/student-cohort.util';
 import { type NotificationDocument, NotificationEntity } from '../notification.schema';
 
 @Injectable()
@@ -32,18 +33,28 @@ export class NotificationTargetingService {
   async findStudentUserIdsByMajorFaculty(
     facultyCode: string,
     majorCode: string,
+    entryCohortCode?: string | null,
   ): Promise<string[]> {
     const users = await this.authUserModel
       .find({
         facultyCodes: facultyCode,
         majorCodes: majorCode,
         role: 'STUDENT',
+        status: { $ne: 'DISABLED' },
       })
-      .select({ _id: 1 })
+      .select({
+        _id: 1,
+        institutionalCode: 1,
+        'studentProfile.className': 1,
+        'studentProfile.cohort': 1,
+        'studentProfile.studentCode': 1,
+      })
       .lean()
       .exec();
 
-    return users.map((u) => u._id.toString());
+    return users
+      .filter((u) => matchesStudentCohort(u, entryCohortCode))
+      .map((u) => u._id.toString());
   }
 
   async findStudentUserIdsByProgramEnrollment(programId: string): Promise<string[]> {

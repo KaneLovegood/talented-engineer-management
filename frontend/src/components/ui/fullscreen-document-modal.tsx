@@ -3,7 +3,10 @@
 import React, { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { MobileDocumentControls } from '@/components/ui/a4-mobile-viewport';
+import {
+  MobileDocumentControls,
+  type MobileDocumentLayoutMode,
+} from '@/components/ui/a4-mobile-viewport';
 import {
   FullscreenDocumentHeader,
   type FullscreenDocumentTab,
@@ -16,6 +19,7 @@ export type { FullscreenDocumentTab };
 
 export interface FullscreenDocumentModalProps {
   activeTab?: string;
+  allowReflow?: boolean;
   badge?: ReactNode;
   children: ReactNode;
   closeOnBackdropClick?: boolean;
@@ -25,12 +29,15 @@ export interface FullscreenDocumentModalProps {
   isExportingPdf?: boolean;
   isOpen: boolean;
   keepPaperWhite?: boolean;
+  layoutMode?: MobileDocumentLayoutMode;
   modalId?: string;
   onClose: () => void;
   onExportPdf?: () => void;
   onKeepPaperWhiteChange?: (value: boolean) => void;
+  onLayoutModeChange?: (mode: MobileDocumentLayoutMode) => void;
   onPrint?: () => void;
   onTabChange?: (tabId: string) => void;
+  pageOrientation?: 'portrait' | 'landscape';
   printZoneId?: string;
   printZoneRef?: RefObject<HTMLDivElement | null>;
   subtitle?: string;
@@ -65,11 +72,13 @@ function hasDialogAboveElement(rootEl: HTMLElement | null): boolean {
 export function FullscreenA4Stage({
   children,
   className,
+  documentWidth = A4_WIDTH_PX,
   keepPaperWhite = false,
   zoom,
 }: {
   children: ReactNode;
   className?: string;
+  documentWidth?: number;
   keepPaperWhite?: boolean;
   zoom: A4MobileZoomVM;
 }) {
@@ -85,7 +94,7 @@ export function FullscreenA4Stage({
               height: zoom.scaledHeight ? `${zoom.scaledHeight}px` : undefined,
               width: `${zoom.scaledWidth}px`,
             }
-          : { width: `${A4_WIDTH_PX}px`, maxWidth: '100%' }
+          : { width: `${documentWidth}px`, maxWidth: '100%' }
       }
     >
       <div
@@ -100,9 +109,9 @@ export function FullscreenA4Stage({
                 transform: `scale(${zoom.effectiveScale})`,
                 transformOrigin: 'top left',
                 transition: zoom.isPinching ? 'none' : 'transform 160ms ease-out',
-                width: `${A4_WIDTH_PX}px`,
+                width: `${documentWidth}px`,
               }
-            : { width: `${A4_WIDTH_PX}px`, maxWidth: '100%' }
+            : { width: `${documentWidth}px`, maxWidth: '100%' }
         }
       >
         {children}
@@ -119,6 +128,7 @@ export function FullscreenA4Stage({
  */
 export function FullscreenDocumentModal({
   activeTab,
+  allowReflow = false,
   badge,
   children,
   closeOnBackdropClick = true,
@@ -128,12 +138,15 @@ export function FullscreenDocumentModal({
   isExportingPdf = false,
   isOpen,
   keepPaperWhite = false,
+  layoutMode = 'print',
   modalId: explicitModalId,
   onClose,
   onExportPdf,
   onKeepPaperWhiteChange,
+  onLayoutModeChange,
   onPrint,
   onTabChange,
+  pageOrientation = 'portrait',
   printZoneId: explicitPrintZoneId,
   printZoneRef: externalPrintZoneRef,
   subtitle,
@@ -200,6 +213,10 @@ export function FullscreenDocumentModal({
     return null;
   }
 
+  const isLandscape = pageOrientation === 'landscape';
+  const printPageWidthMm = isLandscape ? '297mm' : '210mm';
+  const showHeaderZoom = layoutMode === 'print' ? zoom : undefined;
+
   const modalNode = (
     <div
       ref={rootRef}
@@ -225,7 +242,7 @@ export function FullscreenDocumentModal({
         subtitle={subtitle}
         tabs={tabs}
         title={title}
-        zoom={zoom}
+        zoom={showHeaderZoom}
       />
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -260,11 +277,14 @@ export function FullscreenDocumentModal({
           {zoom?.isCompact ? (
             <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3 md:hidden print:hidden">
               <MobileDocumentControls
+                allowReflow={allowReflow}
                 canZoomIn={zoom.canZoomIn}
                 canZoomOut={zoom.canZoomOut}
                 className="pointer-events-auto"
                 displayPercent={zoom.displayPercent}
                 isFitMode={zoom.isFitMode}
+                layoutMode={layoutMode}
+                onLayoutModeChange={onLayoutModeChange}
                 onResetToFit={zoom.resetToFit}
                 onZoomIn={zoom.zoomIn}
                 onZoomOut={zoom.zoomOut}
@@ -278,7 +298,7 @@ export function FullscreenDocumentModal({
       <style>{`
         @media print {
           @page {
-            size: A4 portrait;
+            size: A4 ${pageOrientation};
             margin: 0;
           }
           *, *::before, *::after {
@@ -344,8 +364,8 @@ export function FullscreenDocumentModal({
             position: relative !important;
             left: 0 !important;
             top: 0 !important;
-            width: 210mm !important;
-            max-width: 210mm !important;
+            width: ${printPageWidthMm} !important;
+            max-width: ${printPageWidthMm} !important;
             margin: 0 auto !important;
             padding: 0 !important;
             box-shadow: none !important;
@@ -361,8 +381,8 @@ export function FullscreenDocumentModal({
           }
           #${printZoneId} article,
           #${printZoneId} .kstn-a4-paper {
-            width: 210mm !important;
-            max-width: 210mm !important;
+            width: ${printPageWidthMm} !important;
+            max-width: ${printPageWidthMm} !important;
             min-height: auto !important;
             margin: 0 auto !important;
             padding: 12mm 16mm !important;

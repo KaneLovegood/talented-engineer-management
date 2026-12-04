@@ -148,6 +148,7 @@ export function ProgramClassStudentTable({
             {students.map((student, idx) => {
               const stt = (page - 1) * pageLimit + idx + 1;
               const hasCandidate = candidateByStudentCodeMap.has(student.studentCode);
+              const hasKstnYear = typeof student.currentKstnYear === 'number';
               const evalChip = getStudentEvaluationChipMeta(student.evaluationStatus);
               const dobLabel = formatStudentDate(student.dateOfBirth);
               const isMenuOpen = openMenuId === student.id;
@@ -184,50 +185,48 @@ export function ProgramClassStudentTable({
                   </td>
 
                   <td className="px-4 py-3 font-mono font-bold text-slate-900 tabular-nums dark:text-neutral-100">
-                    {hasCandidate ? (
-                      <button
-                        type="button"
-                        onClick={() => onInspect(student)}
-                        className="text-drive-blue cursor-pointer font-mono font-bold hover:underline dark:text-blue-300"
-                        title="Xem hồ sơ ứng viên"
-                      >
-                        {student.studentCode}
-                      </button>
-                    ) : (
-                      student.studentCode
-                    )}
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onInspect(student);
+                      }}
+                      className="text-drive-blue cursor-pointer font-mono font-bold hover:underline dark:text-blue-300"
+                      title="Xem hồ sơ sinh viên"
+                    >
+                      {student.studentCode}
+                    </button>
                   </td>
 
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <StudentAvatar avatarUrl={student.avatarUrl} name={student.name} size="sm" />
+                      <StudentAvatar avatarUrl={student.avatarUrl} name={student.name} size="md" />
                       <div className="min-w-0 flex-1">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              'size-2 shrink-0 rounded-full',
-                              evalChip ? evalChip.dotClass : 'bg-emerald-500',
-                            )}
-                          />
-                          <span
-                            title={student.name}
-                            className="group-hover:text-drive-blue truncate font-semibold text-slate-900 transition-colors dark:text-neutral-100 dark:group-hover:text-blue-300"
-                          >
-                            {student.name}
-                          </span>
-                        </div>
-                        {typeof student.currentKstnYear === 'number' || evalChip ? (
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                            {typeof student.currentKstnYear === 'number' ? (
-                              <span className="inline-flex items-center rounded-full border border-slate-200/90 bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                        <p
+                          title={student.name}
+                          className="group-hover:text-drive-blue truncate leading-5 font-semibold text-slate-900 transition-colors dark:text-neutral-100 dark:group-hover:text-blue-300"
+                        >
+                          {student.name}
+                        </p>
+                        {hasKstnYear || evalChip ? (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                            {hasKstnYear ? (
+                              <span className="font-medium whitespace-nowrap text-slate-500 dark:text-neutral-400">
                                 Năm {student.currentKstnYear}
+                              </span>
+                            ) : null}
+                            {hasKstnYear && evalChip ? (
+                              <span
+                                aria-hidden="true"
+                                className="text-slate-300 dark:text-neutral-600"
+                              >
+                                ·
                               </span>
                             ) : null}
                             {evalChip ? (
                               <span
                                 className={cn(
-                                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
+                                  'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-tight font-medium whitespace-nowrap',
                                   evalChip.badgeClass,
                                 )}
                               >

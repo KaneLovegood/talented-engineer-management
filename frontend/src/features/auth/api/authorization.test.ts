@@ -106,6 +106,7 @@ describe('dashboard page authorization', () => {
       '/dashboard/departments',
       '/dashboard/departments/faculties',
       '/dashboard/departments/majors',
+      '/dashboard/departments/students',
       '/dashboard/reviewer-assignments',
     ];
     for (const path of adminPaths) {

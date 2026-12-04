@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import { ProposalApprovalInboxView } from '@/features/final-results/components/proposal-approval-inbox-view';
 
 export default function FinalResultsPage() {
-  redirect('/dashboard/programs');
+  return <ProposalApprovalInboxView />;
 }

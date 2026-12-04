@@ -144,10 +144,23 @@ export function CycleApplicationsTable({
     );
   };
 
+  const showStatusColumn = appListTab !== 'PENDING';
+  const criterionFieldCount = isCriterionMode ? Math.max(criterionDisplayFields.length, 1) : 0;
+  const actionColumnWidth = isCriterionMode ? 244 : 216;
+  const tableMinWidth = Math.max(
+    900,
+    220 +
+      136 +
+      156 +
+      136 +
+      (showStatusColumn ? 164 : 0) +
+      (isCriterionMode ? 124 + criterionFieldCount * 168 : 0) +
+      actionColumnWidth,
+  );
+
   const totalPages = Math.max(1, Math.ceil(tabTotal / effectivePageSize));
   const skeletonColumns =
-    (appListTab !== 'PENDING' ? 5 : 4) +
-    (isCriterionMode ? 1 + Math.max(criterionDisplayFields.length, 1) : 0);
+    (showStatusColumn ? 5 : 4) + (isCriterionMode ? 1 + criterionFieldCount : 0);
 
   const emptyTitle =
     tabTotal === 0
@@ -326,10 +339,30 @@ export function CycleApplicationsTable({
                     : 'w-full overflow-x-auto'
                 }
               >
-                <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+                <table
+                  style={{ minWidth: `${tableMinWidth}px` }}
+                  className="w-full table-fixed border-collapse text-left text-sm"
+                >
+                  <colgroup>
+                    <col />
+                    <col className="w-[136px]" />
+                    <col className="w-[156px]" />
+                    {isCriterionMode && <col className="w-[124px]" />}
+                    {isCriterionMode &&
+                      (criterionDisplayFields.length > 0 ? (
+                        criterionDisplayFields.map((field: any) => (
+                          <col key={field?.code || field?.key} className="w-[168px]" />
+                        ))
+                      ) : (
+                        <col className="w-[168px]" />
+                      ))}
+                    <col className="w-[136px]" />
+                    {showStatusColumn && <col className="w-[164px]" />}
+                    <col style={{ width: `${actionColumnWidth}px` }} />
+                  </colgroup>
                   <thead className="table-header-brand sticky top-0 z-10 border-b text-xs font-semibold select-none sm:text-sm">
                     <tr>
-                      <th scope="col" className="min-w-max px-4 py-2.5 text-left whitespace-nowrap">
+                      <th scope="col" className="px-4 py-2.5 text-left whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => onSort('student')}
@@ -339,16 +372,10 @@ export function CycleApplicationsTable({
                           {renderTableSortIcon('student')}
                         </button>
                       </th>
-                      <th
-                        scope="col"
-                        className="w-36 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
-                      >
+                      <th scope="col" className="px-4 py-2.5 text-left whitespace-nowrap">
                         Hình thức nộp
                       </th>
-                      <th
-                        scope="col"
-                        className="w-40 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
-                      >
+                      <th scope="col" className="px-4 py-2.5 text-left whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => onSort('submittedAt')}
@@ -359,10 +386,7 @@ export function CycleApplicationsTable({
                         </button>
                       </th>
                       {isCriterionMode && (
-                        <th
-                          scope="col"
-                          className="w-28 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
-                        >
+                        <th scope="col" className="px-4 py-2.5 text-left whitespace-nowrap">
                           Minh chứng
                         </th>
                       )}
@@ -379,29 +403,27 @@ export function CycleApplicationsTable({
                               <th
                                 key={field?.code || field?.key}
                                 scope="col"
-                                className="min-w-max px-4 py-2.5 text-left whitespace-nowrap"
+                                className="px-4 py-2.5 text-left whitespace-nowrap"
                                 title={selectedCriterion?.name}
                               >
                                 {attrKey ? (
                                   <button
                                     type="button"
                                     onClick={() => onSort(attrColumn)}
-                                    className="group/sort -ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-left text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
+                                    className="group/sort -ml-2 inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-left text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
                                     title={`Sắp xếp theo ${label || 'nội dung nộp'}`}
                                   >
-                                    <span className="whitespace-nowrap">
-                                      {label || 'Nội dung nộp'}
-                                    </span>
+                                    <span className="truncate">{label || 'Nội dung nộp'}</span>
                                     <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap">
                                       {field.required && <span className="text-rose-500">*</span>}
                                       {renderTableSortIcon(attrColumn)}
                                     </span>
                                   </button>
                                 ) : (
-                                  <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
-                                    <span>{label || 'Nội dung nộp'}</span>
+                                  <span className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap">
+                                    <span className="truncate">{label || 'Nội dung nộp'}</span>
                                     {field.required && (
-                                      <span className="ml-0.5 text-rose-500">*</span>
+                                      <span className="ml-0.5 shrink-0 text-rose-500">*</span>
                                     )}
                                   </span>
                                 )}
@@ -409,17 +431,11 @@ export function CycleApplicationsTable({
                             );
                           })
                         ) : (
-                          <th
-                            scope="col"
-                            className="min-w-max px-4 py-2.5 text-left whitespace-nowrap"
-                          >
+                          <th scope="col" className="px-4 py-2.5 text-left whitespace-nowrap">
                             Nội dung nộp
                           </th>
                         ))}
-                      <th
-                        scope="col"
-                        className="w-32 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
-                      >
+                      <th scope="col" className="px-4 py-2.5 text-left whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => onSort('score')}
@@ -434,11 +450,8 @@ export function CycleApplicationsTable({
                           {renderTableSortIcon('score')}
                         </button>
                       </th>
-                      {appListTab !== 'PENDING' && (
-                        <th
-                          scope="col"
-                          className="w-40 min-w-max px-4 py-2.5 text-left whitespace-nowrap"
-                        >
+                      {showStatusColumn && (
+                        <th scope="col" className="px-4 py-2.5 text-left whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => onSort('status')}
@@ -450,10 +463,7 @@ export function CycleApplicationsTable({
                           </button>
                         </th>
                       )}
-                      <th
-                        scope="col"
-                        className="min-w-[212px] px-4 py-2.5 text-right whitespace-nowrap"
-                      >
+                      <th scope="col" className="px-4 py-2.5 text-right whitespace-nowrap">
                         Thao tác
                       </th>
                     </tr>

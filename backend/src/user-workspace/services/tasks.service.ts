@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
@@ -9,6 +9,7 @@ import { ErrorCode } from '../../common/errors/error-code';
 import type { CreateTaskDto, UpdateTaskDto } from '../dto/task.dto';
 import { type EmbeddedUserTask, UserWorkspaceEntity } from '../schemas/user-workspace.schema';
 import { type TaskResponse, WORKSPACE_LIMITS } from '../user-workspace.types';
+import { WorkflowTasksService } from './workflow-tasks.service';
 import { appendWorkspaceItem, removeWorkspaceItem } from './workspace-store';
 
 function toTaskResponse(doc: EmbeddedUserTask): TaskResponse {
@@ -39,19 +40,25 @@ export class TasksService {
   constructor(
     @InjectModel(UserWorkspaceEntity.name)
     private readonly workspaces: Model<UserWorkspaceEntity>,
+    @Optional()
+    private readonly workflowTasks?: WorkflowTasksService,
   ) {}
 
   async list(user: AuthUser): Promise<TaskResponse[]> {
-    const workspace = await this.workspaces
-      .findOne({ userId: user.id })
-      .select('tasks')
-      .lean()
-      .exec();
+    const [workspace, derivedWorkflowTasks] = await Promise.all([
+      this.workspaces.findOne({ userId: user.id }).select('tasks').lean().exec(),
+      this.workflowTasks ? this.workflowTasks.listForUser(user) : Promise.resolve([]),
+    ]);
 
-    return [...(workspace?.tasks ?? [])]
+    const personalTasks = [...(workspace?.tasks ?? [])]
       .sort(compareTasks)
       .slice(0, WORKSPACE_LIMITS.tasks)
       .map(toTaskResponse);
+
+    if (derivedWorkflowTasks.length === 0) {
+      return personalTasks;
+    }
+    return [...derivedWorkflowTasks, ...personalTasks];
   }
 
   async create(user: AuthUser, dto: CreateTaskDto): Promise<TaskResponse> {

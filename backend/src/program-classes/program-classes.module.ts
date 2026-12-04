@@ -18,6 +18,7 @@ import {
 } from '../enrollments/schemas/program-enrollment.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ProgramEntity, ProgramSchema } from '../programs/schemas/program.schema';
+import { ClassStudentApplicationsService } from './class-student-applications.service';
 import { ProgramClassesController } from './program-classes.controller';
 import { ProgramClassesRepository } from './program-classes.repository';
 import { ProgramClassesService } from './program-classes.service';
@@ -41,7 +42,11 @@ import { StudentProfilesController } from './student-profiles.controller';
       { name: ProgramEntity.name, schema: ProgramSchema },
     ]),
   ],
-  providers: [ProgramClassesRepository, ProgramClassesService],
+  providers: [
+    ProgramClassesRepository,
+    ClassStudentApplicationsService,
+    ProgramClassesService,
+  ],
   exports: [ProgramClassesService],
 })
 export class ProgramClassesModule {}
