@@ -4,19 +4,28 @@ import { ConfigService } from '@nestjs/config';
 import type {
   AiConfiguredMode,
   AiConversationTurn,
+  AiProviderHealthItem,
   AiProviderKind,
+  AiStreamStatusEvent,
   AiToolDeclaration,
   AiToolExecutionResult,
 } from './ai-assistant.types';
 import {
   buildConfiguredProviderCandidates,
   clampTemperature,
+  createIdleAbortController,
   DEFAULT_AI_MODELS,
   DEFAULT_PROVIDER_LABEL,
+  type GeminiContent,
+  isModelCompatibleWithProvider,
   normalizeChatCompletionsUrl,
+  type OpenAiMessage,
+  type OpenAiToolCall,
   type ProviderCandidate,
   runOllamaNativeChat,
   safeJsonParseObject,
+  streamGeminiTurn,
+  streamOpenAiTurn,
   warmupOllamaModel,
 } from './ai-provider-stream.helper';
 
@@ -33,8 +42,10 @@ export interface RunLlmAgentParams {
   history: AiConversationTurn[];
   modelOverride?: string;
   onDelta?: (delta: string) => void;
+  onStatus?: (status: AiStreamStatusEvent) => void;
   onToolCall: (name: string, args: Record<string, unknown>) => Promise<AiToolExecutionResult>;
   preloadContext: () => Promise<string>;
+  signal?: AbortSignal;
   systemPrompt: string;
   temperature?: number;
   tools: AiToolDeclaration[];
@@ -47,35 +58,32 @@ export interface RunLlmAgentOutput {
   provider: AiProviderKind;
 }
 
-interface OpenAiToolCall {
-  function?: { arguments?: string; name?: string };
-  id?: string;
-  type?: string;
-}
-
-interface OpenAiMessage {
-  content?: string | null;
-  role: 'system' | 'user' | 'assistant' | 'tool';
-  tool_call_id?: string;
-  tool_calls?: OpenAiToolCall[];
-}
-
-interface GeminiPart {
-  functionCall?: { args?: Record<string, unknown>; name: string };
-  functionResponse?: { name: string; response: { result: unknown } };
-  text?: string;
-}
-
-interface GeminiContent {
-  parts: GeminiPart[];
-  role: 'user' | 'model';
+interface ProviderCircuitState {
+  cooldownUntil: number;
+  lastError: string;
 }
 
 const MAX_TOOL_ITERATIONS = 4;
+const CIRCUIT_COOLDOWN_MS = 60_000;
+
+function isTransientCircuitError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('http 429') ||
+    lower.includes('http 500') ||
+    lower.includes('http 502') ||
+    lower.includes('http 503') ||
+    lower.includes('http 504') ||
+    lower.includes('timeout') ||
+    lower.includes('fetch failed') ||
+    lower.includes('econnrefused')
+  );
+}
 
 @Injectable()
 export class AiProviderClient {
   private readonly logger = new Logger(AiProviderClient.name);
+  private readonly circuits = new Map<string, ProviderCircuitState>();
 
   constructor(private readonly configService: ConfigService) {}
 
@@ -113,6 +121,21 @@ export class AiProviderClient {
     };
   }
 
+  getProviderHealthSnapshot(): AiProviderHealthItem[] {
+    const now = Date.now();
+    return this.resolveCandidates().map((candidate) => {
+      const state = this.circuits.get(candidate.provider);
+      const inCooldown = Boolean(state && state.cooldownUntil > now);
+      return {
+        cooldownUntil: inCooldown && state ? new Date(state.cooldownUntil).toISOString() : null,
+        lastError: state?.lastError ?? null,
+        model: candidate.model,
+        provider: candidate.provider,
+        status: inCooldown ? 'cooldown' : 'healthy',
+      };
+    });
+  }
+
   async runWithFallback(params: RunLlmAgentParams): Promise<RunLlmAgentOutput | null> {
     const mode = (this.configService.get<string>('AI_PROVIDER') || 'auto') as AiConfiguredMode;
     if (mode === 'local-fallback') {
@@ -124,22 +147,43 @@ export class AiProviderClient {
       return null;
     }
 
+    const now = Date.now();
+    const healthy = candidates.filter(
+      (c) => (this.circuits.get(c.provider)?.cooldownUntil ?? 0) <= now,
+    );
+    const orderedCandidates = healthy.length > 0 ? healthy : candidates;
     const override = params.modelOverride?.trim();
-    for (const rawCandidate of candidates) {
-      const candidate = override ? { ...rawCandidate, model: override } : rawCandidate;
+
+    for (const rawCandidate of orderedCandidates) {
+      if (params.signal?.aborted) {
+        throw new Error('Yêu cầu đã bị hủy bởi người dùng.');
+      }
+      const candidate =
+        override && isModelCompatibleWithProvider(rawCandidate.provider, override)
+          ? { ...rawCandidate, model: override }
+          : rawCandidate;
       try {
         const content =
           candidate.provider === 'gemini'
             ? await this.runGeminiAgent(candidate, params)
             : await this.runOpenAiCompatibleAgent(candidate, params);
         if (content.trim()) {
+          this.circuits.delete(candidate.provider);
           return { content: content.trim(), model: candidate.model, provider: candidate.provider };
         }
       } catch (error) {
+        if (params.signal?.aborted) {
+          throw error;
+        }
+        const message = error instanceof Error ? error.message : String(error);
+        if (isTransientCircuitError(message)) {
+          this.circuits.set(candidate.provider, {
+            cooldownUntil: Date.now() + CIRCUIT_COOLDOWN_MS,
+            lastError: message.slice(0, 180),
+          });
+        }
         this.logger.warn(
-          `AI provider ${candidate.provider} (${candidate.model}) failed: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
+          `AI provider ${candidate.provider} (${candidate.model}) failed: ${message}`,
         );
       }
     }
@@ -162,6 +206,19 @@ export class AiProviderClient {
 
   private getTimeoutMs(): number {
     return this.configService.get<number>('AI_REQUEST_TIMEOUT_MS') || 25_000;
+  }
+
+  private buildOpenAiHeaders(candidate: ProviderCandidate): Record<string, string> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (candidate.apiKey) {
+      headers.Authorization = `Bearer ${candidate.apiKey}`;
+    }
+    if (candidate.provider === 'openrouter') {
+      const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:4000';
+      headers['HTTP-Referer'] = frontendUrl.split(',')[0].trim();
+      headers['X-Title'] = 'KSTN IUH AI Support';
+    }
+    return headers;
   }
 
   private async runGeminiAgent(
@@ -190,28 +247,24 @@ export class AiProviderClient {
         : undefined;
 
     for (let step = 0; step < MAX_TOOL_ITERATIONS; step++) {
-      const response = await this.postGemini(
+      const turn = await streamGeminiTurn({
         candidate,
-        params.systemPrompt,
         contents,
-        toolsPayload,
-        params.temperature,
-      );
-      const modelParts = response.candidates?.[0]?.content?.parts ?? [];
-      const functionCalls = modelParts
-        .map((part) => part.functionCall)
-        .filter((call): call is NonNullable<GeminiPart['functionCall']> => Boolean(call));
+        onDelta: params.onDelta,
+        signal: params.signal,
+        systemPrompt: params.systemPrompt,
+        temperature: params.temperature,
+        timeoutMs: this.getTimeoutMs(),
+        tools: toolsPayload,
+      });
 
-      if (functionCalls.length === 0) {
-        return modelParts
-          .map((part) => part.text ?? '')
-          .join('')
-          .trim();
+      if (turn.functionCalls.length === 0) {
+        return turn.text;
       }
 
-      contents.push({ parts: modelParts, role: 'model' });
+      contents.push({ parts: turn.modelParts, role: 'model' });
       const toolResponses = await Promise.all(
-        functionCalls.map(async (call) => {
+        turn.functionCalls.map(async (call) => {
           const result = await params.onToolCall(call.name, call.args ?? {});
           return {
             functionResponse: {
@@ -222,68 +275,19 @@ export class AiProviderClient {
         }),
       );
       contents.push({ parts: toolResponses, role: 'user' });
+      params.onStatus?.({ label: 'Đang tổng hợp câu trả lời...', stage: 'generating' });
     }
 
-    return this.finalizeGeminiWithoutTools(
+    const finalTurn = await streamGeminiTurn({
       candidate,
-      params.systemPrompt,
       contents,
-      params.temperature,
-    );
-  }
-
-  private async finalizeGeminiWithoutTools(
-    candidate: ProviderCandidate,
-    systemPrompt: string,
-    contents: GeminiContent[],
-    temperature?: number,
-  ): Promise<string> {
-    const response = await this.postGemini(
-      candidate,
-      systemPrompt,
-      contents,
-      undefined,
-      temperature,
-    );
-    const parts = response.candidates?.[0]?.content?.parts ?? [];
-    return parts
-      .map((part) => part.text ?? '')
-      .join('')
-      .trim();
-  }
-
-  private async postGemini(
-    candidate: ProviderCandidate,
-    systemPrompt: string,
-    contents: GeminiContent[],
-    tools?: Array<{ functionDeclarations: unknown[] }>,
-    temperature?: number,
-  ): Promise<{ candidates?: Array<{ content?: { parts?: GeminiPart[] } }> }> {
-    const url = `${candidate.baseUrl}/models/${encodeURIComponent(candidate.model)}:generateContent`;
-    const res = await fetch(url, {
-      body: JSON.stringify({
-        contents,
-        generationConfig: {
-          maxOutputTokens: 1400,
-          temperature: clampTemperature(temperature, 0.2),
-          topP: 0.85,
-        },
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        ...(tools ? { tools } : {}),
-      }),
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': candidate.apiKey ?? '',
-      },
-      method: 'POST',
-      signal: AbortSignal.timeout(this.getTimeoutMs()),
+      onDelta: params.onDelta,
+      signal: params.signal,
+      systemPrompt: params.systemPrompt,
+      temperature: params.temperature,
+      timeoutMs: this.getTimeoutMs(),
     });
-
-    if (!res.ok) {
-      const errorText = await res.text();
-      throw new Error(`HTTP ${res.status}: ${errorText.slice(0, 220)}`);
-    }
-    return (await res.json()) as { candidates?: Array<{ content?: { parts?: GeminiPart[] } }> };
+    return finalTurn.text;
   }
 
   private async runOpenAiCompatibleAgent(
@@ -291,7 +295,7 @@ export class AiProviderClient {
     params: RunLlmAgentParams,
   ): Promise<string> {
     if (candidate.provider === 'ollama') {
-      return this.runGroundedOpenAiWithoutTools(candidate, params, 480, true);
+      return this.runGroundedOpenAiWithoutTools(candidate, params, 640, true);
     }
 
     const messages: OpenAiMessage[] = [
@@ -310,17 +314,14 @@ export class AiProviderClient {
     }));
 
     try {
-      return await this.executeOpenAiToolLoop(
-        candidate,
-        messages,
-        tools,
-        params.onToolCall,
-        params.temperature,
-      );
+      return await this.executeOpenAiToolLoop(candidate, messages, tools, params);
     } catch (error) {
+      if (params.signal?.aborted) {
+        throw error;
+      }
       const message = error instanceof Error ? error.message : String(error);
       if (this.shouldRetryWithoutTools(message)) {
-        return this.runGroundedOpenAiWithoutTools(candidate, params, 1400);
+        return this.runGroundedOpenAiWithoutTools(candidate, params, 1500);
       }
       throw error;
     }
@@ -332,8 +333,9 @@ export class AiProviderClient {
     maxTokens: number,
     compactMode = false,
   ): Promise<string> {
+    params.onStatus?.({ label: 'Đang tra cứu dữ liệu & tài liệu KSTN...', stage: 'searching_kb' });
     const snapshot = await params.preloadContext();
-    const compactHistory = params.history.slice(compactMode ? -2 : -4);
+    const compactHistory = params.history.slice(compactMode ? -3 : -4);
     const extraRule = params.customInstructions?.trim()
       ? `\nChỉ đạo bổ sung: ${params.customInstructions.trim()}`
       : '';
@@ -346,6 +348,8 @@ export class AiProviderClient {
       { content: params.userMessage, role: 'user' },
     ];
 
+    params.onStatus?.({ label: 'Đang tổng hợp câu trả lời...', stage: 'generating' });
+
     if (candidate.provider === 'ollama') {
       return runOllamaNativeChat({
         baseUrl: candidate.baseUrl,
@@ -357,17 +361,34 @@ export class AiProviderClient {
         model: candidate.model,
         numThread: this.configService.get<number>('OLLAMA_NUM_THREAD') || 2,
         onDelta: params.onDelta,
+        signal: params.signal,
         temperature: params.temperature,
         timeoutMs: this.getTimeoutMs(),
       });
     }
 
-    const response = await this.postOpenAi(
+    const headers = this.buildOpenAiHeaders(candidate);
+    if (params.onDelta) {
+      const streamed = await streamOpenAiTurn({
+        candidate,
+        headers,
+        maxTokens,
+        messages: groundedMessages,
+        onDelta: params.onDelta,
+        signal: params.signal,
+        temperature: params.temperature,
+        timeoutMs: this.getTimeoutMs(),
+      });
+      return streamed.content;
+    }
+
+    const response = await this.postOpenAiNonStream(
       candidate,
       groundedMessages,
       undefined,
       maxTokens,
       params.temperature,
+      params.signal,
     );
     return (response.choices?.[0]?.message?.content ?? '').trim();
   }
@@ -376,32 +397,60 @@ export class AiProviderClient {
     candidate: ProviderCandidate,
     messages: OpenAiMessage[],
     tools: unknown[],
-    onToolCall: RunLlmAgentParams['onToolCall'],
-    temperature?: number,
+    params: RunLlmAgentParams,
   ): Promise<string> {
+    const headers = this.buildOpenAiHeaders(candidate);
+
     for (let step = 0; step < MAX_TOOL_ITERATIONS; step++) {
-      const response = await this.postOpenAi(candidate, messages, tools, 1400, temperature);
-      const choice = response.choices?.[0]?.message;
-      const toolCalls = choice?.tool_calls ?? [];
-      if (toolCalls.length === 0) {
-        return (choice?.content ?? '').trim();
+      const turn = await streamOpenAiTurn({
+        candidate,
+        headers,
+        maxTokens: 1500,
+        messages,
+        onDelta: params.onDelta,
+        signal: params.signal,
+        temperature: params.temperature,
+        timeoutMs: this.getTimeoutMs(),
+        tools,
+      });
+
+      if (turn.toolCalls.length === 0) {
+        return turn.content;
       }
 
-      messages.push({ content: choice?.content ?? null, role: 'assistant', tool_calls: toolCalls });
-      for (const call of toolCalls) {
-        const name = call.function?.name ?? '';
-        const args = safeJsonParseObject(call.function?.arguments);
-        const result = await onToolCall(name, args);
-        messages.push({
-          content: JSON.stringify(result.data),
-          role: 'tool',
-          tool_call_id: call.id ?? `call_${step}_${name}`,
-        });
-      }
+      messages.push({
+        content: turn.content || null,
+        role: 'assistant',
+        tool_calls: turn.toolCalls,
+      });
+
+      const toolMessages = await Promise.all(
+        turn.toolCalls.map(async (call, idx) => {
+          const name = call.function?.name ?? '';
+          const args = safeJsonParseObject(call.function?.arguments);
+          const result = await params.onToolCall(name, args);
+          return {
+            content: JSON.stringify(result.data),
+            role: 'tool' as const,
+            tool_call_id: call.id ?? `call_${step}_${idx}_${name}`,
+          };
+        }),
+      );
+      messages.push(...toolMessages);
+      params.onStatus?.({ label: 'Đang tổng hợp câu trả lời...', stage: 'generating' });
     }
 
-    const finalResponse = await this.postOpenAi(candidate, messages, undefined, 1400, temperature);
-    return (finalResponse.choices?.[0]?.message?.content ?? '').trim();
+    const finalTurn = await streamOpenAiTurn({
+      candidate,
+      headers,
+      maxTokens: 1500,
+      messages,
+      onDelta: params.onDelta,
+      signal: params.signal,
+      temperature: params.temperature,
+      timeoutMs: this.getTimeoutMs(),
+    });
+    return finalTurn.content;
   }
 
   private shouldRetryWithoutTools(errorMessage: string): boolean {
@@ -412,46 +461,42 @@ export class AiProviderClient {
     );
   }
 
-  private async postOpenAi(
+  private async postOpenAiNonStream(
     candidate: ProviderCandidate,
     messages: OpenAiMessage[],
     tools?: unknown[],
-    maxTokens = 1400,
+    maxTokens = 1500,
     temperature?: number,
+    signal?: AbortSignal,
   ): Promise<{
     choices?: Array<{ message?: { content?: string; tool_calls?: OpenAiToolCall[] } }>;
   }> {
     const url = normalizeChatCompletionsUrl(candidate.baseUrl);
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (candidate.apiKey) {
-      headers.Authorization = `Bearer ${candidate.apiKey}`;
-    }
-    if (candidate.provider === 'openrouter') {
-      const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:4000';
-      headers['HTTP-Referer'] = frontendUrl.split(',')[0].trim();
-      headers['X-Title'] = 'KSTN IUH AI Support';
-    }
+    const { cleanup, controller } = createIdleAbortController(this.getTimeoutMs(), signal);
+    try {
+      const res = await fetch(url, {
+        body: JSON.stringify({
+          max_tokens: maxTokens,
+          messages,
+          model: candidate.model,
+          temperature: clampTemperature(temperature, 0.2),
+          top_p: 0.85,
+          ...(tools?.length ? { tool_choice: 'auto', tools } : {}),
+        }),
+        headers: this.buildOpenAiHeaders(candidate),
+        method: 'POST',
+        signal: controller.signal,
+      });
 
-    const res = await fetch(url, {
-      body: JSON.stringify({
-        max_tokens: maxTokens,
-        messages,
-        model: candidate.model,
-        temperature: clampTemperature(temperature, 0.2),
-        top_p: 0.85,
-        ...(tools?.length ? { tool_choice: 'auto', tools } : {}),
-      }),
-      headers,
-      method: 'POST',
-      signal: AbortSignal.timeout(this.getTimeoutMs()),
-    });
-
-    if (!res.ok) {
-      const errorText = await res.text();
-      throw new Error(`HTTP ${res.status}: ${errorText.slice(0, 220)}`);
+      if (!res.ok) {
+        const errorText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errorText.slice(0, 220)}`);
+      }
+      return (await res.json()) as {
+        choices?: Array<{ message?: { content?: string; tool_calls?: OpenAiToolCall[] } }>;
+      };
+    } finally {
+      cleanup();
     }
-    return (await res.json()) as {
-      choices?: Array<{ message?: { content?: string; tool_calls?: OpenAiToolCall[] } }>;
-    };
   }
 }

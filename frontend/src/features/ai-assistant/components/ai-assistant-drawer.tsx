@@ -85,7 +85,7 @@ export function AiAssistantDrawer() {
     <>
       {isMobile && (
         <div
-          className="bg-fg/25 fixed inset-0 z-50 backdrop-blur-[1px]"
+          className="bg-fg/25 animate-in fade-in fixed inset-0 z-50 backdrop-blur-[2px] duration-200"
           onClick={closeAi}
           aria-hidden="true"
         />
@@ -98,11 +98,12 @@ export function AiAssistantDrawer() {
         aria-modal={isMobile ? true : undefined}
         aria-label={assistantName}
         className={cn(
-          'border-line/80 bg-surface fixed z-50 flex flex-col overflow-hidden rounded-[24px] border shadow-xl transition-[width,right] duration-200 outline-none',
-          'inset-x-2.5 top-2.5 bottom-2.5',
-          'lg:inset-x-auto lg:top-16 lg:bottom-3.5 lg:z-40',
-          isRailHidden ? 'lg:right-4' : 'lg:right-16',
-          isExpanded ? 'lg:w-[32rem]' : 'lg:w-[25rem]',
+          'border-line/70 bg-surface ring-line/40 fixed z-50 flex flex-col overflow-hidden border shadow-lg ring-1 transition-[width,right] duration-300 ease-out outline-none',
+          isMobile
+            ? 'ai-drawer-sheet-enter inset-x-2 top-3 bottom-2 rounded-[24px]'
+            : 'ai-drawer-enter lg:inset-x-auto lg:top-16 lg:bottom-3.5 lg:z-40 lg:rounded-[28px]',
+          !isMobile && (isRailHidden ? 'lg:right-4' : 'lg:right-16'),
+          !isMobile && (isExpanded ? 'max-w-[calc(100vw-5.5rem)] lg:w-[40rem]' : 'lg:w-[27rem]'),
         )}
       >
         <AiAssistantPanel

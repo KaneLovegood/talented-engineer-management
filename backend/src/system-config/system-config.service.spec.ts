@@ -98,6 +98,43 @@ describe('SystemConfigService', () => {
       expect(result).not.toHaveProperty('logoStorageKey');
     });
 
+    it('sanitizes assistantConfig in getPublicConfig to never leak internal instructions or staff docs', async () => {
+      const config = {
+        assistantConfig: {
+          assistantName: 'Trợ lý KSTN',
+          enabled: true,
+          knowledgeDocuments: [
+            {
+              audience: 'STAFF',
+              category: 'Nội bộ',
+              content: 'Tài liệu nội bộ chỉ dành cho giảng viên',
+              id: 'doc-staff',
+              isActive: true,
+              title: 'Nội bộ',
+              updatedAt: '2026-11-20T00:00:00.000Z',
+            },
+          ],
+          modelOverride: 'gemini-2.5-flash',
+          systemInstructions: 'Bí mật hệ thống',
+          temperature: 0.2,
+          welcomeGreeting: 'Xin chào!',
+        },
+        shortName: 'KSTN',
+      };
+      mockConfigModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(config) });
+
+      const result = await service.getPublicConfig();
+
+      expect(result.assistantConfig).toEqual({
+        assistantName: 'Trợ lý KSTN',
+        enabled: true,
+        welcomeGreeting: 'Xin chào!',
+      });
+      expect(result.assistantConfig).not.toHaveProperty('systemInstructions');
+      expect(result.assistantConfig).not.toHaveProperty('knowledgeDocuments');
+      expect(result.assistantConfig).not.toHaveProperty('modelOverride');
+    });
+
     it('returns admin SMTP settings with a configured flag but never the password', async () => {
       const config = {
         shortName: 'KSTN',

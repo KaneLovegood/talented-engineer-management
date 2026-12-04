@@ -37,5 +37,6 @@ import { TasksService } from './services/tasks.service';
   ],
   controllers: [NotesController, TasksController, CalendarController, ContactsController],
   providers: [NotesService, TasksService, CalendarService, ContactsService],
+  exports: [CalendarService, TasksService],
 })
 export class UserWorkspaceModule {}

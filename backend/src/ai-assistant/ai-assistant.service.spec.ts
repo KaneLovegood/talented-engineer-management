@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 import { query } from '../../test/helpers/workspace';
 import type { AuthUser } from '../auth/auth.types';
@@ -6,7 +6,12 @@ import { AiAgentToolsService } from './ai-agent-tools.service';
 import { AiAssistantService } from './ai-assistant.service';
 import { AiKnowledgeBaseService } from './ai-knowledge-base.service';
 import { AiLocalFallbackService } from './ai-local-fallback.service';
-import { sanitizeUntrustedText } from './ai-security-guard';
+import { isModelCompatibleWithProvider } from './ai-provider-config.helper';
+import {
+  computeScopeCacheFingerprint,
+  detectSecurityViolation,
+  sanitizeUntrustedText,
+} from './ai-security-guard';
 
 const studentUser: AuthUser = {
   createdAt: null,
@@ -87,6 +92,7 @@ describe('AiAssistantService & AiAgentToolsService', () => {
     deleteMany: jest.fn(),
     find: jest.fn(),
     findOne: jest.fn(),
+    findOneAndUpdate: jest.fn(),
   };
 
   const providerClient = {
@@ -298,5 +304,123 @@ describe('AiAssistantService & AiAgentToolsService', () => {
 
     const staffHits = await kb.search(staffUser, 'quy trình thẩm định cán bộ hội đồng');
     expect(staffHits.some((h) => h.source === 'system-config:staffGuide')).toBe(true);
+  });
+
+  it('allows legitimate password/admin how-to guides while blocking mutations and enforces provider model compatibility', () => {
+    expect(detectSecurityViolation(studentUser, 'Cách đổi mật khẩu tài khoản ở đâu?')).toBeNull();
+    expect(
+      detectSecurityViolation(studentUser, 'Hãy đổi mật khẩu tài khoản giúp em'),
+    ).toMatchObject({ category: 'mutation_or_privilege' });
+
+    const sysAdmin: AuthUser = {
+      ...staffUser,
+      permissions: ['ROLE_READ', 'USER_READ'],
+      roleCodes: ['SYSTEM_ADMINISTRATOR'],
+    };
+    expect(detectSecurityViolation(sysAdmin, 'Hướng dẫn cấu hình vai trò ở đâu?')).toBeNull();
+    expect(detectSecurityViolation(studentUser, 'Hướng dẫn cấu hình vai trò ở đâu?')).toMatchObject(
+      { category: 'mutation_or_privilege' },
+    );
+
+    expect(computeScopeCacheFingerprint(sysAdmin)).not.toBe(
+      computeScopeCacheFingerprint(staffUser),
+    );
+    expect(isModelCompatibleWithProvider('ollama', 'qwen2.5:7b')).toBe(true);
+    expect(isModelCompatibleWithProvider('gemini', 'qwen2.5:7b')).toBe(false);
+    expect(isModelCompatibleWithProvider('gemini', 'gemini-2.5-flash')).toBe(true);
+    expect(isModelCompatibleWithProvider('openrouter', 'meta-llama/llama-3.3-70b:free')).toBe(true);
+    expect(isModelCompatibleWithProvider('groq', 'gemini-2.5-flash')).toBe(false);
+  });
+
+  it('returns page-aware quick prompts, estimates student scores via real scoring engine, and records feedback', async () => {
+    const scoringStatus = service.getStatus(staffUser, '/dashboard/scoring');
+    expect(scoringStatus.quickPrompts[0]).toContain('3 phương pháp tính điểm');
+
+    studentApplications.getAdmissionCycles.mockResolvedValue([
+      {
+        applicationEndAt: '2026-12-01T10:00:00.000Z',
+        applicationStartAt: '2026-11-01T00:00:00.000Z',
+        criteria: [
+          {
+            achievementTypeId: null,
+            code: 'GPA',
+            condition: 'GPA >= 3.2',
+            evidence: 'Bảng điểm',
+            inputSchema: [{ key: 'gpa', label: 'GPA', type: 'number' }],
+            isMandatory: true,
+            maxScore: 10,
+            name: 'Điểm trung bình tích lũy',
+            pointsDescription: 'Theo bậc',
+            requiresStudentSelection: false,
+            scoring: {
+              groups: [
+                {
+                  fieldKey: 'gpa',
+                  id: 'g1',
+                  method: 'TIERS',
+                  tiers: [
+                    { min: 3.6, score: 10 },
+                    { max: 3.59, min: 3.2, score: 8 },
+                  ],
+                },
+              ],
+            },
+            weight: 1,
+          },
+        ],
+        id: 'cyc-est',
+        intakePaused: false,
+        isExpired: false,
+        name: 'Đợt tuyển K21',
+        programId: 'prog-1',
+        roundNumber: 1,
+        scoringRuleSet: { code: 'RS1', id: 'rs1', title: 'Bộ tiêu chí K21', versionCode: 'v1' },
+        status: 'IN_PROGRESS',
+        type: 'ADMISSION',
+      },
+    ]);
+
+    const estResult = await toolsService.executeTool(studentUser, 'estimate_student_score', {
+      entries: JSON.stringify({ gpa: 3.7 }),
+    });
+    expect(estResult.data).toMatchObject({
+      totalEstimatedScore: 10,
+      totalMaxWeightedScore: 10,
+    });
+
+    messageModel.findOneAndUpdate.mockReturnValue(query(null));
+    await expect(
+      service.submitFeedback(studentUser, 'missing-id', { rating: 'up' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    messageModel.findOneAndUpdate.mockReturnValue(
+      query({
+        _id: 'msg-fb-1',
+        citations: [],
+        clientMessageId: null,
+        content: 'Câu trả lời',
+        conversationId: 'conv-1',
+        createdAt: new Date('2026-11-20T06:00:00.000Z'),
+        feedback: {
+          comment: 'Rất rõ ràng',
+          rating: 'up',
+          updatedAt: new Date('2026-11-20T06:01:00.000Z'),
+        },
+        followUpPrompts: [],
+        latencyMs: 520,
+        model: 'gemini-2.5-flash',
+        provider: 'gemini',
+        role: 'assistant',
+        suggestedActions: [],
+        toolsUsed: [],
+        visualGuide: null,
+      }),
+    );
+
+    const rated = await service.submitFeedback(studentUser, 'msg-fb-1', {
+      comment: 'Rất rõ ràng',
+      rating: 'up',
+    });
+    expect(rated.feedback).toMatchObject({ comment: 'Rất rõ ràng', rating: 'up' });
   });
 });

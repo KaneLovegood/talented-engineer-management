@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import { AiAgentToolsService } from './ai-agent-tools.service';
-import type { AiAgentRunResult, AiSuggestedAction } from './ai-assistant.types';
+import type { AiAgentRunResult, AiCitation, AiSuggestedAction } from './ai-assistant.types';
+import {
+  buildFollowUpPrompts,
+  isScheduleOrNotificationQuery,
+  mergeCitations,
+} from './ai-assistant-prompt.helper';
 import { isGreetingOrIdentityQuery, normalizeVietnameseText } from './ai-knowledge.data';
 
 function formatDateVi(isoOrDate: unknown): string {
@@ -47,15 +52,20 @@ export class AiLocalFallbackService {
     user: AuthUser,
     question: string,
     assistantName?: string,
+    currentPath?: string,
   ): Promise<AiAgentRunResult> {
     const isStudent = user.roleCodes.includes('STUDENT');
     const normalized = normalizeVietnameseText(question);
     const toolsUsed: string[] = [];
     const suggestedActions: AiSuggestedAction[] = [];
+    const citations: AiCitation[] = [];
 
-    const navResult = await this.toolsService.executeTool(user, 'get_app_navigation_guide', {
-      topic: question,
-    });
+    const navResult = await this.toolsService.executeTool(
+      user,
+      'get_app_navigation_guide',
+      { topic: question },
+      currentPath,
+    );
     const navData = navResult.data as {
       guides?: Array<{ href: string; label: string; steps: string[]; summary: string }>;
       hasExactMatch?: boolean;
@@ -66,13 +76,15 @@ export class AiLocalFallbackService {
       const botName =
         assistantName?.trim() || 'Trợ lý ảo của hệ thống Quản lý Kỹ sư Tài năng (KSTN)';
       return {
+        citations: [],
         content: [
           `Chào **${user.name}**, mình là **${botName}**.`,
           isStudent
-            ? 'Mình có thể hỗ trợ bạn:\n- Xem các đợt xét tuyển đang mở và kiểm tra trạng thái hồ sơ của bạn\n- Hướng dẫn từng bước nộp hồ sơ, bổ sung minh chứng, khai báo kho thành tích\n- Kiểm tra lớp KSTN và cách liên hệ giảng viên điều phối'
-            : 'Mình có thể hỗ trợ thầy/cô:\n- Xem nhanh thống kê đợt xét duyệt và số lượng hồ sơ chờ xử lý\n- Hướng dẫn từng bước tạo đợt, thiết lập bộ tiêu chí, chấm điểm và yêu cầu sinh viên bổ sung\n- Hướng dẫn trình duyệt danh sách trúng tuyển, xếp lớp và công bố lớp KSTN',
+            ? 'Mình có thể hỗ trợ bạn:\n- Xem các đợt xét tuyển đang mở, tiêu chí đánh giá và ước tính điểm tham khảo\n- Kiểm tra trạng thái hồ sơ, tiêu chí cần bổ sung và nhận xét giảng viên\n- Theo dõi lịch hạn nộp, nhiệm vụ, thông báo, kho thành tích và lớp KSTN'
+            : 'Mình có thể hỗ trợ thầy/cô:\n- Xem nhanh thống kê đợt xét duyệt và danh sách hồ sơ ưu tiên chờ xử lý\n- Hướng dẫn từng bước tạo đợt, thiết lập bộ tiêu chí, chấm điểm và yêu cầu sinh viên bổ sung\n- Theo dõi lịch xét duyệt, thông báo, trình phê duyệt và xếp lớp KSTN',
           'Bạn cứ hỏi trực tiếp việc bạn cần thao tác, mình sẽ hướng dẫn cụ thể và chỉ đường ngay trên màn hình nhé.',
         ].join('\n\n'),
+        followUpPrompts: buildFollowUpPrompts({ isStudent, toolsUsed: [], userMessage: question }),
         model: 'kstn-grounded-agent',
         provider: 'local-fallback',
         suggestedActions: suggestedActions.slice(0, 3),
@@ -84,12 +96,32 @@ export class AiLocalFallbackService {
     const lines: string[] = [];
     const wantsStatus = this.wantsLiveStatus(normalized);
     const wantsRules = this.wantsRulesOrContact(normalized);
+    const wantsSchedule = isScheduleOrNotificationQuery(question);
+
+    if (wantsSchedule) {
+      const schedResult = await this.toolsService.executeTool(
+        user,
+        'get_my_schedule_and_notifications',
+        {},
+        currentPath,
+      );
+      toolsUsed.push('get_my_schedule_and_notifications');
+      this.appendActions(suggestedActions, schedResult.suggestedActions);
+      mergeCitations(citations, schedResult.citations);
+      lines.push(this.formatScheduleSection(schedResult.data as Record<string, unknown>));
+    }
 
     if (wantsStatus) {
       const statusToolName = isStudent ? 'get_student_status' : 'get_staff_workspace_overview';
-      const statusResult = await this.toolsService.executeTool(user, statusToolName);
+      const statusResult = await this.toolsService.executeTool(
+        user,
+        statusToolName,
+        {},
+        currentPath,
+      );
       toolsUsed.push(statusToolName);
       this.appendActions(suggestedActions, statusResult.suggestedActions);
+      mergeCitations(citations, statusResult.citations);
 
       lines.push(
         isStudent
@@ -99,8 +131,14 @@ export class AiLocalFallbackService {
     }
 
     if (wantsRules) {
-      const rulesResult = await this.toolsService.executeTool(user, 'get_system_guide_and_rules');
+      const rulesResult = await this.toolsService.executeTool(
+        user,
+        'get_system_guide_and_rules',
+        {},
+        currentPath,
+      );
       toolsUsed.push('get_system_guide_and_rules');
+      mergeCitations(citations, rulesResult.citations);
       lines.push(this.formatSystemRulesSection(rulesResult.data as Record<string, unknown>));
     }
 
@@ -108,16 +146,21 @@ export class AiLocalFallbackService {
     if (navData.hasExactMatch && guides.length > 0) {
       toolsUsed.push('get_app_navigation_guide');
       this.appendActions(suggestedActions, navResult.suggestedActions);
+      mergeCitations(citations, navResult.citations);
       lines.push(this.formatGuidesSection(guides));
     }
 
-    const kbResult = await this.toolsService.executeTool(user, 'search_knowledge_base', {
-      query: question,
-    });
+    const kbResult = await this.toolsService.executeTool(
+      user,
+      'search_knowledge_base',
+      { query: question },
+      currentPath,
+    );
     const kbHits =
       (kbResult.data as { hits?: Array<{ excerpt: string; heading: string }> }).hits ?? [];
     if (kbHits.length > 0) {
       toolsUsed.push('search_knowledge_base');
+      mergeCitations(citations, kbResult.citations);
       lines.push(this.formatKnowledgeSection(kbHits));
     }
 
@@ -125,13 +168,15 @@ export class AiLocalFallbackService {
       this.appendActions(suggestedActions, navResult.suggestedActions);
       lines.push(
         isStudent
-          ? 'Mình là **Trợ lý ảo của hệ thống KSTN**. Bạn có thể hỏi mình về đợt xét tuyển đang mở, cách nộp hồ sơ, bổ sung minh chứng, kho thành tích cá nhân, lớp KSTN hoặc cách liên hệ giảng viên điều phối.'
-          : 'Mình là **Trợ lý ảo của hệ thống KSTN**. Thầy/cô có thể hỏi về thống kê hồ sơ cần duyệt, cách mở đợt xét duyệt, tạo bộ tiêu chí, thẩm định minh chứng hoặc xếp lớp KSTN.',
+          ? 'Mình là **Trợ lý ảo của hệ thống KSTN**. Bạn có thể hỏi mình về đợt xét tuyển đang mở, tiêu chí & ước tính điểm, cách nộp hồ sơ, bổ sung minh chứng, lịch hạn nộp, kho thành tích cá nhân hoặc lớp KSTN.'
+          : 'Mình là **Trợ lý ảo của hệ thống KSTN**. Thầy/cô có thể hỏi về thống kê hồ sơ cần duyệt, danh sách hồ sơ ưu tiên, cách mở đợt xét duyệt, tạo bộ tiêu chí, thẩm định minh chứng hoặc xếp lớp KSTN.',
       );
     }
 
     return {
+      citations: citations.slice(0, 4),
       content: lines.join('\n\n'),
+      followUpPrompts: buildFollowUpPrompts({ isStudent, toolsUsed, userMessage: question }),
       model: 'kstn-grounded-agent',
       provider: 'local-fallback',
       suggestedActions: suggestedActions.slice(0, 3),
@@ -177,6 +222,32 @@ export class AiLocalFallbackService {
     ].some((kw) => normalized.includes(kw));
   }
 
+  private formatScheduleSection(data: Record<string, unknown>): string {
+    const events = (data.upcomingEventsNext14Days as Array<Record<string, unknown>>) ?? [];
+    const tasks = (data.pendingTasks as Array<Record<string, unknown>>) ?? [];
+    const unread = (data.unreadNotifications as Array<Record<string, unknown>>) ?? [];
+    const parts: string[] = ['### Lịch sắp tới, Nhiệm vụ & Thông báo'];
+    parts.push(`- **Sự kiện / mốc đợt trong 14 ngày tới:** ${events.length} mục`);
+    for (const ev of events.slice(0, 4)) {
+      parts.push(`  - **${String(ev.title)}** — ${formatDateVi(ev.startTime)}`);
+    }
+    parts.push(
+      `- **Nhiệm vụ chưa hoàn thành:** ${String(data.pendingTasksCount ?? tasks.length)} mục`,
+    );
+    for (const t of tasks.slice(0, 3)) {
+      parts.push(
+        `  - ${String(t.title)}${t.dueDate ? ` *(hạn: ${formatDateVi(t.dueDate)})*` : ''}`,
+      );
+    }
+    parts.push(
+      `- **Thông báo chưa đọc:** ${String(data.unreadNotificationsCount ?? unread.length)} thông báo`,
+    );
+    for (const n of unread.slice(0, 3)) {
+      parts.push(`  - **${String(n.title)}**: ${String(n.message ?? '')}`);
+    }
+    return parts.join('\n');
+  }
+
   private formatStudentStatusSection(data: Record<string, unknown>): string {
     const openCycles = (data.openCycles as Array<Record<string, unknown>>) ?? [];
     const applications = (data.applications as Array<Record<string, unknown>>) ?? [];
@@ -200,7 +271,7 @@ export class AiLocalFallbackService {
         `  - **${String(app.cycleName ?? 'Đợt xét tuyển')}**: ${statusText} (Điểm: ${String(app.totalScore ?? 0)})`,
       );
       const attention =
-        (app.itemsNeedingAttention as Array<{ criterionCode: string; comment: string | null }>) ??
+        (app.itemsNeedingAttention as Array<{ comment: string | null; criterionCode: string }>) ??
         [];
       for (const item of attention.slice(0, 3)) {
         parts.push(
@@ -232,7 +303,7 @@ export class AiLocalFallbackService {
     const programs = (data.programsSummary as Record<string, unknown>) ?? {};
     const cycles = (data.cyclesSummary as Record<string, unknown>) ?? {};
     const appStats =
-      (data.applicationStats as { total?: number; byStatus?: Record<string, number> }) ?? {};
+      (data.applicationStats as { byStatus?: Record<string, number>; total?: number }) ?? {};
     const byStatus = appStats.byStatus ?? {};
 
     const parts: string[] = ['### Tổng quan công việc Giảng viên / Cán bộ'];

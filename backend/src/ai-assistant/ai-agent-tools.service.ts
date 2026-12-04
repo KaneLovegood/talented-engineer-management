@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
 import type { StudentApplicationResponse } from '../achievements/achievement.types';
 import { ReviewerScopeService } from '../achievements/services/reviewer-scope.service';
@@ -10,12 +10,23 @@ import { ProgramCyclesService } from '../cycles/program-cycles.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProgramClassesService } from '../program-classes/program-classes.service';
 import { ProgramsService } from '../programs/programs.service';
+import { ScoringService } from '../scoring/scoring.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { CalendarService } from '../user-workspace/services/calendar.service';
+import { TasksService } from '../user-workspace/services/tasks.service';
 import type {
+  AiConversationTurn,
   AiSuggestedAction,
   AiToolDeclaration,
   AiToolExecutionResult,
 } from './ai-assistant.types';
+import {
+  type DomainToolDeps,
+  runApplicationReviewDetailsTool,
+  runCycleDetailsAndCriteriaTool,
+  runEstimateStudentScoreTool,
+  runScheduleAndNotificationsTool,
+} from './ai-domain-tools.helper';
 import {
   filterPermittedGuides,
   matchGuidesByTopic,
@@ -23,6 +34,10 @@ import {
 } from './ai-knowledge.data';
 import { AiKnowledgeBaseService } from './ai-knowledge-base.service';
 import { computeUserScopeSummary, sanitizeUntrustedPayload } from './ai-security-guard';
+import {
+  buildAllToolDeclarations,
+  selectScopedToolDeclarations,
+} from './ai-tool-declarations.data';
 import { resolveVisualGuideForEntry } from './ai-visual-guides.data';
 
 function truncateText(text: string | null | undefined, maxLength: number): string | null {
@@ -74,119 +89,39 @@ export class AiAgentToolsService {
     private readonly reviewerScope: ReviewerScopeService,
     private readonly notificationsService: NotificationsService,
     private readonly knowledgeBaseService: AiKnowledgeBaseService,
+    @Optional() private readonly scoringService?: ScoringService,
+    @Optional() private readonly calendarService?: CalendarService,
+    @Optional() private readonly tasksService?: TasksService,
   ) {}
 
   getDeclarations(user: AuthUser): AiToolDeclaration[] {
-    const isStudent = user.roleCodes.includes('STUDENT');
-    const tools: AiToolDeclaration[] = [
-      {
-        description:
-          'Lấy thông tin cẩm nang hướng dẫn sử dụng hệ thống KSTN (sinh viên hoặc cán bộ/giảng viên), quy định nộp minh chứng (dung lượng tối đa, định dạng file) và thông tin liên hệ hỗ trợ.',
-        name: 'get_system_guide_and_rules',
-        parameters: {
-          properties: {},
-          type: 'object',
-        },
-      },
-      {
-        description:
-          'Xem thông tin vai trò, phạm vi Khoa/Ngành/Chương trình và danh sách các chức năng mà người dùng hiện tại được phép sử dụng.',
-        name: 'get_my_profile_and_permissions',
-        parameters: {
-          properties: {},
-          type: 'object',
-        },
-      },
-      {
-        description:
-          'Tra cứu hướng dẫn thao tác từng bước và đường dẫn điều hướng chính xác trong ứng dụng KSTN theo chủ đề hoặc câu hỏi (nộp hồ sơ, bổ sung minh chứng, thành tích, lớp học, mở đợt, chấm điểm, phân quyền, cấu hình...).',
-        name: 'get_app_navigation_guide',
-        parameters: {
-          properties: {
-            topic: {
-              description:
-                'Từ khóa hoặc chủ đề cần hướng dẫn (ví dụ: bo sung minh chung, kho thanh tich, cham diem, mo dot xet duyet, xep lop).',
-              type: 'string',
-            },
-          },
-          type: 'object',
-        },
-      },
-      {
-        description:
-          'Tìm kiếm trong tài liệu hướng dẫn và quy tắc hệ thống KSTN (quy trình sinh viên, nghiệp vụ giảng viên, thang điểm theo bậc/tuyến tính/ma trận, phạm vi và bảo mật dữ liệu).',
-        name: 'search_knowledge_base',
-        parameters: {
-          properties: {
-            query: {
-              description: 'Câu hỏi hoặc từ khóa cần tra cứu trong bộ tài liệu nghiệp vụ KSTN.',
-              type: 'string',
-            },
-          },
-          required: ['query'],
-          type: 'object',
-        },
-      },
-    ];
-
-    if (isStudent) {
-      tools.push({
-        description:
-          'Tra cứu dữ liệu thực tế của sinh viên đang đăng nhập: các đợt xét tuyển đang mở phù hợp, trạng thái hồ sơ xét tuyển (kể cả tiêu chí cần bổ sung và nhận xét của giảng viên), số lượng thành tích trong kho (tối đa 20), thông tin lớp KSTN đã công bố và điều phối viên phụ trách.',
-        name: 'get_student_status',
-        parameters: {
-          properties: {},
-          type: 'object',
-        },
-      });
-    } else {
-      tools.push({
-        description:
-          'Tra cứu tổng quan dữ liệu thực tế thuộc phạm vi phụ trách của giảng viên/cán bộ: số chương trình, đợt xét duyệt đang mở/chờ, thống kê hồ sơ theo trạng thái (PENDING, NEEDS_SUPPLEMENT, APPROVED, REJECTED) và số thông báo chưa đọc.',
-        name: 'get_staff_workspace_overview',
-        parameters: {
-          properties: {},
-          type: 'object',
-        },
-      });
-    }
-
-    return tools;
+    return buildAllToolDeclarations(user);
   }
 
-  getScopedDeclarations(user: AuthUser, userMessage: string): AiToolDeclaration[] {
-    const all = this.getDeclarations(user);
-    const normalized = userMessage
-      .replaceAll(/[Đđ]/g, 'd')
-      .normalize('NFD')
-      .replaceAll(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
-
-    const coreNames = new Set(['get_app_navigation_guide', 'search_knowledge_base']);
-    if (/quyen|vai tro|pham vi|khoa|nganh|profile|tai khoan/.test(normalized)) {
-      coreNames.add('get_my_profile_and_permissions');
-    }
-    if (/quy dinh|file|minh chung|dung luong|dinh dang|lien he|email|hotline/.test(normalized)) {
-      coreNames.add('get_system_guide_and_rules');
-    }
-    if (
-      /cua toi|cua em|ho so|trang thai|thong ke|bao nhieu|dot|diem|lop|cho duyet|kiem tra/.test(
-        normalized,
-      )
-    ) {
-      coreNames.add(
-        user.roleCodes.includes('STUDENT') ? 'get_student_status' : 'get_staff_workspace_overview',
-      );
-    }
-
-    return all.filter((tool) => coreNames.has(tool.name));
+  getScopedDeclarations(
+    user: AuthUser,
+    userMessage: string,
+    history: AiConversationTurn[] = [],
+  ): AiToolDeclaration[] {
+    return selectScopedToolDeclarations(user, userMessage, history);
   }
 
   async executeTool(
     user: AuthUser,
     toolName: string,
     args: Record<string, unknown> = {},
+    currentPath?: string,
   ): Promise<AiToolExecutionResult> {
+    const domainDeps: DomainToolDeps = {
+      calendarService: this.calendarService,
+      cyclesService: this.cyclesService,
+      notificationsService: this.notificationsService,
+      safeCall: (fn, fallback) => this.safeCall(fn, fallback),
+      scoringService: this.scoringService,
+      studentApplications: this.studentApplications,
+      tasksService: this.tasksService,
+    };
+
     switch (toolName) {
       case 'get_system_guide_and_rules':
         return this.runSystemGuideTool(user);
@@ -198,11 +133,34 @@ export class AiAgentToolsService {
           typeof args.topic === 'string' ? args.topic : undefined,
         );
       case 'search_knowledge_base':
-        return this.runKnowledgeSearchTool(user, typeof args.query === 'string' ? args.query : '');
+        return this.runKnowledgeSearchTool(
+          user,
+          typeof args.query === 'string' ? args.query : '',
+          currentPath,
+        );
       case 'get_student_status':
         return this.runStudentStatusTool(user);
       case 'get_staff_workspace_overview':
         return this.runStaffOverviewTool(user);
+      case 'get_cycle_details_and_criteria':
+        return runCycleDetailsAndCriteriaTool(
+          domainDeps,
+          user,
+          typeof args.cycleQuery === 'string' ? args.cycleQuery : undefined,
+        );
+      case 'estimate_student_score':
+        return runEstimateStudentScoreTool(domainDeps, user, {
+          cycleQuery: typeof args.cycleQuery === 'string' ? args.cycleQuery : undefined,
+          entries: args.entries,
+        });
+      case 'get_application_review_details':
+        return runApplicationReviewDetailsTool(
+          domainDeps,
+          user,
+          typeof args.cycleQuery === 'string' ? args.cycleQuery : undefined,
+        );
+      case 'get_my_schedule_and_notifications':
+        return runScheduleAndNotificationsTool(domainDeps, user);
       default:
         return {
           data: { error: `Công cụ "${toolName}" không tồn tại hoặc không được phép gọi.` },
@@ -217,6 +175,7 @@ export class AiAgentToolsService {
     const guideText = isStudent ? config.studentGuide : config.staffGuide;
 
     return {
+      citations: [{ label: 'Quy định & Cẩm nang hệ thống', source: 'system_config' }],
       data: sanitizeUntrustedPayload({
         address: config.address,
         admissionFanpageUrl: config.admissionFanpageUrl || null,
@@ -245,6 +204,7 @@ export class AiAgentToolsService {
     }));
 
     return {
+      citations: [{ label: 'Hồ sơ & Phạm vi tài khoản', source: 'profile' }],
       data: sanitizeUntrustedPayload({
         facultyCodes: user.facultyCodes ?? [],
         institutionalCode: user.institutionalCode,
@@ -269,6 +229,9 @@ export class AiAgentToolsService {
       : null;
 
     return {
+      citations: matched.length
+        ? [{ label: `Hướng dẫn: ${matched[0].label}`, source: 'navigation_guide' }]
+        : [],
       data: {
         guides: chosen.map((item) => ({
           href: item.href,
@@ -291,13 +254,15 @@ export class AiAgentToolsService {
   private async runKnowledgeSearchTool(
     user: AuthUser,
     query: string,
+    currentPath?: string,
   ): Promise<AiToolExecutionResult> {
-    const hits = await this.knowledgeBaseService.search(user, query, 3);
+    const hits = await this.knowledgeBaseService.search(user, query, 3, currentPath);
     return {
-      data: {
-        hits,
-        totalHits: hits.length,
-      },
+      citations: hits.slice(0, 2).map((h) => ({
+        label: h.heading.slice(0, 60),
+        source: h.source,
+      })),
+      data: { hits, totalHits: hits.length },
       name: 'search_knowledge_base',
     };
   }
@@ -334,6 +299,7 @@ export class AiAgentToolsService {
     }
 
     return {
+      citations: [{ label: 'Dữ liệu hồ sơ & tài khoản của bạn', source: 'student_status' }],
       data: sanitizeUntrustedPayload({
         achievementWarehouse: {
           approvedCount: achievements.filter((item) => item.status === 'APPROVED').length,
@@ -373,7 +339,7 @@ export class AiAgentToolsService {
   }
 
   private summarizeStudentApplication(app: StudentApplicationResponse) {
-    const supplementItems: Array<{ criterionCode: string; comment: string | null }> = [];
+    const supplementItems: Array<{ comment: string | null; criterionCode: string }> = [];
     for (const selection of app.selections ?? []) {
       for (const item of selection.items ?? []) {
         const reviewStatus = typeof item.reviewStatus === 'string' ? item.reviewStatus : '';
@@ -452,6 +418,7 @@ export class AiAgentToolsService {
     }
 
     return {
+      citations: [{ label: 'Thống kê phạm vi phụ trách', source: 'staff_overview' }],
       data: sanitizeUntrustedPayload({
         applicationStats: appStats,
         cyclesSummary: {

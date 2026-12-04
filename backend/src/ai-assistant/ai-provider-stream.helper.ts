@@ -1,112 +1,28 @@
-import type { ConfigService } from '@nestjs/config';
+import {
+  clampTemperature,
+  type GeminiContent,
+  type GeminiPart,
+  normalizeChatCompletionsUrl,
+  type OpenAiMessage,
+  type OpenAiToolCall,
+  type ProviderCandidate,
+} from './ai-provider-config.helper';
+import { sanitizeStreamingDelta } from './ai-security-guard';
 
-import type { AiProviderKind } from './ai-assistant.types';
-
-export interface ProviderCandidate {
-  apiKey?: string;
-  baseUrl: string;
-  label: string;
-  model: string;
-  provider: Exclude<AiProviderKind, 'local-fallback'>;
-}
-
-export const DEFAULT_AI_MODELS: Record<Exclude<AiProviderKind, 'local-fallback'>, string> = {
-  gemini: 'gemini-2.5-flash',
-  groq: 'llama-3.3-70b-versatile',
-  ollama: 'qwen2.5:7b',
-  'openai-compatible': 'gpt-4o-mini',
-  openrouter: 'meta-llama/llama-3.3-70b-instruct:free',
-};
-
-export const DEFAULT_PROVIDER_LABEL = 'Trợ lý ảo của hệ thống';
-
-export function buildConfiguredProviderCandidates(
-  configService: ConfigService,
-): ProviderCandidate[] {
-  const overrideModel = configService.get<string>('AI_MODEL');
-  const geminiKey = configService.get<string>('GEMINI_API_KEY');
-  const groqKey = configService.get<string>('GROQ_API_KEY');
-  const openrouterKey = configService.get<string>('OPENROUTER_API_KEY');
-  const customBaseUrl = configService.get<string>('AI_BASE_URL');
-  const customApiKey = configService.get<string>('AI_API_KEY');
-  const ollamaUrl = configService.get<string>('OLLAMA_BASE_URL');
-  const ollamaModel = configService.get<string>('OLLAMA_MODEL') || DEFAULT_AI_MODELS.ollama;
-
-  const candidates: ProviderCandidate[] = [];
-  if (geminiKey) {
-    candidates.push({
-      apiKey: geminiKey,
-      baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-      label: DEFAULT_PROVIDER_LABEL,
-      model: overrideModel || DEFAULT_AI_MODELS.gemini,
-      provider: 'gemini',
-    });
-  }
-  if (groqKey) {
-    candidates.push({
-      apiKey: groqKey,
-      baseUrl: 'https://api.groq.com/openai/v1',
-      label: DEFAULT_PROVIDER_LABEL,
-      model: overrideModel || DEFAULT_AI_MODELS.groq,
-      provider: 'groq',
-    });
-  }
-  if (openrouterKey) {
-    candidates.push({
-      apiKey: openrouterKey,
-      baseUrl: 'https://openrouter.ai/api/v1',
-      label: DEFAULT_PROVIDER_LABEL,
-      model: overrideModel || DEFAULT_AI_MODELS.openrouter,
-      provider: 'openrouter',
-    });
-  }
-  if (customBaseUrl) {
-    candidates.push({
-      apiKey: customApiKey,
-      baseUrl: customBaseUrl,
-      label: DEFAULT_PROVIDER_LABEL,
-      model: overrideModel || DEFAULT_AI_MODELS['openai-compatible'],
-      provider: 'openai-compatible',
-    });
-  }
-  if (ollamaUrl) {
-    candidates.push({
-      baseUrl: ollamaUrl,
-      label: DEFAULT_PROVIDER_LABEL,
-      model: overrideModel || ollamaModel,
-      provider: 'ollama',
-    });
-  }
-  return candidates;
-}
-
-export function safeJsonParseObject(raw: string | undefined): Record<string, unknown> {
-  if (!raw?.trim()) {
-    return {};
-  }
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-export function normalizeChatCompletionsUrl(baseUrl: string): string {
-  const trimmed = baseUrl.replace(/\/+$/, '');
-  if (trimmed.endsWith('/chat/completions')) {
-    return trimmed;
-  }
-  return trimmed.endsWith('/v1') ? `${trimmed}/chat/completions` : `${trimmed}/v1/chat/completions`;
-}
-
-export function clampTemperature(value: number | undefined, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.max(0, Math.min(1, value))
-    : fallback;
-}
+export {
+  buildConfiguredProviderCandidates,
+  clampTemperature,
+  DEFAULT_AI_MODELS,
+  DEFAULT_PROVIDER_LABEL,
+  type GeminiContent,
+  type GeminiPart,
+  isModelCompatibleWithProvider,
+  normalizeChatCompletionsUrl,
+  type OpenAiMessage,
+  type OpenAiToolCall,
+  type ProviderCandidate,
+  safeJsonParseObject,
+} from './ai-provider-config.helper';
 
 export interface StreamChatMessage {
   content: string;
@@ -125,7 +41,7 @@ export interface StreamOllamaParams {
   timeoutMs: number;
 }
 
-function createIdleAbortController(
+export function createIdleAbortController(
   timeoutMs: number,
   externalSignal?: AbortSignal,
 ): { cleanup: () => void; controller: AbortController; reset: () => void } {
@@ -209,10 +125,7 @@ export async function runOllamaNativeChat(params: StreamOllamaParams): Promise<s
   const url = normalizeOllamaChatUrl(params.baseUrl);
   const isStreaming = Boolean(params.onDelta);
   const { cleanup, controller, reset } = createIdleAbortController(params.timeoutMs, params.signal);
-  const safeTemperature =
-    typeof params.temperature === 'number' && Number.isFinite(params.temperature)
-      ? Math.max(0, Math.min(1, params.temperature))
-      : 0.15;
+  const safeTemperature = clampTemperature(params.temperature, 0.15);
   const safeThreads =
     typeof params.numThread === 'number' &&
     Number.isInteger(params.numThread) &&
@@ -261,6 +174,23 @@ export async function runOllamaNativeChat(params: StreamOllamaParams): Promise<s
     let buffer = '';
     let fullContent = '';
 
+    const handleFrame = (rawLine: string) => {
+      const trimmed = rawLine.trim();
+      if (!trimmed) {
+        return;
+      }
+      try {
+        const parsed = JSON.parse(trimmed) as { message?: { content?: string } };
+        const delta = sanitizeStreamingDelta(parsed.message?.content ?? '');
+        if (delta) {
+          fullContent += delta;
+          params.onDelta?.(delta);
+        }
+      } catch {
+        // Ignore partial NDJSON frame
+      }
+    };
+
     for (;;) {
       const { done, value } = await reader.read();
       if (done) {
@@ -270,43 +200,258 @@ export async function runOllamaNativeChat(params: StreamOllamaParams): Promise<s
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
       buffer = lines.pop() ?? '';
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed) {
-          continue;
-        }
-        try {
-          const parsed = JSON.parse(trimmed) as {
-            done?: boolean;
-            message?: { content?: string };
-          };
-          const delta = parsed.message?.content ?? '';
-          if (delta) {
-            fullContent += delta;
-            params.onDelta?.(delta);
-          }
-        } catch {
-          // Ignore partial NDJSON frame
-        }
-      }
+      lines.forEach(handleFrame);
     }
 
-    const trailing = buffer.trim();
-    if (trailing) {
-      try {
-        const parsed = JSON.parse(trailing) as { message?: { content?: string } };
-        const delta = parsed.message?.content ?? '';
-        if (delta) {
-          fullContent += delta;
-          params.onDelta?.(delta);
-        }
-      } catch {
-        // Ignore malformed trailing line
-      }
+    if (buffer.trim()) {
+      handleFrame(buffer);
     }
 
     return fullContent.trim();
+  } finally {
+    cleanup();
+  }
+}
+
+export async function streamGeminiTurn(params: {
+  candidate: ProviderCandidate;
+  contents: GeminiContent[];
+  onDelta?: (delta: string) => void;
+  signal?: AbortSignal;
+  systemPrompt: string;
+  temperature?: number;
+  timeoutMs: number;
+  tools?: Array<{ functionDeclarations: unknown[] }>;
+}): Promise<{
+  functionCalls: Array<NonNullable<GeminiPart['functionCall']>>;
+  modelParts: GeminiPart[];
+  text: string;
+}> {
+  const { candidate, contents, onDelta, signal, systemPrompt, temperature, timeoutMs, tools } =
+    params;
+  const { cleanup, controller, reset } = createIdleAbortController(timeoutMs, signal);
+  const url = `${candidate.baseUrl}/models/${encodeURIComponent(candidate.model)}:streamGenerateContent?alt=sse`;
+
+  try {
+    const res = await fetch(url, {
+      body: JSON.stringify({
+        contents,
+        generationConfig: {
+          maxOutputTokens: 1600,
+          temperature: clampTemperature(temperature, 0.2),
+          topP: 0.85,
+        },
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        ...(tools ? { tools } : {}),
+      }),
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': candidate.apiKey ?? '',
+      },
+      method: 'POST',
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`HTTP ${res.status}: ${errorText.slice(0, 220)}`);
+    }
+    if (!res.body) {
+      throw new Error('Gemini stream returned empty body');
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const modelParts: GeminiPart[] = [];
+    const functionCalls: Array<NonNullable<GeminiPart['functionCall']>> = [];
+    let fullText = '';
+
+    const processLine = (line: string) => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) {
+        return;
+      }
+      const jsonStr = trimmed.slice(5).trim();
+      if (!jsonStr || jsonStr === '[DONE]') {
+        return;
+      }
+      try {
+        const chunk = JSON.parse(jsonStr) as {
+          candidates?: Array<{ content?: { parts?: GeminiPart[] } }>;
+        };
+        const parts = chunk.candidates?.[0]?.content?.parts ?? [];
+        for (const part of parts) {
+          modelParts.push(part);
+          if (part.functionCall) {
+            functionCalls.push(part.functionCall);
+          } else if (part.text) {
+            const safeDelta = sanitizeStreamingDelta(part.text);
+            if (safeDelta) {
+              fullText += safeDelta;
+              onDelta?.(safeDelta);
+            }
+          }
+        }
+      } catch {
+        // Ignore partial SSE chunk
+      }
+    };
+
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      reset();
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      lines.forEach(processLine);
+    }
+
+    if (buffer.trim()) {
+      processLine(buffer);
+    }
+
+    return { functionCalls, modelParts, text: fullText.trim() };
+  } finally {
+    cleanup();
+  }
+}
+
+export async function streamOpenAiTurn(params: {
+  candidate: ProviderCandidate;
+  headers: Record<string, string>;
+  maxTokens: number;
+  messages: OpenAiMessage[];
+  onDelta?: (delta: string) => void;
+  signal?: AbortSignal;
+  temperature?: number;
+  timeoutMs: number;
+  tools?: unknown[];
+}): Promise<{ content: string; toolCalls: OpenAiToolCall[] }> {
+  const {
+    candidate,
+    headers,
+    maxTokens,
+    messages,
+    onDelta,
+    signal,
+    temperature,
+    timeoutMs,
+    tools,
+  } = params;
+  const { cleanup, controller, reset } = createIdleAbortController(timeoutMs, signal);
+  const url = normalizeChatCompletionsUrl(candidate.baseUrl);
+
+  try {
+    const res = await fetch(url, {
+      body: JSON.stringify({
+        max_tokens: maxTokens,
+        messages,
+        model: candidate.model,
+        stream: true,
+        temperature: clampTemperature(temperature, 0.2),
+        top_p: 0.85,
+        ...(tools?.length ? { tool_choice: 'auto', tools } : {}),
+      }),
+      headers,
+      method: 'POST',
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`HTTP ${res.status}: ${errorText.slice(0, 220)}`);
+    }
+    if (!res.body) {
+      throw new Error('OpenAI-compatible stream returned empty body');
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let fullContent = '';
+    const toolCallMap = new Map<number, { arguments: string; id: string; name: string }>();
+
+    const processLine = (line: string) => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) {
+        return;
+      }
+      const jsonStr = trimmed.slice(5).trim();
+      if (!jsonStr || jsonStr === '[DONE]') {
+        return;
+      }
+      try {
+        const parsed = JSON.parse(jsonStr) as {
+          choices?: Array<{
+            delta?: {
+              content?: string | null;
+              tool_calls?: Array<{
+                function?: { arguments?: string; name?: string };
+                id?: string;
+                index?: number;
+              }>;
+            };
+          }>;
+        };
+        const delta = parsed.choices?.[0]?.delta;
+        if (delta?.content) {
+          const safeDelta = sanitizeStreamingDelta(delta.content);
+          if (safeDelta) {
+            fullContent += safeDelta;
+            onDelta?.(safeDelta);
+          }
+        }
+        if (delta?.tool_calls?.length) {
+          for (const tc of delta.tool_calls) {
+            const idx = tc.index ?? 0;
+            const entry = toolCallMap.get(idx) ?? { arguments: '', id: '', name: '' };
+            if (tc.id) {
+              entry.id = tc.id;
+            }
+            if (tc.function?.name) {
+              entry.name += tc.function.name;
+            }
+            if (tc.function?.arguments) {
+              entry.arguments += tc.function.arguments;
+            }
+            toolCallMap.set(idx, entry);
+          }
+        }
+      } catch {
+        // Ignore partial SSE chunk
+      }
+    };
+
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      reset();
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      lines.forEach(processLine);
+    }
+
+    if (buffer.trim()) {
+      processLine(buffer);
+    }
+
+    const toolCalls: OpenAiToolCall[] = Array.from(toolCallMap.entries())
+      .sort((a, b) => a[0] - b[0])
+      .filter(([, v]) => Boolean(v.name))
+      .map(([, v], i) => ({
+        function: { arguments: v.arguments, name: v.name },
+        id: v.id || `call_stream_${i}_${v.name}`,
+        type: 'function',
+      }));
+
+    return { content: fullContent.trim(), toolCalls };
   } finally {
     cleanup();
   }
