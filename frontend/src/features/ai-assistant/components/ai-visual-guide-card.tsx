@@ -122,6 +122,7 @@ export function AiVisualGuideCard({ conversationId, guide }: AiVisualGuideCardPr
         !imageError &&
         createPortal(
           <div
+            data-ai-assistant-overlay="true"
             role="dialog"
             aria-modal="true"
             aria-label={guide.title}

@@ -2,7 +2,13 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
-import type { AiCitation, AiSuggestedAction, AiVisualGuide } from '../ai-assistant.types';
+import type {
+  AiCitation,
+  AiPendingAction,
+  AiSuggestedAction,
+  AiTokenUsage,
+  AiVisualGuide,
+} from '../ai-assistant.types';
 
 export interface AiStoredFeedback {
   comment?: string | null;
@@ -59,6 +65,15 @@ export class AiChatMessageEntity {
 
   @Prop({ default: null, type: Object })
   feedback!: AiStoredFeedback | null;
+
+  @Prop({ default: null, type: Object })
+  pendingAction!: AiPendingAction | null;
+
+  @Prop({ default: null, type: Object })
+  tokenUsage!: AiTokenUsage | null;
+
+  @Prop({ default: null, type: String })
+  attachmentName!: string | null;
 
   createdAt!: Date;
   updatedAt!: Date;

@@ -5,30 +5,79 @@ import {
   Activity,
   CheckCircle2,
   Clock,
+  Coins,
   Cpu,
   Database,
+  Loader2,
   MessageSquare,
+  Plug,
   RefreshCw,
   ThumbsDown,
   ThumbsUp,
   Trash2,
   XCircle,
 } from 'lucide-react';
-import React from 'react';
+import React, { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { FormSkeleton } from '@/components/ui/skeleton';
-import { clearAiAdminCache, getAiAdminAnalytics } from '@/features/ai-assistant/ai-assistant.api';
+import {
+  clearAiAdminCache,
+  getAiAdminAnalytics,
+  runAiAdminHealthCheck,
+} from '@/features/ai-assistant/ai-assistant.api';
+import type { AiAgentHealthCheckResponse } from '@/features/ai-assistant/types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 
-export function AssistantAnalyticsTab() {
+import { AssistantHealthCheckPanel } from './assistant-health-check-panel';
+
+interface AssistantAnalyticsTabProps {
+  onOpenProvidersTab?: () => void;
+}
+
+const ROLE_LABELS: Record<'general' | 'fast' | 'smart', string> = {
+  fast: 'Nhanh',
+  general: 'Đa năng',
+  smart: 'Chuyên sâu',
+};
+
+function formatCompactTokens(value: number): string {
+  if (value >= 1_000_000) {
+    return `${(value / 1_000_000).toFixed(2)}M`;
+  }
+  if (value >= 1_000) {
+    return `${(value / 1_000).toFixed(1)}K`;
+  }
+  return String(value);
+}
+
+export function AssistantAnalyticsTab({ onOpenProvidersTab }: AssistantAnalyticsTabProps) {
   const queryClient = useQueryClient();
+  const [healthResult, setHealthResult] = useState<AiAgentHealthCheckResponse | null>(null);
 
   const analyticsQuery = useQuery({
     queryFn: getAiAdminAnalytics,
     queryKey: ['ai-assistant', 'admin', 'analytics'],
     staleTime: 15_000,
+  });
+
+  const healthCheckMutation = useMutation({
+    mutationFn: () => runAiAdminHealthCheck(),
+    onSuccess: (res) => {
+      setHealthResult(res);
+      void queryClient.invalidateQueries({ queryKey: ['ai-assistant', 'admin', 'analytics'] });
+      if (res.overallStatus === 'healthy') {
+        toast.success('Health Check thành công: Agent đang hoạt động ổn định!');
+      } else if (res.overallStatus === 'degraded') {
+        toast.warning('Health Check hoàn tất có cảnh báo — xem chi tiết bên dưới.');
+      } else {
+        toast.error('Health Check lỗi — không có kết nối LLM nào phản hồi.');
+      }
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err));
+    },
   });
 
   const clearCacheMutation = useMutation({
@@ -131,7 +180,13 @@ export function AssistantAnalyticsTab() {
                 Trạng thái Nhà cung cấp LLM & Bộ nhớ đệm
               </h3>
               <p className="text-fg-muted text-xs">
-                Chế độ: <strong className="font-mono">{data.provider.mode}</strong> · Chính:{' '}
+                Điều phối:{' '}
+                <strong className="font-semibold">
+                  {data.provider.orchestrationStrategy === 'smart_routing'
+                    ? 'Thông minh (Nhanh / Chuyên sâu)'
+                    : 'Ưu tiên tuần tự & Dự phòng'}
+                </strong>{' '}
+                · Chính:{' '}
                 <strong className="font-mono">
                   {data.provider.activeProvider} ({data.provider.activeModel})
                 </strong>
@@ -140,6 +195,35 @@ export function AssistantAnalyticsTab() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="drive-primary"
+              size="sm"
+              shape="pill"
+              onClick={() => healthCheckMutation.mutate()}
+              disabled={healthCheckMutation.isPending}
+            >
+              {healthCheckMutation.isPending ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Activity className="size-3.5" />
+              )}
+              <span>
+                {healthCheckMutation.isPending ? 'Đang kiểm tra...' : 'Health Check Agent'}
+              </span>
+            </Button>
+            {onOpenProvidersTab && (
+              <Button
+                type="button"
+                variant="drive-tonal"
+                size="sm"
+                shape="pill"
+                onClick={onOpenProvidersTab}
+              >
+                <Plug className="size-3.5" />
+                <span>Thêm / Cấu hình API</span>
+              </Button>
+            )}
             <Button
               type="button"
               variant="drive-outline"
@@ -167,25 +251,34 @@ export function AssistantAnalyticsTab() {
           </div>
         </div>
 
+        {healthResult && <AssistantHealthCheckPanel result={healthResult} />}
+
         {data.provider.candidates.length === 0 ? (
           <div className="border-line/60 bg-surface-2/50 text-fg-muted rounded-xl border p-3 text-xs">
             Chưa cấu hình API Key LLM ngoài — hệ thống đang chạy bằng chế độ tra cứu nội bộ
-            (local-fallback).
+            (local-fallback). Nhấn <strong>Thêm / Cấu hình API</strong> để gắn OpenRouter, Gemini
+            hoặc Groq.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {data.provider.candidates.map((cand) => (
               <div
-                key={cand.provider}
+                key={cand.id}
                 className="border-line/70 bg-surface-2/40 flex items-start justify-between gap-2 rounded-xl border p-3"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <Activity className="text-accent size-3.5" />
-                    <span className="text-fg text-xs font-bold uppercase">{cand.provider}</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Activity className="text-accent size-3.5 shrink-0" />
+                    <span className="text-fg truncate text-xs font-bold">{cand.label}</span>
+                    <span className="bg-accent-soft/75 text-accent rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
+                      {ROLE_LABELS[cand.role]}
+                    </span>
+                    <span className="bg-surface text-fg-subtle rounded-full px-1.5 py-0.5 text-[10px]">
+                      {cand.source === 'admin' ? 'Admin Studio' : '.env'}
+                    </span>
                   </div>
-                  <p className="text-fg-muted mt-0.5 truncate font-mono text-[11px]">
-                    {cand.model}
+                  <p className="text-fg-muted mt-1 truncate font-mono text-[11px]">
+                    {cand.provider} · {cand.model}
                   </p>
                   {cand.lastError && (
                     <p className="text-danger mt-1 line-clamp-2 text-[10px]">{cand.lastError}</p>
@@ -207,6 +300,75 @@ export function AssistantAnalyticsTab() {
                 </span>
               </div>
             ))}
+          </div>
+        )}
+      </div>
+
+      {/* Token Usage Breakdown (Last 30 Days) */}
+      <div className="border-line bg-surface space-y-4 rounded-2xl border p-5 shadow-xs">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <Coins className="text-accent size-4.5" />
+            <div>
+              <h3 className="text-fg text-sm font-semibold">Thống kê Token tiêu thụ (30 ngày)</h3>
+              <p className="text-fg-muted text-xs">
+                Ghi nhận thực tế từ các nhà cung cấp OpenRouter, Gemini, Groq và Ollama.
+              </p>
+            </div>
+          </div>
+          {data.tokenUsageLast30Days && data.tokenUsageLast30Days.totalTokens > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="bg-surface-2 text-fg rounded-full px-3 py-1 font-semibold tabular-nums">
+                Tổng: {formatCompactTokens(data.tokenUsageLast30Days.totalTokens)} token
+              </span>
+              <span className="bg-surface-2/70 text-fg-muted rounded-full px-2.5 py-1 tabular-nums">
+                Đầu vào: {formatCompactTokens(data.tokenUsageLast30Days.promptTokens)}
+              </span>
+              <span className="bg-surface-2/70 text-fg-muted rounded-full px-2.5 py-1 tabular-nums">
+                Đầu ra: {formatCompactTokens(data.tokenUsageLast30Days.completionTokens)}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {!data.tokenUsageLast30Days || data.tokenUsageLast30Days.byModel.length === 0 ? (
+          <p className="text-fg-subtle py-4 text-center text-xs">
+            Chưa có dữ liệu token trong 30 ngày gần đây (sẽ tự động cập nhật sau các lượt hỏi LLM).
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {data.tokenUsageLast30Days.byModel.map((row) => {
+              const ratio =
+                data.tokenUsageLast30Days && data.tokenUsageLast30Days.totalTokens > 0
+                  ? Math.max(
+                      4,
+                      Math.round((row.totalTokens / data.tokenUsageLast30Days.totalTokens) * 100),
+                    )
+                  : 100;
+              return (
+                <div
+                  key={`${row.provider}-${row.model}`}
+                  className="border-line/70 bg-surface-2/40 space-y-1.5 rounded-xl border p-3"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-fg truncate font-mono font-semibold">{row.model}</span>
+                    <span className="text-fg shrink-0 font-bold tabular-nums">
+                      {formatCompactTokens(row.totalTokens)}
+                    </span>
+                  </div>
+                  <div className="bg-surface-3/70 h-1.5 w-full overflow-hidden rounded-full">
+                    <div
+                      className="bg-drive-blue h-full rounded-full"
+                      style={{ width: `${ratio}%` }}
+                    />
+                  </div>
+                  <div className="text-fg-subtle flex items-center justify-between text-[11px]">
+                    <span>{row.provider}</span>
+                    <span className="tabular-nums">{row.requests} lượt gọi</span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

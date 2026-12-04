@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { getAdmissionCycle } from '@/features/admission-cycles/api/admission-cycles.api';
+import { minimizeAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import {
   deleteAllNotifications,
@@ -213,7 +214,12 @@ export function NotificationBell() {
       <SimpleTooltip side="bottom" content="Thông báo" sideOffset={6}>
         <button
           type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
+          onClick={() => {
+            if (!isOpen) {
+              minimizeAiAssistant();
+            }
+            setIsOpen((prev) => !prev);
+          }}
           aria-label="Thông báo"
           aria-expanded={isOpen}
           className="hover:bg-surface-3 focus-visible:ring-surface-tint/40 relative grid size-9 cursor-pointer place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2"

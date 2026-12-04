@@ -37,6 +37,13 @@ const STUDENT_SLASH_COMMANDS: readonly AiSlashCommand[] = [
     prompt: 'Tuần này tôi có hạn nộp hồ sơ, nhiệm vụ hay thông báo nào chưa đọc?',
   },
   {
+    command: '/nhacviec',
+    description: 'Tạo đề xuất nhiệm vụ hoặc nhắc lịch cá nhân vào bảng điều khiển',
+    iconKey: 'calendar',
+    label: 'Tạo nhắc việc',
+    prompt: 'Tạo giúp tôi một nhiệm vụ nhắc bổ sung minh chứng hồ sơ KSTN vào ngày mai',
+  },
+  {
     command: '/thanhtich',
     description: 'Kiểm tra số lượng kho thành tích & quy định minh chứng',
     iconKey: 'warehouse',
@@ -81,6 +88,13 @@ const STAFF_SLASH_COMMANDS: readonly AiSlashCommand[] = [
     iconKey: 'calendar',
     label: 'Lịch & thông báo',
     prompt: 'Tuần này tôi có mốc xét duyệt, nhiệm vụ hay thông báo nào chưa đọc?',
+  },
+  {
+    command: '/nhacviec',
+    description: 'Tạo đề xuất nhiệm vụ hoặc nhắc lịch cá nhân vào bảng điều khiển',
+    iconKey: 'calendar',
+    label: 'Tạo nhắc việc',
+    prompt: 'Tạo giúp tôi một nhiệm vụ nhắc rà soát hồ sơ chờ duyệt KSTN vào sáng mai',
   },
   {
     command: '/huongdan',
