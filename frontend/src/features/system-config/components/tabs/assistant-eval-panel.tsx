@@ -40,7 +40,7 @@ export function AssistantEvalPanel() {
             <Award className="text-accent size-5 shrink-0" />
             <div>
               <h3 className="text-fg text-sm font-semibold">
-                Bộ chấm điểm chất lượng tự động (10 kịch bản chuẩn KSTN)
+                Bộ chấm điểm chất lượng tự động (Chuẩn KSTN)
               </h3>
               <p className="text-fg-muted text-xs">
                 Đánh giá độ chính xác của Hybrid RAG, hiểu tiếng lóng sinh viên, chỉ đường thao tác
@@ -62,7 +62,7 @@ export function AssistantEvalPanel() {
             ) : (
               <Play className="size-3.5" />
             )}
-            <span>{evalMutation.isPending ? 'Đang chấm điểm...' : 'Chạy 10 kịch bản chuẩn'}</span>
+            <span>{evalMutation.isPending ? 'Đang chấm điểm...' : 'Chạy bộ chấm điểm chuẩn'}</span>
           </Button>
         </div>
 

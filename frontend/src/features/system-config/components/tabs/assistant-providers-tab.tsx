@@ -271,10 +271,9 @@ export function AssistantProvidersTab({ config, isDirty, onChange }: AssistantPr
               className="accent-accent mt-0.5 size-4 shrink-0 rounded"
             />
             <div>
-              <p className="text-fg text-xs font-semibold">Dự phòng bằng cấu hình .env</p>
+              <p className="text-fg text-xs font-semibold">Dự phòng bằng kết nối mặc định</p>
               <p className="text-fg-subtle mt-0.5 text-[11px] leading-snug">
-                Nếu toàn bộ API trên giao diện lỗi, tự lùi về provider trong biến môi trường máy
-                chủ.
+                Nếu các API tùy chỉnh gặp lỗi, tự động lùi về nhà cung cấp mặc định trên máy chủ.
               </p>
             </div>
           </label>

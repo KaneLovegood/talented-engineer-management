@@ -124,12 +124,14 @@ export function AssistantHealthCheckPanel({ result }: AssistantHealthCheckPanelP
                     <span className="bg-surface text-fg-subtle rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold">
                       #{idx + 1}
                     </span>
-                    <span className="text-fg truncate text-xs font-semibold">{item.label}</span>
+                    <span className="text-fg truncate text-xs font-semibold">
+                      {item.label.replace(/\s*\(\.env\)\s*/gi, '').trim()}
+                    </span>
                     <span className="bg-accent-soft/80 text-accent rounded-full px-2 py-0.5 text-[10px] font-semibold">
                       {ROLE_LABELS[item.role]}
                     </span>
                     <span className="bg-surface text-fg-subtle rounded-full px-2 py-0.5 text-[10px] font-medium">
-                      {item.source === 'admin' ? 'Admin Studio' : '.env'}
+                      {item.source === 'admin' ? 'Tùy chỉnh' : 'Mặc định'}
                     </span>
                   </div>
                   <p className="text-fg-muted truncate font-mono text-[11px]">

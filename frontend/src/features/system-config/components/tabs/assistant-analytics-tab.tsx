@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Coins,
   Cpu,
@@ -12,6 +13,7 @@ import {
   MessageSquare,
   Plug,
   RefreshCw,
+  SlidersHorizontal,
   ThumbsDown,
   ThumbsUp,
   Trash2,
@@ -19,7 +21,13 @@ import {
 } from 'lucide-react';
 import React, { useState } from 'react';
 
-import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import {
   clearAiAdminCache,
@@ -30,10 +38,17 @@ import type { AiAgentHealthCheckResponse } from '@/features/ai-assistant/types';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 
+import type { AssistantConfig } from '../../types/system-config.types';
 import { AssistantHealthCheckPanel } from './assistant-health-check-panel';
+import { AssistantProvidersModal } from './assistant-providers-modal';
 
 interface AssistantAnalyticsTabProps {
-  onOpenProvidersTab?: () => void;
+  config: AssistantConfig;
+  isDirty: boolean;
+  isSaving: boolean;
+  onChange: (patch: Partial<AssistantConfig>) => void;
+  onReset: () => void;
+  onSave: () => void;
 }
 
 const ROLE_LABELS: Record<'general' | 'fast' | 'smart', string> = {
@@ -52,9 +67,17 @@ function formatCompactTokens(value: number): string {
   return String(value);
 }
 
-export function AssistantAnalyticsTab({ onOpenProvidersTab }: AssistantAnalyticsTabProps) {
+export function AssistantAnalyticsTab({
+  config,
+  isDirty,
+  isSaving,
+  onChange,
+  onReset,
+  onSave,
+}: AssistantAnalyticsTabProps) {
   const queryClient = useQueryClient();
   const [healthResult, setHealthResult] = useState<AiAgentHealthCheckResponse | null>(null);
+  const [providersModalOpen, setProvidersModalOpen] = useState(false);
 
   const analyticsQuery = useQuery({
     queryFn: getAiAdminAnalytics,
@@ -172,13 +195,11 @@ export function AssistantAnalyticsTab({ onOpenProvidersTab }: AssistantAnalytics
 
       {/* Provider Health & Ops Controls */}
       <div className="border-line bg-surface space-y-4 rounded-2xl border p-5 shadow-xs">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <Cpu className="text-accent size-5" />
-            <div>
-              <h3 className="text-fg text-sm font-semibold">
-                Trạng thái Nhà cung cấp LLM & Bộ nhớ đệm
-              </h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Cpu className="text-accent size-5 shrink-0" />
+            <div className="min-w-0">
+              <h3 className="text-fg text-sm font-semibold">Nhà cung cấp LLM & Bộ nhớ đệm</h3>
               <p className="text-fg-muted text-xs">
                 Điều phối:{' '}
                 <strong className="font-semibold">
@@ -186,7 +207,7 @@ export function AssistantAnalyticsTab({ onOpenProvidersTab }: AssistantAnalytics
                     ? 'Thông minh (Nhanh / Chuyên sâu)'
                     : 'Ưu tiên tuần tự & Dự phòng'}
                 </strong>{' '}
-                · Chính:{' '}
+                · Đang dùng:{' '}
                 <strong className="font-mono">
                   {data.provider.activeProvider} ({data.provider.activeModel})
                 </strong>
@@ -194,115 +215,127 @@ export function AssistantAnalyticsTab({ onOpenProvidersTab }: AssistantAnalytics
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
+          <DropdownMenu>
+            <DropdownMenuTrigger
               type="button"
-              variant="drive-primary"
-              size="sm"
-              shape="pill"
-              onClick={() => healthCheckMutation.mutate()}
-              disabled={healthCheckMutation.isPending}
+              disabled={healthCheckMutation.isPending || clearCacheMutation.isPending}
+              className="bg-drive-blue text-drive-blue-on hover:bg-drive-blue-hover focus-visible:ring-accent/40 inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-xs font-semibold shadow-2xs transition-colors outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {healthCheckMutation.isPending ? (
+              {healthCheckMutation.isPending || clearCacheMutation.isPending ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : (
-                <Activity className="size-3.5" />
+                <SlidersHorizontal className="size-3.5" />
               )}
               <span>
-                {healthCheckMutation.isPending ? 'Đang kiểm tra...' : 'Health Check Agent'}
+                {healthCheckMutation.isPending
+                  ? 'Đang kiểm tra...'
+                  : clearCacheMutation.isPending
+                    ? 'Đang xóa cache...'
+                    : 'Quản lý & Tác vụ'}
               </span>
-            </Button>
-            {onOpenProvidersTab && (
-              <Button
-                type="button"
-                variant="drive-tonal"
-                size="sm"
-                shape="pill"
-                onClick={onOpenProvidersTab}
+              <ChevronDown className="size-3.5 opacity-80" />
+            </DropdownMenuTrigger>
+
+            <DropdownMenuContent align="end" className="min-w-[230px]">
+              <DropdownMenuItem onClick={() => setProvidersModalOpen(true)}>
+                <Plug className="text-accent size-3.5 shrink-0" />
+                <span>Cấu hình API & Điều phối</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={healthCheckMutation.isPending}
+                onClick={() => healthCheckMutation.mutate()}
               >
-                <Plug className="size-3.5" />
-                <span>Thêm / Cấu hình API</span>
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="drive-outline"
-              size="sm"
-              shape="pill"
-              onClick={() => void analyticsQuery.refetch()}
-              disabled={analyticsQuery.isFetching}
-            >
-              <RefreshCw
-                className={`size-3.5 ${analyticsQuery.isFetching ? 'animate-spin' : ''}`}
-              />
-              <span>Làm mới</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              shape="pill"
-              onClick={() => clearCacheMutation.mutate()}
-              disabled={clearCacheMutation.isPending}
-            >
-              <Trash2 className="size-3.5" />
-              <span>{clearCacheMutation.isPending ? 'Đang xóa...' : 'Xóa bộ nhớ đệm AI'}</span>
-            </Button>
-          </div>
+                <Activity className="text-accent size-3.5 shrink-0" />
+                <span>Kiểm tra sức khỏe (Health Check)</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={analyticsQuery.isFetching}
+                onClick={() => void analyticsQuery.refetch()}
+              >
+                <RefreshCw
+                  className={`text-fg-muted size-3.5 shrink-0 ${analyticsQuery.isFetching ? 'animate-spin' : ''}`}
+                />
+                <span>Làm mới trạng thái</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                destructive
+                disabled={clearCacheMutation.isPending}
+                onClick={() => clearCacheMutation.mutate()}
+              >
+                <Trash2 className="size-3.5 shrink-0" />
+                <span>Xóa bộ nhớ đệm AI</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         {healthResult && <AssistantHealthCheckPanel result={healthResult} />}
 
         {data.provider.candidates.length === 0 ? (
           <div className="border-line/60 bg-surface-2/50 text-fg-muted rounded-xl border p-3 text-xs">
-            Chưa cấu hình API Key LLM ngoài — hệ thống đang chạy bằng chế độ tra cứu nội bộ
-            (local-fallback). Nhấn <strong>Thêm / Cấu hình API</strong> để gắn OpenRouter, Gemini
+            Chưa cấu hình API LLM ngoài — hệ thống đang chạy bằng chế độ tra cứu nội bộ. Mở{' '}
+            <strong>Quản lý & Tác vụ → Cấu hình API & Điều phối</strong> để gắn OpenRouter, Gemini
             hoặc Groq.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {data.provider.candidates.map((cand) => (
-              <div
-                key={cand.id}
-                className="border-line/70 bg-surface-2/40 flex items-start justify-between gap-2 rounded-xl border p-3"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Activity className="text-accent size-3.5 shrink-0" />
-                    <span className="text-fg truncate text-xs font-bold">{cand.label}</span>
-                    <span className="bg-accent-soft/75 text-accent rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
-                      {ROLE_LABELS[cand.role]}
-                    </span>
-                    <span className="bg-surface text-fg-subtle rounded-full px-1.5 py-0.5 text-[10px]">
-                      {cand.source === 'admin' ? 'Admin Studio' : '.env'}
-                    </span>
-                  </div>
-                  <p className="text-fg-muted mt-1 truncate font-mono text-[11px]">
-                    {cand.provider} · {cand.model}
-                  </p>
-                  {cand.lastError && (
-                    <p className="text-danger mt-1 line-clamp-2 text-[10px]">{cand.lastError}</p>
-                  )}
-                </div>
-                <span
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                    cand.status === 'healthy'
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
-                  }`}
+            {data.provider.candidates.map((cand) => {
+              const displayLabel = cand.label.replace(/\s*\(\.env\)\s*/gi, '').trim();
+              return (
+                <div
+                  key={cand.id}
+                  className="border-line/70 bg-surface-2/40 flex items-start justify-between gap-2 rounded-xl border p-3"
                 >
-                  {cand.status === 'healthy' ? (
-                    <CheckCircle2 className="size-3" />
-                  ) : (
-                    <XCircle className="size-3" />
-                  )}
-                  {cand.status === 'healthy' ? 'Sẵn sàng' : 'Tạm nghỉ'}
-                </span>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Activity className="text-accent size-3.5 shrink-0" />
+                      <span className="text-fg truncate text-xs font-bold">{displayLabel}</span>
+                      <span className="bg-accent-soft/75 text-accent rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
+                        {ROLE_LABELS[cand.role]}
+                      </span>
+                      <span className="bg-surface text-fg-subtle rounded-full px-1.5 py-0.5 text-[10px]">
+                        {cand.source === 'admin' ? 'Tùy chỉnh' : 'Mặc định'}
+                      </span>
+                    </div>
+                    <p className="text-fg-muted mt-1 truncate font-mono text-[11px]">
+                      {cand.provider} · {cand.model}
+                    </p>
+                    {cand.lastError && (
+                      <p className="text-danger mt-1 line-clamp-2 text-[10px]">{cand.lastError}</p>
+                    )}
+                  </div>
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      cand.status === 'healthy'
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                    }`}
+                  >
+                    {cand.status === 'healthy' ? (
+                      <CheckCircle2 className="size-3" />
+                    ) : (
+                      <XCircle className="size-3" />
+                    )}
+                    {cand.status === 'healthy' ? 'Sẵn sàng' : 'Tạm nghỉ'}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
+
+      <AssistantProvidersModal
+        config={config}
+        isDirty={isDirty}
+        isOpen={providersModalOpen}
+        isSaving={isSaving}
+        onChange={onChange}
+        onClose={() => setProvidersModalOpen(false)}
+        onReset={onReset}
+        onSave={onSave}
+      />
 
       {/* Token Usage Breakdown (Last 30 Days) */}
       <div className="border-line bg-surface space-y-4 rounded-2xl border p-5 shadow-xs">
@@ -311,9 +344,7 @@ export function AssistantAnalyticsTab({ onOpenProvidersTab }: AssistantAnalytics
             <Coins className="text-accent size-4.5" />
             <div>
               <h3 className="text-fg text-sm font-semibold">Thống kê Token tiêu thụ (30 ngày)</h3>
-              <p className="text-fg-muted text-xs">
-                Ghi nhận thực tế từ các nhà cung cấp OpenRouter, Gemini, Groq và Ollama.
-              </p>
+              <p className="text-fg-muted text-xs">Ghi nhận thực tế từ các nhà cung cấp.</p>
             </div>
           </div>
           {data.tokenUsageLast30Days && data.tokenUsageLast30Days.totalTokens > 0 && (

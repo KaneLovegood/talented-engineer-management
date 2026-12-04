@@ -83,7 +83,7 @@ export function AssistantPlaygroundTab() {
           }`}
         >
           <Award className="size-3.5" />
-          <span>Chấm điểm tự động (10 câu chuẩn)</span>
+          <span>Chấm điểm tự động</span>
         </button>
       </div>
 
