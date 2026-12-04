@@ -186,8 +186,8 @@ export function ForwardProposalModal({
 }
 
 export {
-  RectorDecisionModal,
   type RectorDecisionInput,
+  RectorDecisionModal,
   type RectorDecisionModalProps,
 } from '@/features/final-results/components/rector-decision-modal';
 
