@@ -188,7 +188,7 @@ export function CycleApplicationCard({
             </div>
           )}
 
-          <div onClick={(e) => e.stopPropagation()}>
+          <div className="min-w-0" onClick={(e) => e.stopPropagation()}>
             <CycleCriterionEvidence
               key={selectedCriterion?.code}
               submission={state.criterionSubmission}

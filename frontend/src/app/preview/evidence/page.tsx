@@ -364,7 +364,7 @@ export default function EvidenceReviewPage() {
                       return (
                         <div
                           key={fileId}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs"
+                          className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs"
                         >
                           <div className="flex min-w-0 items-center gap-2">
                             <FileText className="text-accent size-4 shrink-0" />

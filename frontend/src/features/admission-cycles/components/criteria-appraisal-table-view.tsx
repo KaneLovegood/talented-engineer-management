@@ -714,7 +714,7 @@ export function CriteriaAppraisalTableView({
                   <th
                     scope="col"
                     onClick={() => handleSort('evidence')}
-                    className="group min-w-[100px] cursor-pointer px-3 py-2.5 transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
+                    className="group w-48 min-w-[180px] cursor-pointer px-3 py-2.5 whitespace-nowrap transition-colors select-none hover:bg-slate-100 hover:text-slate-900"
                   >
                     Minh chứng {renderSortIcon('evidence')}
                   </th>
@@ -818,9 +818,9 @@ export function CriteriaAppraisalTableView({
                         ) : null}
 
                         {/* 5. Minh chứng */}
-                        <td className="px-3 py-2.5">
+                        <td className="w-48 max-w-[200px] min-w-[180px] px-3 py-2.5">
                           {hasFiles ? (
-                            <div className="flex flex-col gap-0.5">
+                            <div className="flex max-w-[176px] min-w-0 flex-col gap-0.5">
                               {submission.files.slice(0, 2).map((file, fIdx) => (
                                 <button
                                   key={file.fileId || file.id || fIdx}
@@ -835,11 +835,17 @@ export function CriteriaAppraisalTableView({
                                         'Minh chứng',
                                     )
                                   }
-                                  className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-800 hover:underline"
-                                  title="Nhấn để xem tệp minh chứng"
+                                  className="inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 overflow-hidden text-left text-[11px] font-medium text-blue-600 hover:text-blue-800 hover:underline"
+                                  title={
+                                    file.originalName ||
+                                    file.originalFileName ||
+                                    file.fileName ||
+                                    file.name ||
+                                    'Nhấn để xem tệp minh chứng'
+                                  }
                                 >
                                   <FileText className="size-3 shrink-0" />
-                                  <span className="max-w-[110px] truncate">
+                                  <span className="min-w-0 truncate">
                                     {file.originalName ||
                                       file.originalFileName ||
                                       file.fileName ||

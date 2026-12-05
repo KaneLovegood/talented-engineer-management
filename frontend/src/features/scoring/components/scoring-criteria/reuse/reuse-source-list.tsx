@@ -169,7 +169,7 @@ export function ReuseSourceList({
       {viewMode === 'list' ? (
         <div className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl sm:flex">
           <div className="min-h-0 w-full flex-1 overflow-auto lg:overscroll-contain">
-            <table className="w-full min-w-[760px] table-fixed border-collapse text-left text-sm">
+            <table className="w-full min-w-[820px] table-fixed border-collapse text-left text-sm">
               <thead className="table-header-brand sticky top-0 z-10 border-b text-xs font-semibold select-none sm:text-sm">
                 <tr>
                   <th scope="col" className="px-4 py-2.5">
@@ -182,7 +182,7 @@ export function ReuseSourceList({
                       {renderSortIndicator('name', sortField, sortDirection)}
                     </button>
                   </th>
-                  <th scope="col" className="w-[22%] px-4 py-2.5">
+                  <th scope="col" className="w-[168px] px-4 py-2.5">
                     <button
                       type="button"
                       onClick={() => onSort('kind')}
@@ -192,7 +192,7 @@ export function ReuseSourceList({
                       {renderSortIndicator('kind', sortField, sortDirection)}
                     </button>
                   </th>
-                  <th scope="col" className="w-[13%] px-4 py-2.5">
+                  <th scope="col" className="w-[116px] px-4 py-2.5">
                     <button
                       type="button"
                       onClick={() => onSort('cohort')}
@@ -202,7 +202,7 @@ export function ReuseSourceList({
                       {renderSortIndicator('cohort', sortField, sortDirection)}
                     </button>
                   </th>
-                  <th scope="col" className="w-[14%] px-4 py-2.5">
+                  <th scope="col" className="w-[132px] px-4 py-2.5">
                     <button
                       type="button"
                       onClick={() => onSort('count')}
@@ -303,14 +303,17 @@ export function ReuseSourceList({
                         </div>
                       </td>
 
-                      <td className="px-4 py-2.5 whitespace-nowrap">
-                        <span className="text-xs font-semibold text-slate-900 sm:text-sm dark:text-neutral-100">
+                      <td className="overflow-hidden px-4 py-2.5 whitespace-nowrap">
+                        <span
+                          className="block truncate text-xs font-semibold text-slate-900 sm:text-sm dark:text-neutral-100"
+                          title={source.entryCohortCode || undefined}
+                        >
                           {source.entryCohortCode || '—'}
                         </span>
                       </td>
 
-                      <td className="px-4 py-2.5 whitespace-nowrap">
-                        <span className="text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100">
+                      <td className="overflow-hidden px-4 py-2.5 whitespace-nowrap">
+                        <span className="block truncate text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100">
                           {source.criterionCount ?? 0} tiêu chí
                         </span>
                       </td>

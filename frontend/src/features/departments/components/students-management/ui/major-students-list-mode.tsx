@@ -46,7 +46,7 @@ export function MajorStudentsListMode({
   const [suppressedRowId, setSuppressedRowId] = React.useState<string | null>(null);
 
   const gridColsClass =
-    'grid-cols-[minmax(0,2.1fr)_minmax(112px,0.95fr)_minmax(0,1.1fr)_minmax(0,1.45fr)_minmax(120px,1.05fr)_136px]';
+    'grid-cols-[minmax(0,2.1fr)_minmax(112px,0.95fr)_minmax(116px,1.1fr)_minmax(132px,1.45fr)_minmax(120px,1.05fr)_136px]';
 
   const renderSortIndicator = (field: MajorStudentSortField) => {
     if (sortField !== field) {
@@ -68,7 +68,7 @@ export function MajorStudentsListMode({
       aria-label="Danh sách sinh viên theo ngành"
     >
       <div className="min-h-0 w-full flex-1 overflow-auto overscroll-contain">
-        <div className="min-w-[820px]">
+        <div className="min-w-[900px]">
           <div
             role="row"
             className={`table-header-brand sticky top-0 z-10 grid ${gridColsClass} items-center gap-4 border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm`}
