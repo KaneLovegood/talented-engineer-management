@@ -45,17 +45,22 @@ describe('dashboard page authorization', () => {
     ).toBe(true);
   });
 
-  it('allows access to final results with either PROGRAM_CYCLE_READ or PROGRAM_APPROVE', () => {
+  it('allows access to final results with either PROPOSAL_READ or PROPOSAL_APPROVE', () => {
     expect(
       canAccessDashboardPath(['ACADEMIC_AFFAIRS_REPRESENTATIVE'], '/dashboard/final-results', [
-        'PROGRAM_APPROVE',
+        'PROPOSAL_APPROVE',
+      ]),
+    ).toBe(true);
+    expect(
+      canAccessDashboardPath(['ACADEMIC_AFFAIRS_REPRESENTATIVE'], '/dashboard/final-results', [
+        'PROPOSAL_READ',
       ]),
     ).toBe(true);
     expect(
       canAccessDashboardPath(['ACADEMIC_AFFAIRS_REPRESENTATIVE'], '/dashboard/final-results', [
         'PROGRAM_CYCLE_READ',
       ]),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       canAccessDashboardPath(['ACADEMIC_AFFAIRS_REPRESENTATIVE'], '/dashboard/final-results', [
         'PROGRAM_READ',
@@ -153,6 +158,15 @@ describe('dashboard page authorization', () => {
     expect(
       canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments/majors', ['MAJOR_READ']),
     ).toBe(true);
+    expect(
+      canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments/students', ['MAJOR_READ']),
+    ).toBe(false);
+    expect(
+      canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments/students', ['STUDENT_READ']),
+    ).toBe(true);
+    expect(canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments', ['STUDENT_READ'])).toBe(
+      true,
+    );
     expect(canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/departments', [])).toBe(false);
   });
 

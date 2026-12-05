@@ -257,7 +257,8 @@ export class CycleQueries {
     const hasBroadCycleAccess =
       this.access.canManageCycles(user) ||
       user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
-      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE');
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+      user.roleCodes.includes('FACULTY_ADMINISTRATOR');
     if (hasBroadCycleAccess) {
       const programs = await this.programModel
         .find(this.programsService.buildScopeFilter(user))

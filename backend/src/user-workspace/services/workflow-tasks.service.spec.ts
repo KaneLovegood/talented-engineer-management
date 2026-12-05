@@ -149,12 +149,20 @@ describe('WorkflowTasksService', () => {
     enrollments.find.mockReturnValue(query([{ classId: 'cls-1', programId: 'prog-1' }]));
     applications.find.mockReturnValue(query([]));
 
-    const aaUser: AuthUser = { ...baseUser, roleCodes: ['ACADEMIC_AFFAIRS_REPRESENTATIVE'] };
+    const aaUser: AuthUser = {
+      ...baseUser,
+      permissions: ['PROPOSAL_READ', 'PROPOSAL_APPROVE'],
+      roleCodes: ['ACADEMIC_AFFAIRS_REPRESENTATIVE'],
+    };
     const aaTasks = await service.listForUser(aaUser);
     expect(aaTasks.find((t) => t.stage === 'ACADEMIC_AFFAIRS_REVIEW')?.isCompleted).toBe(true);
     expect(aaTasks.find((t) => t.stage === 'RETURN_RESULT')?.stageState).toBe('UPCOMING');
 
-    const rectorUser: AuthUser = { ...baseUser, roleCodes: ['SCHOOL_LEADERSHIP'] };
+    const rectorUser: AuthUser = {
+      ...baseUser,
+      permissions: ['PROPOSAL_READ', 'PROPOSAL_APPROVE'],
+      roleCodes: ['SCHOOL_LEADERSHIP'],
+    };
     const rectorTasks = await service.listForUser(rectorUser);
     expect(rectorTasks.find((t) => t.stage === 'RECTOR_APPROVAL')).toMatchObject({
       requiresMyAction: true,

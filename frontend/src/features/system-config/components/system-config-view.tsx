@@ -8,6 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { type DrivePillTab, DrivePillTabs } from '@/components/ui/drive-toolbar';
 import { FormSkeleton } from '@/components/ui/skeleton';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 
@@ -50,6 +51,8 @@ export function SystemConfigView() {
 function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
+  const { canUpdate } = useRbac();
+  const canUpdateConfig = canUpdate('SYSTEM_CONFIG');
   const initialTab = (searchParams.get('tab') as TabKey) || 'identity';
 
   const [activeTab, setActiveTab] = useState<TabKey>(
@@ -109,6 +112,9 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
 
   const handleSave = (e?: React.FormEvent) => {
     e?.preventDefault();
+    if (!canUpdateConfig) {
+      return;
+    }
     updateMutation.mutate(formState);
   };
 
@@ -135,33 +141,35 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
               onChange={setActiveTab}
             />
 
-            <div className="flex items-center gap-2">
-              {isDirty && (
+            {canUpdateConfig && (
+              <div className="flex items-center gap-2">
+                {isDirty && (
+                  <Button
+                    type="button"
+                    variant="drive-outline"
+                    shape="pill"
+                    size="pill-sm"
+                    onClick={handleReset}
+                    disabled={updateMutation.isPending}
+                  >
+                    <RotateCcw className="size-3.5" />
+                    <span>Hoàn tác</span>
+                  </Button>
+                )}
                 <Button
-                  type="button"
-                  variant="drive-outline"
+                  type="submit"
+                  form="system-config-form"
+                  variant="drive-primary"
                   shape="pill"
                   size="pill-sm"
-                  onClick={handleReset}
-                  disabled={updateMutation.isPending}
+                  disabled={!isDirty || updateMutation.isPending}
+                  className="shadow-2xs"
                 >
-                  <RotateCcw className="size-3.5" />
-                  <span>Hoàn tác</span>
+                  <Save className="size-3.5" />
+                  <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
                 </Button>
-              )}
-              <Button
-                type="submit"
-                form="system-config-form"
-                variant="drive-primary"
-                shape="pill"
-                size="pill-sm"
-                disabled={!isDirty || updateMutation.isPending}
-                className="shadow-2xs"
-              >
-                <Save className="size-3.5" />
-                <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
-              </Button>
-            </div>
+              </div>
+            )}
           </div>
 
           {/* Active Tab Panel Content */}
@@ -186,7 +194,7 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
       </div>
 
       {/* Floating Save Bar contained cleanly within content area */}
-      {isDirty && (
+      {canUpdateConfig && isDirty && (
         <div className="pointer-events-none fixed inset-x-4 bottom-6 z-40 flex justify-center lg:right-0 lg:left-(--sidebar-width)">
           <div
             role="status"

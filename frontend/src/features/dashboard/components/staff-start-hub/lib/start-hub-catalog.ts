@@ -19,6 +19,7 @@ import {
   User,
   UserCheck,
   Users,
+  UsersRound,
 } from 'lucide-react';
 
 import type { AdmissionCycle } from '@/features/admission-cycles/types/admission-cycle.types';
@@ -183,6 +184,15 @@ export const MODULE_ITEMS: StartHubItem[] = [
     href: '/dashboard/departments/majors',
     icon: GraduationCap,
     keywords: 'nganh dao tao chuyen nganh giang vien',
+  },
+  {
+    id: 'students',
+    title: 'Quản lý sinh viên',
+    shortTitle: 'Sinh viên',
+    description: 'Danh sách sinh viên theo khoa, ngành và nhập xuất Excel',
+    href: '/dashboard/departments/students',
+    icon: UsersRound,
+    keywords: 'sinh vien mssv danh sach sinh vien nhap xuat excel theo nganh',
   },
   {
     id: 'coordinators',

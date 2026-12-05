@@ -29,6 +29,7 @@ import { CreateRoleDto } from './dto/create-role.dto';
 import { ListRoleMembersQueryDto } from './dto/list-role-members-query.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { UpdateRolePermissionsDto } from './dto/update-role-permissions.dto';
+import { migrateStudentAndProposalPermissions } from './rbac-permission-migration.util';
 
 function defaultPermissionsForRole(roleCode: string): RoleEmbeddedPermission[] {
   const basePerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
@@ -118,6 +119,14 @@ export class RolesService implements OnModuleInit {
   }
 
   async onModuleInit(): Promise<void> {
+    const [hadStudentCatalog, hadProposalCatalog] =
+      typeof this.permissionModel.exists === 'function'
+        ? await Promise.all([
+            this.permissionModel.exists({ code: 'STUDENT_READ' }),
+            this.permissionModel.exists({ code: 'PROPOSAL_READ' }),
+          ])
+        : [false, false];
+
     await this.permissionModel.bulkWrite(
       SYSTEM_PERMISSIONS.map((perm) => ({
         updateOne: {
@@ -172,6 +181,13 @@ export class RolesService implements OnModuleInit {
         await r.save();
       }
     }
+
+    const migratedNewCatalogs = await migrateStudentAndProposalPermissions({
+      hadProposalCatalog: Boolean(hadProposalCatalog),
+      hadStudentCatalog: Boolean(hadStudentCatalog),
+      roleModel: this.roleModel,
+      userModel: this.userModel,
+    });
 
     const validCodes = SYSTEM_PERMISSIONS.map((p) => p.code);
     await this.permissionModel.deleteMany({ code: { $nin: validCodes } });
@@ -230,6 +246,10 @@ export class RolesService implements OnModuleInit {
           await existingRole.save();
         }
       }
+    }
+
+    if (migratedNewCatalogs) {
+      await this.referenceCache?.invalidate(REFERENCE_CACHE_KEYS.ROLES_ALL);
     }
   }
 

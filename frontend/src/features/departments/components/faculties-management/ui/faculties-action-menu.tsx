@@ -13,6 +13,7 @@ import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { Faculty } from '@/features/departments/types/departments.types';
 
 interface FacultiesActionMenuProps {
+  canDelete?: boolean;
   canManage: boolean;
   canManageMajors: boolean;
   faculty: Faculty;
@@ -24,6 +25,7 @@ interface FacultiesActionMenuProps {
 }
 
 export function FacultiesActionMenu({
+  canDelete,
   canManage,
   canManageMajors,
   faculty,
@@ -33,6 +35,7 @@ export function FacultiesActionMenu({
   onOpenChange,
   onViewDetail,
 }: FacultiesActionMenuProps) {
+  const canDeleteFaculty = canDelete ?? canManage;
   const canEditOrManageMajors = canManage || canManageMajors;
 
   return (
@@ -81,7 +84,7 @@ export function FacultiesActionMenu({
           </DropdownMenuItem>
         )}
 
-        {canManage && (
+        {canDeleteFaculty && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem

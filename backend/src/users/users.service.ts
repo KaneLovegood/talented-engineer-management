@@ -1076,7 +1076,13 @@ export class UsersService {
   async getCreationOptions(user: AuthUser) {
     const canManage =
       user.permissions?.some((p) =>
-        ['COORDINATOR_READ', 'COORDINATOR_CREATE', 'USER_READ', 'USER_CREATE'].includes(p),
+        [
+          'COORDINATOR_READ',
+          'COORDINATOR_CREATE',
+          'COORDINATOR_UPDATE',
+          'USER_READ',
+          'USER_CREATE',
+        ].includes(p),
       ) ?? false;
 
     if (!canManage && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {

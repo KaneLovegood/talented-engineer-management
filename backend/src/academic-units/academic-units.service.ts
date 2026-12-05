@@ -12,6 +12,7 @@ import { Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
 import type { AuthUser } from '../auth/auth.types';
+import { ROLE_BASE_PERMISSIONS } from '../auth/rbac.types';
 import {
   type AuthUserDocument,
   AuthUserEntity,
@@ -162,29 +163,28 @@ export class AcademicUnitsService {
   /**
    * Enforces student-management RBAC:
    * - SYSTEM_ADMINISTRATOR: full control across all majors.
-   * - MAJOR_HEAD & KSTN_PROGRAM_COORDINATOR: full control within their assigned major(s).
-   * - Faculty representatives, Academic Affairs, School Leadership: read-only.
+   * - Other staff roles: requires matching `STUDENT_CREATE` / `STUDENT_UPDATE` / `STUDENT_DELETE`
+   *   permission (falling back to ROLE_BASE_PERMISSIONS when invoked without resolved permissions)
+   *   within their hierarchical major/faculty/all scope.
    */
   private async assertCanManageMajorStudents(
     user: AuthUser,
     majorCode: string,
+    requiredPermission: 'STUDENT_CREATE' | 'STUDENT_UPDATE' | 'STUDENT_DELETE',
   ): Promise<MajorRecord> {
     const major = await this.assertMajorInScope(user, majorCode);
     if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
       return major;
     }
 
-    const canManageOwnMajor =
-      user.roleCodes.includes('MAJOR_HEAD') || user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
-    if (!canManageOwnMajor) {
+    const hasPermission = Array.isArray(user.permissions)
+      ? user.permissions.includes(requiredPermission)
+      : user.roleCodes.some((role) =>
+          (ROLE_BASE_PERMISSIONS[role] ?? []).includes(requiredPermission),
+        );
+    if (!hasPermission) {
       throw new ForbiddenException(
-        'Vai trò của bạn chỉ có quyền xem danh sách sinh viên theo ngành.',
-      );
-    }
-
-    if (!user.majorCodes.includes(major.code)) {
-      throw new ForbiddenException(
-        'Bạn chỉ có quyền quản lý sinh viên trong ngành được phân công.',
+        'Vai trò của bạn không có quyền chỉnh sửa danh sách sinh viên theo ngành.',
       );
     }
 
@@ -237,8 +237,10 @@ export class AcademicUnitsService {
   }
 
   async createFaculty(user: AuthUser, dto: CreateFacultyDto): Promise<FacultyEntity> {
-    if (!this.isAllScope(user)) {
-      throw new ForbiddenException('Chỉ quản trị viên cấp trường mới có quyền tạo Khoa.');
+    const canCreateFaculty =
+      this.isAllScope(user) || Boolean(user.permissions?.includes('FACULTY_CREATE'));
+    if (!canCreateFaculty) {
+      throw new ForbiddenException('Bạn không có quyền tạo Khoa.');
     }
     const code = dto.code.trim().toUpperCase();
     const existing = await this.facultyModel.findOne({ code }).exec();
@@ -251,17 +253,26 @@ export class AcademicUnitsService {
       majors: [],
       name: dto.name.trim(),
     });
+    if (!this.isAllScope(user) && user.id && typeof this.authUserModel?.updateOne === 'function') {
+      await this.authUserModel
+        .updateOne({ _id: user.id }, { $addToSet: { facultyCodes: code } })
+        .exec();
+    }
     await this.invalidateCaches();
     return created;
   }
 
   async updateFaculty(user: AuthUser, code: string, dto: UpdateFacultyDto): Promise<FacultyEntity> {
-    if (!this.isAllScope(user)) {
-      throw new ForbiddenException('Chỉ quản trị viên cấp trường mới có quyền sửa thông tin Khoa.');
+    const normalizedCode = code.toUpperCase();
+    const canUpdateOwnFaculty =
+      Boolean(user.facultyCodes?.map((f) => f.toUpperCase()).includes(normalizedCode)) &&
+      (this.isFacultyScope(user) || Boolean(user.permissions?.includes('FACULTY_UPDATE')));
+    if (!this.isAllScope(user) && !canUpdateOwnFaculty) {
+      throw new ForbiddenException('Bạn không có quyền sửa thông tin Khoa này.');
     }
     const faculty = await this.facultyModel
       .findOneAndUpdate(
-        { code: code.toUpperCase() },
+        { code: normalizedCode },
         { $set: { name: dto.name.trim() } },
         { new: true },
       )
@@ -274,16 +285,24 @@ export class AcademicUnitsService {
   }
 
   async deleteFaculty(user: AuthUser, code: string): Promise<{ success: boolean }> {
-    if (!this.isAllScope(user)) {
-      throw new ForbiddenException('Chỉ quản trị viên cấp trường mới có quyền xóa Khoa.');
-    }
     const normalizedCode = code.toUpperCase();
+    const canDeleteOwnFaculty =
+      Boolean(user.facultyCodes?.map((f) => f.toUpperCase()).includes(normalizedCode)) &&
+      (this.isFacultyScope(user) || Boolean(user.permissions?.includes('FACULTY_DELETE')));
+    if (!this.isAllScope(user) && !canDeleteOwnFaculty) {
+      throw new ForbiddenException('Bạn không có quyền xóa Khoa này.');
+    }
     const faculty = await this.facultyModel.findOne({ code: normalizedCode }).lean().exec();
     const majorsCount = faculty?.majors?.length ?? 0;
     if (majorsCount > 0) {
       throw new BadRequestException(`Không thể xóa khoa vì còn ${majorsCount} ngành.`);
     }
     await this.facultyModel.deleteOne({ code: normalizedCode }).exec();
+    if (typeof this.authUserModel?.updateMany === 'function') {
+      await this.authUserModel
+        .updateMany({ facultyCodes: normalizedCode }, { $pull: { facultyCodes: normalizedCode } })
+        .exec();
+    }
     await this.invalidateCaches();
     return { success: true };
   }
@@ -323,7 +342,13 @@ export class AcademicUnitsService {
   async createMajor(user: AuthUser, dto: CreateMajorDto): Promise<MajorRecord> {
     const targetFaculty = dto.facultyCode.trim().toUpperCase();
     if (!this.isAllScope(user)) {
-      if (!this.isFacultyScope(user) || !user.facultyCodes.includes(targetFaculty)) {
+      const inOwnFaculty = user.facultyCodes
+        .map((code) => code.toUpperCase())
+        .includes(targetFaculty);
+      const canCreateInFaculty =
+        inOwnFaculty &&
+        (this.isFacultyScope(user) || Boolean(user.permissions?.includes('MAJOR_CREATE')));
+      if (!canCreateInFaculty) {
         throw new ForbiddenException('Bạn không có quyền tạo ngành cho khoa này.');
       }
     }
@@ -348,6 +373,16 @@ export class AcademicUnitsService {
       .exec();
     if (updateResult.matchedCount === 0) {
       throw new NotFoundException(`Không tìm thấy khoa ${targetFaculty}.`);
+    }
+    if (
+      !this.isAllScope(user) &&
+      !this.isFacultyScope(user) &&
+      user.id &&
+      typeof this.authUserModel?.updateOne === 'function'
+    ) {
+      await this.authUserModel
+        .updateOne({ _id: user.id }, { $addToSet: { majorCodes: code } })
+        .exec();
     }
 
     await this.invalidateCaches();
@@ -395,6 +430,11 @@ export class AcademicUnitsService {
     await this.facultyModel
       .updateOne({ code: major.facultyCode }, { $pull: { majors: { code: major.code } } })
       .exec();
+    if (typeof this.authUserModel?.updateMany === 'function') {
+      await this.authUserModel
+        .updateMany({ majorCodes: major.code }, { $pull: { majorCodes: major.code } })
+        .exec();
+    }
     await this.invalidateCaches();
     return { success: true };
   }
@@ -602,7 +642,7 @@ export class AcademicUnitsService {
   }
 
   async createStudent(user: AuthUser, majorCode: string, dto: CreateStudentDto) {
-    const major = await this.assertCanManageMajorStudents(user, majorCode);
+    const major = await this.assertCanManageMajorStudents(user, majorCode, 'STUDENT_CREATE');
     const studentCode = dto.studentCode.trim().toUpperCase();
 
     const existing = await this.authUserModel
@@ -680,7 +720,7 @@ export class AcademicUnitsService {
     studentCode: string,
     dto: UpdateStudentDto,
   ) {
-    const major = await this.assertCanManageMajorStudents(user, majorCode);
+    const major = await this.assertCanManageMajorStudents(user, majorCode, 'STUDENT_UPDATE');
     const normalizedCode = studentCode.trim().toUpperCase();
 
     const account = await this.authUserModel
@@ -731,7 +771,7 @@ export class AcademicUnitsService {
   }
 
   async deleteStudent(user: AuthUser, majorCode: string, studentCode: string) {
-    const major = await this.assertCanManageMajorStudents(user, majorCode);
+    const major = await this.assertCanManageMajorStudents(user, majorCode, 'STUDENT_DELETE');
     const normalizedCode = studentCode.trim().toUpperCase();
 
     const account = await this.authUserModel
@@ -754,7 +794,7 @@ export class AcademicUnitsService {
 
   // ---------------- Excel Import / Export ----------------
   async importStudents(user: AuthUser, majorCode: string, rows: ImportStudentRowDto[]) {
-    const major = await this.assertCanManageMajorStudents(user, majorCode);
+    const major = await this.assertCanManageMajorStudents(user, majorCode, 'STUDENT_CREATE');
     let importedCount = 0;
     const errors: string[] = [];
 

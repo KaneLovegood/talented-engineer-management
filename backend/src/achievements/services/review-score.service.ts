@@ -53,8 +53,11 @@ export class ReviewScoreService {
     const isSystemAdmin = user.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
     const isMajorHead = user.roleCodes?.includes('MAJOR_HEAD') ?? false;
     const isCoordinator = user.roleCodes?.includes('KSTN_PROGRAM_COORDINATOR') ?? false;
+    const hasApprovePermission = Array.isArray(user.permissions)
+      ? user.permissions.includes('PROGRAM_CYCLE_APPROVE')
+      : isMajorHead || isCoordinator;
 
-    if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
+    if (!isSystemAdmin && !hasApprovePermission) {
       throw new ForbiddenException('Bạn không có quyền chấm điểm.');
     }
 

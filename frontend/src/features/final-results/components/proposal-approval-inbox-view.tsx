@@ -40,12 +40,15 @@ const CYCLE_TYPE_OPTIONS: DriveFilterOption[] = [
 
 export function ProposalApprovalInboxView() {
   const router = useRouter();
-  const { user } = useRbac();
+  const { hasAnyPermission, user } = useRbac();
   const roleCodes = user?.roleCodes ?? [];
+  const hasApprovePermission = hasAnyPermission('PROPOSAL_APPROVE', 'PROGRAM_APPROVE');
   const isRector =
-    roleCodes.includes('SCHOOL_LEADERSHIP') && !roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    roleCodes.includes('SCHOOL_LEADERSHIP') &&
+    !roleCodes.includes('SYSTEM_ADMINISTRATOR') &&
+    hasApprovePermission;
   const isAcademicAffairs =
-    roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') &&
+    hasApprovePermission &&
     !roleCodes.includes('SYSTEM_ADMINISTRATOR') &&
     !roleCodes.includes('SCHOOL_LEADERSHIP');
 

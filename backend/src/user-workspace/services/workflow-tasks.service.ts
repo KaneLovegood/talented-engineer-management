@@ -6,6 +6,10 @@ import { ApplicationEntity } from '../../achievements/schemas/application.schema
 import { EvaluationCycleEntity } from '../../achievements/schemas/program-cycle.schema';
 import type { AuthUser, RoleCode } from '../../auth/auth.types';
 import { ProgramEnrollmentEntity } from '../../enrollments/schemas/program-enrollment.schema';
+import {
+  isAcademicAffairsUser,
+  isSchoolLeadershipUser,
+} from '../../programs/program-pending-actions.service';
 import { getProgramClasses, ProgramEntity } from '../../programs/schemas/program.schema';
 import type { TaskResponse } from '../user-workspace.types';
 import {
@@ -49,11 +53,8 @@ export class WorkflowTasksService {
     }
 
     const isSystemAdmin = roles.has('SYSTEM_ADMINISTRATOR');
-    const isAcademicAffairs =
-      roles.has('ACADEMIC_AFFAIRS_REPRESENTATIVE') &&
-      !isSystemAdmin &&
-      !roles.has('SCHOOL_LEADERSHIP');
-    const isSchoolLeadership = roles.has('SCHOOL_LEADERSHIP') && !isSystemAdmin;
+    const isAcademicAffairs = isAcademicAffairsUser(user);
+    const isSchoolLeadership = isSchoolLeadershipUser(user);
     const isUnitManager =
       isSystemAdmin ||
       roles.has('MAJOR_HEAD') ||

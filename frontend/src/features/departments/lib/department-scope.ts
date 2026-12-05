@@ -12,9 +12,18 @@ export const isMajorLevelRole = (role: string): boolean =>
   role === 'MAJOR_HEAD' || role === 'KSTN_PROGRAM_COORDINATOR';
 
 export interface UserDepartmentScopeEvaluation {
+  canCreateFaculties: boolean;
+  canCreateMajors: boolean;
+  canCreateStudents: boolean;
+  canDeleteFaculties: boolean;
+  canDeleteMajors: boolean;
+  canDeleteStudents: boolean;
   canManageFaculties: boolean;
   canManageMajors: boolean;
   canManageStudents: boolean;
+  canUpdateFaculties: boolean;
+  canUpdateMajors: boolean;
+  canUpdateStudents: boolean;
   isAllScope: boolean;
   isFacultyScope: boolean;
   isMajorScope: boolean;
@@ -39,27 +48,35 @@ export function evaluateUserDepartmentScope(
   const isFacultyScope = !isAllScope && roleCodes.some(isFacultyLevelRole);
   const isMajorScope = !isAllScope && !isFacultyScope && roleCodes.some(isMajorLevelRole);
 
-  const hasMajorCreate = isSystemAdmin || permissions.includes('MAJOR_CREATE');
+  // Faculty, Major, and Student CRUD permissions are driven directly by RBAC.
+  const canCreateFaculties = isSystemAdmin || permissions.includes('FACULTY_CREATE');
+  const canUpdateFaculties = isSystemAdmin || permissions.includes('FACULTY_UPDATE');
+  const canDeleteFaculties = isSystemAdmin || permissions.includes('FACULTY_DELETE');
+  const canManageFaculties = canCreateFaculties || canUpdateFaculties || canDeleteFaculties;
 
-  // Can manage faculties: strictly SYSTEM_ADMINISTRATOR
-  const canManageFaculties = isSystemAdmin;
+  const canCreateMajors = isSystemAdmin || permissions.includes('MAJOR_CREATE');
+  const canUpdateMajors = isSystemAdmin || permissions.includes('MAJOR_UPDATE');
+  const canDeleteMajors = isSystemAdmin || permissions.includes('MAJOR_DELETE');
+  const canManageMajors = canCreateMajors || canUpdateMajors || canDeleteMajors;
 
-  // Can manage majors: SYSTEM_ADMINISTRATOR or FACULTY_ADMINISTRATOR with MAJOR_CREATE
-  const canManageMajors =
-    isSystemAdmin || (roleCodes.includes('FACULTY_ADMINISTRATOR') && hasMajorCreate);
-
-  // Can manage students: SYSTEM_ADMINISTRATOR (full control across all majors),
-  // MAJOR_HEAD & KSTN_PROGRAM_COORDINATOR (within their assigned major).
-  // Faculty representatives, Academic Affairs, and School Leadership are view-only.
-  const canManageStudents =
-    isSystemAdmin ||
-    roleCodes.includes('MAJOR_HEAD') ||
-    roleCodes.includes('KSTN_PROGRAM_COORDINATOR');
+  const canCreateStudents = isSystemAdmin || permissions.includes('STUDENT_CREATE');
+  const canUpdateStudents = isSystemAdmin || permissions.includes('STUDENT_UPDATE');
+  const canDeleteStudents = isSystemAdmin || permissions.includes('STUDENT_DELETE');
+  const canManageStudents = canCreateStudents || canUpdateStudents || canDeleteStudents;
 
   return {
+    canCreateFaculties,
+    canCreateMajors,
+    canCreateStudents,
+    canDeleteFaculties,
+    canDeleteMajors,
+    canDeleteStudents,
     canManageFaculties,
     canManageMajors,
     canManageStudents,
+    canUpdateFaculties,
+    canUpdateMajors,
+    canUpdateStudents,
     isAllScope,
     isFacultyScope,
     isMajorScope,

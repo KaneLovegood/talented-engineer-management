@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { DriveListToolbarLayout, DriveSearchInput } from '@/components/ui/drive-toolbar';
 import { usePersistentViewMode } from '@/components/ui/view-mode-switch';
+import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { getApiErrorMessage } from '@/lib/api-error';
 
 import { deleteFaculty } from '../api/departments.api';
@@ -31,8 +32,14 @@ export interface FacultyQuickLink {
 }
 
 interface FacultyInfoViewProps {
+  canCreate?: boolean;
+  canCreateMajors?: boolean;
+  canDelete?: boolean;
+  canDeleteMajors?: boolean;
   canManage?: boolean;
   canManageMajors?: boolean;
+  canUpdate?: boolean;
+  canUpdateMajors?: boolean;
   isAllScope: boolean;
   isFacultyScope?: boolean;
   queryClient?: QueryClient;
@@ -41,13 +48,30 @@ interface FacultyInfoViewProps {
 }
 
 export function FacultyInfoView({
+  canCreate,
+  canCreateMajors,
+  canDelete,
+  canDeleteMajors,
   canManage = false,
   canManageMajors = false,
+  canUpdate,
+  canUpdateMajors,
   isAllScope,
   queryClient,
   quickLinks = [],
   userFacultyCodes,
 }: FacultyInfoViewProps) {
+  const effectiveCanCreateFaculty = canCreate ?? canManage;
+  const effectiveCanUpdateFaculty = canUpdate ?? canManage;
+  const effectiveCanDeleteFaculty = canDelete ?? canManage;
+  const effectiveCanCreateMajors = canCreateMajors ?? canManageMajors;
+  const effectiveCanUpdateMajors = canUpdateMajors ?? canManageMajors;
+  const effectiveCanDeleteMajors = canDeleteMajors ?? canManageMajors;
+  const effectiveCanManageMajors =
+    canManageMajors ||
+    effectiveCanCreateMajors ||
+    effectiveCanUpdateMajors ||
+    effectiveCanDeleteMajors;
   const hookQueryClient = useQueryClient();
   const qc = queryClient ?? hookQueryClient;
 
@@ -154,6 +178,7 @@ export function FacultyInfoView({
       toast.success(`Đã xóa khoa ${deletingFaculty.name} (${deletingFaculty.code})`);
       setDeletingFaculty(null);
       await qc.invalidateQueries({ queryKey: departmentQueryKeys.faculties() });
+      void getCurrentUser(true);
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, { fallback: 'Không thể xóa khoa' }));
     } finally {
@@ -176,7 +201,7 @@ export function FacultyInfoView({
           ariaLabel="Bộ lọc danh sách khoa"
           actions={
             <FacultiesPageHeader
-              canManage={canManage}
+              canManage={effectiveCanCreateFaculty}
               onOpenCreate={handleOpenCreate}
               onViewModeChange={setViewMode}
               viewMode={viewMode}
@@ -234,8 +259,10 @@ export function FacultyInfoView({
       )}
 
       <FacultiesTable
-        canManage={canManage}
-        canManageMajors={canManageMajors}
+        canCreate={effectiveCanCreateFaculty}
+        canDelete={effectiveCanDeleteFaculty}
+        canManage={effectiveCanUpdateFaculty}
+        canManageMajors={effectiveCanManageMajors}
         faculties={sortedFaculties}
         isFetching={facultiesQuery.isFetching}
         isFilterActive={isFilterActive}
@@ -261,12 +288,16 @@ export function FacultyInfoView({
           setIsFacultyModalOpen(false);
           setEditingFaculty(null);
         }}
-        canManageFaculty={canManage}
-        canManageMajors={canManageMajors}
+        canCreateMajors={effectiveCanCreateMajors}
+        canDeleteMajors={effectiveCanDeleteMajors}
+        canManageFaculty={editingFaculty ? effectiveCanUpdateFaculty : effectiveCanCreateFaculty}
+        canManageMajors={effectiveCanManageMajors}
+        canUpdateMajors={effectiveCanUpdateMajors}
         faculty={editingFaculty}
         onSuccess={() => {
           void qc.invalidateQueries({ queryKey: departmentQueryKeys.faculties() });
           void qc.invalidateQueries({ queryKey: departmentQueryKeys.majors() });
+          void getCurrentUser(true);
         }}
       />
 

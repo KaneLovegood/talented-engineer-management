@@ -125,7 +125,11 @@ export function useTemplateLibraryView() {
           });
         });
       }
-      if (isSystemAdmin || roleCodes.includes('MAJOR_HEAD')) {
+      if (
+        isSystemAdmin ||
+        roleCodes.includes('MAJOR_HEAD') ||
+        roleCodes.includes('KSTN_PROGRAM_COORDINATOR')
+      ) {
         const allowed = isSystemAdmin
           ? await getMajors()
           : (user?.majorCodes ?? []).map((code) => ({ code, name: code }));

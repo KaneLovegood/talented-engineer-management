@@ -57,7 +57,10 @@ export function CoordinatorDelegationView() {
   });
   const coordinators = coordinatorsQuery.data ?? [];
 
-  const majorsQuery = useQuery(majorsQueryOptions());
+  const majorsQuery = useQuery({
+    ...majorsQueryOptions(),
+    enabled: canReadCoordinator,
+  });
   const majors = majorsQuery.data ?? [];
 
   const revokeMutation = useMutation({

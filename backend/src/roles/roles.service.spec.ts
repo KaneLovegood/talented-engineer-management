@@ -1,5 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 
+import { migrateStudentAndProposalPermissions } from './rbac-permission-migration.util';
 import { RolesService } from './roles.service';
 
 describe('RolesService', () => {
@@ -176,6 +177,72 @@ describe('RolesService', () => {
         } as any),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(mockUserModel.find).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('migrateStudentAndProposalPermissions', () => {
+    it('migrates legacy PROGRAM_APPROVE and performs one-time backfill for STUDENT and PROPOSAL', async () => {
+      const aaRole = {
+        code: 'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+        permissions: [
+          { permissionCode: 'PROGRAM_APPROVE', scope: 'ALL', scopes: ['ALL'] },
+          { permissionCode: 'MAJOR_READ', scope: 'ALL', scopes: ['ALL'] },
+          { permissionCode: 'PROGRAM_CYCLE_READ', scope: 'ALL', scopes: ['ALL'] },
+        ],
+        save: jest.fn().mockResolvedValue(true),
+        scopeType: 'ALL',
+      };
+      const majorHeadRole = {
+        code: 'MAJOR_HEAD',
+        permissions: [
+          { permissionCode: 'MAJOR_READ', scope: 'MAJOR', scopes: ['MAJOR'] },
+          { permissionCode: 'PROGRAM_CYCLE_READ', scope: 'MAJOR', scopes: ['MAJOR'] },
+        ],
+        save: jest.fn().mockResolvedValue(true),
+        scopeType: 'MAJOR',
+      };
+      mockRoleModel.find
+        .mockResolvedValueOnce([aaRole])
+        .mockResolvedValueOnce([aaRole, majorHeadRole]);
+      mockUserModel.updateMany = jest.fn().mockResolvedValue({ modifiedCount: 0 });
+
+      const changed = await migrateStudentAndProposalPermissions({
+        hadProposalCatalog: false,
+        hadStudentCatalog: false,
+        roleModel: mockRoleModel,
+        userModel: mockUserModel,
+      });
+
+      expect(changed).toBe(true);
+      expect(aaRole.permissions.map((p) => p.permissionCode)).toEqual(
+        expect.arrayContaining(['PROPOSAL_READ', 'PROPOSAL_APPROVE', 'STUDENT_READ']),
+      );
+      expect(aaRole.permissions.map((p) => p.permissionCode)).not.toContain('PROGRAM_APPROVE');
+      expect(majorHeadRole.permissions.map((p) => p.permissionCode)).toEqual(
+        expect.arrayContaining([
+          'STUDENT_READ',
+          'STUDENT_CREATE',
+          'STUDENT_UPDATE',
+          'STUDENT_DELETE',
+          'PROPOSAL_READ',
+          'PROPOSAL_CREATE',
+        ]),
+      );
+    });
+
+    it('does not re-grant revoked STUDENT or PROPOSAL permissions after catalogs already exist', async () => {
+      mockRoleModel.find.mockResolvedValueOnce([]);
+      mockUserModel.updateMany = jest.fn().mockResolvedValue({ modifiedCount: 0 });
+
+      const changed = await migrateStudentAndProposalPermissions({
+        hadProposalCatalog: true,
+        hadStudentCatalog: true,
+        roleModel: mockRoleModel,
+        userModel: mockUserModel,
+      });
+
+      expect(changed).toBe(false);
+      expect(mockRoleModel.find).toHaveBeenCalledTimes(1);
     });
   });
 });

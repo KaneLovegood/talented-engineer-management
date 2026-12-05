@@ -16,7 +16,8 @@ import {
 import { MajorStudentsActionMenu } from './major-students-action-menu';
 
 interface MajorStudentsGridModeProps {
-  canManageStudent: (student: Student) => boolean;
+  canDeleteStudent: (student: Student) => boolean;
+  canEditStudent: (student: Student) => boolean;
   facultyNameMap: Map<string, string>;
   majorNameMap: Map<string, string>;
   onDelete: (student: Student) => void;
@@ -27,7 +28,8 @@ interface MajorStudentsGridModeProps {
 }
 
 export function MajorStudentsGridMode({
-  canManageStudent,
+  canDeleteStudent,
+  canEditStudent,
   facultyNameMap,
   majorNameMap,
   onDelete,
@@ -48,7 +50,8 @@ export function MajorStudentsGridMode({
           const cohortLabel = formatStudentCohort(student);
           const unit = resolveStudentUnitDisplay(student, facultyNameMap, majorNameMap);
           const dobLabel = formatStudentDob(student.dateOfBirth);
-          const canManage = canManageStudent(student);
+          const canEdit = canEditStudent(student);
+          const canDelete = canDeleteStudent(student);
 
           return (
             <div
@@ -85,7 +88,8 @@ export function MajorStudentsGridMode({
 
                   <div className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <MajorStudentsActionMenu
-                      canManage={canManage}
+                      canDelete={canDelete}
+                      canEdit={canEdit}
                       onDelete={onDelete}
                       onEdit={onEdit}
                       onView={onView}

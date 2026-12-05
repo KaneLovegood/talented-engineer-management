@@ -26,16 +26,18 @@ import { notification } from '@/lib/notification';
 
 export function useProposalDetail(cycleId: string) {
   const queryClient = useQueryClient();
-  const { user } = useRbac();
+  const { canRead, hasAnyPermission, hasPermission, user } = useRbac();
+  const canReadPrograms = canRead('PROGRAM');
 
   const roleCodes = user?.roleCodes ?? [];
   const isStudent = roleCodes.includes('STUDENT');
   const isSystemAdmin = roleCodes.includes('SYSTEM_ADMINISTRATOR');
-  const isSchoolLeadership = roleCodes.includes('SCHOOL_LEADERSHIP') || isSystemAdmin;
+  const hasApprovePermission =
+    isSystemAdmin || hasAnyPermission('PROPOSAL_APPROVE', 'PROGRAM_APPROVE');
+  const isSchoolLeadership =
+    isSystemAdmin || (roleCodes.includes('SCHOOL_LEADERSHIP') && hasApprovePermission);
   const isAcademicAffairs =
-    roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-    Boolean(user?.permissions?.includes('PROGRAM_APPROVE')) ||
-    isSystemAdmin;
+    isSystemAdmin || (!roleCodes.includes('SCHOOL_LEADERSHIP') && hasApprovePermission);
 
   const proposalQuery = useQuery({
     enabled: Boolean(cycleId),
@@ -49,12 +51,12 @@ export function useProposalDetail(cycleId: string) {
 
   const programQuery = useQuery({
     ...programDetailQueryOptions(programId),
-    enabled: Boolean(programId),
+    enabled: Boolean(programId) && canReadPrograms,
   });
 
   const classesQuery = useQuery({
     ...programClassesQueryOptions(programId),
-    enabled: Boolean(programId),
+    enabled: Boolean(programId) && canReadPrograms,
   });
 
   const primaryClassId = useMemo(() => {
@@ -78,13 +80,16 @@ export function useProposalDetail(cycleId: string) {
     if (!user || isStudent) {
       return false;
     }
+    if (isSystemAdmin) {
+      return true;
+    }
     return (
-      isSystemAdmin ||
-      roleCodes.includes('MAJOR_HEAD') ||
-      roleCodes.includes('KSTN_PROGRAM_COORDINATOR') ||
-      roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE')
+      hasPermission('PROPOSAL_CREATE') &&
+      (roleCodes.includes('MAJOR_HEAD') ||
+        roleCodes.includes('KSTN_PROGRAM_COORDINATOR') ||
+        roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE'))
     );
-  }, [isStudent, isSystemAdmin, roleCodes, user]);
+  }, [hasPermission, isStudent, isSystemAdmin, roleCodes, user]);
 
   const canActAsAcademicAffairs = isSystemAdmin || (isAcademicAffairs && !isSchoolLeadership);
   const canActAsRector = isSchoolLeadership;

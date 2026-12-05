@@ -8,6 +8,7 @@ import { SimpleTooltip } from '@/components/ui/tooltip';
 
 import type { RbacAction, RbacResource, RbacScope } from '../types/roles.types';
 import { MatrixCell, type MatrixGroupItem } from './permission-matrix-meta';
+import { PermissionMatrixMobileList } from './permission-matrix-mobile-list';
 
 interface PermissionMatrixTableProps {
   canEditCurrentRole: boolean;
@@ -232,53 +233,66 @@ export function PermissionMatrixTable({
   };
 
   return (
-    <div className="border-line bg-surface overflow-hidden rounded-xl border shadow-xs">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[700px] border-collapse text-left text-xs">
-          <thead className="table-header-brand">
-            <tr className="bg-surface-2 text-fg-muted border-line border-b text-xs font-semibold">
-              <th className="py-3.5 pr-3 pl-4.5 font-semibold">Tài nguyên & Phạm vi</th>
-              <th className="w-14 px-1.5 py-3.5 text-center">
-                <span className="inline-flex items-center gap-1 font-semibold">
-                  <span className="size-1.5 rounded-full bg-blue-600" />
-                  Xem
-                </span>
-              </th>
-              <th className="w-14 px-1.5 py-3.5 text-center">
-                <span className="inline-flex items-center gap-1 font-semibold">
-                  <span className="size-1.5 rounded-full bg-emerald-600" />
-                  Tạo
-                </span>
-              </th>
-              <th className="w-14 px-1.5 py-3.5 text-center">
-                <span className="inline-flex items-center gap-1 font-semibold">
-                  <span className="size-1.5 rounded-full bg-amber-600" />
-                  Sửa
-                </span>
-              </th>
-              <th className="w-14 px-1.5 py-3.5 text-center">
-                <span className="inline-flex items-center gap-1 font-semibold">
-                  <span className="size-1.5 rounded-full bg-rose-600" />
-                  Xóa
-                </span>
-              </th>
-              <th className="w-14 px-1.5 py-3.5 text-center">
-                <span className="inline-flex items-center gap-1 font-semibold">
-                  <span className="bg-accent size-1.5 rounded-full" />
-                  Duyệt
-                </span>
-              </th>
-              {canEditCurrentRole && (
-                <th className="w-32 py-3.5 pr-4.5 pl-2 text-center font-semibold whitespace-nowrap">
-                  Thao tác
-                </th>
-              )}
-            </tr>
-          </thead>
+    <>
+      <PermissionMatrixMobileList
+        canEditCurrentRole={canEditCurrentRole}
+        filteredGroups={filteredGroups}
+        isLoading={isLoading}
+        matrixState={matrixState}
+        onRowDeselectAll={onRowDeselectAll}
+        onRowSelectAll={onRowSelectAll}
+        onToggleAction={onToggleAction}
+        totalFilteredResources={totalFilteredResources}
+      />
 
-          <tbody className="divide-line text-fg divide-y">{renderTableBody()}</tbody>
-        </table>
+      <div className="border-line bg-surface hidden overflow-hidden rounded-xl border shadow-xs md:block">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[700px] border-collapse text-left text-xs">
+            <thead className="table-header-brand">
+              <tr className="bg-surface-2 text-fg-muted border-line border-b text-xs font-semibold">
+                <th className="py-3.5 pr-3 pl-4.5 font-semibold">Tài nguyên & Phạm vi</th>
+                <th className="w-14 px-1.5 py-3.5 text-center">
+                  <span className="inline-flex items-center gap-1 font-semibold">
+                    <span className="size-1.5 rounded-full bg-blue-600" />
+                    Xem
+                  </span>
+                </th>
+                <th className="w-14 px-1.5 py-3.5 text-center">
+                  <span className="inline-flex items-center gap-1 font-semibold">
+                    <span className="size-1.5 rounded-full bg-emerald-600" />
+                    Tạo
+                  </span>
+                </th>
+                <th className="w-14 px-1.5 py-3.5 text-center">
+                  <span className="inline-flex items-center gap-1 font-semibold">
+                    <span className="size-1.5 rounded-full bg-amber-600" />
+                    Sửa
+                  </span>
+                </th>
+                <th className="w-14 px-1.5 py-3.5 text-center">
+                  <span className="inline-flex items-center gap-1 font-semibold">
+                    <span className="size-1.5 rounded-full bg-rose-600" />
+                    Xóa
+                  </span>
+                </th>
+                <th className="w-14 px-1.5 py-3.5 text-center">
+                  <span className="inline-flex items-center gap-1 font-semibold">
+                    <span className="bg-accent size-1.5 rounded-full" />
+                    Duyệt
+                  </span>
+                </th>
+                {canEditCurrentRole && (
+                  <th className="w-32 py-3.5 pr-4.5 pl-2 text-center font-semibold whitespace-nowrap">
+                    Thao tác
+                  </th>
+                )}
+              </tr>
+            </thead>
+
+            <tbody className="divide-line text-fg divide-y">{renderTableBody()}</tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

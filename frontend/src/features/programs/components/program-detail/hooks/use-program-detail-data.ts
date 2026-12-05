@@ -15,16 +15,22 @@ import {
 // Queries + quyền + dữ liệu dẫn xuất của màn hình chi tiết chương trình,
 // tách từ program-detail-view.tsx (không đổi logic).
 export function useProgramDetailData(programId: string) {
-  const { canCreate, canUpdate, canDelete, user } = useRbac();
+  const { canCreate, canRead, canUpdate, canDelete, hasAnyPermission, user } = useRbac();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
   const isSystemAdmin = user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
   const roleCodes = user?.roleCodes ?? [];
-  const isSchoolLeadership = roleCodes.includes('SCHOOL_LEADERSHIP') || isSystemAdmin;
+  const hasProposalApprove =
+    isSystemAdmin || hasAnyPermission('PROPOSAL_APPROVE', 'PROGRAM_APPROVE');
+  const canReadProposal = isSystemAdmin || hasAnyPermission('PROPOSAL_READ', 'PROPOSAL_APPROVE');
+  const canReadCycles = isSystemAdmin || canRead('PROGRAM_CYCLE');
+  const isSchoolLeadership =
+    isSystemAdmin || (roleCodes.includes('SCHOOL_LEADERSHIP') && hasProposalApprove);
   // These roles receive ended cycles from the existing cycle list API.
   const canViewCycleHistory = roleCodes.some((role) =>
     [
       'MAJOR_HEAD',
       'KSTN_PROGRAM_COORDINATOR',
+      'FACULTY_ADMINISTRATOR',
       'FACULTY_LEADERSHIP_REPRESENTATIVE',
       'SYSTEM_ADMINISTRATOR',
       'SCHOOL_LEADERSHIP',
@@ -32,9 +38,7 @@ export function useProgramDetailData(programId: string) {
     ].includes(role),
   );
   const isAcademicAffairs =
-    roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-    user?.permissions?.includes('PROGRAM_APPROVE') ||
-    isSystemAdmin;
+    isSystemAdmin || (!roleCodes.includes('SCHOOL_LEADERSHIP') && hasProposalApprove);
   const isFaculty =
     roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE') ||
     roleCodes.includes('MAJOR_HEAD') ||
@@ -60,20 +64,22 @@ export function useProgramDetailData(programId: string) {
       facultyCode: program.facultyCode,
       majorCode: program.majorCode,
     });
-  const canCreateCycle =
-    canCreate('PROGRAM_CYCLE', {
-      facultyCode: program?.facultyCode,
-      majorCode: program?.majorCode,
-    }) ||
-    canCreate('PROGRAM', {
-      facultyCode: program?.facultyCode,
-      majorCode: program?.majorCode,
-    });
+  const canSubmitProposal =
+    !!program &&
+    (isSystemAdmin ||
+      canCreate('PROPOSAL', {
+        facultyCode: program.facultyCode,
+        majorCode: program.majorCode,
+      }));
+  const canCreateCycle = canCreate('PROGRAM_CYCLE', {
+    facultyCode: program?.facultyCode,
+    majorCode: program?.majorCode,
+  });
   const hasAnyAction = canEditProgram || canCreateCycle || canDeleteProgram;
 
   // Cycles for this program
   const cyclesQuery = useQuery(
-    admissionCyclesQueryOptions({ programId: program?.id }, Boolean(program?.id)),
+    admissionCyclesQueryOptions({ programId: program?.id }, Boolean(program?.id) && canReadCycles),
   );
   const programCycles = useMemo(
     () => (cyclesQuery.data ?? []).filter((cycle) => cycle.programId === program?.id),
@@ -98,7 +104,7 @@ export function useProgramDetailData(programId: string) {
 
   // Proposal query & Program-level approval workflow states
   const proposalQuery = useQuery({
-    enabled: Boolean(primaryCycle?.id),
+    enabled: Boolean(primaryCycle?.id) && canReadProposal,
     queryKey: ['program-cycles', primaryCycle?.id, 'proposal'],
     queryFn: () => getCycleProposal(primaryCycle!.id),
   });
@@ -114,17 +120,19 @@ export function useProgramDetailData(programId: string) {
     if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
       return true;
     }
+    if (!canEditProgram) {
+      return false;
+    }
     if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
       return true;
     }
-    if (
-      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
-      user.programIds?.includes(program.id)
-    ) {
-      return true;
+    if (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
+      return user.programIds?.length
+        ? user.programIds.includes(program.id)
+        : Boolean(user.majorCodes?.includes(program.majorCode));
     }
     return false;
-  }, [user, program]);
+  }, [canEditProgram, user, program]);
 
   // Options Query for faculties and majors (System Admin)
   const optionsQuery = useQuery({
@@ -160,6 +168,8 @@ export function useProgramDetailData(programId: string) {
     canDeleteProgram,
     canEditProgram,
     canManageClasses,
+    canReadProposal,
+    canSubmitProposal,
     canViewCycleHistory,
     capacityStats,
     classes,

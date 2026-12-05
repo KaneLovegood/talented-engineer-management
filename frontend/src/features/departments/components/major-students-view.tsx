@@ -39,7 +39,7 @@ export function MajorStudentsView() {
     vm.students.length > 0 &&
     Boolean(vm.pagination && vm.pagination.total > 0);
 
-  const canAddStudent = vm.canManageStudents && vm.manageableMajors.length > 0;
+  const canAddStudent = vm.canCreateStudents && vm.manageableMajors.length > 0;
 
   return (
     <main className="bg-bg text-fg flex h-dvh max-h-dvh flex-col overflow-hidden pt-18 pb-0 transition-[padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width)">
@@ -134,7 +134,8 @@ export function MajorStudentsView() {
           <div aria-busy={vm.isFetching} className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {vm.viewMode === 'list' ? (
               <MajorStudentsListMode
-                canManageStudent={vm.canManageStudent}
+                canDeleteStudent={vm.canDeleteStudent}
+                canEditStudent={vm.canEditStudent}
                 facultyNameMap={vm.facultyNameMap}
                 majorNameMap={vm.majorNameMap}
                 onDelete={vm.setDeletingStudent}
@@ -148,7 +149,8 @@ export function MajorStudentsView() {
             ) : null}
 
             <MajorStudentsGridMode
-              canManageStudent={vm.canManageStudent}
+              canDeleteStudent={vm.canDeleteStudent}
+              canEditStudent={vm.canEditStudent}
               facultyNameMap={vm.facultyNameMap}
               majorNameMap={vm.majorNameMap}
               onDelete={vm.setDeletingStudent}
@@ -180,7 +182,7 @@ export function MajorStudentsView() {
 
       {/* Xem chi tiết sinh viên */}
       <MajorStudentDetailModal
-        canManage={vm.viewingStudent ? vm.canManageStudent(vm.viewingStudent) : false}
+        canManage={vm.viewingStudent ? vm.canEditStudent(vm.viewingStudent) : false}
         facultyNameMap={vm.facultyNameMap}
         majorNameMap={vm.majorNameMap}
         onClose={() => vm.setViewingStudent(null)}

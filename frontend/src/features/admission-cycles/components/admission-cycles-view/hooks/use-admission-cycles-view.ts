@@ -40,13 +40,11 @@ export function useAdmissionCyclesView() {
   const isSystemAdmin = user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR') ?? false;
   const isMajorHead = user?.roleCodes?.includes('MAJOR_HEAD') ?? false;
 
-  const hasReadPermission = canRead('PROGRAM_CYCLE') || canRead('PROGRAM');
-  const hasCreatePermission = canCreate('PROGRAM_CYCLE') || canCreate('PROGRAM');
+  const hasReadPermission = canRead('PROGRAM_CYCLE');
+  const hasProgramsReadPermission = canRead('PROGRAM');
+  const hasCreatePermission = canCreate('PROGRAM_CYCLE');
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
-  const hasDeletePermission =
-    canDelete('PROGRAM_CYCLE') ||
-    isSystemAdmin ||
-    (isMajorHead && Boolean(user?.majorCodes?.length));
+  const hasDeletePermission = isSystemAdmin || (canDelete('PROGRAM_CYCLE') && isMajorHead);
 
   const [{ cohort, programId, q: searchQuery, tab, type: selectedType }, setFilters] =
     useQueryStates({
@@ -68,7 +66,7 @@ export function useAdmissionCyclesView() {
 
   const programsQuery = useQuery({
     ...programsQueryOptions(),
-    enabled: hasReadPermission,
+    enabled: hasProgramsReadPermission,
   });
 
   const queryStatus: AdmissionCycleStatus | undefined = useMemo(() => {

@@ -27,7 +27,7 @@ export function MajorStudentsFilterBar({ vm }: { vm: MajorStudentsViewModel }) {
   const {
     availableFaculties,
     availableMajors,
-    canManageStudents,
+    canCreateStudents,
     cohortOptions,
     effectiveSelectedFacultyCode,
     effectiveSelectedMajorCode,
@@ -76,7 +76,7 @@ export function MajorStudentsFilterBar({ vm }: { vm: MajorStudentsViewModel }) {
     availableMajors[0]?.name ??
     'Ngành của bạn';
 
-  const canAddOrImport = canManageStudents && manageableMajors.length > 0;
+  const canAddOrImport = canCreateStudents && manageableMajors.length > 0;
 
   return (
     <section

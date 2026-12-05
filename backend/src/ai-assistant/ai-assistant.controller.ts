@@ -152,7 +152,7 @@ export class AiAssistantController {
   }
 
   @Get('admin/analytics')
-  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE')
+  @RequireAnyPermission('SYSTEM_CONFIG_READ', 'SYSTEM_CONFIG_UPDATE')
   @ApiOperation({ summary: 'Thống kê chất lượng, bộ nhớ đệm và trạng thái Trợ lý ảo (Quản trị)' })
   adminAnalytics() {
     return this.adminOps.getAdminAnalytics();

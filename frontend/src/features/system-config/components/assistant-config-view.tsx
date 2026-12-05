@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { type DrivePillTab, DrivePillTabs } from '@/components/ui/drive-toolbar';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { AssistantRobotIcon } from '@/features/ai-assistant/components/assistant-robot-icon';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 
@@ -54,6 +55,8 @@ export function AssistantConfigView() {
 
 function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
   const queryClient = useQueryClient();
+  const { canUpdate } = useRbac();
+  const canUpdateConfig = canUpdate('SYSTEM_CONFIG');
   const [activeTab, setActiveTab] = useState<AssistantTabKey>('general');
 
   const defaultAssistant = initialConfig.assistantConfig ?? DEFAULT_SYSTEM_CONFIG.assistantConfig!;
@@ -95,6 +98,9 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
   };
 
   const handleSave = () => {
+    if (!canUpdateConfig) {
+      return;
+    }
     updateMutation.mutate(assistantState);
   };
 
@@ -160,7 +166,7 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
       </div>
 
       {/* Floating Save Bar */}
-      {isDirty && (
+      {canUpdateConfig && isDirty && (
         <div className="pointer-events-none fixed inset-x-4 bottom-6 z-40 flex justify-center lg:right-0 lg:left-(--sidebar-width)">
           <div
             role="status"
