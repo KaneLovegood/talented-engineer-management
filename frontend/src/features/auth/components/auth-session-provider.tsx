@@ -31,7 +31,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     }
 
     if (status === 'unauthenticated') {
-      router.replace('/?redirect=/dashboard');
+      router.replace('/login?redirect=/dashboard');
       return;
     }
 
@@ -43,7 +43,7 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
       }
 
       if (getAuthSessionSnapshot().status === 'unauthenticated') {
-        router.replace('/?redirect=/dashboard');
+        router.replace('/login?redirect=/dashboard');
       } else {
         setInitializationError(getApiErrorMessage(error));
       }

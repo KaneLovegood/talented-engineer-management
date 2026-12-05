@@ -1,7 +1,7 @@
 import './globals.css';
 
 import type { Metadata, Viewport } from 'next';
-import { Be_Vietnam_Pro, Geist_Mono } from 'next/font/google';
+import { Be_Vietnam_Pro, Geist_Mono, Lora } from 'next/font/google';
 
 import { CapacitorNativeBridge } from '@/components/capacitor-native-bridge';
 import { DynamicHeadManager } from '@/components/dynamic-head-manager';
@@ -28,6 +28,15 @@ const appFont = Be_Vietnam_Pro({
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
+  display: 'swap',
+});
+
+const editorialSerif = Lora({
+  variable: '--font-editorial-serif',
+  subsets: ['latin', 'vietnamese'],
+  weight: ['500'],
+  style: ['italic'],
+  display: 'swap',
 });
 
 export const viewport: Viewport = {
@@ -143,7 +152,7 @@ export default async function RootLayout({
   return (
     <html
       lang="vi"
-      className={`${appFont.variable} ${geistMono.variable} ${isDark ? 'dark' : ''} h-full antialiased`}
+      className={`${appFont.variable} ${geistMono.variable} ${editorialSerif.variable} ${isDark ? 'dark' : ''} h-full antialiased`}
       style={{
         ...(appearanceThemeToCssVariables(DEFAULT_APPEARANCE_THEME) as React.CSSProperties),
         colorScheme: isDark ? 'dark' : 'light',

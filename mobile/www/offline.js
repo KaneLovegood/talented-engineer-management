@@ -1,5 +1,8 @@
 (function bootstrapOfflineShell() {
-  const TARGET_ORIGIN = document.body?.dataset?.serverUrl || 'https://kstn.fit.iuh.edu.vn';
+  const TARGET_ORIGIN = (
+    document.body?.dataset?.serverUrl || 'https://kstn.fit.iuh.edu.vn'
+  ).replace(/\/$/, '');
+  const TARGET_ENTRY_URL = `${TARGET_ORIGIN}/login`;
   const PROBE_URL = `${TARGET_ORIGIN}/favicon.ico`;
   const PROBE_TIMEOUT_MS = 5000;
   const RETRY_INTERVAL_MS = 8000;
@@ -41,7 +44,7 @@
         signal: controller.signal,
       });
       setUiState('Đã có kết nối. Đang chuyển vào hệ thống...', true);
-      window.location.replace(TARGET_ORIGIN);
+      window.location.replace(TARGET_ENTRY_URL);
     } catch {
       setUiState('Chưa thể kết nối máy chủ. Kiểm tra Wi-Fi hoặc 4G/5G.', false);
     } finally {

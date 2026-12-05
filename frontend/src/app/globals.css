@@ -1282,3 +1282,7 @@ table thead th {
     animation: none !important;
   }
 }
+
+html[data-capacitor-native='true'] [data-hide-on-capacitor-native] {
+  display: none !important;
+}

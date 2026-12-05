@@ -1,8 +1,15 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const DEFAULT_SERVER_URL = 'https://kstn.fit.iuh.edu.vn';
+const MOBILE_START_PATH = '/login';
+const MOBILE_USER_AGENT_TOKEN = 'KSTNMobile/1.0';
+
 const rawServerUrl = (process.env.CAP_SERVER_URL || DEFAULT_SERVER_URL).trim().replace(/\/$/, '');
 const parsedServerUrl = new URL(rawServerUrl);
+const serverOrigin = parsedServerUrl.origin;
+const customStartPath = parsedServerUrl.pathname.replace(/\/$/, '');
+const appStartPath =
+  customStartPath && customStartPath !== '/' ? customStartPath : MOBILE_START_PATH;
 
 const isHttpLocal = parsedServerUrl.protocol === 'http:';
 const allowCleartext = isHttpLocal && process.env.CAP_ALLOW_CLEARTEXT === 'true';
@@ -17,9 +24,11 @@ const config: CapacitorConfig = {
   appId: 'vn.edu.iuh.fit.kstn',
   appName: 'KSTN IUH',
   webDir: 'www',
+  appendUserAgent: MOBILE_USER_AGENT_TOKEN,
   backgroundColor: '#0f172a',
   server: {
-    url: parsedServerUrl.toString().replace(/\/$/, ''),
+    url: serverOrigin,
+    appStartPath,
     cleartext: allowCleartext,
     androidScheme: 'https',
     iosScheme: 'capacitor',

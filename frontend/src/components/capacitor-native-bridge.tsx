@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 
 import type { CapacitorGlobal, CapacitorPluginListenerHandle } from '@/types/capacitor-window';
@@ -36,7 +37,7 @@ function handleHardwareBackPress(capacitor: CapacitorGlobal, canGoBack: boolean)
   }
 
   const pathname = window.location.pathname;
-  if (canGoBack && pathname !== '/login' && pathname !== '/dashboard') {
+  if (canGoBack && pathname !== '/' && pathname !== '/login' && pathname !== '/dashboard') {
     window.history.back();
     return;
   }
@@ -67,6 +68,16 @@ function isExternalNavigationUrl(rawHref: string): URL | null {
  * the Android/iOS shell without adding native SDK dependencies to the web bundle.
  */
 export function CapacitorNativeBridge() {
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (pathname !== '/' || !window.Capacitor?.isNativePlatform?.()) {
+      return;
+    }
+
+    window.location.replace('/login');
+  }, [pathname]);
+
   useEffect(() => {
     const capacitor = window.Capacitor;
     if (!capacitor?.isNativePlatform?.()) {
@@ -76,6 +87,11 @@ export function CapacitorNativeBridge() {
     const root = document.documentElement;
     root.dataset.capacitorNative = 'true';
     root.dataset.capacitorPlatform = capacitor.getPlatform?.() ?? 'unknown';
+
+    if (window.location.pathname === '/') {
+      window.location.replace('/login');
+      return;
+    }
 
     syncStatusBarWithTheme(capacitor);
 

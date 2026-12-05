@@ -1,10 +1,10 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
 import { closeAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
-import { ChatPanel } from '@/features/chat/components/chat-panel';
 import { useChatRealtime, useConversations } from '@/features/chat/use-chat';
 import { CompanionDrawer } from '@/features/companion-panel/components/companion-drawer';
 import { CompanionFullViewMenu } from '@/features/companion-panel/components/companion-full-view-menu';
@@ -21,10 +21,21 @@ import { useCompanionPanelStore } from '@/features/companion-panel/stores/compan
 import { useTaskCompletionStore } from '@/features/companion-panel/stores/task-completion.store';
 import type { CompanionTool } from '@/features/companion-panel/types/companion.types';
 
-// Panel components (lazy or imported)
-import { CalendarPanel } from './panels/calendar-panel';
-import { NotesPanel } from './panels/notes-panel';
-import { TasksPanel } from './panels/tasks-panel';
+// Lazy-loaded companion drawer panels (only downloaded when opened)
+const CalendarPanel = dynamic(
+  () => import('./panels/calendar-panel').then((m) => m.CalendarPanel),
+  { ssr: false },
+);
+const NotesPanel = dynamic(() => import('./panels/notes-panel').then((m) => m.NotesPanel), {
+  ssr: false,
+});
+const TasksPanel = dynamic(() => import('./panels/tasks-panel').then((m) => m.TasksPanel), {
+  ssr: false,
+});
+const ChatPanel = dynamic(
+  () => import('@/features/chat/components/chat-panel').then((m) => m.ChatPanel),
+  { ssr: false },
+);
 
 const TOOL_TITLES: Record<CompanionTool, string> = {
   calendar: 'Lịch',

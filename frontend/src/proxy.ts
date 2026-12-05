@@ -2,6 +2,7 @@ import { jwtDecode } from 'jwt-decode';
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { canRoleAccessDashboardPath } from '@/features/auth/authorization';
+import { isCapacitorMobileUserAgent } from '@/features/auth/mobile-shell';
 import { isRoleCode, type RoleCode } from '@/features/auth/types/auth.types';
 
 const ACCESS_TOKEN_COOKIE = 'access_token';
@@ -48,7 +49,7 @@ function readOptimisticRole(token: string | undefined): RoleCode | null {
 }
 
 function loginRedirect(request: NextRequest): NextResponse {
-  const loginUrl = new URL('/', request.url);
+  const loginUrl = new URL('/login', request.url);
   loginUrl.searchParams.set('redirect', `${request.nextUrl.pathname}${request.nextUrl.search}`);
 
   return NextResponse.redirect(loginUrl);
@@ -76,6 +77,14 @@ export function proxy(request: NextRequest) {
 
   if ((nextUrl.pathname === '/' || nextUrl.pathname === '/login') && role) {
     return NextResponse.redirect(new URL(defaultHome, request.url));
+  }
+
+  if (
+    nextUrl.pathname === '/' &&
+    !role &&
+    isCapacitorMobileUserAgent(request.headers.get('user-agent'))
+  ) {
+    return NextResponse.redirect(new URL('/login', request.url));
   }
 
   return NextResponse.next();

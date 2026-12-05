@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 interface AssistantRobotIconProps {
   className?: string;
@@ -20,6 +20,9 @@ export function AssistantRobotIcon({
   size,
   variant = 'badge',
 }: AssistantRobotIconProps) {
+  const uid = useId().replace(/:/g, '');
+  const bgId = `kstn_bot_bg_${uid}`;
+  const shadowId = `kstn_bot_shadow_${uid}`;
   const dimensionProps = size ? { height: size, width: size } : {};
 
   if (variant === 'glyph') {
@@ -64,37 +67,23 @@ export function AssistantRobotIcon({
       {...dimensionProps}
     >
       <defs>
-        <linearGradient
-          id="kstn_bot_bg"
-          x1="6"
-          y1="6"
-          x2="58"
-          y2="58"
-          gradientUnits="userSpaceOnUse"
-        >
+        <linearGradient id={bgId} x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
           <stop stopColor="#1A73E8" />
           <stop offset="1" stopColor="#0B57D0" />
         </linearGradient>
-        <filter
-          id="kstn_bot_shadow"
-          x="8"
-          y="8"
-          width="48"
-          height="50"
-          filterUnits="userSpaceOnUse"
-        >
+        <filter id={shadowId} x="8" y="8" width="48" height="50" filterUnits="userSpaceOnUse">
           <feDropShadow dx="0" dy="2" stdDeviation="2" floodOpacity="0.18" />
         </filter>
       </defs>
 
       {/* Blue Circular Badge Background */}
-      <circle cx="32" cy="32" r="30" fill="url(#kstn_bot_bg)" />
+      <circle cx="32" cy="32" r="30" fill={`url(#${bgId})`} />
 
       {/* Subtle Inner Highlight Ring */}
       <circle cx="32" cy="32" r="29" stroke="#FFFFFF" strokeOpacity="0.25" strokeWidth="1.5" />
 
       {/* Robot Mascot Group */}
-      <g filter="url(#kstn_bot_shadow)">
+      <g filter={`url(#${shadowId})`}>
         {/* Antenna */}
         <circle cx="32" cy="13" r="2.75" fill="#FFFFFF" />
         <rect x="30.5" y="15" width="3" height="5" rx="1.5" fill="#FFFFFF" />

@@ -1,10 +1,10 @@
 'use client';
 
 import { CircleHelp, LogOut, Menu, Palette, User } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-import { AboutGuideModal } from '@/components/layout/about-guide-modal';
 import { SidebarBrand } from '@/components/layout/sidebar-brand';
 import { useSidebar } from '@/components/layout/sidebar-context';
 import { ThemeModeToggle } from '@/components/layout/theme-mode-toggle';
@@ -15,6 +15,11 @@ import type { RoleCode } from '@/features/auth/types/auth.types';
 import { NotificationBell } from '@/features/notifications/components/notification-center';
 import { WorkspaceTabBar } from '@/features/workspace-tabs/components/workspace-tab-bar';
 import { getAvatarBgClass, getAvatarInitial } from '@/lib/avatar-colors';
+
+const AboutGuideModal = dynamic(
+  () => import('@/components/layout/about-guide-modal').then((m) => m.AboutGuideModal),
+  { ssr: false },
+);
 
 interface DashboardHeaderProps {
   avatarUrl?: string | null;
@@ -197,11 +202,13 @@ export function DashboardHeader({
         </div>
       </div>
 
-      <AboutGuideModal
-        isOpen={isGuideOpen}
-        onClose={() => setIsGuideOpen(false)}
-        roleCodes={roleCodes}
-      />
+      {isGuideOpen ? (
+        <AboutGuideModal
+          isOpen={isGuideOpen}
+          onClose={() => setIsGuideOpen(false)}
+          roleCodes={roleCodes}
+        />
+      ) : null}
     </header>
   );
 }

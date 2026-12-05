@@ -1,0 +1,294 @@
+/* Landing page adaptive light & dark tokens + dashboard-clock flowing title gradient */
+
+html:has(.landing-page-root) {
+  color-scheme: light dark !important;
+  background-color: #f7f9fc;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:has(.landing-page-root:not([data-lp-theme='light'])) {
+    color-scheme: dark !important;
+    background-color: #0a101d !important;
+  }
+}
+
+html:has(.landing-page-root[data-lp-theme='dark']) {
+  color-scheme: dark !important;
+  background-color: #0a101d !important;
+}
+
+html:has(.landing-page-root[data-lp-theme='light']) {
+  color-scheme: light !important;
+  background-color: #f7f9fc !important;
+}
+
+.landing-page-root {
+  color-scheme: light dark;
+  font-family: var(--font-app), sans-serif;
+
+  --lp-bg: #f7f9fc;
+  --lp-nav-bg: rgba(247, 249, 252, 0.76);
+  --lp-nav-bg-scrolled: rgba(255, 255, 255, 0.88);
+  --lp-nav-pill-bg: rgba(255, 255, 255, 0.86);
+  --lp-surface: rgba(255, 255, 255, 0.96);
+  --lp-surface-float: rgba(255, 255, 255, 0.94);
+  --lp-surface-soft: #f2f6fc;
+  --lp-surface-item: #ffffff;
+  --lp-surface-hover: #eaf2ff;
+  --lp-window-chrome: #f1f5fb;
+  --lp-window-sheet: #ffffff;
+  --lp-divider: rgba(148, 163, 184, 0.22);
+  --lp-closing-bg: linear-gradient(
+    180deg,
+    rgba(226, 237, 255, 0.62) 0%,
+    rgba(255, 255, 255, 0.94) 100%
+  );
+
+  --lp-fg: #191c1e;
+  --lp-fg-muted: #4b5565;
+  --lp-fg-subtle: #6b7688;
+  --lp-ring: rgba(148, 163, 184, 0.24);
+
+  --lp-accent: #0b57d0;
+  --lp-accent-hover: #0842a0;
+  --lp-accent-text: #0b57d0;
+  --lp-accent-soft: #eaf1ff;
+  --lp-accent-soft-fg: #0842a0;
+
+  --lp-emerald-bg: #e8f8ef;
+  --lp-emerald-fg: #065f46;
+  --lp-amber-bg: #fef6e4;
+  --lp-amber-fg: #92400e;
+
+  --lp-donut-track: #e9eef6;
+  --lp-logo-filter: none;
+  --lp-photo-filter: none;
+
+  --lp-card-shadow: 0 10px 34px rgba(11, 87, 208, 0.05), 0 2px 6px rgba(15, 23, 42, 0.025);
+  --lp-float-shadow: 0 12px 36px rgba(11, 87, 208, 0.07), 0 2px 8px rgba(15, 23, 42, 0.03);
+  --lp-item-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+
+  --lp-wash: radial-gradient(
+    ellipse 68% 58% at 50% 0%,
+    rgba(211, 227, 253, 0.58) 0%,
+    rgba(247, 249, 252, 0) 78%
+  );
+  --lp-grid-minor: rgba(11, 87, 208, 0.042);
+  --lp-grid-major: rgba(11, 87, 208, 0.09);
+  --lp-grid-spot: rgba(11, 87, 208, 0.15);
+  --lp-grid-dot: rgba(11, 87, 208, 0.3);
+
+  --lp-banner-bg: #0b57d0;
+  --lp-banner-shadow: 0 14px 36px rgba(11, 87, 208, 0.2);
+
+  --lp-grad-strong: #0842a0;
+  --lp-grad-main: #0b57d0;
+  --lp-grad-mid: #4f46e5;
+}
+
+@media (prefers-color-scheme: dark) {
+  .landing-page-root:not([data-lp-theme='light']) {
+    color-scheme: dark;
+
+    --lp-bg: #0a101d;
+    --lp-nav-bg: rgba(10, 16, 29, 0.76);
+    --lp-nav-bg-scrolled: rgba(15, 23, 42, 0.88);
+    --lp-nav-pill-bg: rgba(23, 34, 56, 0.85);
+    --lp-surface: rgba(18, 27, 45, 0.94);
+    --lp-surface-float: rgba(20, 31, 51, 0.92);
+    --lp-surface-soft: #152036;
+    --lp-surface-item: #1b2944;
+    --lp-surface-hover: #223456;
+    --lp-window-chrome: #10192b;
+    --lp-window-sheet: #162238;
+    --lp-divider: rgba(148, 163, 184, 0.14);
+    --lp-closing-bg: linear-gradient(
+      180deg,
+      rgba(25, 42, 78, 0.78) 0%,
+      rgba(16, 25, 43, 0.94) 100%
+    );
+
+    --lp-fg: #f1f5f9;
+    --lp-fg-muted: #9fb0c9;
+    --lp-fg-subtle: #7588a6;
+    --lp-ring: rgba(148, 163, 184, 0.14);
+
+    --lp-accent: #3b82f6;
+    --lp-accent-hover: #2563eb;
+    --lp-accent-text: #7cc0ff;
+    --lp-accent-soft: rgba(59, 130, 246, 0.18);
+    --lp-accent-soft-fg: #bfdbfe;
+
+    --lp-emerald-bg: rgba(16, 185, 129, 0.16);
+    --lp-emerald-fg: #6ee7b7;
+    --lp-amber-bg: rgba(245, 158, 11, 0.16);
+    --lp-amber-fg: #fcd34d;
+
+    --lp-donut-track: #223250;
+    --lp-logo-filter: brightness(0) invert(1) opacity(0.95);
+    --lp-photo-filter: brightness(0.88) contrast(1.05);
+
+    --lp-card-shadow: 0 14px 38px rgba(2, 6, 23, 0.42), 0 2px 8px rgba(2, 6, 23, 0.28);
+    --lp-float-shadow: 0 16px 40px rgba(2, 6, 23, 0.5), 0 2px 10px rgba(2, 6, 23, 0.3);
+    --lp-item-shadow: 0 2px 10px rgba(2, 6, 23, 0.25);
+
+    --lp-wash: radial-gradient(
+      ellipse 68% 55% at 50% 0%,
+      rgba(37, 99, 235, 0.24) 0%,
+      rgba(10, 16, 29, 0) 76%
+    );
+    --lp-grid-minor: rgba(96, 165, 250, 0.055);
+    --lp-grid-major: rgba(96, 165, 250, 0.11);
+    --lp-grid-spot: rgba(125, 211, 252, 0.22);
+    --lp-grid-dot: rgba(147, 197, 253, 0.42);
+
+    --lp-banner-bg: #173f8f;
+    --lp-banner-shadow: 0 16px 40px rgba(2, 6, 23, 0.48);
+
+    --lp-grad-strong: #60a5fa;
+    --lp-grad-main: #93c5fd;
+    --lp-grad-mid: #c084fc;
+  }
+}
+
+.landing-page-root[data-lp-theme='dark'] {
+  color-scheme: dark;
+
+  --lp-bg: #0a101d;
+  --lp-nav-bg: rgba(10, 16, 29, 0.76);
+  --lp-nav-bg-scrolled: rgba(15, 23, 42, 0.88);
+  --lp-nav-pill-bg: rgba(23, 34, 56, 0.85);
+  --lp-surface: rgba(18, 27, 45, 0.94);
+  --lp-surface-float: rgba(20, 31, 51, 0.92);
+  --lp-surface-soft: #152036;
+  --lp-surface-item: #1b2944;
+  --lp-surface-hover: #223456;
+  --lp-window-chrome: #10192b;
+  --lp-window-sheet: #162238;
+  --lp-divider: rgba(148, 163, 184, 0.14);
+  --lp-closing-bg: linear-gradient(180deg, rgba(25, 42, 78, 0.78) 0%, rgba(16, 25, 43, 0.94) 100%);
+
+  --lp-fg: #f1f5f9;
+  --lp-fg-muted: #9fb0c9;
+  --lp-fg-subtle: #7588a6;
+  --lp-ring: rgba(148, 163, 184, 0.14);
+
+  --lp-accent: #3b82f6;
+  --lp-accent-hover: #2563eb;
+  --lp-accent-text: #7cc0ff;
+  --lp-accent-soft: rgba(59, 130, 246, 0.18);
+  --lp-accent-soft-fg: #bfdbfe;
+
+  --lp-emerald-bg: rgba(16, 185, 129, 0.16);
+  --lp-emerald-fg: #6ee7b7;
+  --lp-amber-bg: rgba(245, 158, 11, 0.16);
+  --lp-amber-fg: #fcd34d;
+
+  --lp-donut-track: #223250;
+  --lp-logo-filter: brightness(0) invert(1) opacity(0.95);
+  --lp-photo-filter: brightness(0.88) contrast(1.05);
+
+  --lp-card-shadow: 0 14px 38px rgba(2, 6, 23, 0.42), 0 2px 8px rgba(2, 6, 23, 0.28);
+  --lp-float-shadow: 0 16px 40px rgba(2, 6, 23, 0.5), 0 2px 10px rgba(2, 6, 23, 0.3);
+  --lp-item-shadow: 0 2px 10px rgba(2, 6, 23, 0.25);
+
+  --lp-wash: radial-gradient(
+    ellipse 68% 55% at 50% 0%,
+    rgba(37, 99, 235, 0.24) 0%,
+    rgba(10, 16, 29, 0) 76%
+  );
+  --lp-grid-minor: rgba(96, 165, 250, 0.055);
+  --lp-grid-major: rgba(96, 165, 250, 0.11);
+  --lp-grid-spot: rgba(125, 211, 252, 0.22);
+  --lp-grid-dot: rgba(147, 197, 253, 0.42);
+
+  --lp-banner-bg: #173f8f;
+  --lp-banner-shadow: 0 16px 40px rgba(2, 6, 23, 0.48);
+
+  --lp-grad-strong: #60a5fa;
+  --lp-grad-main: #93c5fd;
+  --lp-grad-mid: #c084fc;
+}
+
+.landing-page-root[data-lp-theme='light'] {
+  color-scheme: light;
+}
+
+/* Flowing gradient identical in spirit & cadence to StartHub clock (.start-hub-clock-gradient) */
+@keyframes landing-clock-gradient-flow {
+  from {
+    background-position: 200% 50%;
+  }
+  to {
+    background-position: 0% 50%;
+  }
+}
+
+.landing-title-gradient {
+  contain: paint;
+  background-size: 200% 100%;
+  background-repeat: repeat;
+  background-image: linear-gradient(
+    90deg,
+    var(--lp-grad-strong) 0%,
+    var(--lp-grad-main) 33%,
+    var(--lp-grad-mid) 66%,
+    var(--lp-grad-strong) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: landing-clock-gradient-flow 6.5s linear infinite;
+}
+
+@supports (color: oklch(from red l c h)) {
+  .landing-title-gradient {
+    background-image: linear-gradient(
+      90deg,
+      var(--lp-grad-strong) 0%,
+      var(--lp-grad-main) 33%,
+      oklch(from var(--lp-grad-main) clamp(0.46, calc(l + 0.12), 0.86) calc(c * 1.15) calc(h + 44))
+        66%,
+      var(--lp-grad-strong) 100%
+    );
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .landing-page-root:not([data-lp-theme='light']) .landing-title-gradient {
+      background-image: linear-gradient(
+        90deg,
+        var(--lp-grad-strong) 0%,
+        var(--lp-grad-main) 33%,
+        oklch(
+            from var(--lp-grad-strong) clamp(0.7, calc(l + 0.08), 0.92) calc(c * 1.18) calc(h + 48)
+          )
+          66%,
+        var(--lp-grad-strong) 100%
+      );
+    }
+  }
+
+  .landing-page-root[data-lp-theme='dark'] .landing-title-gradient {
+    background-image: linear-gradient(
+      90deg,
+      var(--lp-grad-strong) 0%,
+      var(--lp-grad-main) 33%,
+      oklch(from var(--lp-grad-strong) clamp(0.7, calc(l + 0.08), 0.92) calc(c * 1.18) calc(h + 48))
+        66%,
+      var(--lp-grad-strong) 100%
+    );
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing-page-root) {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-title-gradient {
+    animation: none;
+    background-position: 0% 50%;
+  }
+}

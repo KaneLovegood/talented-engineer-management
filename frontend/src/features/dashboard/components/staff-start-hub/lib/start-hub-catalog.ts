@@ -282,25 +282,45 @@ export const SEARCH_ONLY_ITEMS: StartHubItem[] = [
 export const PREFERRED_DOCK_IDS = [
   'programs',
   'admission-cycles',
+  'final-results',
   'scoring',
   'reviewer-assignments',
   'templates',
+  'students',
+  'users',
+  'calendar',
+] as const;
+
+export const APPROVER_PREFERRED_DOCK_IDS = [
+  'final-results',
+  'admission-cycles',
+  'programs',
+  'scoring',
+  'reviewer-assignments',
+  'templates',
+  'students',
+  'calendar',
   'users',
 ] as const;
 
-export function selectDockModules(permittedModules: readonly StartHubItem[]): StartHubItem[] {
+export function selectDockModules(
+  permittedModules: readonly StartHubItem[],
+  maxCount = 9,
+  prioritizeApprovals = false,
+): StartHubItem[] {
+  const preferredIds = prioritizeApprovals ? APPROVER_PREFERRED_DOCK_IDS : PREFERRED_DOCK_IDS;
   const byId = new Map(permittedModules.map((item) => [item.id, item]));
   const picked: StartHubItem[] = [];
-  for (const id of PREFERRED_DOCK_IDS) {
+  for (const id of preferredIds) {
     const found = byId.get(id);
-    if (found) {
+    if (found && picked.length < maxCount) {
       picked.push(found);
     }
   }
-  if (picked.length < 6) {
+  if (picked.length < maxCount) {
     const pickedIds = new Set(picked.map((item) => item.id));
     for (const item of permittedModules) {
-      if (!pickedIds.has(item.id) && picked.length < 6) {
+      if (!pickedIds.has(item.id) && picked.length < maxCount) {
         picked.push(item);
       }
     }
@@ -349,12 +369,25 @@ export function normalizeSearchText(value: string): string {
     .trim();
 }
 
-export function getTimeGreeting(date: Date): string {
+export type TimeOfDayPeriod = 'morning' | 'afternoon' | 'evening';
+
+export function getTimePeriod(date: Date): TimeOfDayPeriod {
   const hour = date.getHours();
   if (hour >= 5 && hour < 12) {
-    return 'Chào buổi sáng';
+    return 'morning';
   }
   if (hour >= 12 && hour < 18) {
+    return 'afternoon';
+  }
+  return 'evening';
+}
+
+export function getTimeGreeting(date: Date): string {
+  const period = getTimePeriod(date);
+  if (period === 'morning') {
+    return 'Chào buổi sáng';
+  }
+  if (period === 'afternoon') {
     return 'Chào buổi chiều';
   }
   return 'Chào buổi tối';
