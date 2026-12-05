@@ -51,8 +51,8 @@ export function FacultyLecturersListMode({
   const [suppressedRowId, setSuppressedRowId] = React.useState<string | null>(null);
 
   const gridColsClass = hasActionColumn
-    ? 'grid-cols-[minmax(0,2.2fr)_minmax(108px,0.95fr)_minmax(0,1.35fr)_minmax(0,1.45fr)_132px]'
-    : 'grid-cols-[minmax(0,2.2fr)_minmax(112px,0.95fr)_minmax(0,1.35fr)_minmax(0,1.5fr)]';
+    ? 'grid-cols-[minmax(0,2.2fr)_minmax(140px,0.95fr)_minmax(0,1.35fr)_minmax(0,1.45fr)_132px]'
+    : 'grid-cols-[minmax(0,2.2fr)_minmax(140px,0.95fr)_minmax(0,1.35fr)_minmax(0,1.5fr)]';
 
   const renderSortIndicator = (field: LecturerSortField) => {
     if (sortField !== field) {
@@ -74,7 +74,7 @@ export function FacultyLecturersListMode({
       aria-label="Danh sách cán bộ, giảng viên"
     >
       <div className="min-h-0 w-full flex-1 overflow-auto overscroll-contain">
-        <div className="min-w-[760px]">
+        <div className="min-w-[820px]">
           <div
             role="row"
             className={`table-header-brand sticky top-0 z-10 grid ${gridColsClass} items-center gap-4 border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm`}

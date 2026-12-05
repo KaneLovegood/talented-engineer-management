@@ -248,12 +248,15 @@ export function AchievementDetailModal({
                     key={evidence.fileId}
                     className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2.5 text-xs transition-colors hover:bg-slate-50"
                   >
-                    <div className="flex items-center gap-2 truncate">
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
                       <FileText className="text-accent size-4 shrink-0" />
-                      <span className="truncate font-medium text-slate-800">
+                      <span
+                        className="min-w-0 truncate font-medium text-slate-800"
+                        title={evidence.originalName}
+                      >
                         {evidence.originalName}
                       </span>
-                      <span className="text-[11px] text-slate-400">
+                      <span className="shrink-0 text-[11px] text-slate-400">
                         ({(evidence.sizeBytes / 1024).toFixed(1)} KB)
                       </span>
                     </div>

@@ -266,7 +266,7 @@ export function ScoringCriteriaTable({
 
           {viewMode === 'list' ? (
             <div className="hidden overflow-x-auto rounded-t-2xl sm:block">
-              <table className="w-full min-w-[780px] table-fixed border-collapse text-left text-sm">
+              <table className="w-full min-w-[900px] table-fixed border-collapse text-left text-sm">
                 <thead className="table-header-brand border-b text-xs font-semibold select-none sm:text-sm">
                   <tr>
                     <th scope="col" className="px-4 py-2.5">
@@ -279,7 +279,7 @@ export function ScoringCriteriaTable({
                         {renderSortIndicator('name', sortField, sortDirection)}
                       </button>
                     </th>
-                    <th scope="col" className="w-[16%] px-4 py-2.5">
+                    <th scope="col" className="w-[144px] px-4 py-2.5">
                       <button
                         type="button"
                         onClick={() => handleSort('evidence')}
@@ -289,7 +289,7 @@ export function ScoringCriteriaTable({
                         {renderSortIndicator('evidence', sortField, sortDirection)}
                       </button>
                     </th>
-                    <th scope="col" className="w-[14%] px-4 py-2.5">
+                    <th scope="col" className="w-[144px] px-4 py-2.5">
                       <button
                         type="button"
                         onClick={() => handleSort('maxScore')}
@@ -299,7 +299,7 @@ export function ScoringCriteriaTable({
                         {renderSortIndicator('maxScore', sortField, sortDirection)}
                       </button>
                     </th>
-                    <th scope="col" className="w-[11%] px-4 py-2.5">
+                    <th scope="col" className="w-[124px] px-4 py-2.5">
                       <button
                         type="button"
                         onClick={() => handleSort('weight')}
@@ -403,19 +403,21 @@ export function ScoringCriteriaTable({
                           </div>
                         </td>
 
-                        <td className="px-4 py-2.5 whitespace-nowrap">
-                          <span className="text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100">
-                            {criterion.maxScore}
-                          </span>
-                          <span className="ml-1 text-xs text-slate-500 dark:text-neutral-400">
-                            đ
-                          </span>
+                        <td className="overflow-hidden px-4 py-2.5 whitespace-nowrap">
+                          <div className="truncate">
+                            <span className="text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100">
+                              {criterion.maxScore}
+                            </span>
+                            <span className="ml-1 text-xs text-slate-500 dark:text-neutral-400">
+                              đ
+                            </span>
+                          </div>
                         </td>
 
-                        <td className="px-4 py-2.5 whitespace-nowrap">
-                          <span className="text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100">
+                        <td className="overflow-hidden px-4 py-2.5 whitespace-nowrap">
+                          <div className="truncate text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100">
                             ×{criterion.weight ?? 1}
-                          </span>
+                          </div>
                         </td>
 
                         <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>

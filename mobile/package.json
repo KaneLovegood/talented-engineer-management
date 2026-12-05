@@ -1,0 +1,38 @@
+{
+  "name": "kstn-iuh-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Capacitor native Android and iOS shell for Hệ thống Quản lý Kỹ sư Tài năng - IUH",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "sync": "cap sync",
+    "sync:android": "cap sync android",
+    "sync:ios": "cap copy ios",
+    "assets:generate": "node scripts/generate-source-assets.mjs && capacitor-assets generate --android --ios",
+    "android:debug": "node scripts/build-android.mjs debug",
+    "android:release": "node scripts/build-android.mjs release"
+  },
+  "dependencies": {
+    "@capacitor/app": "^7.0.1",
+    "@capacitor/browser": "^7.0.0",
+    "@capacitor/core": "^7.0.2",
+    "@capacitor/keyboard": "^7.0.1",
+    "@capacitor/network": "^7.0.1",
+    "@capacitor/splash-screen": "^7.0.1",
+    "@capacitor/status-bar": "^7.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.0.2",
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.0.2",
+    "@capacitor/ios": "^7.0.2",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "sharp"
+    ]
+  }
+}
