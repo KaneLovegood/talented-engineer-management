@@ -28,11 +28,13 @@ export function CriterionEvidence({
         </span>
 
         <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/50 p-3.5 text-xs sm:grid-cols-2">
-          <div>
+          <div className="min-w-0">
             <span className="block text-[11px] font-medium text-slate-500">
               Tên minh chứng / Thành tích:
             </span>
-            <span className="mt-0.5 block font-semibold text-slate-800">{snap.title || '—'}</span>
+            <span className="mt-0.5 block font-semibold break-words text-slate-800">
+              {snap.title || '—'}
+            </span>
           </div>
 
           {snap.issuer && (
@@ -83,11 +85,13 @@ export function CriterionEvidence({
           {/* Render all custom dynamic attributes field by field with human-friendly label */}
           {snap.attributes &&
             Object.entries(snap.attributes).map(([attrKey, attrVal]) => (
-              <div key={attrKey}>
+              <div key={attrKey} className="min-w-0">
                 <span className="block text-[11px] font-medium text-slate-500">
                   {getFieldLabel(attrKey, achievementTypes)}:
                 </span>
-                <span className="mt-0.5 block font-semibold text-slate-800">{String(attrVal)}</span>
+                <span className="mt-0.5 block font-semibold break-words text-slate-800">
+                  {String(attrVal)}
+                </span>
               </div>
             ))}
         </div>
@@ -109,7 +113,7 @@ export function CriterionEvidence({
               return (
                 <div
                   key={file.fileId}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs transition-colors hover:bg-slate-100"
+                  className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs transition-colors hover:bg-slate-100"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <FileText className="text-accent size-4 shrink-0" />

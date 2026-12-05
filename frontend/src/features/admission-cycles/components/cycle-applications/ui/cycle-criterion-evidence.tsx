@@ -69,7 +69,7 @@ export function CycleCriterionEvidence({
   };
 
   return (
-    <div className="space-y-1 text-left">
+    <div className="max-w-full min-w-0 space-y-1 text-left">
       {(submission?.files ?? []).map((file, index) => {
         const fileId = file.fileId || file.id;
         const name =
@@ -85,20 +85,26 @@ export function CycleCriterionEvidence({
             disabled={!fileId || loadingFileId !== null}
             onClick={() => void openFile(file)}
             title={name}
-            className="text-accent focus-visible:ring-ring flex max-w-64 cursor-pointer items-center gap-2 rounded-lg p-1 text-xs hover:underline focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50"
+            className="text-accent focus-visible:ring-ring flex max-w-full min-w-0 cursor-pointer items-center gap-2 overflow-hidden rounded-lg p-1 text-left text-xs hover:underline focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loadingFileId === fileId ? (
               <LoaderCircle className="size-4 shrink-0 animate-spin" />
             ) : (
               <FileText className="size-4 shrink-0" />
             )}
-            <span className="truncate">{name}</span>
+            <span className="min-w-0 truncate">{name}</span>
           </button>
         );
       })}
-      {!submission && <span className="text-fg-muted text-xs">Chưa tải được minh chứng</span>}
+      {!submission && (
+        <span className="text-fg-muted block truncate text-xs" title="Chưa tải được minh chứng">
+          Chưa tải được minh chứng
+        </span>
+      )}
       {submission && !submission.files.length && (
-        <span className="text-fg-muted text-xs">Không có tệp minh chứng</span>
+        <span className="text-fg-muted block truncate text-xs" title="Không có tệp minh chứng">
+          Không có tệp minh chứng
+        </span>
       )}
       <FilePreviewModal
         file={preview}

@@ -365,11 +365,13 @@ export function StudentClassMembersTable({
                         <a
                           href={`mailto:${member.institutionalEmail}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="hover:text-accent inline-flex items-center gap-1.5 transition-colors"
+                          className="hover:text-accent inline-flex max-w-full min-w-0 items-center gap-1.5 overflow-hidden transition-colors"
                           title={member.institutionalEmail}
                         >
                           <Mail aria-hidden="true" className="text-fg-subtle size-3.5 shrink-0" />
-                          <span className="max-w-44 truncate">{member.institutionalEmail}</span>
+                          <span className="max-w-44 min-w-0 truncate">
+                            {member.institutionalEmail}
+                          </span>
                         </a>
                       ) : (
                         <span className="text-fg-subtle italic">Chưa công khai</span>
@@ -394,7 +396,9 @@ export function StudentClassMembersTable({
                     </td>
                     <td className="text-fg-muted hidden p-4 xl:table-cell">
                       {member.placeOfBirth ? (
-                        <span className="max-w-32 truncate">{member.placeOfBirth}</span>
+                        <span className="block max-w-32 truncate" title={member.placeOfBirth}>
+                          {member.placeOfBirth}
+                        </span>
                       ) : (
                         <span className="text-fg-subtle">--</span>
                       )}

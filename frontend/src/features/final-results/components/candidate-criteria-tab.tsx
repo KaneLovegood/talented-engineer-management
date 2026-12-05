@@ -115,7 +115,7 @@ export function CandidateCriteriaTab({
                     return (
                       <div
                         key={fileId}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs transition-colors"
+                        className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs transition-colors"
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <FileText className="size-4 shrink-0 text-slate-600" />

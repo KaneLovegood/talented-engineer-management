@@ -66,10 +66,10 @@ export function FacultiesListMode({
       aria-label="Danh sách khoa"
     >
       <div className="min-h-0 w-full flex-1 overflow-auto overscroll-contain">
-        <div className="min-w-[680px]">
+        <div className="min-w-[720px]">
           <div
             role="row"
-            className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,2.3fr)_minmax(108px,0.9fr)_minmax(0,1.5fr)_156px] items-center gap-4 border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
+            className="table-header-brand sticky top-0 z-10 grid grid-cols-[minmax(0,2.3fr)_minmax(108px,0.9fr)_minmax(156px,1.5fr)_156px] items-center gap-4 border-b px-4 py-2.5 text-xs font-semibold select-none sm:px-5 sm:text-sm"
           >
             <div role="columnheader">
               <button
@@ -168,7 +168,7 @@ export function FacultiesListMode({
                     }
                     onViewDetail(faculty);
                   }}
-                  className="group focus-visible:ring-accent/40 grid min-h-12 cursor-pointer grid-cols-[minmax(0,2.3fr)_minmax(108px,0.9fr)_minmax(0,1.5fr)_156px] items-center gap-4 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 outline-none select-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-inset sm:px-5 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
+                  className="group focus-visible:ring-accent/40 grid min-h-12 cursor-pointer grid-cols-[minmax(0,2.3fr)_minmax(108px,0.9fr)_minmax(156px,1.5fr)_156px] items-center gap-4 border-b border-slate-200 px-4 py-2.5 text-sm text-slate-700 transition-colors duration-150 outline-none select-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-inset sm:px-5 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800/70"
                 >
                   {/* Cột 1: Tên khoa & trạng thái */}
                   <div role="cell" className="min-w-0 pr-2">
