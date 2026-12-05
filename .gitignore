@@ -127,3 +127,27 @@ drive_google_com_*
 # Báo cáo khóa luận tốt nghiệp
 /BaoCaoKLTN/
 
+# ======================================================
+# Mobile (Capacitor / Android / iOS)
+# ======================================================
+mobile/dist/
+mobile/assets/.cache/
+mobile/android/.gradle/
+mobile/android/.kotlin/
+mobile/android/captures/
+mobile/android/local.properties
+mobile/android/app/release/
+mobile/ios/App/Pods/
+mobile/ios/App/Podfile.lock
+mobile/ios/App/*.xcworkspace/xcuserdata/
+mobile/ios/App/*.xcodeproj/xcuserdata/
+mobile/ios/DerivedData/
+*.apk
+*.aab
+*.ipa
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+
+
