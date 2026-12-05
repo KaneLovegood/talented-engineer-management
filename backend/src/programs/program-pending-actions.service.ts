@@ -30,26 +30,43 @@ export interface PendingAcademicAffairsAction {
   status: ProgramPendingActionStatus;
 }
 
+function hasProposalApprovePermission(user: AuthUser): boolean {
+  return Boolean(
+    user.permissions?.includes('PROPOSAL_APPROVE') || user.permissions?.includes('PROGRAM_APPROVE'),
+  );
+}
+
 /**
  * Returns true for Academic Affairs users (excluding School Leadership and System Admin,
- * who also carry `PROGRAM_APPROVE` in their permission set).
+ * who also carry `PROPOSAL_APPROVE` in their permission set).
  */
 export function isAcademicAffairsUser(user: AuthUser): boolean {
-  return (
-    user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-    (Boolean(user.permissions?.includes('PROGRAM_APPROVE')) &&
-      !user.roleCodes.includes('SCHOOL_LEADERSHIP') &&
-      !user.roleCodes.includes('SYSTEM_ADMINISTRATOR'))
-  );
+  if (
+    user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+    user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
+  ) {
+    return false;
+  }
+  if (Array.isArray(user.permissions)) {
+    return hasProposalApprovePermission(user);
+  }
+  return user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE');
 }
 
 /**
  * Returns true for pure School Leadership users (excluding System Admin).
  */
 export function isSchoolLeadershipUser(user: AuthUser): boolean {
-  return (
-    user.roleCodes.includes('SCHOOL_LEADERSHIP') && !user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
-  );
+  if (
+    !user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+    user.roleCodes.includes('SYSTEM_ADMINISTRATOR')
+  ) {
+    return false;
+  }
+  if (Array.isArray(user.permissions)) {
+    return hasProposalApprovePermission(user);
+  }
+  return true;
 }
 
 /**

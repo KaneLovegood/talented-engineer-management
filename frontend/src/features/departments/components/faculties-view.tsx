@@ -48,18 +48,32 @@ export function FacultiesView() {
 
   const facultyCodes = user?.facultyCodes ?? [];
 
-  const { isAllScope, isFacultyScope, canManageFaculties, canManageMajors } = useMemo(
-    () => evaluateUserDepartmentScope(user, isSystemAdmin),
-    [user, isSystemAdmin],
-  );
+  const {
+    isAllScope,
+    isFacultyScope,
+    canCreateFaculties,
+    canUpdateFaculties,
+    canDeleteFaculties,
+    canManageFaculties,
+    canCreateMajors,
+    canUpdateMajors,
+    canDeleteMajors,
+    canManageMajors,
+  } = useMemo(() => evaluateUserDepartmentScope(user, isSystemAdmin), [user, isSystemAdmin]);
 
   return (
     <main className="bg-bg text-fg flex h-dvh max-h-dvh flex-col overflow-hidden pt-18 pb-4 transition-[padding-left] duration-200 sm:pt-20 sm:pb-6 lg:pl-(--sidebar-width)">
       <div className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col gap-4 px-4 sm:px-6 lg:px-8">
         <h1 className="sr-only">Quản lý khoa</h1>
         <FacultyInfoView
+          canCreate={canCreateFaculties}
+          canCreateMajors={canCreateMajors}
+          canDelete={canDeleteFaculties}
+          canDeleteMajors={canDeleteMajors}
           canManage={canManageFaculties}
           canManageMajors={canManageMajors}
+          canUpdate={canUpdateFaculties}
+          canUpdateMajors={canUpdateMajors}
           isAllScope={isAllScope}
           isFacultyScope={isFacultyScope}
           quickLinks={quickLinks}

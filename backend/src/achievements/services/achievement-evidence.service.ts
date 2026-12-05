@@ -355,20 +355,22 @@ export class AchievementEvidenceService {
       .lean()
       .exec();
     let authorized = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
+    const isUniversityWideReviewer =
+      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE');
+    const isScopedReviewer = user.roleCodes.some(
+      (role) =>
+        role === 'MAJOR_HEAD' ||
+        role === 'KSTN_PROGRAM_COORDINATOR' ||
+        role === 'FACULTY_ADMINISTRATOR' ||
+        role === 'FACULTY_LEADERSHIP_REPRESENTATIVE',
+    );
 
     if (achievement) {
       if (achievement.studentId === user.id) {
         authorized = true;
       }
-      if (
-        !authorized &&
-        user.roleCodes.some(
-          (role) =>
-            role === 'MAJOR_HEAD' ||
-            role === 'KSTN_PROGRAM_COORDINATOR' ||
-            role === 'FACULTY_ADMINISTRATOR',
-        )
-      ) {
+      if (!authorized && (isUniversityWideReviewer || isScopedReviewer)) {
         const applications = await this.applicationModel
           .find({
             $or: [
@@ -379,25 +381,29 @@ export class AchievementEvidenceService {
           .select({ evaluationCycleId: 1 })
           .lean()
           .exec();
-        const cycles = await this.evaluationCycleModel
-          .find({ _id: { $in: applications.map((item) => item.evaluationCycleId) } })
-          .select({ programId: 1 })
-          .lean()
-          .exec();
-        const userPrograms = user.programIds || [];
-        const userMajors = user.majorCodes || [];
-        const userFaculties = user.facultyCodes || [];
-        if (cycles.some((cycle) => userPrograms.includes(cycle.programId))) {
+        if (isUniversityWideReviewer && applications.length > 0) {
           authorized = true;
-        } else if (this.programModel?.find) {
-          const programs = await this.programModel
-            .find({ _id: { $in: cycles.map((c) => c.programId) } })
-            .select({ majorCode: 1, facultyCode: 1 })
+        } else if (isScopedReviewer) {
+          const cycles = await this.evaluationCycleModel
+            .find({ _id: { $in: applications.map((item) => item.evaluationCycleId) } })
+            .select({ programId: 1 })
             .lean()
             .exec();
-          authorized = programs.some(
-            (p) => userMajors.includes(p.majorCode) || userFaculties.includes(p.facultyCode),
-          );
+          const userPrograms = user.programIds || [];
+          const userMajors = user.majorCodes || [];
+          const userFaculties = user.facultyCodes || [];
+          if (cycles.some((cycle) => userPrograms.includes(cycle.programId))) {
+            authorized = true;
+          } else if (this.programModel?.find) {
+            const programs = await this.programModel
+              .find({ _id: { $in: cycles.map((c) => c.programId) } })
+              .select({ majorCode: 1, facultyCode: 1 })
+              .lean()
+              .exec();
+            authorized = programs.some(
+              (p) => userMajors.includes(p.majorCode) || userFaculties.includes(p.facultyCode),
+            );
+          }
         }
       }
     } else {
@@ -421,14 +427,9 @@ export class AchievementEvidenceService {
         if (linkedApp) {
           if (linkedApp.studentId === user.id && candidateFile.uploadedByUserId === user.id) {
             authorized = true;
-          } else if (
-            user.roleCodes.some(
-              (role) =>
-                role === 'MAJOR_HEAD' ||
-                role === 'KSTN_PROGRAM_COORDINATOR' ||
-                role === 'FACULTY_ADMINISTRATOR',
-            )
-          ) {
+          } else if (isUniversityWideReviewer) {
+            authorized = true;
+          } else if (isScopedReviewer) {
             const cycle = await this.evaluationCycleModel
               .findById(linkedApp.evaluationCycleId)
               .select({ programId: 1 })

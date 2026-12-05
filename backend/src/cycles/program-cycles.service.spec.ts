@@ -1737,6 +1737,49 @@ describe('ProgramCyclesService', () => {
     expect(adjusted).toBeDefined();
   });
 
+  it('enforces PROPOSAL_APPROVE and PROPOSAL_CREATE permissions on proposal workflow', async () => {
+    const service = createService({
+      proposal: {
+        status: 'SUBMITTED_TO_ACADEMIC_AFFAIRS',
+      },
+    });
+
+    const userWithProposalApprove: AuthUser = {
+      createdAt: null,
+      email: 'proposal-approver@example.com',
+      facultyCodes: [],
+      id: 'proposal-approver-id',
+      institutionalCode: 'pa01',
+      majorCodes: [],
+      name: 'Proposal Approver',
+      permissions: ['PROPOSAL_READ', 'PROPOSAL_APPROVE'],
+      programIds: [],
+      roleCodes: ['FACULTY_ADMINISTRATOR'],
+    };
+
+    const forwarded = await service.forwardCycleProposalToRector(userWithProposalApprove, cycleId, {
+      notes: 'Thẩm định đạt yêu cầu bằng quyền PROPOSAL_APPROVE',
+    });
+    expect(forwarded).toBeDefined();
+
+    const aaWithoutApprove: AuthUser = {
+      ...userWithProposalApprove,
+      permissions: ['PROPOSAL_READ'],
+      roleCodes: ['ACADEMIC_AFFAIRS_REPRESENTATIVE'],
+    };
+    await expect(
+      service.forwardCycleProposalToRector(aaWithoutApprove, cycleId, { notes: 'Không có quyền' }),
+    ).rejects.toThrow();
+
+    const managerWithoutProposalCreate: AuthUser = {
+      ...manager,
+      permissions: ['PROPOSAL_READ'],
+    };
+    await expect(
+      service.submitCycleProposal(managerWithoutProposalCreate, cycleId, { candidateIds: [] }),
+    ).rejects.toThrow();
+  });
+
   it('blocks resuming intakePaused when pausedForRuleSetEditVersionId is set', async () => {
     const service = createService({
       cycleStatus: 'IN_PROGRESS',

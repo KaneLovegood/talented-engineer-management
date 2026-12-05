@@ -38,15 +38,19 @@ export function useProgramClassDetail() {
   const classId = (params?.classId as string) || '';
   const requestedCycleId = searchParams.get('cycleId')?.trim() || null;
 
-  const { user } = useRbac();
+  const { canRead, canUpdate, hasAnyPermission, hasPermission, user } = useRbac();
   const roleCodes = user?.roleCodes ?? [];
   const isStudent = roleCodes.includes('STUDENT');
   const isSystemAdmin = roleCodes.includes('SYSTEM_ADMINISTRATOR');
-  const isSchoolLeadership = roleCodes.includes('SCHOOL_LEADERSHIP') || isSystemAdmin;
+  const hasProposalApprove =
+    isSystemAdmin || hasAnyPermission('PROPOSAL_APPROVE', 'PROGRAM_APPROVE');
+  const canReadProposal = isSystemAdmin || hasAnyPermission('PROPOSAL_READ', 'PROPOSAL_APPROVE');
+  const canReadCycles = isSystemAdmin || canRead('PROGRAM_CYCLE');
+  const hasProgramUpdatePermission = isSystemAdmin || canUpdate('PROGRAM');
+  const isSchoolLeadership =
+    isSystemAdmin || (roleCodes.includes('SCHOOL_LEADERSHIP') && hasProposalApprove);
   const isAcademicAffairs =
-    roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-    Boolean(user?.permissions?.includes('PROGRAM_APPROVE')) ||
-    isSystemAdmin;
+    isSystemAdmin || (!roleCodes.includes('SCHOOL_LEADERSHIP') && hasProposalApprove);
 
   // Search, filter, sort & pagination state
   const [searchQuery, setSearchQuery] = useState('');
@@ -77,7 +81,7 @@ export function useProgramClassDetail() {
 
   // Cycles & proposal context
   const cyclesQuery = useQuery(
-    admissionCyclesQueryOptions({ programId: program?.id }, Boolean(program?.id)),
+    admissionCyclesQueryOptions({ programId: program?.id }, Boolean(program?.id) && canReadCycles),
   );
   const programCycles = useMemo(() => cyclesQuery.data ?? [], [cyclesQuery.data]);
   const activeAdmissionCycle = useMemo(() => {
@@ -100,7 +104,7 @@ export function useProgramClassDetail() {
   }, [activeAdmissionCycle, programCycles, requestedCycleId]);
 
   const proposalQuery = useQuery({
-    enabled: Boolean(primaryCycle?.id),
+    enabled: Boolean(primaryCycle?.id) && canReadProposal,
     queryKey: ['program-cycles', primaryCycle?.id, 'proposal'],
     queryFn: () => {
       if (!primaryCycle?.id) {
@@ -126,7 +130,7 @@ export function useProgramClassDetail() {
   const students = useMemo(() => studentsData?.items ?? [], [studentsData?.items]);
   const pagination = studentsData?.pagination;
 
-  const canManageStudents = useMemo(() => {
+  const isProgramOperatorInScope = useMemo(() => {
     if (!user || !program) {
       return false;
     }
@@ -136,27 +140,33 @@ export function useProgramClassDetail() {
     if (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes?.includes(program.majorCode)) {
       return true;
     }
-    if (
-      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
-      user.programIds?.includes(program.id)
-    ) {
-      return true;
+    if (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
+      return user.programIds?.length
+        ? user.programIds.includes(program.id)
+        : Boolean(user.majorCodes?.includes(program.majorCode));
     }
     return false;
   }, [user, program]);
+  const canManageStudents = hasProgramUpdatePermission && isProgramOperatorInScope;
   const canManageClasses = canManageStudents;
   const canSubmitProposal = useMemo(() => {
     if (!user || !program) {
       return false;
     }
-    if (canManageClasses) {
+    if (isSystemAdmin) {
+      return true;
+    }
+    if (!hasPermission('PROPOSAL_CREATE')) {
+      return false;
+    }
+    if (isProgramOperatorInScope) {
       return true;
     }
     return Boolean(
       user.roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE') &&
       user.facultyCodes?.includes(program.facultyCode),
     );
-  }, [canManageClasses, program, user]);
+  }, [hasPermission, isProgramOperatorInScope, isSystemAdmin, program, user]);
 
   const unapprovedStudents = useMemo(() => {
     return students.filter(

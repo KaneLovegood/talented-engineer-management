@@ -9,13 +9,15 @@ export type RbacResource =
   | 'CRITERIA'
   | 'ACHIEVEMENT'
   | 'PROGRAM_CYCLE'
+  | 'PROPOSAL'
   | 'COORDINATOR'
   | 'USER'
   | 'ROLE'
   | 'SYSTEM_CONFIG'
   | 'SEO_CONFIG'
   | 'FACULTY'
-  | 'MAJOR';
+  | 'MAJOR'
+  | 'STUDENT';
 
 export interface ResourceContext {
   facultyCode?: string;

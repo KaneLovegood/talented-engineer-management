@@ -4,7 +4,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { RequireAnyPermission, RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { AchievementTypeResponse } from './achievement.types';
 import { CreateAchievementTypeDto } from './dto/create-achievement-type.dto';
@@ -18,13 +18,13 @@ export class AchievementTypesController {
   constructor(private readonly achievementTypes: AchievementTypeService) {}
 
   @Get()
-  @RequirePermission('ACHIEVEMENT_READ')
+  @RequireAnyPermission('ACHIEVEMENT_READ', 'CRITERIA_READ', 'PROGRAM_CYCLE_READ')
   list(@CurrentUser() user: AuthUser): Promise<AchievementTypeResponse[]> {
     return this.achievementTypes.listTypes(user);
   }
 
   @Get(':id')
-  @RequirePermission('ACHIEVEMENT_READ')
+  @RequireAnyPermission('ACHIEVEMENT_READ', 'CRITERIA_READ', 'PROGRAM_CYCLE_READ')
   getById(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,

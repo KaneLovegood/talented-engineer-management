@@ -8,6 +8,7 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 
+import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import type { AuthUser } from '../auth/auth.types';
 import { CriterionTemplateDto } from './dto/criterion-template.dto';
 import {
@@ -501,25 +502,20 @@ export class CriterionTemplateService implements OnModuleInit {
   }
 
   private assertReader(user: AuthUser): void {
-    if (
-      !user.roleCodes.some((role) =>
-        [
-          'MAJOR_HEAD',
-          'KSTN_PROGRAM_COORDINATOR',
-          'FACULTY_ADMINISTRATOR',
-          'SYSTEM_ADMINISTRATOR',
-        ].includes(role),
-      )
-    ) {
+    if (!user.roleCodes.some((role) => ADMIN_ROLE_CODES.includes(role))) {
       throw new ForbiddenException('Bạn không có quyền xem mẫu tiêu chí.');
     }
   }
   private assertWriter(user: AuthUser): void {
-    if (
-      !user.roleCodes.some((role) =>
-        ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(role),
-      )
-    ) {
+    const isAdminStaff = user.roleCodes.some((role) => ADMIN_ROLE_CODES.includes(role));
+    const hasWritePermission = Array.isArray(user.permissions)
+      ? user.permissions.some((perm) =>
+          ['CRITERIA_CREATE', 'CRITERIA_UPDATE', 'CRITERIA_DELETE'].includes(perm),
+        )
+      : user.roleCodes.some((role) =>
+          ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(role),
+        );
+    if (!isAdminStaff || !hasWritePermission) {
       throw new ForbiddenException('Bạn không có quyền quản lý mẫu tiêu chí.');
     }
   }

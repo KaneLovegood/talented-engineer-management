@@ -67,9 +67,9 @@ export function PermissionMatrixHeader({
     canEditCurrentRole || canCreateRole || (canDeleteRole && !roleDetail.isSystem && !isOwnRole);
 
   return (
-    <section className="border-line bg-surface space-y-3 rounded-2xl border p-4 shadow-2xs">
-      {/* Top Bar: Title, Badges, Members & Actions */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="border-line bg-surface space-y-3 rounded-2xl border p-3.5 shadow-2xs sm:p-4">
+      {/* Top Bar (Desktop: title/members/actions live here; Mobile: pinned in MobileRoleSwitcher) */}
+      <div className="hidden flex-col gap-3 lg:flex lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <h2 className="text-fg text-base font-bold tracking-tight sm:text-lg">
             {roleDetail.name}
@@ -134,6 +134,11 @@ export function PermissionMatrixHeader({
         </div>
       </div>
 
+      {/* Mobile role description (compact context under sticky switcher) */}
+      {roleDetail.description && (
+        <p className="text-fg-muted text-xs leading-relaxed lg:hidden">{roleDetail.description}</p>
+      )}
+
       {/* Info Banners for Own Role / View Only */}
       {isOwnRole && !isSystemAdmin && (
         <div className="bg-warn-soft/60 border-warn/30 text-warn-on flex items-center gap-2 rounded-lg border px-3 py-2 text-xs">
@@ -153,19 +158,44 @@ export function PermissionMatrixHeader({
       )}
 
       {/* Bottom Controls: Presets & In-Table Resource Search */}
-      <div className="border-line flex min-w-0 flex-col gap-2 border-t pt-3 xl:flex-row xl:items-center xl:justify-between">
+      <div className="lg:border-line flex min-w-0 flex-col gap-2.5 lg:border-t lg:pt-3 xl:flex-row xl:items-center xl:justify-between">
+        {/* Resource Search (on mobile placed first or cleanly reachable; desktop keeps right alignment) */}
+        <div className="relative shrink-0 xl:order-2 xl:w-56">
+          <Search className="text-fg-subtle pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 sm:size-3.5" />
+          <input
+            type="text"
+            value={resourceSearch}
+            onChange={(e) => onResourceSearchChange(e.target.value)}
+            placeholder="Lọc tài nguyên (VD: Sinh viên, Ngành...)"
+            aria-label="Lọc tài nguyên trong bảng"
+            className="border-line bg-bg sm:bg-surface text-fg placeholder:text-fg-subtle focus:border-accent focus:ring-accent/20 h-10 w-full rounded-full border pr-9 pl-10 text-base shadow-2xs transition-colors focus:ring-2 focus:outline-none sm:h-8.5 sm:pr-7 sm:pl-9 sm:text-xs"
+          />
+          {resourceSearch && (
+            <button
+              type="button"
+              onClick={() => onResourceSearchChange('')}
+              className="text-fg-subtle hover:text-fg absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full sm:size-auto sm:p-0.5"
+              aria-label="Xóa bộ lọc tài nguyên"
+            >
+              <X className="size-4 sm:size-3" />
+            </button>
+          )}
+        </div>
+
         {/* Presets */}
         {canEditCurrentRole ? (
-          <div className="flex min-w-0 scrollbar-none items-center gap-1.5 overflow-x-auto pb-1 xl:pb-0">
-            <span className="text-fg-subtle mr-1 shrink-0 text-xs font-medium">Mẫu quyền:</span>
+          <div className="no-scrollbar flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 xl:order-1 xl:pb-0">
+            <span className="text-fg-subtle mr-1 hidden shrink-0 text-xs font-medium sm:inline">
+              Mẫu quyền:
+            </span>
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => onApplyPreset('VIEWER')}
-              className="border-line bg-surface text-fg hover:bg-surface-2 h-7 gap-1 rounded-lg px-2 text-xs font-semibold"
+              className="border-line bg-surface text-fg hover:bg-surface-2 h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs font-semibold whitespace-nowrap sm:h-7 sm:gap-1 sm:rounded-lg sm:px-2"
             >
-              <Eye className="text-fg-subtle size-3" />
+              <Eye className="text-fg-subtle size-3.5 sm:size-3" />
               <span>Chỉ xem</span>
             </Button>
             <Button
@@ -173,9 +203,9 @@ export function PermissionMatrixHeader({
               variant="outline"
               size="sm"
               onClick={() => onApplyPreset('EDITOR')}
-              className="border-line bg-surface text-fg hover:bg-surface-2 h-7 gap-1 rounded-lg px-2 text-xs font-semibold"
+              className="border-line bg-surface text-fg hover:bg-surface-2 h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs font-semibold whitespace-nowrap sm:h-7 sm:gap-1 sm:rounded-lg sm:px-2"
             >
-              <FileEdit className="text-fg-subtle size-3" />
+              <FileEdit className="text-fg-subtle size-3.5 sm:size-3" />
               <span>Biên tập</span>
             </Button>
             <Button
@@ -183,9 +213,9 @@ export function PermissionMatrixHeader({
               variant="outline"
               size="sm"
               onClick={() => onApplyPreset('MANAGER')}
-              className="border-line bg-surface text-fg hover:bg-surface-2 h-7 gap-1 rounded-lg px-2 text-xs font-semibold"
+              className="border-line bg-surface text-fg hover:bg-surface-2 h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs font-semibold whitespace-nowrap sm:h-7 sm:gap-1 sm:rounded-lg sm:px-2"
             >
-              <FolderLock className="text-fg-subtle size-3" />
+              <FolderLock className="text-fg-subtle size-3.5 sm:size-3" />
               <span>Quản lý</span>
             </Button>
             <Button
@@ -193,9 +223,9 @@ export function PermissionMatrixHeader({
               variant="outline"
               size="sm"
               onClick={() => onApplyPreset('FULL_ACCESS')}
-              className="border-accent/40 bg-accent-soft/30 text-accent hover:bg-accent-soft/50 h-7 gap-1 rounded-lg px-2 text-xs font-semibold"
+              className="border-accent/40 bg-accent-soft/30 text-accent hover:bg-accent-soft/50 h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs font-semibold whitespace-nowrap sm:h-7 sm:gap-1 sm:rounded-lg sm:px-2"
             >
-              <Sparkles className="size-3" />
+              <Sparkles className="size-3.5 sm:size-3" />
               <span>Toàn quyền</span>
             </Button>
             <Button
@@ -203,40 +233,17 @@ export function PermissionMatrixHeader({
               variant="ghost"
               size="sm"
               onClick={() => onApplyPreset('CLEAR')}
-              className="text-danger hover:bg-danger-soft/40 h-7 gap-1 rounded-lg px-2 text-xs font-semibold"
+              className="text-danger hover:bg-danger-soft/40 h-9 shrink-0 gap-1.5 rounded-xl px-3 text-xs font-semibold whitespace-nowrap sm:h-7 sm:gap-1 sm:rounded-lg sm:px-2"
             >
-              <RotateCcw className="size-3" />
+              <RotateCcw className="size-3.5 sm:size-3" />
               <span>Bỏ chọn</span>
             </Button>
           </div>
         ) : (
-          <div className="text-fg-subtle text-xs">
+          <div className="text-fg-subtle text-xs xl:order-1">
             Bảng ma trận quyền hạn trên các module của hệ thống
           </div>
         )}
-
-        {/* Resource Search */}
-        <div className="relative shrink-0 xl:w-56">
-          <Search className="text-fg-subtle pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2" />
-          <input
-            type="text"
-            value={resourceSearch}
-            onChange={(e) => onResourceSearchChange(e.target.value)}
-            placeholder="Lọc tài nguyên trong bảng..."
-            aria-label="Lọc tài nguyên trong bảng"
-            className="border-line bg-surface text-fg placeholder:text-fg-subtle focus:border-accent focus:ring-accent/20 h-8.5 w-full rounded-full border pr-7 pl-9 text-xs shadow-2xs transition-colors focus:ring-2 focus:outline-none"
-          />
-          {resourceSearch && (
-            <button
-              type="button"
-              onClick={() => onResourceSearchChange('')}
-              className="text-fg-subtle hover:text-fg absolute top-1/2 right-2 -translate-y-1/2 p-0.5"
-              aria-label="Xóa bộ lọc tài nguyên"
-            >
-              <X className="size-3" />
-            </button>
-          )}
-        </div>
       </div>
     </section>
   );

@@ -20,8 +20,11 @@ import { departmentQueryKeys, majorsQueryOptions } from '../hooks/departments.qu
 import type { Faculty, Major } from '../types/departments.types';
 
 interface FacultyModalProps {
+  canCreateMajors?: boolean;
+  canDeleteMajors?: boolean;
   canManageFaculty?: boolean;
   canManageMajors?: boolean;
+  canUpdateMajors?: boolean;
   faculty?: Faculty | null;
   isOpen: boolean;
   onClose: () => void;
@@ -39,9 +42,15 @@ export function FacultyModal({
   isOpen,
   onClose,
   onSuccess,
+  canCreateMajors,
+  canDeleteMajors,
   canManageFaculty = true,
   canManageMajors = false,
+  canUpdateMajors,
 }: FacultyModalProps) {
+  const effectiveCanCreateMajors = canCreateMajors ?? canManageMajors;
+  const effectiveCanUpdateMajors = canUpdateMajors ?? canManageMajors;
+  const effectiveCanDeleteMajors = canDeleteMajors ?? canManageMajors;
   const queryClient = useQueryClient();
   const isEdit = Boolean(faculty);
   const [code, setCode] = useState('');
@@ -154,6 +163,7 @@ export function FacultyModal({
       setNewMajorCode('');
       setNewMajorName('');
       await queryClient.invalidateQueries({ queryKey: departmentQueryKeys.majors(faculty.code) });
+      onSuccess();
       toast.success('Đã thêm ngành vào khoa');
     } catch (error: unknown) {
       const message = (error as { response?: { data?: { message?: string } } })?.response?.data
@@ -173,6 +183,7 @@ export function FacultyModal({
       await updateMajor(editingMajor.code, { name: editingMajorName.trim() });
       setEditingMajor(null);
       await queryClient.invalidateQueries({ queryKey: departmentQueryKeys.majors(faculty?.code) });
+      onSuccess();
       toast.success(`Đã cập nhật ngành ${editingMajor.code}`);
     } catch (error: unknown) {
       const message = (error as { response?: { data?: { message?: string } } })?.response?.data
@@ -275,7 +286,7 @@ export function FacultyModal({
                     : 'Có thể khai báo ngành ngay khi tạo khoa'}
                 </p>
               </div>
-              {canManageMajors && !isEdit && (
+              {effectiveCanCreateMajors && !isEdit && (
                 <Button type="button" variant="outline" size="sm" onClick={addDraftMajor}>
                   <Plus className="size-3.5" />
                   Thêm ngành
@@ -320,7 +331,7 @@ export function FacultyModal({
                           {major.name}
                         </span>
                       )}
-                      {canManageMajors && (
+                      {(effectiveCanUpdateMajors || effectiveCanDeleteMajors) && (
                         <div className="flex items-center gap-1">
                           {editingMajor?.code === major.code ? (
                             <>
@@ -343,30 +354,34 @@ export function FacultyModal({
                             </>
                           ) : (
                             <>
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                aria-label={`Sửa ngành ${major.name}`}
-                                title={`Sửa ngành ${major.name}`}
-                                onClick={() => {
-                                  setEditingMajor(major);
-                                  setEditingMajorName(major.name);
-                                }}
-                              >
-                                <Edit2 className="size-4" />
-                              </Button>
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                aria-label={`Xóa ngành ${major.name}`}
-                                title={`Xóa ngành ${major.name}`}
-                                className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                                onClick={() => setDeletingMajor(major)}
-                              >
-                                <Trash2 className="size-4" />
-                              </Button>
+                              {effectiveCanUpdateMajors && (
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  aria-label={`Sửa ngành ${major.name}`}
+                                  title={`Sửa ngành ${major.name}`}
+                                  onClick={() => {
+                                    setEditingMajor(major);
+                                    setEditingMajorName(major.name);
+                                  }}
+                                >
+                                  <Edit2 className="size-4" />
+                                </Button>
+                              )}
+                              {effectiveCanDeleteMajors && (
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  aria-label={`Xóa ngành ${major.name}`}
+                                  title={`Xóa ngành ${major.name}`}
+                                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                                  onClick={() => setDeletingMajor(major)}
+                                >
+                                  <Trash2 className="size-4" />
+                                </Button>
+                              )}
                             </>
                           )}
                         </div>
@@ -379,7 +394,7 @@ export function FacultyModal({
                   </p>
                 )}
 
-                {canManageMajors && (
+                {effectiveCanCreateMajors && (
                   <div className="grid gap-2 rounded-md border border-dashed border-slate-300 p-3 sm:grid-cols-[minmax(100px,0.7fr)_minmax(160px,1.3fr)_auto] dark:border-slate-700">
                     <Input
                       value={newMajorCode}
@@ -408,7 +423,7 @@ export function FacultyModal({
                   </div>
                 )}
               </div>
-            ) : canManageMajors && draftMajors.length > 0 ? (
+            ) : effectiveCanCreateMajors && draftMajors.length > 0 ? (
               <div className="space-y-2">
                 {draftMajors.map((major) => (
                   <div

@@ -44,11 +44,19 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
   const queryClient = useQueryClient();
   const cycleId = (params?.cycleId as string) || '';
 
-  const { canApprove: canApproveRbac, canRead, canUpdate, user, isSystemAdmin } = useRbac();
+  const rbac = useRbac();
+  const { canApprove: canApproveRbac, canRead, canUpdate, user, isSystemAdmin } = rbac;
   const hasApprovalPermission = canApproveRbac('PROGRAM_CYCLE') || canApproveRbac('APPLICATION');
   const hasApplicationsReadPermission = canRead('PROGRAM_CYCLE');
-  const hasReadPermission = hasApplicationsReadPermission || canRead('PROGRAM');
+  const hasProgramsReadPermission = canRead('PROGRAM');
+  const hasReadPermission = hasApplicationsReadPermission || hasProgramsReadPermission;
   const hasUpdatePermission = canUpdate('PROGRAM_CYCLE');
+  const hasDeletePermission = rbac.canDelete ? rbac.canDelete('PROGRAM_CYCLE') : false;
+  const canReadProposal =
+    isSystemAdmin ||
+    (rbac.hasAnyPermission
+      ? rbac.hasAnyPermission('PROPOSAL_READ', 'PROPOSAL_APPROVE')
+      : canRead('PROPOSAL'));
 
   // Đảm bảo cuộn dọc trang hoạt động tự nhiên khi điều hướng từ trang danh sách khóa viewport.
   useEffect(() => {
@@ -69,19 +77,25 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
     queryKey: ['reviewer', 'applications', cycleId, 'stats'],
     retry: false,
   });
-  const programsQuery = useQuery(programsQueryOptions());
+  const programsQuery = useQuery({
+    ...programsQueryOptions(),
+    enabled: hasProgramsReadPermission,
+  });
 
   const cycle = cycleQuery.data;
   const program = programsQuery.data?.find((p) => p.id === cycle?.programId);
   const isRosterCycle = cycle ? isRosterCycleType(cycle.type) : false;
 
   const classesQuery = useQuery(
-    programClassesQueryOptions(cycle?.programId ?? '', Boolean(cycle?.programId)),
+    programClassesQueryOptions(
+      cycle?.programId ?? '',
+      hasProgramsReadPermission && Boolean(cycle?.programId),
+    ),
   );
   const primaryClass = classesQuery.data?.[0];
 
   const proposalQuery = useQuery({
-    enabled: Boolean(cycleId),
+    enabled: Boolean(cycleId) && canReadProposal,
     queryKey: ['program-cycles', cycleId, 'proposal'],
     queryFn: () => getCycleProposal(cycleId),
   });
@@ -113,7 +127,8 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
   const canManageCycle = (isSystemAdmin || isMajorHead || isCoordinator) && hasUpdatePermission;
   const canDeleteCycle =
     isSystemAdmin ||
-    (isMajorHead &&
+    (hasDeletePermission &&
+      isMajorHead &&
       (!program?.majorCode ||
         !user?.majorCodes?.length ||
         user.majorCodes.includes(program.majorCode)));

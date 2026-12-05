@@ -40,7 +40,12 @@ export class SystemConfigController {
 
   @ApiBearerAuth('bearer-auth')
   @Get('admin')
-  @RequireAnyPermission('SYSTEM_CONFIG_UPDATE')
+  @RequireAnyPermission(
+    'SYSTEM_CONFIG_READ',
+    'SYSTEM_CONFIG_UPDATE',
+    'SEO_CONFIG_READ',
+    'SEO_CONFIG_UPDATE',
+  )
   @ApiOperation({ summary: 'Lấy cấu hình quản trị hệ thống đã loại bỏ dữ liệu bí mật' })
   async getAdminConfig() {
     return this.configService.getAdminConfig();

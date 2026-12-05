@@ -216,6 +216,12 @@ describe('ScoringSharingService', () => {
       authUserModel.findById = mockLeanExec(null);
       authUserModel.find = mockLeanExec([
         { _id: 'u-10', institutionalCode: 'GV010', name: 'GV 10', role: 'MAJOR_HEAD' },
+        {
+          _id: 'u-03',
+          institutionalCode: 'GV003',
+          name: 'GV 03',
+          role: 'KSTN_PROGRAM_COORDINATOR',
+        },
       ]);
       const admin = createTestUser({ id: 'admin-id', roleCodes: ['SYSTEM_ADMINISTRATOR'] });
       const dto: UpdateRuleSetSharingDto = {

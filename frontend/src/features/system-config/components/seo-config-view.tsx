@@ -8,6 +8,7 @@ import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
 import { type DrivePillTab, DrivePillTabs } from '@/components/ui/drive-toolbar';
 import { FormSkeleton } from '@/components/ui/skeleton';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 
@@ -71,6 +72,8 @@ export function SeoConfigView() {
 
 function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
   const queryClient = useQueryClient();
+  const { canUpdate } = useRbac();
+  const canUpdateSeo = canUpdate('SEO_CONFIG') || canUpdate('SYSTEM_CONFIG');
   const [activeSection, setActiveSection] = useState<SeoSectionTab>('all');
 
   const baseline = useMemo(() => withSeoDefaults(initialConfig), [initialConfig]);
@@ -106,6 +109,9 @@ function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
 
   const handleSave = (e?: React.FormEvent) => {
     e?.preventDefault();
+    if (!canUpdateSeo) {
+      return;
+    }
     updateMutation.mutate(formState);
   };
 
@@ -136,33 +142,35 @@ function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
               onChange={setActiveSection}
             />
 
-            <div className="flex items-center gap-2">
-              {isDirty && (
+            {canUpdateSeo && (
+              <div className="flex items-center gap-2">
+                {isDirty && (
+                  <Button
+                    type="button"
+                    variant="drive-outline"
+                    shape="pill"
+                    size="pill-sm"
+                    onClick={handleReset}
+                    disabled={updateMutation.isPending}
+                  >
+                    <RotateCcw className="size-3.5" />
+                    <span>Hoàn tác</span>
+                  </Button>
+                )}
                 <Button
-                  type="button"
-                  variant="drive-outline"
+                  type="submit"
+                  form="seo-config-form"
+                  variant="drive-primary"
                   shape="pill"
                   size="pill-sm"
-                  onClick={handleReset}
-                  disabled={updateMutation.isPending}
+                  disabled={!isDirty || updateMutation.isPending}
+                  className="shadow-2xs"
                 >
-                  <RotateCcw className="size-3.5" />
-                  <span>Hoàn tác</span>
+                  <Save className="size-3.5" />
+                  <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
                 </Button>
-              )}
-              <Button
-                type="submit"
-                form="seo-config-form"
-                variant="drive-primary"
-                shape="pill"
-                size="pill-sm"
-                disabled={!isDirty || updateMutation.isPending}
-                className="shadow-2xs"
-              >
-                <Save className="size-3.5" />
-                <span>{updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
-              </Button>
-            </div>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -192,7 +200,7 @@ function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
       </div>
 
       {/* Floating Save Bar contained cleanly within content area */}
-      {isDirty && (
+      {canUpdateSeo && isDirty && (
         <div className="pointer-events-none fixed inset-x-4 bottom-6 z-40 flex justify-center lg:right-0 lg:left-(--sidebar-width)">
           <div
             role="status"

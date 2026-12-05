@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { notification } from '@/lib/notification';
 
@@ -8,57 +8,193 @@ import type {
   RbacResource,
   RbacScope,
   RoleDetail,
+  RoleItem,
   RolePermissionAssignment,
 } from '../types/roles.types';
+
+export interface DirtyRoleSummary {
+  permissionCount: number;
+  roleCode: string;
+  roleName: string;
+}
+
+export interface PendingRolePermissionSave {
+  assignments: RolePermissionAssignment[];
+  roleCode: string;
+  roleName: string;
+}
+
+interface RoleDraftEntry {
+  baseline: Map<string, RbacScope>;
+  draft: Map<string, RbacScope>;
+  roleCode: string;
+  roleName: string;
+  roleScope: RbacScope;
+}
 
 interface UsePermissionMatrixStateOptions {
   dynamicResources: DynamicResourceItem[];
   roleDetail?: RoleDetail | null;
+  roles?: RoleItem[];
   selectedRoleCode: string;
+}
+
+function normalizeScope(scopeType?: string): RbacScope {
+  if (scopeType === 'PROGRAM') {
+    return 'MAJOR';
+  }
+  if (
+    scopeType === 'ALL' ||
+    scopeType === 'FACULTY' ||
+    scopeType === 'MAJOR' ||
+    scopeType === 'OWN'
+  ) {
+    return scopeType;
+  }
+  return 'ALL';
+}
+
+function buildPermissionMap(permissions: RolePermissionAssignment[] = []): Map<string, RbacScope> {
+  const map = new Map<string, RbacScope>();
+  for (const p of permissions) {
+    if (p.permissionCode.startsWith('ACHIEVEMENT_')) {
+      continue;
+    }
+    map.set(p.permissionCode, normalizeScope(p.scope));
+  }
+  return map;
+}
+
+function syncDerivedPermissions(
+  draft: Map<string, RbacScope>,
+  baseline: Map<string, RbacScope>,
+  roleScope: RbacScope,
+) {
+  const incrementCode = 'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR';
+  if (draft.has('PROGRAM_UPDATE')) {
+    draft.set(incrementCode, baseline.get(incrementCode) ?? roleScope);
+    return;
+  }
+  if (!draft.has('PROGRAM_READ') || baseline.has('PROGRAM_UPDATE')) {
+    draft.delete(incrementCode);
+    return;
+  }
+  const baselineIncrementScope = baseline.get(incrementCode);
+  if (baselineIncrementScope) {
+    draft.set(incrementCode, baselineIncrementScope);
+  }
+}
+
+function arePermissionMapsEqual(
+  left: Map<string, RbacScope>,
+  right: Map<string, RbacScope>,
+): boolean {
+  if (left.size !== right.size) {
+    return false;
+  }
+  for (const [key, value] of left.entries()) {
+    if (right.get(key) !== value) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function usePermissionMatrixState({
   selectedRoleCode,
   roleDetail,
+  roles = [],
   dynamicResources,
 }: UsePermissionMatrixStateOptions) {
-  const [activeRoleCode, setActiveRoleCode] = useState<string>('');
-  const [matrixState, setMatrixState] = useState<Map<string, RbacScope>>(new Map());
+  const [draftsByRole, setDraftsByRole] = useState<Map<string, RoleDraftEntry>>(() => new Map());
 
-  // Synchronously initialize matrix state when roleDetail for the selected role arrives
-  if (roleDetail && roleDetail.code !== activeRoleCode) {
-    setActiveRoleCode(roleDetail.code);
-    const nextMap = new Map<string, RbacScope>();
-    for (const p of roleDetail.permissions) {
-      nextMap.set(p.permissionCode, p.scope);
+  const isActiveDetailReady = Boolean(roleDetail && roleDetail.code === selectedRoleCode);
+
+  const serverBaseline = useMemo(() => {
+    if (!isActiveDetailReady || !roleDetail) {
+      return new Map<string, RbacScope>();
     }
-    setMatrixState(nextMap);
-  }
+    return buildPermissionMap(roleDetail.permissions);
+  }, [isActiveDetailReady, roleDetail]);
+
+  const currentDraftEntry = selectedRoleCode ? draftsByRole.get(selectedRoleCode) : undefined;
+
+  const matrixState = useMemo(() => {
+    if (currentDraftEntry) {
+      return currentDraftEntry.draft;
+    }
+    return serverBaseline;
+  }, [currentDraftEntry, serverBaseline]);
+
+  const activeRoleMeta = useMemo(() => {
+    if (isActiveDetailReady && roleDetail) {
+      return {
+        baseline: serverBaseline,
+        roleCode: roleDetail.code,
+        roleName: roleDetail.name,
+        roleScope: normalizeScope(roleDetail.scopeType),
+      };
+    }
+    if (currentDraftEntry) {
+      return {
+        baseline: currentDraftEntry.baseline,
+        roleCode: currentDraftEntry.roleCode,
+        roleName: currentDraftEntry.roleName,
+        roleScope: currentDraftEntry.roleScope,
+      };
+    }
+    return null;
+  }, [currentDraftEntry, isActiveDetailReady, roleDetail, serverBaseline]);
+
+  const mutateCurrentRole = useCallback(
+    (updater: (next: Map<string, RbacScope>, roleScope: RbacScope) => void) => {
+      if (!activeRoleMeta) {
+        return;
+      }
+      const { baseline, roleCode, roleName, roleScope } = activeRoleMeta;
+      setDraftsByRole((prev) => {
+        const existingEntry = prev.get(roleCode);
+        const baseForComparison = existingEntry ? existingEntry.baseline : baseline;
+        const nextDraft = new Map(existingEntry ? existingEntry.draft : baseline);
+        updater(nextDraft, roleScope);
+        syncDerivedPermissions(nextDraft, baseForComparison, roleScope);
+
+        const nextMap = new Map(prev);
+        if (arePermissionMapsEqual(nextDraft, baseForComparison)) {
+          nextMap.delete(roleCode);
+        } else {
+          nextMap.set(roleCode, {
+            baseline: baseForComparison,
+            draft: nextDraft,
+            roleCode,
+            roleName,
+            roleScope,
+          });
+        }
+        return nextMap;
+      });
+    },
+    [activeRoleMeta],
+  );
 
   const handleToggleAction = (resource: RbacResource, action: RbacAction) => {
     const code = `${resource}_${action}`;
-    const roleScope = (roleDetail?.scopeType as RbacScope) || 'ALL';
-    setMatrixState((prev) => {
-      const next = new Map(prev);
+    mutateCurrentRole((next, roleScope) => {
       if (next.has(code)) {
         next.delete(code);
       } else {
         next.set(code, roleScope);
       }
-      return next;
     });
   };
 
   const handleRowSelectAll = (resource: RbacResource) => {
     const target = dynamicResources.find((r) => r.resource === resource);
     const actions = target ? target.actions : ['READ', 'CREATE', 'UPDATE', 'DELETE'];
-    const roleScope = (roleDetail?.scopeType as RbacScope) || 'ALL';
-    setMatrixState((prev) => {
-      const next = new Map(prev);
+    mutateCurrentRole((next, roleScope) => {
       for (const act of actions) {
         next.set(`${resource}_${act}`, roleScope);
       }
-      return next;
     });
   };
 
@@ -67,76 +203,83 @@ export function usePermissionMatrixState({
     const actions = target ? target.actions : ['READ', 'CREATE', 'UPDATE', 'DELETE'];
     const crudActions: readonly string[] = ['READ', 'CREATE', 'UPDATE', 'DELETE'];
     const availableCrud = actions.filter((a) => crudActions.includes(a));
-    const roleScope = (roleDetail?.scopeType as RbacScope) || 'ALL';
-    setMatrixState((prev) => {
-      const next = new Map(prev);
+    mutateCurrentRole((next, roleScope) => {
       for (const act of actions) {
         next.delete(`${resource}_${act}`);
       }
       for (const act of availableCrud) {
         next.set(`${resource}_${act}`, roleScope);
       }
-      return next;
     });
   };
 
   const handleRowDeselectAll = (resource: RbacResource) => {
     const target = dynamicResources.find((r) => r.resource === resource);
     const actions = target ? target.actions : ['READ', 'CREATE', 'UPDATE', 'DELETE'];
-    setMatrixState((prev) => {
-      const next = new Map(prev);
+    mutateCurrentRole((next) => {
       for (const act of actions) {
         next.delete(`${resource}_${act}`);
       }
-      return next;
     });
   };
 
   const handleApplyPreset = (preset: 'VIEWER' | 'EDITOR' | 'MANAGER' | 'FULL_ACCESS' | 'CLEAR') => {
-    if (preset === 'CLEAR') {
-      setMatrixState(new Map());
-      return;
-    }
-
-    const roleScope = (roleDetail?.scopeType as RbacScope) || 'ALL';
-    const next = new Map<string, RbacScope>();
-    for (const resMeta of dynamicResources) {
-      const { resource: resKey, actions } = resMeta;
-      let actionsToAdd: RbacAction[] = [];
-
-      if (preset === 'VIEWER') {
-        actionsToAdd = actions.filter((a) => a === 'READ');
-      } else if (preset === 'EDITOR') {
-        actionsToAdd = actions.filter((a) => ['READ', 'CREATE', 'UPDATE'].includes(a));
-      } else if (preset === 'MANAGER') {
-        actionsToAdd = actions.filter((a) => ['READ', 'CREATE', 'UPDATE', 'DELETE'].includes(a));
-      } else if (preset === 'FULL_ACCESS') {
-        actionsToAdd = actions;
+    mutateCurrentRole((next, roleScope) => {
+      next.clear();
+      if (preset === 'CLEAR') {
+        return;
       }
 
-      for (const act of actionsToAdd) {
-        next.set(`${resKey}_${act}`, roleScope);
+      for (const resMeta of dynamicResources) {
+        const { resource: resKey, actions } = resMeta;
+        let actionsToAdd: RbacAction[] = [];
+
+        if (preset === 'VIEWER') {
+          actionsToAdd = actions.filter((a) => a === 'READ');
+        } else if (preset === 'EDITOR') {
+          actionsToAdd = actions.filter((a) => ['READ', 'CREATE', 'UPDATE'].includes(a));
+        } else if (preset === 'MANAGER') {
+          actionsToAdd = actions.filter((a) => ['READ', 'CREATE', 'UPDATE', 'DELETE'].includes(a));
+        } else if (preset === 'FULL_ACCESS') {
+          actionsToAdd = actions;
+        }
+
+        for (const act of actionsToAdd) {
+          next.set(`${resKey}_${act}`, roleScope);
+        }
       }
-    }
-    setMatrixState(next);
+    });
   };
 
-  const isDirty = useMemo(() => {
-    if (roleDetail?.code !== selectedRoleCode || activeRoleCode !== selectedRoleCode) {
-      return false;
-    }
-    if (matrixState.size !== roleDetail.permissions.length) {
-      return true;
-    }
+  const dirtyRoleCodes = useMemo(() => new Set(draftsByRole.keys()), [draftsByRole]);
 
-    for (const p of roleDetail.permissions) {
-      if (matrixState.get(p.permissionCode) !== p.scope) {
-        return true;
+  const visiblePermissionCodes = useMemo(() => {
+    const codes = new Set<string>();
+    for (const item of dynamicResources) {
+      for (const action of item.actions) {
+        codes.add(`${item.resource}_${action}`);
       }
     }
+    return codes;
+  }, [dynamicResources]);
 
-    return false;
-  }, [roleDetail, selectedRoleCode, activeRoleCode, matrixState]);
+  const dirtyRoles = useMemo<DirtyRoleSummary[]>(() => {
+    const orderMap = new Map(roles.map((r, index) => [r.code, index]));
+    const nameMap = new Map(roles.map((r) => [r.code, r.name]));
+    return Array.from(draftsByRole.values())
+      .map((entry) => ({
+        permissionCount:
+          visiblePermissionCodes.size > 0
+            ? Array.from(entry.draft.keys()).filter((code) => visiblePermissionCodes.has(code))
+                .length
+            : entry.draft.size,
+        roleCode: entry.roleCode,
+        roleName: nameMap.get(entry.roleCode) ?? entry.roleName,
+      }))
+      .sort((a, b) => (orderMap.get(a.roleCode) ?? 999) - (orderMap.get(b.roleCode) ?? 999));
+  }, [draftsByRole, roles, visiblePermissionCodes]);
+
+  const isDirty = draftsByRole.size > 0;
 
   const warnings = useMemo(() => {
     const list: Array<{ message: string; resource: RbacResource }> = [];
@@ -154,39 +297,62 @@ export function usePermissionMatrixState({
     return list;
   }, [matrixState, dynamicResources]);
 
-  const handleReset = () => {
-    if (roleDetail) {
-      const nextMap = new Map<string, RbacScope>();
-      for (const p of roleDetail.permissions) {
-        nextMap.set(p.permissionCode, p.scope);
-      }
-      setMatrixState(nextMap);
-      setActiveRoleCode(roleDetail.code);
+  const handleReset = useCallback(() => {
+    const count = draftsByRole.size;
+    setDraftsByRole(new Map());
+    if (count > 1) {
+      notification.info(`Đã hoàn tác thay đổi chưa lưu của ${count} vai trò`);
+    } else {
       notification.info('Đã hoàn tác các thay đổi chưa lưu');
     }
-  };
+  }, [draftsByRole.size]);
 
-  const getAssignments = (): RolePermissionAssignment[] => {
-    const roleScope = (roleDetail?.scopeType as RbacScope) || 'ALL';
-    return Array.from(matrixState.keys())
-      .filter((code) => !code.startsWith('ACHIEVEMENT_'))
-      .map((code) => ({
-        permissionCode: code,
-        scope: roleScope,
-        scopes: [roleScope],
-      }));
-  };
+  const clearDrafts = useCallback((roleCodes: readonly string[]) => {
+    if (roleCodes.length === 0) {
+      return;
+    }
+    setDraftsByRole((prev) => {
+      const next = new Map(prev);
+      for (const code of roleCodes) {
+        next.delete(code);
+      }
+      return next;
+    });
+  }, []);
+
+  const getPendingSaves = useCallback((): PendingRolePermissionSave[] => {
+    const roleMap = new Map(roles.map((r) => [r.code, r]));
+    return Array.from(draftsByRole.values()).map((entry) => {
+      const latestRole = roleMap.get(entry.roleCode);
+      const effectiveScope = normalizeScope(latestRole?.scopeType ?? entry.roleScope);
+      return {
+        assignments: Array.from(entry.draft.keys())
+          .filter((code) => !code.startsWith('ACHIEVEMENT_'))
+          .map((code) => ({
+            permissionCode: code,
+            scope: effectiveScope,
+            scopes: [effectiveScope],
+          })),
+        roleCode: entry.roleCode,
+        roleName: latestRole?.name ?? entry.roleName,
+      };
+    });
+  }, [draftsByRole, roles]);
 
   return {
-    matrixState,
-    isDirty,
-    warnings,
-    handleToggleAction,
-    handleRowSelectAll,
-    handleRowSelectCrud,
-    handleRowDeselectAll,
+    clearDrafts,
+    dirtyRoleCodes,
+    dirtyRoles,
+    getPendingSaves,
     handleApplyPreset,
     handleReset,
-    getAssignments,
+    handleRowDeselectAll,
+    handleRowSelectAll,
+    handleRowSelectCrud,
+    handleToggleAction,
+    isActiveDetailReady: isActiveDetailReady || Boolean(currentDraftEntry),
+    isDirty,
+    matrixState,
+    warnings,
   };
 }

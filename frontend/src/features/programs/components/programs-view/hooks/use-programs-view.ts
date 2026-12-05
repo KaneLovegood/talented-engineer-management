@@ -36,12 +36,13 @@ export function useProgramsView() {
     roleCodes.some(
       (role) => role === 'SCHOOL_LEADERSHIP' || role === 'ACADEMIC_AFFAIRS_REPRESENTATIVE',
     );
+  const hasProposalApprove =
+    Boolean(user?.permissions?.includes('PROPOSAL_APPROVE')) ||
+    Boolean(user?.permissions?.includes('PROGRAM_APPROVE'));
   const isAcademicAffairs =
-    roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-    (Boolean(user?.permissions?.includes('PROGRAM_APPROVE')) &&
-      !roleCodes.includes('SCHOOL_LEADERSHIP') &&
-      !isSystemAdministrator);
-  const isSchoolLeadership = roleCodes.includes('SCHOOL_LEADERSHIP') && !isSystemAdministrator;
+    hasProposalApprove && !roleCodes.includes('SCHOOL_LEADERSHIP') && !isSystemAdministrator;
+  const isSchoolLeadership =
+    roleCodes.includes('SCHOOL_LEADERSHIP') && !isSystemAdministrator && hasProposalApprove;
   const canCreateProgram = canCreate('PROGRAM');
   const hasReadPermission = canRead('PROGRAM');
   const queryClient = useQueryClient();
@@ -54,7 +55,7 @@ export function useProgramsView() {
     canCreate('PROGRAM_CYCLE', {
       facultyCode: program.facultyCode,
       majorCode: program.majorCode,
-    }) || canCreate('PROGRAM', { facultyCode: program.facultyCode, majorCode: program.majorCode });
+    });
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'INACTIVE' }) =>

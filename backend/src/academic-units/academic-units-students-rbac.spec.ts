@@ -1,6 +1,12 @@
 import { ForbiddenException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 
 import type { AuthUser } from '../auth/auth.types';
+import {
+  type PermissionRequirement,
+  REQUIRED_PERMISSIONS_KEY,
+} from '../auth/decorators/permissions.decorator';
+import { AcademicUnitsController } from './academic-units.controller';
 import { AcademicUnitsService } from './academic-units.service';
 import { AcademicUnitsExcelService } from './academic-units-excel.service';
 
@@ -179,5 +185,91 @@ describe('AcademicUnitsService student management RBAC', () => {
     ]);
     expect(adminResult.importedCount).toBe(1);
     expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('enforces granular STUDENT_* RBAC permissions when permissions are resolved', async () => {
+    mockFindMajor();
+    mockAuthUserModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+    mockAuthUserModel.create.mockResolvedValue({ _id: 'auth-user-3' });
+
+    const facultyAdminWithCreate: AuthUser = {
+      ...facultyRepUser,
+      id: 'faculty-admin-id',
+      permissions: ['STUDENT_READ', 'STUDENT_CREATE'],
+      roleCodes: ['FACULTY_ADMINISTRATOR'],
+    };
+
+    const created = await service.createStudent(facultyAdminWithCreate, 'SE', {
+      fullName: 'Nguyen Van F',
+      studentCode: '22012350',
+    });
+    expect(created.studentCode).toBe('22012350');
+
+    const coordinatorWithoutDelete: AuthUser = {
+      ...coordinatorUser,
+      permissions: ['STUDENT_READ', 'STUDENT_CREATE', 'STUDENT_UPDATE'],
+    };
+
+    await expect(service.deleteStudent(coordinatorWithoutDelete, 'SE', '22012350')).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+});
+
+describe('AcademicUnitsController RBAC metadata', () => {
+  const reflector = new Reflector();
+
+  const getRequirements = (methodName: keyof AcademicUnitsController): PermissionRequirement[] =>
+    reflector.get<PermissionRequirement[]>(
+      REQUIRED_PERMISSIONS_KEY,
+      AcademicUnitsController.prototype[methodName] as (...args: unknown[]) => unknown,
+    ) ?? [];
+
+  it('allows reading lecturers with MAJOR_READ, FACULTY_READ, or USER_READ', () => {
+    const reqs = getRequirements('getLecturers');
+    expect(reqs).toEqual([
+      expect.objectContaining({
+        anyOf: expect.arrayContaining(['MAJOR_READ', 'FACULTY_READ', 'USER_READ']),
+      }),
+    ]);
+  });
+
+  it('allows reading faculties and majors for cross-page filters in academic units', () => {
+    expect(getRequirements('getFaculties')).toEqual([
+      expect.objectContaining({
+        anyOf: expect.arrayContaining([
+          'FACULTY_READ',
+          'MAJOR_READ',
+          'STUDENT_READ',
+          'PROGRAM_READ',
+        ]),
+      }),
+    ]);
+    expect(getRequirements('getMajors')).toEqual([
+      expect.objectContaining({
+        anyOf: expect.arrayContaining(['MAJOR_READ', 'STUDENT_READ', 'FACULTY_READ']),
+      }),
+    ]);
+  });
+
+  it('enforces granular STUDENT_* permissions on student endpoints', () => {
+    expect(getRequirements('getStudents')).toEqual([
+      expect.objectContaining({ permission: 'STUDENT_READ' }),
+    ]);
+    expect(getRequirements('createStudent')).toEqual([
+      expect.objectContaining({ permission: 'STUDENT_CREATE' }),
+    ]);
+    expect(getRequirements('updateStudent')).toEqual([
+      expect.objectContaining({ permission: 'STUDENT_UPDATE' }),
+    ]);
+    expect(getRequirements('deleteStudent')).toEqual([
+      expect.objectContaining({ permission: 'STUDENT_DELETE' }),
+    ]);
+    expect(getRequirements('importStudentsExcel')).toEqual([
+      expect.objectContaining({ permission: 'STUDENT_CREATE' }),
+    ]);
+    expect(getRequirements('exportStudents')).toEqual([
+      expect.objectContaining({ permission: 'STUDENT_READ' }),
+    ]);
   });
 });

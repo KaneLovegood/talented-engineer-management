@@ -358,6 +358,19 @@ export class ProgramsService {
     }
   }
 
+  private isCoordinatorForProgram(
+    user: AuthUser,
+    program: { _id: string; majorCode: string },
+  ): boolean {
+    if (!user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
+      return false;
+    }
+    if (user.programIds.includes(program._id)) {
+      return true;
+    }
+    return user.programIds.length === 0 && user.majorCodes.includes(program.majorCode);
+  }
+
   async updateStatus(id: string, status: ProgramStatus, user: AuthUser) {
     const program = await this.programsRepository.findProgramById(id);
     if (!program) {
@@ -366,8 +379,7 @@ export class ProgramsService {
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isMajorHead =
       user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
-    const isCoordinator =
-      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id);
+    const isCoordinator = this.isCoordinatorForProgram(user, program);
 
     if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
       throw new ForbiddenException('Bạn không có quyền thay đổi trạng thái chương trình này.');
@@ -398,8 +410,7 @@ export class ProgramsService {
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isMajorHead =
       user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
-    const isCoordinator =
-      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id);
+    const isCoordinator = this.isCoordinatorForProgram(user, program);
     if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
       throw new ForbiddenException('Bạn không có quyền cập nhật chương trình này.');
     }
@@ -516,8 +527,7 @@ export class ProgramsService {
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isMajorHead =
       user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
-    const isCoordinator =
-      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id);
+    const isCoordinator = this.isCoordinatorForProgram(user, program);
     if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
       throw new NotFoundException('Không tìm thấy chương trình trong phạm vi quản lý.');
     }
@@ -539,8 +549,7 @@ export class ProgramsService {
     const isSystemAdmin = user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
     const isMajorHead =
       user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode);
-    const isCoordinator =
-      user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id);
+    const isCoordinator = this.isCoordinatorForProgram(user, program);
     if (!isSystemAdmin && !isMajorHead && !isCoordinator) {
       throw new NotFoundException('Không tìm thấy chương trình trong phạm vi quản lý.');
     }

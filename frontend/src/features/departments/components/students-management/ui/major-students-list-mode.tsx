@@ -17,7 +17,8 @@ import {
 import { MajorStudentsActionMenu } from './major-students-action-menu';
 
 interface MajorStudentsListModeProps {
-  canManageStudent: (student: Student) => boolean;
+  canDeleteStudent: (student: Student) => boolean;
+  canEditStudent: (student: Student) => boolean;
   facultyNameMap: Map<string, string>;
   majorNameMap: Map<string, string>;
   onDelete: (student: Student) => void;
@@ -30,7 +31,8 @@ interface MajorStudentsListModeProps {
 }
 
 export function MajorStudentsListMode({
-  canManageStudent,
+  canDeleteStudent,
+  canEditStudent,
   facultyNameMap,
   majorNameMap,
   onDelete,
@@ -149,7 +151,8 @@ export function MajorStudentsListMode({
               const cohortLabel = formatStudentCohort(student);
               const unit = resolveStudentUnitDisplay(student, facultyNameMap, majorNameMap);
               const dobLabel = formatStudentDob(student.dateOfBirth);
-              const canManage = canManageStudent(student);
+              const canEdit = canEditStudent(student);
+              const canDelete = canDeleteStudent(student);
               const isMenuOpen = openMenuId === student.id;
               const isRowHovered = hoveredRowId === student.id;
               const isSuppressed = suppressedRowId === student.id;
@@ -305,41 +308,42 @@ export function MajorStudentsListMode({
                           </button>
                         </SimpleTooltip>
 
-                        {canManage ? (
-                          <>
-                            <SimpleTooltip content="Chỉnh sửa sinh viên">
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  onEdit(student);
-                                }}
-                                aria-label={`Chỉnh sửa sinh viên ${student.fullName}`}
-                                className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
-                              >
-                                <Pencil className="size-4" aria-hidden="true" />
-                              </button>
-                            </SimpleTooltip>
+                        {canEdit ? (
+                          <SimpleTooltip content="Chỉnh sửa sinh viên">
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onEdit(student);
+                              }}
+                              aria-label={`Chỉnh sửa sinh viên ${student.fullName}`}
+                              className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                            >
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </button>
+                          </SimpleTooltip>
+                        ) : null}
 
-                            <SimpleTooltip content="Xóa sinh viên">
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  onDelete(student);
-                                }}
-                                aria-label={`Xóa sinh viên ${student.fullName}`}
-                                className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-600 dark:text-neutral-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
-                              >
-                                <Trash2 className="size-4" aria-hidden="true" />
-                              </button>
-                            </SimpleTooltip>
-                          </>
+                        {canDelete ? (
+                          <SimpleTooltip content="Xóa sinh viên">
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onDelete(student);
+                              }}
+                              aria-label={`Xóa sinh viên ${student.fullName}`}
+                              className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-600 dark:text-neutral-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </button>
+                          </SimpleTooltip>
                         ) : null}
                       </div>
 
                       <MajorStudentsActionMenu
-                        canManage={canManage}
+                        canDelete={canDelete}
+                        canEdit={canEdit}
                         isOpen={isMenuOpen}
                         onDelete={onDelete}
                         onEdit={onEdit}

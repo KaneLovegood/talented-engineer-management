@@ -242,7 +242,7 @@ export const APP_NAVIGATION_GUIDES: readonly AppGuideEntry[] = [
     href: '/dashboard/final-results',
     keywords: ['ket qua cuoi', 'de xuat trung tuyen', 'trinh ban giam hieu', 'phong dao tao'],
     label: 'Đề xuất & Kết quả phê duyệt',
-    requiredPermission: 'PROGRAM_CYCLE_READ',
+    requiredAnyPermissions: ['PROPOSAL_READ', 'PROPOSAL_APPROVE'],
     steps: [
       'Theo dõi danh sách đề xuất trúng tuyển theo quy trình 4 bước: Điều phối viên lập dự thảo -> Phòng Đào tạo kiểm tra -> Ban Giám hiệu phê duyệt -> Công bố kết quả.',
     ],
@@ -266,11 +266,23 @@ export const APP_NAVIGATION_GUIDES: readonly AppGuideEntry[] = [
     href: '/dashboard/departments/majors',
     keywords: ['quan ly nganh', 'nganh dao tao', 'chuyen nganh'],
     label: 'Quản lý ngành',
-    requiredAnyPermissions: ['PROGRAM_READ', 'FACULTY_READ'],
+    requiredPermission: 'MAJOR_READ',
     steps: [
       'Vào "CƠ CẤU TỔ CHỨC -> Quản lý ngành" để thêm mới, cập nhật mã ngành/tên ngành và liên kết với Khoa quản lý.',
     ],
     summary: 'Quản lý danh mục Ngành đào tạo thuộc các Khoa.',
+    topic: 'departments_staff',
+  },
+  {
+    audience: 'STAFF',
+    href: '/dashboard/departments/students',
+    keywords: ['quan ly sinh vien', 'sinh vien theo nganh', 'nhap excel sinh vien', 'mssv'],
+    label: 'Quản lý sinh viên',
+    requiredPermission: 'STUDENT_READ',
+    steps: [
+      'Vào "CƠ CẤU TỔ CHỨC -> Quản lý sinh viên" để tra cứu sinh viên theo Khoa/Ngành/Khóa, thêm mới, chỉnh sửa hoặc nhập/xuất file Excel.',
+    ],
+    summary: 'Quản lý danh sách sinh viên theo Khoa, Ngành đào tạo và Khóa học.',
     topic: 'departments_staff',
   },
   {

@@ -23,13 +23,31 @@ export class CycleAccess {
     return user.roleCodes.some((role) => CYCLE_MANAGER_ROLES.includes(role));
   }
 
+  private isCoordinatorForProgram(
+    user: AuthUser,
+    program: Pick<ProgramDocument, '_id' | 'majorCode'>,
+    allowMajorFallbackWithAssignments = false,
+  ): boolean {
+    if (!user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
+      return false;
+    }
+    const programId = String(program._id);
+    if (user.programIds.includes(programId)) {
+      return true;
+    }
+    if (allowMajorFallbackWithAssignments || user.programIds.length === 0) {
+      return Boolean(program.majorCode && user.majorCodes.includes(program.majorCode));
+    }
+    return false;
+  }
+
   canManageProgram(user: AuthUser, program: ProgramDocument): boolean {
     return (
       user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
       (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode)) ||
       (user.roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE') &&
         user.facultyCodes.includes(program.facultyCode)) ||
-      (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') && user.programIds.includes(program._id))
+      this.isCoordinatorForProgram(user, program)
     );
   }
 
@@ -65,6 +83,7 @@ export class CycleAccess {
     const hasPaperAccess =
       program &&
       (this.canManageProgram(user, program) ||
+        user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
         user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
         (user.roleCodes.includes('FACULTY_ADMINISTRATOR') &&
           user.facultyCodes.includes(program.facultyCode)));
@@ -87,12 +106,16 @@ export class CycleAccess {
       user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
       user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
       user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+      Boolean(user.permissions?.includes('PROPOSAL_APPROVE')) ||
       Boolean(user.permissions?.includes('PROGRAM_APPROVE'))
     ) {
       return cycle;
     }
     if (this.canManageCycles(user)) {
-      if (!this.canManageProgram(user, program)) {
+      if (
+        !this.canManageProgram(user, program) &&
+        !this.isCoordinatorForProgram(user, program, true)
+      ) {
         throw new NotFoundException('Không tìm thấy đợt xét tuyển.');
       }
       return cycle;

@@ -19,7 +19,7 @@ import type { Response } from 'express';
 import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { RequireAnyPermission, RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AcademicUnitsService } from './academic-units.service';
 import { AcademicUnitsExcelService } from './academic-units-excel.service';
@@ -47,7 +47,13 @@ export class AcademicUnitsController {
 
   // ---------------- Faculties ----------------
   @Get('faculties')
-  @RequirePermission('FACULTY_READ')
+  @RequireAnyPermission(
+    'FACULTY_READ',
+    'MAJOR_READ',
+    'STUDENT_READ',
+    'PROGRAM_READ',
+    'CRITERIA_READ',
+  )
   getFaculties(@CurrentUser() user: AuthUser) {
     return this.academicUnitsService.getFaculties(user);
   }
@@ -76,7 +82,14 @@ export class AcademicUnitsController {
 
   // ---------------- Majors ----------------
   @Get('majors')
-  @RequirePermission('MAJOR_READ')
+  @RequireAnyPermission(
+    'MAJOR_READ',
+    'STUDENT_READ',
+    'FACULTY_READ',
+    'PROGRAM_READ',
+    'COORDINATOR_READ',
+    'CRITERIA_READ',
+  )
   getMajors(@CurrentUser() user: AuthUser, @Query('facultyCode') facultyCode?: string) {
     return this.academicUnitsService.getMajors(user, facultyCode);
   }
@@ -105,21 +118,20 @@ export class AcademicUnitsController {
 
   // ---------------- Lecturers ----------------
   @Get('lecturers')
-  @RequirePermission('USER_READ')
+  @RequireAnyPermission('MAJOR_READ', 'FACULTY_READ', 'USER_READ')
   getLecturers(@CurrentUser() user: AuthUser, @Query() query: ListLecturersQueryDto) {
     return this.academicUnitsService.getLecturers(user, query);
   }
 
   // ---------------- Students ----------------
   @Get('students')
-  @RequirePermission('MAJOR_READ')
+  @RequirePermission('STUDENT_READ')
   getStudents(@CurrentUser() user: AuthUser, @Query() query: ListStudentsQueryDto) {
     return this.academicUnitsService.getStudents(user, query);
   }
 
   @Post('majors/:majorCode/students')
-  @Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
-  @RequirePermission('MAJOR_READ')
+  @RequirePermission('STUDENT_CREATE')
   createStudent(
     @CurrentUser() user: AuthUser,
     @Param('majorCode') majorCode: string,
@@ -129,8 +141,7 @@ export class AcademicUnitsController {
   }
 
   @Put('majors/:majorCode/students/:studentCode')
-  @Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
-  @RequirePermission('MAJOR_READ')
+  @RequirePermission('STUDENT_UPDATE')
   updateStudent(
     @CurrentUser() user: AuthUser,
     @Param('majorCode') majorCode: string,
@@ -141,8 +152,7 @@ export class AcademicUnitsController {
   }
 
   @Delete('majors/:majorCode/students/:studentCode')
-  @Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
-  @RequirePermission('MAJOR_READ')
+  @RequirePermission('STUDENT_DELETE')
   deleteStudent(
     @CurrentUser() user: AuthUser,
     @Param('majorCode') majorCode: string,
@@ -153,8 +163,7 @@ export class AcademicUnitsController {
 
   // ---------------- Import & Export ----------------
   @Post('majors/:majorCode/students/import-json')
-  @Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
-  @RequirePermission('MAJOR_READ')
+  @RequirePermission('STUDENT_CREATE')
   importStudentsJson(
     @CurrentUser() user: AuthUser,
     @Param('majorCode') majorCode: string,
@@ -164,8 +173,7 @@ export class AcademicUnitsController {
   }
 
   @Post('majors/:majorCode/students/import-excel')
-  @Roles('SYSTEM_ADMINISTRATOR', 'MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR')
-  @RequirePermission('MAJOR_READ')
+  @RequirePermission('STUDENT_CREATE')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
   async importStudentsExcel(
     @CurrentUser() user: AuthUser,
@@ -180,7 +188,7 @@ export class AcademicUnitsController {
   }
 
   @Get('majors/:majorCode/students/export')
-  @RequirePermission('MAJOR_READ')
+  @RequirePermission('STUDENT_READ')
   async exportStudents(
     @CurrentUser() user: AuthUser,
     @Param('majorCode') majorCode: string,

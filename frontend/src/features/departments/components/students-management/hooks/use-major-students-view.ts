@@ -37,10 +37,15 @@ export function useMajorStudentsView() {
   const userFacultyCodes = useMemo(() => user?.facultyCodes ?? [], [user?.facultyCodes]);
   const userMajorCodes = useMemo(() => user?.majorCodes ?? [], [user?.majorCodes]);
 
-  const { canManageStudents, isAllScope, isFacultyScope, isMajorScope } = useMemo(
-    () => evaluateUserDepartmentScope(user, isSystemAdmin),
-    [isSystemAdmin, user],
-  );
+  const {
+    canCreateStudents,
+    canDeleteStudents,
+    canManageStudents,
+    canUpdateStudents,
+    isAllScope,
+    isFacultyScope,
+    isMajorScope,
+  } = useMemo(() => evaluateUserDepartmentScope(user, isSystemAdmin), [isSystemAdmin, user]);
 
   const facultiesQuery = useQuery(facultiesQueryOptions());
   const faculties = useMemo(() => facultiesQuery.data ?? [], [facultiesQuery.data]);
@@ -176,28 +181,56 @@ export function useMajorStudentsView() {
     });
   }, [students]);
 
-  const canManageStudent = useCallback(
+  const isStudentInScope = useCallback(
     (student: Student) => {
-      if (isSystemAdmin) {
+      if (isSystemAdmin || isAllScope) {
         return true;
       }
-      if (!canManageStudents) {
-        return false;
+      if (isFacultyScope) {
+        return (
+          Boolean(student.facultyCode && userFacultyCodes.includes(student.facultyCode)) ||
+          availableMajors.some((m) => m.code === student.majorCode)
+        );
       }
       return userMajorCodes.includes(student.majorCode);
     },
-    [canManageStudents, isSystemAdmin, userMajorCodes],
+    [availableMajors, isAllScope, isFacultyScope, isSystemAdmin, userFacultyCodes, userMajorCodes],
+  );
+
+  const canEditStudent = useCallback(
+    (student: Student) => canUpdateStudents && isStudentInScope(student),
+    [canUpdateStudents, isStudentInScope],
+  );
+
+  const canDeleteStudent = useCallback(
+    (student: Student) => canDeleteStudents && isStudentInScope(student),
+    [canDeleteStudents, isStudentInScope],
+  );
+
+  const canManageStudent = useCallback(
+    (student: Student) => canEditStudent(student) || canDeleteStudent(student),
+    [canDeleteStudent, canEditStudent],
   );
 
   const manageableMajors = useMemo(() => {
     if (isSystemAdmin) {
       return availableMajors;
     }
-    if (!canManageStudents) {
+    if (!canCreateStudents) {
       return [];
     }
+    if (isAllScope || isFacultyScope) {
+      return availableMajors;
+    }
     return availableMajors.filter((m) => userMajorCodes.includes(m.code));
-  }, [availableMajors, canManageStudents, isSystemAdmin, userMajorCodes]);
+  }, [
+    availableMajors,
+    canCreateStudents,
+    isAllScope,
+    isFacultyScope,
+    isSystemAdmin,
+    userMajorCodes,
+  ]);
 
   const defaultManageMajorCode = useMemo(() => {
     if (
@@ -347,8 +380,13 @@ export function useMajorStudentsView() {
   return {
     availableFaculties,
     availableMajors,
+    canCreateStudents,
+    canDeleteStudent,
+    canDeleteStudents,
+    canEditStudent,
     canManageStudent,
     canManageStudents,
+    canUpdateStudents,
     cohortOptions,
     createMutation,
     defaultManageMajorCode,

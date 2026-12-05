@@ -45,13 +45,6 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     'Xóa chương trình đào tạo',
     'Cho phép xóa chương trình đào tạo',
   ),
-  perm(
-    'PROGRAM_APPROVE',
-    'PROGRAM',
-    'APPROVE',
-    'Duyệt danh sách sinh viên trúng tuyển',
-    'Cho phép duyệt danh sách sinh viên trúng tuyển của phòng đào tạo',
-  ),
 
   // CRITERIA
   perm(
@@ -146,8 +139,31 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     'PROGRAM_CYCLE_APPROVE',
     'PROGRAM_CYCLE',
     'APPROVE',
-    'Phê duyệt đợt xét tuyển & Hồ sơ',
-    'Cho phép xét duyệt, công bố kết quả xét tuyển và phê duyệt hồ sơ trong đợt',
+    'Phê duyệt hồ sơ trong đợt',
+    'Cho phép thẩm định, chấm điểm và phê duyệt hồ sơ sinh viên trong đợt xét tuyển',
+  ),
+
+  // PROPOSAL (Phê duyệt danh sách trúng tuyển)
+  perm(
+    'PROPOSAL_READ',
+    'PROPOSAL',
+    'READ',
+    'Xem danh sách phê duyệt',
+    'Cho phép truy cập mục Phê duyệt, xem danh sách tờ trình và mẫu đơn Phụ lục 2',
+  ),
+  perm(
+    'PROPOSAL_CREATE',
+    'PROPOSAL',
+    'CREATE',
+    'Lập & gửi trình phê duyệt',
+    'Cho phép lập dự thảo, gửi hoặc trình lại danh sách đề xuất trúng tuyển và công bố kết quả',
+  ),
+  perm(
+    'PROPOSAL_APPROVE',
+    'PROPOSAL',
+    'APPROVE',
+    'Thẩm định & phê duyệt tờ trình',
+    'Cho phép Phòng Đào tạo thẩm định/trả kết quả và Ban Giám hiệu phê duyệt hoặc yêu cầu điều chỉnh',
   ),
 
   // COORDINATOR
@@ -300,21 +316,51 @@ export const SYSTEM_PERMISSIONS: readonly PermissionDefinition[] = [
     'MAJOR_CREATE',
     'MAJOR',
     'CREATE',
-    'Tạo ngành & sinh viên',
-    'Cho phép thêm mới ngành đào tạo và thêm/import sinh viên',
+    'Tạo mới ngành đào tạo',
+    'Cho phép thêm mới ngành đào tạo thuộc khoa',
   ),
   perm(
     'MAJOR_UPDATE',
     'MAJOR',
     'UPDATE',
-    'Cập nhật ngành & sinh viên',
-    'Cho phép chỉnh sửa thông tin ngành và sinh viên',
+    'Cập nhật ngành đào tạo',
+    'Cho phép chỉnh sửa thông tin ngành đào tạo',
   ),
   perm(
     'MAJOR_DELETE',
     'MAJOR',
     'DELETE',
-    'Xóa ngành & sinh viên',
-    'Cho phép xóa ngành hoặc sinh viên',
+    'Xóa ngành đào tạo',
+    'Cho phép xóa ngành đào tạo khỏi danh mục',
+  ),
+
+  // STUDENT (Quản lý sinh viên)
+  perm(
+    'STUDENT_READ',
+    'STUDENT',
+    'READ',
+    'Xem quản lý sinh viên',
+    'Cho phép xem danh sách, thông tin chi tiết và xuất Excel sinh viên theo khoa/ngành',
+  ),
+  perm(
+    'STUDENT_CREATE',
+    'STUDENT',
+    'CREATE',
+    'Thêm & nhập sinh viên',
+    'Cho phép thêm mới sinh viên và nhập danh sách sinh viên từ file Excel',
+  ),
+  perm(
+    'STUDENT_UPDATE',
+    'STUDENT',
+    'UPDATE',
+    'Cập nhật sinh viên',
+    'Cho phép chỉnh sửa thông tin sinh viên theo ngành',
+  ),
+  perm(
+    'STUDENT_DELETE',
+    'STUDENT',
+    'DELETE',
+    'Xóa sinh viên',
+    'Cho phép xóa sinh viên khỏi danh sách ngành',
   ),
 ];

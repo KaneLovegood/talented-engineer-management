@@ -24,7 +24,11 @@ export const RESOURCE_INFO: Record<string, { label: string; description: string 
   },
   PROGRAM_CYCLE: {
     label: 'Đợt xét tuyển',
-    description: 'Thiết lập đợt xét tuyển, chỉ tiêu, biểu mẫu và phê duyệt hồ sơ',
+    description: 'Thiết lập đợt xét tuyển, chỉ tiêu, biểu mẫu và thẩm định hồ sơ',
+  },
+  PROPOSAL: {
+    label: 'Phê duyệt',
+    description: 'Danh sách tờ trình, lập/gửi trình duyệt và phê duyệt danh sách trúng tuyển',
   },
   CRITERIA: {
     label: 'Tiêu chí đánh giá',
@@ -40,7 +44,11 @@ export const RESOURCE_INFO: Record<string, { label: string; description: string 
   },
   MAJOR: {
     label: 'Quản lý ngành',
-    description: 'Danh sách ngành đào tạo và sinh viên theo ngành',
+    description: 'Danh sách ngành đào tạo và quản lý chuyên ngành theo khoa',
+  },
+  STUDENT: {
+    label: 'Quản lý sinh viên',
+    description: 'Danh sách sinh viên theo khoa/ngành, thêm/sửa/xóa và nhập xuất Excel',
   },
   SYSTEM_CONFIG: {
     label: 'Cấu hình hệ thống',
@@ -63,14 +71,16 @@ export const RESOURCE_INFO: Record<string, { label: string; description: string 
 export const RESOURCE_MENU_ORDER: Record<string, number> = {
   PROGRAM: 1,
   PROGRAM_CYCLE: 2,
-  CRITERIA: 3,
-  COORDINATOR: 4,
-  FACULTY: 5,
-  MAJOR: 6,
-  SYSTEM_CONFIG: 7,
-  SEO_CONFIG: 8,
-  USER: 9,
-  ROLE: 10,
+  PROPOSAL: 3,
+  CRITERIA: 4,
+  COORDINATOR: 5,
+  FACULTY: 6,
+  MAJOR: 7,
+  STUDENT: 8,
+  SYSTEM_CONFIG: 9,
+  SEO_CONFIG: 10,
+  USER: 11,
+  ROLE: 12,
 };
 
 export const SCOPE_LABELS: Record<RbacScope, { label: string; desc: string }> = {

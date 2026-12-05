@@ -71,7 +71,8 @@ export function buildTemplateScopes({
     isSystemAdmin ||
     roles.includes('FACULTY_ADMINISTRATOR') ||
     roles.includes('FACULTY_LEADERSHIP_REPRESENTATIVE');
-  const canManageMajor = isSystemAdmin || roles.includes('MAJOR_HEAD');
+  const canManageMajor =
+    isSystemAdmin || roles.includes('MAJOR_HEAD') || roles.includes('KSTN_PROGRAM_COORDINATOR');
 
   if (canManageSchool) {
     scopes.push({

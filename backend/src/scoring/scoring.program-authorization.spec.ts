@@ -19,10 +19,17 @@ jest.mock('@nestjs/mongoose', () => ({
 
 describe('ScoringService Program authorization', () => {
   it('does not reclassify an already classified rule set', async () => {
+    const query = (result: unknown) => ({
+      exec: jest.fn().mockResolvedValue(result),
+      lean: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+    });
     const service = new ScoringService(
       {} as never,
       {} as never,
-      {} as never,
+      {
+        find: jest.fn().mockReturnValue(query([{ status: 'PUBLISHED', versionNumber: 1 }])),
+      } as never,
       {} as never,
       {} as never,
       {} as never,

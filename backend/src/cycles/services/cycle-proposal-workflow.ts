@@ -17,6 +17,35 @@ import type { CycleAudit } from './cycle-audit';
 import { mapCycle } from './cycle-mapper';
 import type { CycleProposalRead } from './cycle-proposal-read';
 
+function hasProposalApprovePermission(user: AuthUser): boolean {
+  return Boolean(
+    user.permissions?.includes('PROPOSAL_APPROVE') || user.permissions?.includes('PROGRAM_APPROVE'),
+  );
+}
+
+function canActAsAcademicAffairsApprover(user: AuthUser): boolean {
+  if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+    return true;
+  }
+  if (user.roleCodes.includes('SCHOOL_LEADERSHIP')) {
+    return false;
+  }
+  if (Array.isArray(user.permissions)) {
+    return hasProposalApprovePermission(user);
+  }
+  return user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE');
+}
+
+function canActAsSchoolLeadershipApprover(user: AuthUser): boolean {
+  if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR')) {
+    return true;
+  }
+  if (!user.roleCodes.includes('SCHOOL_LEADERSHIP')) {
+    return false;
+  }
+  return Array.isArray(user.permissions) ? hasProposalApprovePermission(user) : true;
+}
+
 /** Luồng trình/phê duyệt/công bố đề xuất trúng tuyển, tách từ program-cycles.service.ts. */
 export class CycleProposalWorkflow {
   private readonly logger = new Logger(CycleProposalWorkflow.name);
@@ -32,6 +61,13 @@ export class CycleProposalWorkflow {
   ) {}
 
   async submitCycleProposal(user: AuthUser, cycleId: string, dto: SubmitCycleProposalDto) {
+    if (
+      !user.roleCodes.includes('SYSTEM_ADMINISTRATOR') &&
+      Array.isArray(user.permissions) &&
+      !user.permissions.includes('PROPOSAL_CREATE')
+    ) {
+      throw new ForbiddenException('Bạn không có quyền lập hoặc gửi tờ trình phê duyệt.');
+    }
     const cycle = await this.access.requireManagedCycle(user, cycleId);
     if (
       cycle.proposal?.status === 'APPROVED_BY_RECTOR' ||
@@ -129,10 +165,7 @@ export class CycleProposalWorkflow {
     dto: ForwardCycleProposalDto,
   ) {
     const cycle = await this.access.requireCycleInReadScope(user, cycleId);
-    const canForward =
-      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-      Boolean(user.permissions?.includes('PROGRAM_APPROVE'));
+    const canForward = canActAsAcademicAffairsApprover(user);
     if (!canForward) {
       throw new ForbiddenException(
         'Chỉ đại diện Phòng Đào tạo mới có quyền thẩm định và trình Ban Giám hiệu.',
@@ -184,13 +217,8 @@ export class CycleProposalWorkflow {
 
   async decideCycleProposalByRector(user: AuthUser, cycleId: string, dto: DecideCycleProposalDto) {
     const cycle = await this.access.requireCycleInReadScope(user, cycleId);
-    const isLeadership =
-      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
-      user.roleCodes.includes('SYSTEM_ADMINISTRATOR');
-    const isAcademicAffairs =
-      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-      Boolean(user.permissions?.includes('PROGRAM_APPROVE'));
+    const isLeadership = canActAsSchoolLeadershipApprover(user);
+    const isAcademicAffairs = canActAsAcademicAffairsApprover(user);
 
     const isApprove = dto.action === RectorDecisionAction.APPROVE;
 
@@ -312,10 +340,7 @@ export class CycleProposalWorkflow {
     dto: ReturnCycleProposalResultDto,
   ) {
     const cycle = await this.access.requireCycleInReadScope(user, cycleId);
-    const canReturn =
-      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-      Boolean(user.permissions?.includes('PROGRAM_APPROVE'));
+    const canReturn = canActAsAcademicAffairsApprover(user);
     if (!canReturn) {
       throw new ForbiddenException(
         'Chỉ đại diện Phòng Đào tạo mới có quyền trả kết quả cho đơn vị.',
@@ -380,11 +405,18 @@ export class CycleProposalWorkflow {
 
   async publishCycleProposal(user: AuthUser, cycleId: string) {
     await this.access.requireCycleInReadScope(user, cycleId);
-    const canPublish =
+    const hasPublishPerm =
       user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
-      this.access.canManageCycles(user);
+      !Array.isArray(user.permissions) ||
+      user.permissions.includes('PROPOSAL_CREATE') ||
+      hasProposalApprovePermission(user);
+    const canPublish =
+      hasPublishPerm &&
+      (user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+        user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+        user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+        hasProposalApprovePermission(user) ||
+        this.access.canManageCycles(user));
     if (!canPublish) {
       throw new ForbiddenException('Bạn không có quyền công bố kết quả xét tuyển chính thức.');
     }

@@ -25,11 +25,15 @@ import {
   rolesQueryOptions,
 } from '../hooks/roles.queries';
 import { usePermissionMatrixResources } from '../hooks/use-permission-matrix-resources';
-import { usePermissionMatrixState } from '../hooks/use-permission-matrix-state';
-import type { RoleItem, RolePermissionAssignment } from '../types/roles.types';
+import {
+  type PendingRolePermissionSave,
+  usePermissionMatrixState,
+} from '../hooks/use-permission-matrix-state';
+import type { RoleDetail, RoleItem } from '../types/roles.types';
 import { CloneRoleDialog } from './clone-role-dialog';
 import { CreateRoleDialog } from './create-role-dialog';
 import { EditRoleDialog } from './edit-role-dialog';
+import { MobileRoleSwitcher } from './mobile-role-switcher';
 import { PermissionMatrixHeader } from './permission-matrix-header';
 import { PermissionMatrixSaveBar } from './permission-matrix-save-bar';
 import { PermissionMatrixTable } from './permission-matrix-table';
@@ -151,32 +155,100 @@ export function PermissionMatrixView() {
   const canEditCurrentRole = !isProtectedRole && (isSystemAdmin || (canUpdateMatrix && !isOwnRole));
 
   const {
-    matrixState,
-    isDirty,
-    warnings,
-    handleToggleAction,
-    handleRowSelectAll,
-    handleRowSelectCrud,
-    handleRowDeselectAll,
+    clearDrafts,
+    dirtyRoleCodes,
+    dirtyRoles,
+    getPendingSaves,
     handleApplyPreset,
     handleReset,
-    getAssignments,
+    handleRowDeselectAll,
+    handleRowSelectAll,
+    handleRowSelectCrud,
+    handleToggleAction,
+    isActiveDetailReady,
+    isDirty,
+    matrixState,
+    warnings,
   } = usePermissionMatrixState({
     selectedRoleCode,
     roleDetail,
+    roles,
     dynamicResources,
   });
 
+  useEffect(() => {
+    if (!isDirty) {
+      return;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
   const updateMutation = useMutation({
-    mutationFn: (assignments: RolePermissionAssignment[]) =>
-      updateRolePermissions(selectedRoleCode, assignments),
-    onSuccess: (updatedRole) => {
-      notification.success(`Đã lưu ma trận phân quyền cho "${updatedRole.name}"`);
-      void queryClient.invalidateQueries({ queryKey: rolesQueryKeys.lists() });
-      void queryClient.invalidateQueries({
-        queryKey: rolesQueryKeys.detail(selectedRoleCode),
-      });
-      void getCurrentUser(true);
+    mutationFn: async (pendingSaves: PendingRolePermissionSave[]) => {
+      const settled = await Promise.allSettled(
+        pendingSaves.map(async (item) => ({
+          item,
+          updated: await updateRolePermissions(item.roleCode, item.assignments),
+        })),
+      );
+
+      const saved: RoleDetail[] = [];
+      const failed: Array<{ error: unknown; roleName: string }> = [];
+
+      for (let i = 0; i < settled.length; i += 1) {
+        const result = settled[i];
+        if (result.status === 'fulfilled') {
+          saved.push(result.value.updated);
+        } else {
+          failed.push({
+            error: result.reason,
+            roleName: pendingSaves[i].roleName,
+          });
+        }
+      }
+
+      return { failed, saved };
+    },
+    onSuccess: ({ failed, saved }) => {
+      if (saved.length > 0) {
+        const savedCodes = saved.map((role) => role.code);
+        clearDrafts(savedCodes);
+        for (const updatedRole of saved) {
+          queryClient.setQueryData(rolesQueryKeys.detail(updatedRole.code), updatedRole);
+          void queryClient.invalidateQueries({
+            queryKey: rolesQueryKeys.detail(updatedRole.code),
+          });
+        }
+        void queryClient.invalidateQueries({ queryKey: rolesQueryKeys.lists() });
+        void getCurrentUser(true);
+      }
+
+      if (failed.length === 0 && saved.length > 0) {
+        if (saved.length === 1) {
+          notification.success(`Đã lưu ma trận phân quyền cho "${saved[0].name}"`);
+        } else {
+          notification.success(
+            `Đã lưu phân quyền cho ${saved.length} vai trò (${saved.map((r) => r.name).join(', ')})`,
+          );
+        }
+        return;
+      }
+
+      if (saved.length > 0 && failed.length > 0) {
+        notification.warning(
+          `Đã lưu ${saved.length} vai trò, nhưng không thể lưu: ${failed.map((f) => f.roleName).join(', ')}.`,
+        );
+        return;
+      }
+
+      if (failed.length > 0) {
+        notifyApiError(failed[0].error, { fallback: 'Không thể lưu ma trận phân quyền.' });
+      }
     },
     onError: (error) => {
       notifyApiError(error, { fallback: 'Không thể lưu ma trận phân quyền.' });
@@ -185,7 +257,8 @@ export function PermissionMatrixView() {
 
   const deleteMutation = useMutation({
     mutationFn: (code: string) => deleteRole(code),
-    onSuccess: (res) => {
+    onSuccess: (res, deletedCode) => {
+      clearDrafts([deletedCode]);
       notification.success(res.message || 'Xóa vai trò thành công');
       void queryClient.invalidateQueries({ queryKey: rolesQueryKeys.lists() });
       setDeletingRole(null);
@@ -199,7 +272,11 @@ export function PermissionMatrixView() {
   });
 
   const handleSave = () => {
-    updateMutation.mutate(getAssignments());
+    const pendingSaves = getPendingSaves();
+    if (pendingSaves.length === 0) {
+      return;
+    }
+    updateMutation.mutate(pendingSaves);
   };
 
   if (!canReadMatrix) {
@@ -207,13 +284,35 @@ export function PermissionMatrixView() {
   }
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pt-18 pb-32 transition-[padding-left] duration-200 sm:pt-20 lg:pb-16 lg:pl-(--sidebar-width)">
-      <div className="mx-auto max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
+    <main className="bg-bg text-fg min-h-dvh pt-16 pb-40 transition-[padding-left] duration-200 sm:pb-32 lg:pt-20 lg:pb-16 lg:pl-(--sidebar-width)">
+      <div className="mx-auto max-w-[1440px] space-y-3 px-4 sm:px-6 lg:space-y-4 lg:px-8">
         <h1 className="sr-only">Cấu hình vai trò</h1>
 
-        {/* Top Scope Filter Chips & Create Action chuẩn Google Drive */}
-        <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:gap-2.5">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-initial sm:flex-wrap">
+        {/* Mobile Sticky Role Switcher & Bottom Sheet Picker */}
+        <MobileRoleSwitcher
+          canCreateRole={canCreateRole}
+          canDeleteRole={canDeleteRole}
+          canEditCurrentRole={canEditCurrentRole}
+          dirtyRoleCodes={dirtyRoleCodes}
+          isLoading={isLoadingRoles}
+          isOwnRole={isOwnRole}
+          onCloneRole={() => roleDetail && setCloningRole(roleDetail)}
+          onCreateRole={() => setIsCreateOpen(true)}
+          onDeleteRole={() => roleDetail && setDeletingRole(roleDetail)}
+          onEditRole={() => roleDetail && setEditingRole(roleDetail)}
+          onOpenMembers={() => roleDetail && setMembersRole(roleDetail)}
+          onScopeFilterChange={setScopeFilter}
+          onSelectRole={setSelectedRoleCode}
+          roleDetail={roleDetail}
+          roles={filteredRoles}
+          scopeFilter={scopeFilter}
+          scopeTabs={scopeTabs}
+          selectedRoleCode={selectedRoleCode}
+        />
+
+        {/* Desktop Top Scope Filter Chips & Create Action chuẩn Google Drive */}
+        <div className="hidden items-center justify-between gap-2.5 lg:flex">
+          <div className="flex min-w-0 items-center gap-1.5">
             <DrivePillTabs
               ariaLabel="Phạm vi vai trò"
               items={scopeTabs}
@@ -223,7 +322,7 @@ export function PermissionMatrixView() {
             {scopeFilter !== 'ALL_ROLES' && (
               <DriveResetFilterButton
                 onClick={() => setScopeFilter('ALL_ROLES')}
-                className="hidden sm:inline-flex"
+                className="inline-flex"
               />
             )}
           </div>
@@ -237,20 +336,20 @@ export function PermissionMatrixView() {
               size="pill-sm"
               title="Tạo vai trò mới"
               aria-label="Tạo vai trò mới"
-              className="shrink-0 px-3 shadow-2xs sm:px-4"
+              className="shrink-0 px-4 shadow-2xs"
             >
               <Plus className="size-4" />
-              <span className="sm:hidden">Tạo</span>
-              <span className="hidden sm:inline">Tạo vai trò mới</span>
+              <span>Tạo vai trò mới</span>
             </Button>
           )}
         </div>
 
         {/* Master-Detail 2-Column Layout */}
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Left Column: Role Selector & Master List */}
-          <div className="lg:col-span-4">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-6">
+          {/* Desktop Left Column: Sticky Role Selector & Master List */}
+          <div className="hidden lg:sticky lg:top-5 lg:col-span-4 lg:block">
             <RoleSidebarList
+              dirtyRoleCodes={dirtyRoleCodes}
               roles={filteredRoles}
               selectedRoleCode={selectedRoleCode}
               onSelectRole={setSelectedRoleCode}
@@ -259,7 +358,7 @@ export function PermissionMatrixView() {
           </div>
 
           {/* Right Column: Permission Matrix Details */}
-          <div className="space-y-4 lg:col-span-8">
+          <div className="space-y-3 lg:col-span-8 lg:space-y-4">
             {/* Role Header Banner */}
             <PermissionMatrixHeader
               roleDetail={roleDetail}
@@ -297,7 +396,7 @@ export function PermissionMatrixView() {
               matrixGroups={matrixGroups}
               matrixState={matrixState}
               canEditCurrentRole={canEditCurrentRole}
-              isLoading={isLoadingRoleDetail || isLoadingCatalog}
+              isLoading={isLoadingRoleDetail || !isActiveDetailReady || isLoadingCatalog}
               resourceSearch={resourceSearch}
               onToggleAction={handleToggleAction}
               onRowSelectAll={handleRowSelectAll}
@@ -310,11 +409,10 @@ export function PermissionMatrixView() {
 
       {/* Sticky Bottom Save Bar */}
       <PermissionMatrixSaveBar
+        canSaveChanges={isSystemAdmin || canUpdateMatrix}
+        dirtyRoles={dirtyRoles}
         isDirty={isDirty}
-        dirtyCount={matrixState.size}
-        roleName={roleDetail?.name}
         isPending={updateMutation.isPending}
-        canEditCurrentRole={canEditCurrentRole}
         onReset={handleReset}
         onSave={handleSave}
       />

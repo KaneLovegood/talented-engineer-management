@@ -15,6 +15,7 @@ import {
 import { FacultiesActionMenu } from './faculties-action-menu';
 
 interface FacultiesListModeProps {
+  canDelete?: boolean;
   canManage: boolean;
   canManageMajors: boolean;
   faculties: Faculty[];
@@ -28,6 +29,7 @@ interface FacultiesListModeProps {
 }
 
 export function FacultiesListMode({
+  canDelete,
   canManage,
   canManageMajors,
   faculties,
@@ -39,6 +41,7 @@ export function FacultiesListMode({
   sortDirection,
   sortField,
 }: FacultiesListModeProps) {
+  const canDeleteFaculty = canDelete ?? canManage;
   const [hoveredCode, setHoveredCode] = React.useState<string | null>(null);
   const [openMenuCode, setOpenMenuCode] = React.useState<string | null>(null);
   const [suppressedCode, setSuppressedCode] = React.useState<string | null>(null);
@@ -280,7 +283,7 @@ export function FacultiesListMode({
                           </SimpleTooltip>
                         )}
 
-                        {canManage && (
+                        {canDeleteFaculty && (
                           <SimpleTooltip content="Xóa khoa">
                             <button
                               type="button"
@@ -298,6 +301,7 @@ export function FacultiesListMode({
                       </div>
 
                       <FacultiesActionMenu
+                        canDelete={canDelete}
                         canManage={canManage}
                         canManageMajors={canManageMajors}
                         faculty={faculty}
