@@ -1,10 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 
-import { StaffStartHub } from './staff-start-hub';
-import { StudentDashboardContent } from './student-dashboard-content';
+const StaffStartHub = dynamic(() => import('./staff-start-hub').then((m) => m.StaffStartHub));
+const StudentDashboardContent = dynamic(() =>
+  import('./student-dashboard-content').then((m) => m.StudentDashboardContent),
+);
 
 export function DashboardView() {
   const { user } = useRbac();
