@@ -33,6 +33,14 @@ export function usePermissionMatrixResources(catalog: PermissionDefinition[] = [
       }
     }
 
+    if (!map.has('PROPOSAL')) {
+      map.set('PROPOSAL', {
+        label: RESOURCE_INFO.PROPOSAL.label,
+        description: RESOURCE_INFO.PROPOSAL.description,
+        actions: ['READ', 'CREATE', 'APPROVE'],
+      });
+    }
+
     if (!map.has('FACULTY')) {
       map.set('FACULTY', {
         label: RESOURCE_INFO.FACULTY.label,
@@ -45,6 +53,14 @@ export function usePermissionMatrixResources(catalog: PermissionDefinition[] = [
       map.set('MAJOR', {
         label: RESOURCE_INFO.MAJOR.label,
         description: RESOURCE_INFO.MAJOR.description,
+        actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
+      });
+    }
+
+    if (!map.has('STUDENT')) {
+      map.set('STUDENT', {
+        label: RESOURCE_INFO.STUDENT.label,
+        description: RESOURCE_INFO.STUDENT.description,
         actions: ['READ', 'CREATE', 'UPDATE', 'DELETE'],
       });
     }
@@ -71,9 +87,11 @@ export function usePermissionMatrixResources(catalog: PermissionDefinition[] = [
           label: val.label,
           description: val.description,
           actions:
-            key === 'PROGRAM_CYCLE' || key === 'PROGRAM'
+            key === 'PROGRAM_CYCLE'
               ? ['READ', 'CREATE', 'UPDATE', 'DELETE', 'APPROVE']
-              : ['READ', 'CREATE', 'UPDATE', 'DELETE'],
+              : key === 'PROPOSAL'
+                ? ['READ', 'CREATE', 'APPROVE']
+                : ['READ', 'CREATE', 'UPDATE', 'DELETE'],
         });
       }
     }
@@ -91,8 +109,14 @@ export function usePermissionMatrixResources(catalog: PermissionDefinition[] = [
   }, [catalog]);
 
   const matrixGroups: MatrixGroupItem[] = useMemo(() => {
-    const PROGRAM_RESOURCES = new Set(['PROGRAM', 'PROGRAM_CYCLE', 'CRITERIA', 'COORDINATOR']);
-    const ACADEMIC_UNIT_RESOURCES = new Set(['FACULTY', 'MAJOR']);
+    const PROGRAM_RESOURCES = new Set([
+      'PROGRAM',
+      'PROGRAM_CYCLE',
+      'PROPOSAL',
+      'CRITERIA',
+      'COORDINATOR',
+    ]);
+    const ACADEMIC_UNIT_RESOURCES = new Set(['FACULTY', 'MAJOR', 'STUDENT']);
     const CONFIG_RESOURCES = new Set(['SYSTEM_CONFIG', 'SEO_CONFIG']);
 
     const programList: DynamicResourceItem[] = [];
@@ -121,7 +145,7 @@ export function usePermissionMatrixResources(catalog: PermissionDefinition[] = [
       },
       {
         id: 'departments',
-        label: 'Khoa & Ngành',
+        label: 'Cơ cấu tổ chức',
         icon: Building2,
         resources: academicUnitList,
       },

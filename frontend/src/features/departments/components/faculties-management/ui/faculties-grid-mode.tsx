@@ -10,6 +10,7 @@ import { formatFacultyMajorsDisplay, getFacultyStatusMeta } from '../lib/faculti
 import { FacultiesActionMenu } from './faculties-action-menu';
 
 interface FacultiesGridModeProps {
+  canDelete?: boolean;
   canManage: boolean;
   canManageMajors: boolean;
   faculties: Faculty[];
@@ -21,6 +22,7 @@ interface FacultiesGridModeProps {
 }
 
 export function FacultiesGridMode({
+  canDelete,
   canManage,
   canManageMajors,
   faculties,
@@ -72,6 +74,7 @@ export function FacultiesGridMode({
 
                   <div className="-mr-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <FacultiesActionMenu
+                      canDelete={canDelete}
                       canManage={canManage}
                       canManageMajors={canManageMajors}
                       faculty={faculty}

@@ -16,6 +16,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { v7 as uuidv7 } from 'uuid';
 
+import { ADMIN_ROLE_CODES } from '../../auth/admin-roles.constants';
 import type { AuthUser } from '../../auth/auth.types';
 import { MinioStorageService } from '../../storage/minio-storage.service';
 import type { AchievementAttachmentResponse, UploadedFile } from '../achievement.types';
@@ -196,17 +197,7 @@ export class AchievementFileStorageService {
   }
 
   private assertCanUploadAttachment(user: AuthUser): void {
-    if (
-      !user.roleCodes.some((role) =>
-        [
-          'STUDENT',
-          'ACADEMIC_AFFAIRS_REPRESENTATIVE',
-          'FACULTY_ADMINISTRATOR',
-          'MAJOR_HEAD',
-          'KSTN_PROGRAM_COORDINATOR',
-        ].includes(role),
-      )
-    ) {
+    if (!user.roleCodes.some((role) => role === 'STUDENT' || ADMIN_ROLE_CODES.includes(role))) {
       throw new ForbiddenException('Bạn không có quyền tải tệp đính kèm.');
     }
   }

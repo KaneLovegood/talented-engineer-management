@@ -66,6 +66,7 @@ function canReadProgramForProposals(user: AuthUser, program: ProgramDocument): b
     user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
     user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
     user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
+    Boolean(user.permissions?.includes('PROPOSAL_APPROVE')) ||
     Boolean(user.permissions?.includes('PROGRAM_APPROVE'))
   ) {
     return true;
@@ -83,7 +84,7 @@ function canReadProgramForProposals(user: AuthUser, program: ProgramDocument): b
   }
   if (
     user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
-    user.programIds.includes(String(program._id))
+    (user.programIds.includes(String(program._id)) || user.majorCodes.includes(program.majorCode))
   ) {
     return true;
   }

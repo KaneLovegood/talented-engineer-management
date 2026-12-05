@@ -182,6 +182,8 @@ export function ProgramDetailView() {
             canCreateCycle={data.canCreateCycle}
             canDeleteProgram={data.canDeleteProgram}
             canEditProgram={data.canEditProgram}
+            canReadProposal={data.canReadProposal}
+            canSubmitProposal={data.canSubmitProposal}
             deletePending={mutations.deleteProgramMutation.isPending}
             hasAnyAction={data.hasAnyAction}
             isAcademicAffairs={data.isAcademicAffairs}

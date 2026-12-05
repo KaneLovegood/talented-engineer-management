@@ -300,7 +300,8 @@ export class ScoringAccessScope {
   async getRuleSetScopeFilter(user: AuthUser): Promise<Record<string, unknown>> {
     if (
       user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-      user.roleCodes.includes('SCHOOL_LEADERSHIP')
+      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
+      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE')
     ) {
       return {};
     }

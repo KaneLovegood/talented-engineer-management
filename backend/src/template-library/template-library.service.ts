@@ -226,7 +226,7 @@ export class TemplateLibraryService {
       (roles.has('FACULTY_ADMINISTRATOR') || roles.has('FACULTY_LEADERSHIP_REPRESENTATIVE'));
     const canManageMajor =
       scope.publicationScope === 'SECTOR' &&
-      roles.has('MAJOR_HEAD') &&
+      (roles.has('MAJOR_HEAD') || roles.has('KSTN_PROGRAM_COORDINATOR')) &&
       Boolean(scope.majorCode && user.majorCodes.includes(scope.majorCode.toUpperCase()));
     const inFacultyScope =
       scope.publicationScope === 'DEPARTMENT' &&

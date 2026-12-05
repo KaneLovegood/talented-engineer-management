@@ -9,6 +9,7 @@ import type { RoleItem } from '../types/roles.types';
 import { getRoleScopeBadge } from './permission-matrix-meta';
 
 interface RoleSidebarListProps {
+  dirtyRoleCodes?: ReadonlySet<string>;
   isLoading: boolean;
   onSelectRole: (roleCode: string) => void;
   roles: RoleItem[];
@@ -16,6 +17,7 @@ interface RoleSidebarListProps {
 }
 
 export function RoleSidebarList({
+  dirtyRoleCodes,
   roles,
   selectedRoleCode,
   onSelectRole,
@@ -65,6 +67,7 @@ export function RoleSidebarList({
 
     return filteredRoles.map((role) => {
       const isSelected = role.code === selectedRoleCode;
+      const isRoleDirty = Boolean(dirtyRoleCodes?.has(role.code));
       const scopeBadge = getRoleScopeBadge(role.scopeType);
 
       return (
@@ -75,7 +78,9 @@ export function RoleSidebarList({
           className={`group focus-visible:ring-accent relative flex w-full flex-col gap-1.5 rounded-xl border p-3 text-left transition-[background-color,border-color,color,box-shadow] focus-visible:ring-2 focus-visible:outline-none ${
             isSelected
               ? 'border-accent bg-accent-soft/25 text-fg ring-accent/30 shadow-2xs ring-1'
-              : 'border-line bg-surface hover:bg-surface-2/70 text-fg hover:border-slate-300'
+              : isRoleDirty
+                ? 'text-fg border-amber-300/80 bg-amber-50/35 hover:bg-amber-50/60 dark:border-amber-700/60 dark:bg-amber-950/20 dark:hover:bg-amber-950/35'
+                : 'border-line bg-surface hover:bg-surface-2/70 text-fg hover:border-slate-300'
           }`}
         >
           {/* Active marker line */}
@@ -98,6 +103,15 @@ export function RoleSidebarList({
                 {scopeBadge.label}
               </span>
             )}
+            {isRoleDirty && (
+              <span
+                title="Vai trò có thay đổi chưa lưu"
+                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100/90 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
+              >
+                <span className="size-1.5 rounded-full bg-amber-500" />
+                <span>Chưa lưu</span>
+              </span>
+            )}
           </div>
           <p className="text-fg-muted line-clamp-2 text-[11px] leading-normal">
             {role.description || 'Chưa có mô tả.'}
@@ -108,13 +122,19 @@ export function RoleSidebarList({
   };
 
   return (
-    <aside className="border-line bg-surface flex flex-col rounded-2xl border shadow-2xs">
+    <aside className="border-line bg-surface flex flex-col rounded-2xl border shadow-2xs lg:max-h-[calc(var(--drive-sheet-scroll-h,100dvh-6rem)-2.5rem)]">
       {/* Header */}
       <div className="border-line flex items-center justify-between border-b px-4 py-3.5">
         <div className="flex items-center gap-2">
           <Shield className="text-accent size-4.5" />
           <h2 className="text-fg text-sm font-semibold tracking-tight">Vai trò người dùng</h2>
         </div>
+        {dirtyRoleCodes && dirtyRoleCodes.size > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/90 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+            <span className="size-1.5 rounded-full bg-amber-500" />
+            <span>{dirtyRoleCodes.size} chưa lưu</span>
+          </span>
+        )}
       </div>
 
       {/* Search & Filter */}
@@ -143,7 +163,7 @@ export function RoleSidebarList({
       </div>
 
       {/* Role list items */}
-      <div className="max-h-[580px] flex-1 space-y-1.5 overflow-y-auto px-3.5 pb-3.5">
+      <div className="max-h-[580px] min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3.5 pb-3.5 lg:max-h-none">
         {renderRoleList()}
       </div>
     </aside>

@@ -25,6 +25,7 @@ describe('CycleApplications - remindUnsubmittedApplications', () => {
   it('sends reminder notifications to unsubmitted draft applications and resolves recipient IDs', async () => {
     const mockAccess = {
       requireManagedCycle: jest.fn().mockResolvedValue(cycleDoc),
+      requirePaperCycle: jest.fn().mockResolvedValue(cycleDoc),
       requireCycleInReadScope: jest.fn(),
       canManageProgram: jest.fn().mockReturnValue(true),
     };
@@ -106,6 +107,7 @@ describe('CycleApplications - remindUnsubmittedApplications', () => {
   it('returns count 0 if no unsubmitted applications found', async () => {
     const mockAccess = {
       requireManagedCycle: jest.fn().mockResolvedValue(cycleDoc),
+      requirePaperCycle: jest.fn().mockResolvedValue(cycleDoc),
     };
 
     const mockApplicationModel = {

@@ -61,10 +61,31 @@ describe('Academic Affairs program prioritization', () => {
     expect(
       isAcademicAffairsUser({
         ...baseUser,
+        permissions: ['PROPOSAL_APPROVE'],
+        roleCodes: ['FACULTY_ADMINISTRATOR'],
+      }),
+    ).toBe(true);
+    expect(
+      isAcademicAffairsUser({
+        ...baseUser,
+        permissions: ['PROPOSAL_READ'],
+        roleCodes: ['ACADEMIC_AFFAIRS_REPRESENTATIVE'],
+      }),
+    ).toBe(false);
+    expect(
+      isAcademicAffairsUser({
+        ...baseUser,
         permissions: ['PROGRAM_APPROVE'],
         roleCodes: ['FACULTY_ADMINISTRATOR'],
       }),
     ).toBe(true);
+    expect(
+      isSchoolLeadershipUser({
+        ...baseUser,
+        permissions: ['PROPOSAL_READ'],
+        roleCodes: ['SCHOOL_LEADERSHIP'],
+      }),
+    ).toBe(false);
     expect(
       isAcademicAffairsUser({
         ...baseUser,

@@ -4,7 +4,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import { type AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { RequireAnyPermission, RequirePermission } from '../auth/decorators/permissions.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { AddCoordinatorDto } from './dto/add-coordinator.dto';
 import { AssignCoordinatorDelegationDto } from './dto/assign-coordinator-delegation.dto';
@@ -41,7 +41,13 @@ export class UsersController {
   }
 
   @Get('creation-options')
-  @RequirePermission('USER_READ')
+  @RequireAnyPermission(
+    'USER_READ',
+    'USER_CREATE',
+    'COORDINATOR_READ',
+    'COORDINATOR_CREATE',
+    'COORDINATOR_UPDATE',
+  )
   getCreationOptions(@CurrentUser() user: AuthUser) {
     return this.usersService.getCreationOptions(user);
   }
@@ -75,7 +81,7 @@ export class UsersController {
   }
 
   @Get('search-share')
-  @RequirePermission('USER_READ')
+  @RequireAnyPermission('USER_READ', 'CRITERIA_READ', 'CRITERIA_UPDATE')
   searchShareUsers(@CurrentUser() user: AuthUser, @Query('q') query?: string) {
     return this.usersService.searchShareUsers(user, query);
   }

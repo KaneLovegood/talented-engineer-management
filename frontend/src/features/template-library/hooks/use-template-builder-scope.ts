@@ -35,7 +35,7 @@ export function useTemplateBuilderScope({
 }: UseTemplateBuilderScopeParams) {
   const roles = useMemo(() => user?.roleCodes ?? [], [user?.roleCodes]);
   const isMajorOnly =
-    roles.includes('MAJOR_HEAD') &&
+    (roles.includes('MAJOR_HEAD') || roles.includes('KSTN_PROGRAM_COORDINATOR')) &&
     !isSystemAdmin &&
     !roles.includes('SCHOOL_LEADERSHIP') &&
     !roles.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') &&

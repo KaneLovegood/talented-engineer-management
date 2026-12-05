@@ -652,6 +652,23 @@ export class ProgramClassesService {
     this.assertCanRead(user, program);
   }
 
+  private isCoordinatorInScope(
+    user: AuthUser,
+    program: ProgramRecord,
+    allowMajorFallbackWithAssignments: boolean,
+  ): boolean {
+    if (!user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
+      return false;
+    }
+    if (user.programIds.includes(program._id)) {
+      return true;
+    }
+    if (allowMajorFallbackWithAssignments || user.programIds.length === 0) {
+      return user.majorCodes.includes(program.majorCode);
+    }
+    return false;
+  }
+
   private assertCanRead(user: AuthUser, program: ProgramRecord) {
     const allowed =
       user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
@@ -661,8 +678,7 @@ export class ProgramClassesService {
         user.roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE')) &&
         user.facultyCodes.includes(program.facultyCode)) ||
       (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode)) ||
-      (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
-        user.programIds.includes(program._id));
+      this.isCoordinatorInScope(user, program, true);
     if (!allowed) {
       throw new ForbiddenException('Bạn không có quyền xem lớp của chương trình này.');
     }
@@ -672,8 +688,7 @@ export class ProgramClassesService {
     const allowed =
       user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
       (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode)) ||
-      (user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR') &&
-        user.programIds.includes(program._id));
+      this.isCoordinatorInScope(user, program, false);
     if (!allowed) {
       throw new ForbiddenException('Bạn không có quyền quản lý lớp của chương trình này.');
     }

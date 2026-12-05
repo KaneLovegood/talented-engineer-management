@@ -13,7 +13,9 @@ import { SimpleTooltip } from '@/components/ui/tooltip';
 import type { Student } from '@/features/departments/types/departments.types';
 
 interface MajorStudentsActionMenuProps {
-  canManage: boolean;
+  canDelete?: boolean;
+  canEdit?: boolean;
+  canManage?: boolean;
   isOpen?: boolean;
   onDelete: (student: Student) => void;
   onEdit: (student: Student) => void;
@@ -23,7 +25,9 @@ interface MajorStudentsActionMenuProps {
 }
 
 export function MajorStudentsActionMenu({
-  canManage,
+  canDelete,
+  canEdit,
+  canManage = false,
   isOpen,
   onDelete,
   onEdit,
@@ -31,6 +35,9 @@ export function MajorStudentsActionMenu({
   onView,
   student,
 }: MajorStudentsActionMenuProps) {
+  const allowEdit = canEdit ?? canManage;
+  const allowDelete = canDelete ?? canManage;
+
   return (
     <DropdownMenu open={isOpen} onOpenChange={onOpenChange}>
       <SimpleTooltip content="Thao tác khác">
@@ -66,21 +73,24 @@ export function MajorStudentsActionMenu({
           <span>Xem thông tin</span>
         </DropdownMenuItem>
 
-        {canManage ? (
+        {allowEdit ? (
+          <DropdownMenuItem
+            onClick={(event) => {
+              event.stopPropagation();
+              onEdit(student);
+            }}
+            className="rounded-xl px-3 py-2 text-xs sm:text-sm"
+          >
+            <Pencil
+              className="size-4 shrink-0 text-slate-500 dark:text-neutral-400"
+              aria-hidden="true"
+            />
+            <span>Chỉnh sửa</span>
+          </DropdownMenuItem>
+        ) : null}
+
+        {allowDelete ? (
           <>
-            <DropdownMenuItem
-              onClick={(event) => {
-                event.stopPropagation();
-                onEdit(student);
-              }}
-              className="rounded-xl px-3 py-2 text-xs sm:text-sm"
-            >
-              <Pencil
-                className="size-4 shrink-0 text-slate-500 dark:text-neutral-400"
-                aria-hidden="true"
-              />
-              <span>Chỉnh sửa</span>
-            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               destructive

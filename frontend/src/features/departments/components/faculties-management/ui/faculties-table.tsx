@@ -12,6 +12,8 @@ import { FacultiesGridMode } from './faculties-grid-mode';
 import { FacultiesListMode } from './faculties-list-mode';
 
 interface FacultiesTableProps {
+  canCreate?: boolean;
+  canDelete?: boolean;
   canManage: boolean;
   canManageMajors: boolean;
   faculties: Faculty[];
@@ -31,6 +33,8 @@ interface FacultiesTableProps {
 }
 
 export function FacultiesTable({
+  canCreate,
+  canDelete,
   canManage,
   canManageMajors,
   faculties,
@@ -70,7 +74,7 @@ export function FacultiesTable({
       );
     }
 
-    if (!canManage) {
+    if (!(canCreate ?? canManage)) {
       return null;
     }
 
@@ -124,6 +128,7 @@ export function FacultiesTable({
   return (
     <div className="flex min-h-0 flex-1 flex-col pt-1" aria-busy={isFetching}>
       <FacultiesGridMode
+        canDelete={canDelete}
         canManage={canManage}
         canManageMajors={canManageMajors}
         faculties={faculties}
@@ -136,6 +141,7 @@ export function FacultiesTable({
 
       {viewMode === 'list' && (
         <FacultiesListMode
+          canDelete={canDelete}
           canManage={canManage}
           canManageMajors={canManageMajors}
           faculties={faculties}

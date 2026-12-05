@@ -231,7 +231,8 @@ export function ScoringCriteriaView() {
   const canUpdateCriteria = canUpdate('CRITERIA');
   const canDeleteCriteria = canDelete('CRITERIA');
   const canDeactivateCriteria = canUpdateCriteria;
-  const canManageSystemTemplates = canCreateCriteria;
+  const canManageSystemTemplates =
+    Boolean(user?.roleCodes?.includes('SYSTEM_ADMINISTRATOR')) && canCreateCriteria;
 
   if (!hasReadPermission) {
     return <AccessDeniedView />;

@@ -1,11 +1,13 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Settings2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { PinnedPaginationFooter } from '@/components/ui/pagination';
 import { usePersistentViewMode, ViewModeSwitch } from '@/components/ui/view-mode-switch';
+import { getCurrentUser } from '@/features/auth/api/auth.api';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { rolesQueryOptions } from '@/features/roles/hooks/roles.queries';
 import { CoordinatorAssignmentDialog } from '@/features/users/components/coordinator-assignment-dialog';
@@ -15,14 +17,16 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
 
 import {
+  departmentQueryKeys,
   facultiesQueryOptions,
   lecturersQueryOptions,
   majorsQueryOptions,
 } from '../hooks/departments.queries';
-import type { Lecturer } from '../types/departments.types';
+import type { Faculty, Lecturer } from '../types/departments.types';
 import { AccountPermissionsDialog } from './account-permissions-dialog';
 import { FacultyLecturersFilterBar } from './faculty-lecturers-filter-bar';
 import { FacultyLecturersTable } from './faculty-lecturers-table';
+import { FacultyModal } from './faculty-modal';
 import { DEFAULT_ROLE_LABELS, type LecturerSortField } from './lecturers-management';
 
 interface FacultyLecturersViewProps {
@@ -42,14 +46,21 @@ export function FacultyLecturersView({
   userFacultyCodes = [],
   userMajorCodes = [],
 }: FacultyLecturersViewProps) {
-  const { canRead, canUpdate } = useRbac();
+  const queryClient = useQueryClient();
+  const { canCreate, canDelete, canRead, canUpdate } = useRbac();
   const canReadRoles = canRead('ROLE');
+  const canReadCoordinators = canRead('COORDINATOR');
   const canUpdateAccountPermissions = canUpdate('USER');
   const canUpdateCoordinator = canUpdate('COORDINATOR');
+  const canCreateMajor = canCreate('MAJOR');
+  const canUpdateMajor = canUpdate('MAJOR');
+  const canDeleteMajor = canDelete('MAJOR');
+  const canManageMajors = groupByMajor && (canCreateMajor || canUpdateMajor || canDeleteMajor);
+  const [isMajorModalOpen, setIsMajorModalOpen] = useState(false);
   const hasActionColumn = canUpdateAccountPermissions || canUpdateCoordinator;
   const coordinatorsQuery = useQuery({
     ...coordinatorsQueryOptions(),
-    enabled: canUpdateCoordinator,
+    enabled: canUpdateCoordinator && canReadCoordinators,
   });
   const coordinatorsById = useMemo(
     () =>
@@ -249,6 +260,18 @@ export function FacultyLecturersView({
     setPage(1);
   };
 
+  const managingFaculty = useMemo<Faculty | null>(() => {
+    const targetCode = effectiveFacultyCode ?? availableFaculties[0]?.code;
+    if (!targetCode) {
+      return null;
+    }
+    return (
+      faculties.find((f) => f.code === targetCode) ??
+      availableFaculties.find((f) => f.code === targetCode) ??
+      null
+    );
+  }, [availableFaculties, effectiveFacultyCode, faculties]);
+
   const showPagination =
     !(lecturersQuery.isLoading && lecturers.length === 0) &&
     lecturers.length > 0 &&
@@ -265,12 +288,26 @@ export function FacultyLecturersView({
         <div className="shrink-0 space-y-3">
           <FacultyLecturersFilterBar
             actions={
-              <ViewModeSwitch
-                label="Chế độ hiển thị giảng viên"
-                value={viewMode}
-                onChange={setViewMode}
-                className="hidden sm:flex"
-              />
+              <div className="flex items-center gap-2">
+                {canManageMajors && managingFaculty && (
+                  <Button
+                    type="button"
+                    variant="drive-primary"
+                    shape="pill"
+                    size="pill-sm"
+                    onClick={() => setIsMajorModalOpen(true)}
+                  >
+                    <Settings2 className="size-4" />
+                    <span>Quản lý ngành</span>
+                  </Button>
+                )}
+                <ViewModeSwitch
+                  label="Chế độ hiển thị giảng viên"
+                  value={viewMode}
+                  onChange={setViewMode}
+                  className="hidden sm:flex"
+                />
+              </div>
             }
             availableFaculties={availableFaculties}
             availableMajors={availableMajors}
@@ -373,6 +410,22 @@ export function FacultyLecturersView({
         coordinator={assigningCoordinator}
         isOpen={Boolean(assigningCoordinator)}
         onClose={() => setAssigningCoordinator(null)}
+      />
+      <FacultyModal
+        canCreateMajors={canCreateMajor}
+        canDeleteMajors={canDeleteMajor}
+        canManageFaculty={Boolean(
+          managingFaculty && canUpdate('FACULTY', { facultyCode: managingFaculty.code }),
+        )}
+        canManageMajors={canManageMajors}
+        canUpdateMajors={canUpdateMajor}
+        faculty={managingFaculty}
+        isOpen={isMajorModalOpen && Boolean(managingFaculty)}
+        onClose={() => setIsMajorModalOpen(false)}
+        onSuccess={() => {
+          void queryClient.invalidateQueries({ queryKey: departmentQueryKeys.all });
+          void getCurrentUser(true);
+        }}
       />
     </>
   );

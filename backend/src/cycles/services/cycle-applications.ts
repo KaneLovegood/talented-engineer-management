@@ -203,7 +203,7 @@ export class CycleApplications {
     cycleId: string,
     dto: { applicationIds?: string[]; customMessage?: string },
   ): Promise<{ remindedCount: number; message: string }> {
-    const cycle = await this.access.requireManagedCycle(user, cycleId);
+    const cycle = await this.access.requirePaperCycle(user, cycleId);
     const query: Record<string, any> = {
       evaluationCycleId: cycleId,
       status: 'DRAFT',

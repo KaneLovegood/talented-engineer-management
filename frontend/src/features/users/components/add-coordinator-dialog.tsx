@@ -18,7 +18,10 @@ interface AddCoordinatorDialogProps {
 
 export function AddCoordinatorDialog({ isOpen, onClose }: AddCoordinatorDialogProps) {
   const queryClient = useQueryClient();
-  const optionsQuery = useQuery(userCreationOptionsQueryOptions());
+  const optionsQuery = useQuery({
+    ...userCreationOptionsQueryOptions(),
+    enabled: isOpen,
+  });
   const options = optionsQuery.data;
 
   const [mode, setMode] = useState<'SELECT_EXISTING' | 'CREATE_NEW'>('SELECT_EXISTING');

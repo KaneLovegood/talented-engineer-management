@@ -52,12 +52,18 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/departments/students',
-    requiredPermission: 'MAJOR_READ',
+    requiredPermission: 'STUDENT_READ',
     roles: STAFF_ROLES,
   },
   {
     path: '/dashboard/departments',
-    requiredAnyPermissions: ['PROGRAM_READ', 'USER_READ', 'FACULTY_READ'],
+    requiredAnyPermissions: [
+      'PROGRAM_READ',
+      'USER_READ',
+      'FACULTY_READ',
+      'MAJOR_READ',
+      'STUDENT_READ',
+    ],
     roles: STAFF_ROLES,
   },
   {
@@ -123,7 +129,7 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
   },
   {
     path: '/dashboard/final-results',
-    requiredPermission: 'PROGRAM_CYCLE_READ',
+    requiredAnyPermissions: ['PROPOSAL_READ', 'PROPOSAL_APPROVE'],
     roles: STAFF_ROLES,
   },
   {
@@ -241,12 +247,6 @@ export function canAccessDashboardPath(
 
   if (!Array.isArray(userPermissions)) {
     return false;
-  }
-
-  if (permission.path === '/dashboard/final-results') {
-    return (
-      userPermissions.includes('PROGRAM_CYCLE_READ') || userPermissions.includes('PROGRAM_APPROVE')
-    );
   }
 
   const hasRequiredPermission =

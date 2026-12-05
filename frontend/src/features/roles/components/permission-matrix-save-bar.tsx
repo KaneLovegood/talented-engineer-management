@@ -4,53 +4,72 @@ import { Lock, RotateCcw, Save } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
+import type { DirtyRoleSummary } from '../hooks/use-permission-matrix-state';
+
 interface PermissionMatrixSaveBarProps {
-  canEditCurrentRole: boolean;
-  dirtyCount: number;
+  canSaveChanges: boolean;
+  dirtyRoles: DirtyRoleSummary[];
   isDirty: boolean;
   isPending: boolean;
   onReset: () => void;
   onSave: () => void;
-  roleName?: string;
 }
 
 export function PermissionMatrixSaveBar({
+  canSaveChanges,
+  dirtyRoles,
   isDirty,
-  dirtyCount,
-  roleName,
   isPending,
-  canEditCurrentRole,
   onReset,
   onSave,
 }: PermissionMatrixSaveBarProps) {
-  if (!isDirty || !canEditCurrentRole) {
+  if (!isDirty || !canSaveChanges || dirtyRoles.length === 0) {
     return null;
   }
 
+  const isMultiple = dirtyRoles.length > 1;
+  const singleRole = dirtyRoles[0];
+  const roleNamesSummary = dirtyRoles.map((r) => r.roleName).join(', ');
+
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-5 border-line bg-surface/95 ring-accent/20 fixed bottom-6 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 items-center justify-between gap-4 rounded-2xl border p-3.5 shadow-2xl ring-1 backdrop-blur-md duration-200 sm:px-5">
-      <div className="flex min-w-0 items-center gap-3">
-        <div className="bg-accent-soft/50 text-accent grid size-8.5 shrink-0 place-items-center rounded-xl">
-          <Lock className="size-4.5" />
+    <div
+      role="region"
+      aria-label="Lưu thay đổi phân quyền"
+      className="animate-in fade-in slide-in-from-bottom-5 border-line bg-surface/95 ring-accent/20 fixed inset-x-0 bottom-0 z-40 flex flex-col gap-2.5 rounded-t-2xl border-t px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-2xl ring-1 backdrop-blur-md duration-200 sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[calc(100%-2rem)] sm:max-w-2xl sm:-translate-x-1/2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:rounded-2xl sm:border sm:px-5 sm:py-3.5"
+    >
+      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+        <div className="bg-accent-soft/50 text-accent grid size-8 shrink-0 place-items-center rounded-xl sm:size-8.5">
+          <Lock className="size-4 sm:size-4.5" />
         </div>
         <div className="min-w-0">
           <p className="text-fg text-xs leading-tight font-bold">
-            Có thay đổi chưa lưu ({dirtyCount} quyền được chọn)
+            {isMultiple
+              ? `Có thay đổi chưa lưu ở ${dirtyRoles.length} vai trò`
+              : `Có thay đổi chưa lưu (${singleRole.permissionCount} quyền được chọn)`}
           </p>
-          <p className="text-fg-muted truncate text-[11px]">
-            Cho vai trò: <strong className="text-fg font-semibold">{roleName}</strong>
+          <p title={roleNamesSummary} className="text-fg-muted truncate text-[11px]">
+            {isMultiple ? (
+              <>
+                Gồm: <strong className="text-fg font-semibold">{roleNamesSummary}</strong>
+              </>
+            ) : (
+              <>
+                Cho vai trò:{' '}
+                <strong className="text-fg font-semibold">{singleRole.roleName}</strong>
+              </>
+            )}
           </p>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="grid grid-cols-[auto_1fr] items-center gap-2 sm:flex sm:shrink-0">
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={onReset}
           disabled={isPending}
-          className="border-line bg-surface text-fg hover:bg-surface-2 gap-1.5 rounded-xl px-3 text-xs font-semibold"
+          className="border-line bg-surface text-fg hover:bg-surface-2 h-11 gap-1.5 rounded-xl px-3.5 text-xs font-semibold sm:h-9 sm:px-3"
         >
           <RotateCcw className="size-3.5" />
           <span>Hoàn tác</span>
@@ -61,10 +80,16 @@ export function PermissionMatrixSaveBar({
           size="sm"
           onClick={onSave}
           disabled={isPending}
-          className="bg-accent hover:bg-accent-strong text-accent-on gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs"
+          className="bg-accent hover:bg-accent-strong text-accent-on h-11 gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs sm:h-9"
         >
           <Save className="size-3.5" />
-          <span>{isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+          <span>
+            {isPending
+              ? 'Đang lưu...'
+              : isMultiple
+                ? `Lưu tất cả (${dirtyRoles.length})`
+                : 'Lưu thay đổi'}
+          </span>
         </Button>
       </div>
     </div>

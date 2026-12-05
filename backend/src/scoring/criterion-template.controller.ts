@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+import { ADMIN_ROLE_CODES } from '../auth/admin-roles.constants';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequirePermission } from '../auth/decorators/permissions.decorator';
@@ -22,25 +23,23 @@ import type { CriterionTemplateResponse } from './scoring.types';
 @ApiTags('Scoring Criterion Templates')
 @ApiBearerAuth('bearer-auth')
 @Controller('scoring/criterion-templates')
+@Roles(...ADMIN_ROLE_CODES)
 export class CriterionTemplateController {
   constructor(private readonly templates: CriterionTemplateService) {}
 
   @Get()
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
   @RequirePermission('CRITERIA_READ')
   list(@CurrentUser() user: AuthUser): Promise<CriterionTemplateResponse[]> {
     return this.templates.list(user);
   }
 
   @Get(':id')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR')
   @RequirePermission('CRITERIA_READ')
   get(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<CriterionTemplateResponse> {
     return this.templates.get(user, id);
   }
 
   @Post()
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
   @RequirePermission('CRITERIA_CREATE')
   create(
     @CurrentUser() user: AuthUser,
@@ -50,7 +49,6 @@ export class CriterionTemplateController {
   }
 
   @Put(':id')
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
   @RequirePermission('CRITERIA_UPDATE')
   update(
     @CurrentUser() user: AuthUser,
@@ -62,7 +60,6 @@ export class CriterionTemplateController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Roles('MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR')
   @RequirePermission('CRITERIA_DELETE')
   remove(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<null> {
     return this.templates.remove(user, id);

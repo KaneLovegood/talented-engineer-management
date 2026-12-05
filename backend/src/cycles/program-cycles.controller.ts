@@ -72,7 +72,7 @@ export class ProgramCyclesController {
   }
 
   @Get('proposals')
-  @RequireAnyPermission('PROGRAM_CYCLE_READ', 'PROGRAM_APPROVE')
+  @RequireAnyPermission('PROPOSAL_READ', 'PROPOSAL_APPROVE')
   listProposals(@CurrentUser() user: AuthUser) {
     return this.cyclesService.listCycleProposals(user);
   }
@@ -207,7 +207,7 @@ export class ProgramCyclesController {
   }
 
   @Get(':id/proposal')
-  @RequirePermission('PROGRAM_CYCLE_READ')
+  @RequireAnyPermission('PROPOSAL_READ', 'PROPOSAL_APPROVE')
   getProposal(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -216,7 +216,7 @@ export class ProgramCyclesController {
   }
 
   @Post(':id/proposal/submit')
-  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  @RequirePermission('PROPOSAL_CREATE')
   submitProposal(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -226,7 +226,7 @@ export class ProgramCyclesController {
   }
 
   @Post(':id/proposal/forward-to-rector')
-  @RequireAnyPermission('PROGRAM_CYCLE_APPROVE', 'PROGRAM_APPROVE')
+  @RequirePermission('PROPOSAL_APPROVE')
   forwardProposal(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -236,7 +236,7 @@ export class ProgramCyclesController {
   }
 
   @Post(':id/proposal/rector-decision')
-  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  @RequirePermission('PROPOSAL_APPROVE')
   decideProposal(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -246,7 +246,7 @@ export class ProgramCyclesController {
   }
 
   @Post(':id/proposal/return-result')
-  @RequireAnyPermission('PROGRAM_CYCLE_APPROVE', 'PROGRAM_APPROVE')
+  @RequirePermission('PROPOSAL_APPROVE')
   returnProposalResult(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -256,7 +256,7 @@ export class ProgramCyclesController {
   }
 
   @Post(':id/proposal/publish')
-  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  @RequireAnyPermission('PROPOSAL_CREATE', 'PROPOSAL_APPROVE')
   publishProposal(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,

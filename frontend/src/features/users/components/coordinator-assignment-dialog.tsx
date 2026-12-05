@@ -227,7 +227,10 @@ export function CoordinatorAssignmentDialog({
   isOpen,
   onClose,
 }: CoordinatorAssignmentDialogProps) {
-  const optionsQuery = useQuery(userCreationOptionsQueryOptions());
+  const optionsQuery = useQuery({
+    ...userCreationOptionsQueryOptions(),
+    enabled: isOpen && Boolean(coordinator),
+  });
   const options = optionsQuery.data;
 
   if (!isOpen || !coordinator) {

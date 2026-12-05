@@ -11,6 +11,8 @@ interface ProgramDetailActionsProps {
   canCreateCycle?: boolean;
   canDeleteProgram: boolean;
   canEditProgram: boolean;
+  canReadProposal?: boolean;
+  canSubmitProposal?: boolean;
   deletePending: boolean;
   hasAnyAction?: boolean;
   isAcademicAffairs: boolean;
@@ -41,13 +43,15 @@ export function ProgramDetailActions({
   activeAdmissionCycle,
   canDeleteProgram,
   canEditProgram,
+  canReadProposal,
+  canSubmitProposal,
   deletePending,
-  isAcademicAffairs,
+  isAcademicAffairs: _isAcademicAffairs,
   isActive,
   isEditing,
   isFaculty,
   isSaving,
-  isSchoolLeadership,
+  isSchoolLeadership: _isSchoolLeadership,
   isStudent,
   isSystemAdmin = false,
   onCancelEdit,
@@ -99,9 +103,11 @@ export function ProgramDetailActions({
   }
 
   const canActAsFaculty = isSystemAdmin || isFaculty;
+  const canSeeProposalState = canReadProposal ?? canActAsFaculty;
+  const canSubmitProposalAction = canSubmitProposal ?? canActAsFaculty;
 
   let proposalActionsNode = null;
-  if (activeAdmissionCycle && !isStudent && canActAsFaculty) {
+  if (activeAdmissionCycle && !isStudent && canActAsFaculty && canSeeProposalState) {
     if (
       proposalStatus === 'SUBMITTED_TO_RECTOR' ||
       proposalStatus === 'SUBMITTED_TO_ACADEMIC_AFFAIRS'
@@ -131,7 +137,10 @@ export function ProgramDetailActions({
           Chờ Phòng Đào tạo trả kết quả
         </Button>
       );
-    } else if (proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED') {
+    } else if (
+      (proposalStatus === 'DRAFT' || proposalStatus === 'REJECTED') &&
+      canSubmitProposalAction
+    ) {
       proposalActionsNode = (
         <Button
           variant="drive-primary"

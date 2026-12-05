@@ -283,9 +283,9 @@ export function CycleApplicationsSection({
     />
   );
 
-  const canShowPaperAdd = Boolean(
-    cycle.allowPaperSubmission && hasUpdatePermission && !isCycleEnded,
-  );
+  const canManagePaper = hasApprovalPermission && !isCycleEnded;
+  const canRemind = (hasUpdatePermission || hasApprovalPermission) && !isCycleEnded;
+  const canShowPaperAdd = Boolean(cycle.allowPaperSubmission && canManagePaper);
   const filterActions =
     canShowPaperAdd || activeCycleTab === 'APPLICATIONS' ? (
       <CycleApplicationsFilterActions
@@ -319,7 +319,7 @@ export function CycleApplicationsSection({
           pendingCount={list.pendingCount}
           decidedCount={list.decidedCount}
           unsubmittedCount={endSummaryQuery.data?.unsubmittedCount}
-          onOpenRemindAll={isCycleEnded ? undefined : () => handleOpenRemindModal()}
+          onOpenRemindAll={canRemind ? () => handleOpenRemindModal() : undefined}
           onActiveCycleTabChange={setActiveCycleTab}
           onAppListTabChange={(tab) => {
             filters.setAppListTab(tab);
@@ -360,7 +360,7 @@ export function CycleApplicationsSection({
             criterionDisplayFields={list.criterionDisplayFields}
             criterionSubmissionByAppId={list.criterionSubmissionByAppId}
             cycleId={cycleId}
-            hasUpdatePermission={hasUpdatePermission}
+            hasUpdatePermission={canManagePaper}
             isFullViewport={isFullViewport}
             readyForClassIds={list.readyForClassIds}
             onQuickFinish={(appId) => quickFinishMutation.mutate(appId)}
@@ -406,7 +406,7 @@ export function CycleApplicationsSection({
             viewMode={viewMode}
             visibleApps={list.visibleApps}
             isCycleEnded={isCycleEnded}
-            onOpenRemindModal={isCycleEnded ? undefined : handleOpenRemindModal}
+            onOpenRemindModal={canRemind ? handleOpenRemindModal : undefined}
           />
         ) : (
           <div className={isFullViewport ? 'min-h-0 flex-1 overflow-y-auto' : ''}>
