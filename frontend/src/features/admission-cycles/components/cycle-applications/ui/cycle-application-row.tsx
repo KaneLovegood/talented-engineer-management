@@ -100,8 +100,8 @@ export function CycleApplicationRow({
       }`}
     >
       {/* Sinh viên kèm chấm trạng thái */}
-      <td className="px-4 py-2.5 text-left">
-        <div className="flex items-start gap-2.5">
+      <td className="overflow-hidden px-4 py-2.5 text-left">
+        <div className="flex min-w-0 items-start gap-2.5">
           <div className="pt-1.5">
             <SimpleTooltip content={state.dotLabel}>
               <span
@@ -122,26 +122,26 @@ export function CycleApplicationRow({
       </td>
 
       {/* Hình thức nộp */}
-      <td className="px-4 py-2.5 text-left whitespace-nowrap">
+      <td className="overflow-hidden px-4 py-2.5 text-left whitespace-nowrap">
         {state.isPaper ? (
-          <div>
-            <div className="text-xs font-medium text-amber-700 sm:text-sm dark:text-amber-400">
+          <div className="min-w-0">
+            <div className="truncate text-xs font-medium text-amber-700 sm:text-sm dark:text-amber-400">
               Nộp giấy
             </div>
-            <div className="text-xs text-slate-500 dark:text-neutral-400">
+            <div className="truncate text-xs text-slate-500 dark:text-neutral-400">
               {state.isPaperReceived ? 'Đã nhận' : 'Chờ nộp'}
             </div>
           </div>
         ) : (
-          <span className="text-xs font-medium text-slate-700 sm:text-sm dark:text-neutral-300">
+          <span className="block truncate text-xs font-medium text-slate-700 sm:text-sm dark:text-neutral-300">
             Trực tuyến
           </span>
         )}
       </td>
 
       {/* Thời điểm nộp */}
-      <td className="px-4 py-2.5 text-left whitespace-nowrap">
-        <div className="max-w-full">
+      <td className="overflow-hidden px-4 py-2.5 text-left whitespace-nowrap">
+        <div className="max-w-full min-w-0">
           <div className="truncate text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100">
             {state.submittedDate || state.formattedSubmittedAt}
           </div>
@@ -155,11 +155,13 @@ export function CycleApplicationRow({
 
       {/* Các trường đã nộp của tiêu chí đang lọc */}
       {isCriterionMode && (
-        <td className="px-4 py-2.5 text-left" onClick={(e) => e.stopPropagation()}>
-          <CycleCriterionEvidence
-            key={selectedCriterion?.code}
-            submission={state.criterionSubmission}
-          />
+        <td className="overflow-hidden px-4 py-2.5 text-left" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full min-w-0">
+            <CycleCriterionEvidence
+              key={selectedCriterion?.code}
+              submission={state.criterionSubmission}
+            />
+          </div>
         </td>
       )}
       {isCriterionMode &&
@@ -167,14 +169,14 @@ export function CycleApplicationRow({
           criterionEntries.map((entry) => (
             <td
               key={entry.key}
-              className="px-4 py-2.5 text-left text-xs font-medium text-slate-800 sm:text-sm dark:text-neutral-200"
+              className="overflow-hidden px-4 py-2.5 text-left text-xs font-medium text-slate-800 sm:text-sm dark:text-neutral-200"
               title={entry.text}
             >
               <span className="block truncate">{entry.text}</span>
             </td>
           ))
         ) : (
-          <td className="px-4 py-2.5 text-left text-xs text-slate-700 sm:text-sm dark:text-neutral-300">
+          <td className="overflow-hidden px-4 py-2.5 text-left text-xs text-slate-700 sm:text-sm dark:text-neutral-300">
             <span
               className="block truncate font-medium"
               title={state.criterionSubmission?.title || 'Đã nộp'}
@@ -187,7 +189,7 @@ export function CycleApplicationRow({
             </span>
             {(app as any).criterionFileCount > 0 ||
             (state.criterionSubmission?.files?.length ?? 0) > 0 ? (
-              <span className="mt-0.5 block text-xs text-slate-500 dark:text-neutral-400">
+              <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-neutral-400">
                 {`${
                   (app as any).criterionFileCount ?? state.criterionSubmission?.files?.length ?? 0
                 } tệp minh chứng`}
@@ -197,9 +199,9 @@ export function CycleApplicationRow({
         ))}
 
       {/* Điểm tổng kết / điểm tiêu chí khi đang lọc */}
-      <td className="px-4 py-2.5 text-left whitespace-nowrap">
+      <td className="overflow-hidden px-4 py-2.5 text-left whitespace-nowrap">
         {state.scoreValue !== null ? (
-          <div className="inline-flex flex-wrap items-center gap-1.5">
+          <div className="inline-flex max-w-full flex-wrap items-center gap-1.5">
             <span className="bg-accent-soft text-accent inline-flex items-center rounded-lg px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums sm:text-sm">
               {state.scoreValue}
             </span>
@@ -216,23 +218,24 @@ export function CycleApplicationRow({
 
       {/* Trạng thái: chỉ hiển thị khi không phải tab Chưa duyệt */}
       {showStatusColumn && (
-        <td className="px-4 py-2.5 text-left whitespace-nowrap">
+        <td className="overflow-hidden px-4 py-2.5 text-left whitespace-nowrap">
           {isCriterionMode ? (
             <span
-              title={state.criterionSubmission?.reviewerComment || undefined}
-              className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${state.criterionReviewStatusClass}`}
+              title={state.criterionSubmission?.reviewerComment || state.criterionReviewStatusText}
+              className={`inline-block max-w-full truncate rounded-full px-2.5 py-0.5 text-xs font-semibold ${state.criterionReviewStatusClass}`}
             >
               {state.criterionReviewStatusText}
             </span>
           ) : (
-            <div className="inline-flex flex-col items-start gap-1">
+            <div className="inline-flex max-w-full flex-col items-start gap-1">
               <span
-                className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${state.statusBadgeClass}`}
+                title={state.statusLabel}
+                className={`inline-block max-w-full truncate rounded-full px-2.5 py-0.5 text-xs font-semibold ${state.statusBadgeClass}`}
               >
                 {state.statusLabel}
               </span>
               {app.requiresCriteriaResubmission && (
-                <span className="rounded-full border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
+                <span className="max-w-full truncate rounded-full border border-orange-200 bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
                   Cần nộp lại tiêu chí
                 </span>
               )}

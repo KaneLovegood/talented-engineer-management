@@ -151,10 +151,10 @@ export function CycleApplicationsTable({
     900,
     220 +
       136 +
-      156 +
-      136 +
+      164 +
+      144 +
       (showStatusColumn ? 164 : 0) +
-      (isCriterionMode ? 124 + criterionFieldCount * 168 : 0) +
+      (isCriterionMode ? 224 + criterionFieldCount * 168 : 0) +
       actionColumnWidth,
   );
 
@@ -346,8 +346,8 @@ export function CycleApplicationsTable({
                   <colgroup>
                     <col />
                     <col className="w-[136px]" />
-                    <col className="w-[156px]" />
-                    {isCriterionMode && <col className="w-[124px]" />}
+                    <col className="w-[164px]" />
+                    {isCriterionMode && <col className="w-[224px]" />}
                     {isCriterionMode &&
                       (criterionDisplayFields.length > 0 ? (
                         criterionDisplayFields.map((field: any) => (
@@ -356,7 +356,7 @@ export function CycleApplicationsTable({
                       ) : (
                         <col className="w-[168px]" />
                       ))}
-                    <col className="w-[136px]" />
+                    <col className="w-[144px]" />
                     {showStatusColumn && <col className="w-[164px]" />}
                     <col style={{ width: `${actionColumnWidth}px` }} />
                   </colgroup>
@@ -403,25 +403,29 @@ export function CycleApplicationsTable({
                               <th
                                 key={field?.code || field?.key}
                                 scope="col"
-                                className="px-4 py-2.5 text-left whitespace-nowrap"
+                                className="overflow-hidden px-4 py-2.5 text-left whitespace-nowrap"
                                 title={selectedCriterion?.name}
                               >
                                 {attrKey ? (
                                   <button
                                     type="button"
                                     onClick={() => onSort(attrColumn)}
-                                    className="group/sort -ml-2 inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-left text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
+                                    className="group/sort -ml-2 inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-full px-2 py-1 text-left text-xs font-semibold whitespace-nowrap transition-colors select-none sm:text-sm"
                                     title={`Sắp xếp theo ${label || 'nội dung nộp'}`}
                                   >
-                                    <span className="truncate">{label || 'Nội dung nộp'}</span>
+                                    <span className="min-w-0 truncate">
+                                      {label || 'Nội dung nộp'}
+                                    </span>
                                     <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap">
                                       {field.required && <span className="text-rose-500">*</span>}
                                       {renderTableSortIcon(attrColumn)}
                                     </span>
                                   </button>
                                 ) : (
-                                  <span className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap">
-                                    <span className="truncate">{label || 'Nội dung nộp'}</span>
+                                  <span className="inline-flex max-w-full min-w-0 items-center gap-0.5 overflow-hidden whitespace-nowrap">
+                                    <span className="min-w-0 truncate">
+                                      {label || 'Nội dung nộp'}
+                                    </span>
                                     {field.required && (
                                       <span className="ml-0.5 shrink-0 text-rose-500">*</span>
                                     )}

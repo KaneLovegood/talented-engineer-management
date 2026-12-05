@@ -119,127 +119,131 @@ export function ProposalCandidatesSection({
             role="table"
             aria-label="Bảng sinh viên đề xuất phê duyệt"
           >
-            <DriveListHeader role="row" className={TABLE_GRID_COLS}>
-              <div role="columnheader" className="text-center">
-                STT
-              </div>
-              <div role="columnheader">Sinh viên</div>
-              <div role="columnheader">Lớp & Ngành</div>
-              <div role="columnheader" className="text-center">
-                Học tập
-              </div>
-              <div role="columnheader" className="text-center">
-                Rèn luyện
-              </div>
-              <div role="columnheader">Ngoại ngữ & Thành tích</div>
-              <div role="columnheader" className="text-right">
-                Xem
-              </div>
-            </DriveListHeader>
+            <div className="overflow-x-auto">
+              <div className="min-w-[780px]">
+                <DriveListHeader role="row" className={TABLE_GRID_COLS}>
+                  <div role="columnheader" className="text-center">
+                    STT
+                  </div>
+                  <div role="columnheader">Sinh viên</div>
+                  <div role="columnheader">Lớp & Ngành</div>
+                  <div role="columnheader" className="text-center">
+                    Học tập
+                  </div>
+                  <div role="columnheader" className="text-center">
+                    Rèn luyện
+                  </div>
+                  <div role="columnheader">Ngoại ngữ & Thành tích</div>
+                  <div role="columnheader" className="text-right">
+                    Xem
+                  </div>
+                </DriveListHeader>
 
-            <div className="w-full">
-              {filteredCandidates.map((candidate, index) => {
-                const stt = candidate.stt || index + 1;
-                const academic = cleanText(candidate.academicScore) || '—';
-                const conduct = cleanText(candidate.conductScore) || '—';
-                const extraInfo = [
-                  cleanText(candidate.languageCert),
-                  cleanText(candidate.researchAchievements),
-                  cleanText(candidate.note),
-                ]
-                  .filter(Boolean)
-                  .join(' · ');
+                <div className="w-full">
+                  {filteredCandidates.map((candidate, index) => {
+                    const stt = candidate.stt || index + 1;
+                    const academic = cleanText(candidate.academicScore) || '—';
+                    const conduct = cleanText(candidate.conductScore) || '—';
+                    const extraInfo = [
+                      cleanText(candidate.languageCert),
+                      cleanText(candidate.researchAchievements),
+                      cleanText(candidate.note),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
 
-                return (
-                  <DriveListRow
-                    key={candidate.id || candidate.studentCode || index}
-                    role="row"
-                    tabIndex={0}
-                    onClick={() => onInspectCandidate(candidate)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        onInspectCandidate(candidate);
-                      }
-                    }}
-                    className={TABLE_GRID_COLS}
-                  >
-                    <div
-                      role="cell"
-                      className="text-center font-mono text-xs text-slate-500 tabular-nums dark:text-neutral-400"
-                    >
-                      {stt}
-                    </div>
-
-                    <div role="cell" className="flex min-w-0 items-center gap-2.5 pr-2">
-                      <span
-                        aria-hidden="true"
-                        className="bg-drive-blue-container text-drive-blue-on-container flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
-                      >
-                        {getInitials(candidate.name)}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="group-hover:text-accent truncate text-xs font-semibold text-slate-900 transition-colors sm:text-sm dark:text-neutral-100">
-                          {candidate.name}
-                        </p>
-                        <p className="truncate font-mono text-xs text-slate-500 dark:text-neutral-400">
-                          {candidate.studentCode}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div role="cell" className="min-w-0 pr-2">
-                      <p className="truncate text-xs font-medium text-slate-800 sm:text-sm dark:text-neutral-200">
-                        {cleanText(candidate.className) || '—'}
-                      </p>
-                      <p className="truncate text-xs text-slate-500 dark:text-neutral-400">
-                        {cleanText(candidate.major) || '—'}
-                      </p>
-                    </div>
-
-                    <div
-                      role="cell"
-                      className="text-center font-mono text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100"
-                    >
-                      {academic}
-                    </div>
-
-                    <div
-                      role="cell"
-                      className="text-center font-mono text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100"
-                    >
-                      {conduct}
-                    </div>
-
-                    <div role="cell" className="min-w-0 pr-2">
-                      <p
-                        title={extraInfo || undefined}
-                        className="truncate text-xs text-slate-600 dark:text-neutral-300"
-                      >
-                        {extraInfo || (
-                          <span className="text-slate-400 dark:text-neutral-500">—</span>
-                        )}
-                      </p>
-                    </div>
-
-                    <div role="cell" className="flex items-center justify-end">
-                      <SimpleTooltip content="Xem hồ sơ sinh viên">
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
+                    return (
+                      <DriveListRow
+                        key={candidate.id || candidate.studentCode || index}
+                        role="row"
+                        tabIndex={0}
+                        onClick={() => onInspectCandidate(candidate)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
                             onInspectCandidate(candidate);
-                          }}
-                          aria-label={`Xem hồ sơ ${candidate.name}`}
-                          className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                          }
+                        }}
+                        className={TABLE_GRID_COLS}
+                      >
+                        <div
+                          role="cell"
+                          className="text-center font-mono text-xs text-slate-500 tabular-nums dark:text-neutral-400"
                         >
-                          <Eye className="size-4" aria-hidden="true" />
-                        </button>
-                      </SimpleTooltip>
-                    </div>
-                  </DriveListRow>
-                );
-              })}
+                          {stt}
+                        </div>
+
+                        <div role="cell" className="flex min-w-0 items-center gap-2.5 pr-2">
+                          <span
+                            aria-hidden="true"
+                            className="bg-drive-blue-container text-drive-blue-on-container flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+                          >
+                            {getInitials(candidate.name)}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="group-hover:text-accent truncate text-xs font-semibold text-slate-900 transition-colors sm:text-sm dark:text-neutral-100">
+                              {candidate.name}
+                            </p>
+                            <p className="truncate font-mono text-xs text-slate-500 dark:text-neutral-400">
+                              {candidate.studentCode}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div role="cell" className="min-w-0 pr-2">
+                          <p className="truncate text-xs font-medium text-slate-800 sm:text-sm dark:text-neutral-200">
+                            {cleanText(candidate.className) || '—'}
+                          </p>
+                          <p className="truncate text-xs text-slate-500 dark:text-neutral-400">
+                            {cleanText(candidate.major) || '—'}
+                          </p>
+                        </div>
+
+                        <div
+                          role="cell"
+                          className="min-w-0 truncate text-center font-mono text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100"
+                        >
+                          {academic}
+                        </div>
+
+                        <div
+                          role="cell"
+                          className="min-w-0 truncate text-center font-mono text-xs font-semibold text-slate-900 tabular-nums sm:text-sm dark:text-neutral-100"
+                        >
+                          {conduct}
+                        </div>
+
+                        <div role="cell" className="min-w-0 pr-2">
+                          <p
+                            title={extraInfo || undefined}
+                            className="truncate text-xs text-slate-600 dark:text-neutral-300"
+                          >
+                            {extraInfo || (
+                              <span className="text-slate-400 dark:text-neutral-500">—</span>
+                            )}
+                          </p>
+                        </div>
+
+                        <div role="cell" className="flex items-center justify-end">
+                          <SimpleTooltip content="Xem hồ sơ sinh viên">
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onInspectCandidate(candidate);
+                              }}
+                              aria-label={`Xem hồ sơ ${candidate.name}`}
+                              className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                            >
+                              <Eye className="size-4" aria-hidden="true" />
+                            </button>
+                          </SimpleTooltip>
+                        </div>
+                      </DriveListRow>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </DriveList>
 
