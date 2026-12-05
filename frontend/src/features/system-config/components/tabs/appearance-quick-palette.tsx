@@ -80,9 +80,11 @@ function Swatch({
 export function AppearanceQuickPalette({
   theme,
   onChange,
+  columnsClassName = 'grid-cols-4 gap-2.5 sm:grid-cols-6 lg:grid-cols-8',
 }: {
   theme: AppearanceTheme;
   onChange: (theme: AppearanceTheme) => void;
+  columnsClassName?: string;
 }) {
   const currentMode = detectPaletteMode(theme);
   const activePresetId = detectActivePresetId(theme, currentMode);
@@ -137,7 +139,7 @@ export function AppearanceQuickPalette({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6 lg:grid-cols-8">
+      <div className={`grid ${columnsClassName}`}>
         {CHROME_PALETTES.map((preset) => {
           const swatch = preset[currentMode].swatch;
           const isSelected = currentSelectedId === preset.id;

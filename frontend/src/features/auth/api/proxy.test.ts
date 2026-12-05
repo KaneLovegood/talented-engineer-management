@@ -18,21 +18,66 @@ function makeToken(role: string): string {
   return `${header}.${payload}.signature`;
 }
 
-function createRequest(pathname: string, token?: string): NextRequest {
+function createRequest(
+  pathname: string,
+  options?: { token?: string; userAgent?: string } | string,
+): NextRequest {
   const url = `http://localhost:4000${pathname}`;
   const headers = new Headers();
+  const token = typeof options === 'string' ? options : options?.token;
+  const userAgent = typeof options === 'string' ? undefined : options?.userAgent;
+
   if (token) {
     headers.set('cookie', `access_token=${token}`);
+  }
+  if (userAgent) {
+    headers.set('user-agent', userAgent);
   }
   return new NextRequest(url, { headers });
 }
 
 describe('proxy middleware routing', () => {
+  it('allows unauthenticated web browser to open / (landing page)', () => {
+    const webRes = proxy(
+      createRequest('/', {
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/134.0.0.0',
+      }),
+    );
+    expect(webRes.headers.get('location')).toBeNull();
+
+    const mobileBrowserRes = proxy(
+      createRequest('/', {
+        userAgent:
+          'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/134.0.0.0 Mobile Safari/537.36',
+      }),
+    );
+    expect(mobileBrowserRes.headers.get('location')).toBeNull();
+  });
+
+  it('redirects unauthenticated Capacitor mobile app from / straight to /login', () => {
+    const mobileAppRootRes = proxy(
+      createRequest('/', {
+        userAgent:
+          'Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 Mobile Safari/537.36 KSTNMobile/1.0',
+      }),
+    );
+    expect(mobileAppRootRes.status).toBe(307);
+    expect(mobileAppRootRes.headers.get('location')).toBe('http://localhost:4000/login');
+
+    const mobileAppLoginRes = proxy(
+      createRequest('/login', {
+        userAgent:
+          'Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 Mobile Safari/537.36 KSTNMobile/1.0',
+      }),
+    );
+    expect(mobileAppLoginRes.headers.get('location')).toBeNull();
+  });
+
   it('redirects unauthenticated user from /dashboard to login', () => {
     const req = createRequest('/dashboard');
     const res = proxy(req);
     expect(res.status).toBe(307);
-    expect(res.headers.get('location')).toBe('http://localhost:4000/?redirect=%2Fdashboard');
+    expect(res.headers.get('location')).toBe('http://localhost:4000/login?redirect=%2Fdashboard');
   });
 
   describe('STUDENT role', () => {

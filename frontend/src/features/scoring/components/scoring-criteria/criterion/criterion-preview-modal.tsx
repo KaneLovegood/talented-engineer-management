@@ -93,7 +93,10 @@ interface CriterionPreviewModalContentProps {
   onClose: () => void;
 }
 
-function CriterionPreviewModalContent({ draft, onClose }: CriterionPreviewModalContentProps) {
+export function CriterionPreviewModalContent({
+  draft,
+  onClose,
+}: CriterionPreviewModalContentProps) {
   const titleId = useId();
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});

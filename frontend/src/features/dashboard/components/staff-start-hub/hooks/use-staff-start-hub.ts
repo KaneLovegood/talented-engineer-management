@@ -13,36 +13,31 @@ import {
 } from 'react';
 
 import { listAdmissionCycles } from '@/features/admission-cycles/api/admission-cycles.api';
-import { clearCycleCreateDraft } from '@/features/admission-cycles/components/admission-cycle-create/hooks/use-cycle-create-draft';
+import { proposalQueueQueryOptions } from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import { openAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
 import { canAccessDashboardPath } from '@/features/auth/authorization';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { markNotificationRead } from '@/features/notifications/api/notifications.api';
 import { relativeTime } from '@/features/notifications/lib/notification-view-helpers';
 import { useNotificationsStore } from '@/features/notifications/stores/notifications.store';
 import type { NotificationResponse } from '@/features/notifications/types/notifications.types';
-import {
-  hasActiveDraftForTab,
-  resolveWorkspaceRouteMeta,
-} from '@/features/workspace-tabs/lib/route-meta';
-import { resolveStackedBackTab } from '@/features/workspace-tabs/lib/stacked-tab';
-import { MAX_WORKSPACE_TABS } from '@/features/workspace-tabs/types';
+import { useSystemConfig } from '@/features/system-config/hooks/use-system-config';
 import { useWorkspaceTabsStore } from '@/features/workspace-tabs/workspace-tabs.store';
-import { notification } from '@/lib/notification';
 
 import {
-  EXTRA_SEARCH_ACTIONS,
-  filterPermittedStartHubItems,
   formatClockTime,
   formatGreetingName,
   formatVietnameseDate,
   getTimeGreeting,
-  MODULE_ITEMS,
-  QUICK_ACTIONS,
-  SEARCH_ONLY_ITEMS,
-  selectDockModules,
   type StartHubItem,
   summarizeActiveCycles,
 } from '../lib/start-hub-catalog';
+import { buildHighlightCards, type StartHubHighlightCard } from '../lib/start-hub-highlights';
+import {
+  buildStartHubResumeEntries,
+  getSortedOtherOpenTabs,
+  openStartHubTarget,
+} from '../lib/start-hub-navigation';
 import { resolveStaffNotificationHref } from '../lib/start-hub-notification-link';
 import {
   formatRelativeVisitTime,
@@ -55,35 +50,29 @@ import {
   mapItemsToSearchCandidates,
   rankSearchCandidates,
   type SearchCandidate,
-  type SearchTagTone,
 } from '../lib/start-hub-search';
 import { useStartHubLiveSearch } from './use-start-hub-live-search';
+import { useStartHubShortcuts } from './use-start-hub-shortcuts';
 
-export type StartHubTab = 'recent' | 'modules' | 'notifications';
+export type CustomizeDrawerTab = 'appearance' | 'shortcuts';
 
-export interface StartHubResumeItem {
-  id: string;
-  title: string;
-  subtitle: string;
-  badge: string;
-  badgeTone: SearchTagTone;
-  href: string;
-  tabId?: string;
-  actionId?: string;
+export interface ShortcutBadge {
+  count: number;
+  tone: 'accent' | 'warn';
 }
 
 const EMPTY_ROLE_CODES: readonly string[] = [];
+const EMPTY_SEARCH_CANDIDATES: SearchCandidate[] = [];
 
 export function useStaffStartHub() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user, canCreate, canUpdate } = useRbac();
+  const { config: systemConfig } = useSystemConfig();
 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [activeTab, setActiveTab] = useState<StartHubTab>('recent');
-  const [unreadOnly, setUnreadOnly] = useState(false);
-  const [modulesExpanded, setModulesExpanded] = useState(false);
+  const [customizeTab, setCustomizeTab] = useState<CustomizeDrawerTab | null>(null);
   const [now, setNow] = useState<Date>(() => new Date());
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -96,29 +85,43 @@ export function useStaffStartHub() {
   const markReadInStore = useNotificationsStore((state) => state.markRead);
 
   const userId = user?.id ?? null;
+  const roleCodes = user?.roleCodes ?? EMPTY_ROLE_CODES;
+  const permissions = user?.permissions;
+
   const recentVisits = useSyncExternalStore(
     subscribeRecentVisits,
     () => getRecentVisitsSnapshot(userId),
     getServerRecentVisitsSnapshot,
   );
 
-  const roleCodes = user?.roleCodes ?? EMPTY_ROLE_CODES;
-  const permissions = user?.permissions;
-
-  const canAccessCycles = useMemo(
-    () => canAccessDashboardPath(roleCodes, '/dashboard/admission-cycles', permissions),
-    [permissions, roleCodes],
-  );
+  const shortcuts = useStartHubShortcuts({
+    userId,
+    roleCodes,
+    permissions,
+    canCreate,
+    canUpdate,
+  });
 
   const activeCyclesQuery = useQuery({
     queryKey: ['staff-start-hub', 'active-cycles'],
     queryFn: () => listAdmissionCycles({ status: 'IN_PROGRESS' }),
-    enabled: Boolean(userId) && canAccessCycles,
+    enabled: Boolean(userId) && shortcuts.canAccessCycles,
     staleTime: 60_000,
   });
 
+  const proposalQueueQuery = useQuery(
+    proposalQueueQueryOptions(Boolean(userId) && shortcuts.canAccessProposals),
+  );
+
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    const timer = window.setInterval(() => {
+      const next = new Date();
+      setNow((prev) =>
+        prev.getMinutes() === next.getMinutes() && prev.getHours() === next.getHours()
+          ? prev
+          : next,
+      );
+    }, 15_000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -139,60 +142,29 @@ export function useStaffStartHub() {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, []);
 
-  const { permittedActions, permittedExtraActions, permittedModules, permittedSearchOnlyItems } =
-    useMemo(() => {
-      const canAccess = (p: string) => canAccessDashboardPath(roleCodes, p, permissions);
-      return {
-        permittedActions: filterPermittedStartHubItems(
-          QUICK_ACTIONS,
-          canAccess,
-          canCreate,
-          canUpdate,
-        ),
-        permittedExtraActions: filterPermittedStartHubItems(
-          EXTRA_SEARCH_ACTIONS,
-          canAccess,
-          canCreate,
-          canUpdate,
-        ),
-        permittedModules: filterPermittedStartHubItems(
-          MODULE_ITEMS,
-          canAccess,
-          canCreate,
-          canUpdate,
-        ),
-        permittedSearchOnlyItems: filterPermittedStartHubItems(
-          SEARCH_ONLY_ITEMS,
-          canAccess,
-          canCreate,
-          canUpdate,
-        ),
-      };
-    }, [canCreate, canUpdate, permissions, roleCodes]);
-
-  const dockModules = useMemo(() => selectDockModules(permittedModules), [permittedModules]);
-
-  const otherOpenTabs = useMemo(() => {
-    const stackedBackTab = resolveStackedBackTab(tabs, activeTabId, drafts);
-    return tabs
-      .filter((tab) => tab.id !== activeTabId && tab.href !== '/dashboard')
-      .sort((a, b) => {
-        const aDraft = hasActiveDraftForTab(a, drafts) ? 1 : 0;
-        const bDraft = hasActiveDraftForTab(b, drafts) ? 1 : 0;
-        if (aDraft !== bDraft) {
-          return bDraft - aDraft;
-        }
-        return (stackedBackTab?.id === b.id ? 1 : 0) - (stackedBackTab?.id === a.id ? 1 : 0);
-      })
-      .map((tab) => ({
-        id: tab.id,
-        title: tab.customTitle ?? tab.title,
-        href: tab.href,
-        isDraft: hasActiveDraftForTab(tab, drafts),
-      }));
-  }, [activeTabId, drafts, tabs]);
+  const otherOpenTabs = useMemo(
+    () => getSortedOtherOpenTabs(tabs, activeTabId, drafts),
+    [activeTabId, drafts, tabs],
+  );
 
   const activeCycles = useMemo(() => activeCyclesQuery.data ?? [], [activeCyclesQuery.data]);
+  const pendingProposalCount = proposalQueueQuery.data?.pendingActionCount ?? 0;
+  const pendingProposalItems = useMemo(
+    () => proposalQueueQuery.data?.items ?? [],
+    [proposalQueueQuery.data?.items],
+  );
+
+  const shortcutBadges = useMemo<Record<string, ShortcutBadge>>(() => {
+    const badges: Record<string, ShortcutBadge> = {};
+    if (activeCycles.length > 0) {
+      badges['admission-cycles'] = { count: activeCycles.length, tone: 'accent' };
+    }
+    if (pendingProposalCount > 0) {
+      badges['final-results'] = { count: pendingProposalCount, tone: 'warn' };
+    }
+    return badges;
+  }, [activeCycles.length, pendingProposalCount]);
+
   const { liveCandidates, isSearchingRemote } = useStartHubLiveSearch({
     query,
     userId,
@@ -209,21 +181,32 @@ export function useStaffStartHub() {
     [permissions, recentVisits, roleCodes],
   );
 
+  const hasSearchQuery = query.trim().length > 0;
+
   const allSearchCandidates = useMemo<SearchCandidate[]>(() => {
+    if (!hasSearchQuery) {
+      return EMPTY_SEARCH_CANDIDATES;
+    }
     const nowMs = now.getTime();
     return [
       ...liveCandidates,
       ...mapItemsToSearchCandidates(
-        [...permittedActions, ...permittedExtraActions],
+        [...shortcuts.permittedActions, ...shortcuts.permittedExtraActions],
         'create',
         'Tạo mới',
         'accent',
         'create',
         true,
       ),
-      ...mapItemsToSearchCandidates(permittedModules, 'module', 'Mục quản lý', 'neutral', 'mod'),
       ...mapItemsToSearchCandidates(
-        permittedSearchOnlyItems,
+        shortcuts.permittedModules,
+        'module',
+        'Mục quản lý',
+        'neutral',
+        'mod',
+      ),
+      ...mapItemsToSearchCandidates(
+        shortcuts.permittedSearchOnlyItems,
         'utility',
         'Cài đặt',
         'neutral',
@@ -247,124 +230,70 @@ export function useStaffStartHub() {
       }),
     ];
   }, [
+    hasSearchQuery,
     liveCandidates,
     notifications,
     now,
     otherOpenTabs,
-    permittedActions,
-    permittedExtraActions,
-    permittedModules,
     permittedRecentVisits,
-    permittedSearchOnlyItems,
+    shortcuts.permittedActions,
+    shortcuts.permittedExtraActions,
+    shortcuts.permittedModules,
+    shortcuts.permittedSearchOnlyItems,
   ]);
 
   const searchEntries = useMemo(
-    () => rankSearchCandidates(allSearchCandidates, query, 10),
-    [allSearchCandidates, query],
+    () =>
+      hasSearchQuery
+        ? rankSearchCandidates(allSearchCandidates, query, 10)
+        : EMPTY_SEARCH_CANDIDATES,
+    [allSearchCandidates, hasSearchQuery, query],
   );
 
-  const resumeEntries = useMemo<StartHubResumeItem[]>(() => {
-    const nowMs = now.getTime();
-    const items: StartHubResumeItem[] = otherOpenTabs.slice(0, 4).map((tab) => ({
-      id: `resume-tab:${tab.id}`,
-      title: tab.title,
-      subtitle: tab.isDraft ? 'Đang mở ở tab khác' : 'Quay lại trang đang mở',
-      badge: tab.isDraft ? 'Chưa lưu' : 'Đang mở',
-      badgeTone: tab.isDraft ? 'warn' : 'accent',
-      href: tab.href,
-      tabId: tab.id,
-    }));
-
-    const seenHrefs = new Set(items.map((item) => item.href));
-    for (const visit of permittedRecentVisits) {
-      if (items.length >= 4) {
-        break;
-      }
-      if (seenHrefs.has(visit.href)) {
-        continue;
-      }
-      seenHrefs.add(visit.href);
-      const routeTitle = resolveWorkspaceRouteMeta(visit.href).title;
-      items.push({
-        id: `resume-recent:${visit.href}`,
-        title: visit.title,
-        subtitle: routeTitle !== visit.title ? routeTitle : 'Đã mở gần đây',
-        badge: formatRelativeVisitTime(visit.visitedAt, nowMs),
-        badgeTone: 'neutral',
-        href: visit.href,
-      });
-    }
-
-    if (items.length > 0) {
-      return items;
-    }
-
-    const suggestedActions: StartHubResumeItem[] = permittedActions.slice(0, 1).map((action) => ({
-      id: `suggest:${action.id}`,
-      title: action.title,
-      subtitle: action.description,
-      badge: 'Gợi ý',
-      badgeTone: 'accent',
-      href: action.href,
-      actionId: action.id,
-    }));
-    const suggestedModules: StartHubResumeItem[] = dockModules
-      .slice(0, Math.max(0, 4 - suggestedActions.length))
-      .map((mod) => ({
-        id: `suggest-mod:${mod.id}`,
-        title: mod.title,
-        subtitle: mod.description,
-        badge: 'Gợi ý',
-        badgeTone: 'neutral',
-        href: mod.href,
-      }));
-    return [...suggestedActions, ...suggestedModules];
-  }, [dockModules, now, otherOpenTabs, permittedActions, permittedRecentVisits]);
-
-  const feedItems = useMemo(() => {
-    const source = unreadOnly ? notifications.filter((item) => !item.read) : notifications;
-    return source.slice(0, 4);
-  }, [notifications, unreadOnly]);
+  const resumeEntries = useMemo(
+    () => buildStartHubResumeEntries(otherOpenTabs, permittedRecentVisits, now.getTime()),
+    [now, otherOpenTabs, permittedRecentVisits],
+  );
 
   const activeCyclesSummary = useMemo(
     () => summarizeActiveCycles(activeCycles, now),
     [activeCycles, now],
   );
 
+  const latestUnreadNotification = useMemo(
+    () => notifications.find((item) => !item.read) ?? null,
+    [notifications],
+  );
+
+  const highlightCards = useMemo<StartHubHighlightCard[]>(
+    () =>
+      buildHighlightCards({
+        activeCycles,
+        activeCyclesSummary,
+        pendingProposalCount,
+        pendingProposalItems,
+        resumeEntries,
+        unreadCount,
+        latestUnreadNotification,
+        quickActions: shortcuts.permittedActions,
+        prioritizeApprovals: shortcuts.isApproverLead,
+      }),
+    [
+      activeCycles,
+      activeCyclesSummary,
+      latestUnreadNotification,
+      pendingProposalCount,
+      pendingProposalItems,
+      resumeEntries,
+      shortcuts.isApproverLead,
+      shortcuts.permittedActions,
+      unreadCount,
+    ],
+  );
+
   const openTarget = useCallback(
-    (href: string, inNewTab: boolean, tabId?: string, actionId?: string) => {
-      if (tabId && !inNewTab) {
-        const targetHref = useWorkspaceTabsStore.getState().activateTab(tabId);
-        if (targetHref) {
-          router.push(targetHref);
-        }
-        return;
-      }
-      if (actionId === 'create-cycle') {
-        clearCycleCreateDraft();
-      }
-      if (!inNewTab) {
-        router.push(href);
-        return;
-      }
-      const {
-        tabs: currentTabs,
-        activeTabId: currentActiveId,
-        openNewTab,
-      } = useWorkspaceTabsStore.getState();
-      if (currentTabs.length >= MAX_WORKSPACE_TABS) {
-        notification.warning(`Đã đạt tối đa ${MAX_WORKSPACE_TABS} tab đang mở.`);
-        return;
-      }
-      const created = openNewTab(href, {
-        activate: true,
-        openerTabId: currentActiveId || null,
-        insertAfterActive: true,
-      });
-      if (created) {
-        router.push(href);
-      }
-    },
+    (href: string, inNewTab: boolean, tabId?: string, actionId?: string) =>
+      openStartHubTarget(router, href, inNewTab, tabId, actionId),
     [router],
   );
 
@@ -403,18 +332,40 @@ export function useStaffStartHub() {
     [openTarget],
   );
 
-  const handleSelectResume = useCallback(
-    (entry: StartHubResumeItem, inNewTab: boolean) =>
-      openTarget(entry.href, inNewTab, entry.tabId, entry.actionId),
+  const handleSelectModule = useCallback(
+    (mod: StartHubItem, inNewTab: boolean) => openTarget(mod.href, inNewTab),
     [openTarget],
   );
 
-  const handleSelectNotification = useCallback(
-    (notif: NotificationResponse, inNewTab: boolean) => {
-      markNotificationVisited(notif);
-      openTarget(resolveStaffNotificationHref(notif), inNewTab);
+  const handleSelectHighlight = useCallback(
+    (card: StartHubHighlightCard, inNewTab: boolean) => {
+      if (card.notificationId) {
+        const matched = notifications.find((item) => item.id === card.notificationId);
+        if (matched) {
+          markNotificationVisited(matched);
+        }
+      }
+      openTarget(card.href, inNewTab, card.tabId, card.actionId);
     },
-    [markNotificationVisited, openTarget],
+    [markNotificationVisited, notifications, openTarget],
+  );
+
+  const canUseAi = systemConfig?.assistantConfig?.enabled !== false;
+  const assistantName = systemConfig?.assistantConfig?.assistantName?.trim() || 'Trợ lý AI';
+
+  const handleAskAi = useCallback(
+    (promptText?: string) => {
+      if (!canUseAi) {
+        return;
+      }
+      const trimmed = (promptText ?? query).trim();
+      if (trimmed) {
+        openAiAssistant(trimmed, { autoSend: true });
+      } else {
+        openAiAssistant();
+      }
+    },
+    [canUseAi, query],
   );
 
   const safeSelectedIndex = Math.min(selectedIndex, Math.max(0, searchEntries.length - 1));
@@ -433,6 +384,10 @@ export function useStaffStartHub() {
         return;
       }
       if (searchEntries.length === 0) {
+        if (event.key === 'Enter' && query.trim() && canUseAi) {
+          event.preventDefault();
+          handleAskAi(query);
+        }
         return;
       }
       if (event.key === 'ArrowDown') {
@@ -452,39 +407,47 @@ export function useStaffStartHub() {
         handleSelectSearchEntry(searchEntries[safeSelectedIndex], event.ctrlKey || event.metaKey);
       }
     },
-    [handleSelectSearchEntry, query, safeSelectedIndex, searchEntries],
+    [canUseAi, handleAskAi, handleSelectSearchEntry, query, safeSelectedIndex, searchEntries],
   );
 
   return {
+    userId,
     searchInputRef,
     query,
     selectedIndex: safeSelectedIndex,
-    activeTab,
-    unreadOnly,
-    modulesExpanded,
     unreadCount,
-    hasAnyNotifications: notifications.length > 0,
     dateLabel: formatVietnameseDate(now),
     timeLabel: formatClockTime(now),
     greeting: getTimeGreeting(now),
     displayName: formatGreetingName(user?.name),
     activeCyclesSummary,
-    quickActions: permittedActions,
+    quickActions: shortcuts.permittedActions,
     searchEntries,
     isSearchingRemote,
-    resumeEntries,
-    feedItems,
-    dockModules,
-    allModules: permittedModules,
-    setActiveTab,
+    shortcutModules: shortcuts.shortcutModules,
+    pinnedShortcutIds: shortcuts.pinnedShortcutIds,
+    isCustomShortcuts: shortcuts.isCustomShortcuts,
+    maxShortcuts: shortcuts.maxShortcuts,
+    shortcutBadges,
+    allModules: shortcuts.permittedModules,
+    highlightCards,
+    canUseAi,
+    assistantName,
+    canAccessCalendar: shortcuts.canAccessCalendar,
+    canAccessNotifications: shortcuts.canAccessNotifications,
+    canAccessAppearance: shortcuts.canAccessAppearance,
+    customizeTab,
+    openCustomize: useCallback((tab: CustomizeDrawerTab) => setCustomizeTab(tab), []),
+    closeCustomize: useCallback(() => setCustomizeTab(null), []),
     setSelectedIndex,
     handleQueryChange,
     handleSearchKeyDown,
     handleSelectSearchEntry,
     handleSelectQuickAction,
-    handleSelectResume,
-    handleSelectNotification,
-    handleToggleUnreadOnly: useCallback(() => setUnreadOnly((prev) => !prev), []),
-    handleToggleModulesExpanded: useCallback(() => setModulesExpanded((prev) => !prev), []),
+    handleSelectModule,
+    handleSelectHighlight,
+    handleTogglePinnedShortcut: shortcuts.handleTogglePinnedShortcut,
+    handleResetShortcuts: shortcuts.handleResetShortcuts,
+    handleAskAi,
   };
 }

@@ -4,7 +4,7 @@
 
 ## Kiến trúc bảo mật & hiệu năng
 
-- **Remote Production Origin (`https://kstn.fit.iuh.edu.vn`)**: giữ nguyên xác thực `HttpOnly` cookie, `CsrfGuard`, Cloudflare Turnstile và luồng SSE streaming (AI Assistant, Chat, Notifications) mà không phải hạ cấp CORS/CSP.
+- **Remote Production Origin (`https://kstn.fit.iuh.edu.vn`) + Direct Auth Entry (`appStartPath: '/login'`)**: ứng dụng di động bỏ qua Landing Page (`/`) của bản web để mở thẳng màn hình đăng nhập (`/login`, hoặc tự chuyển vào `/dashboard` khi đã có phiên đăng nhập), đồng thời giữ nguyên xác thực `HttpOnly` cookie, `CsrfGuard`, Cloudflare Turnstile và luồng SSE streaming (AI Assistant, Chat, Notifications) mà không phải hạ cấp CORS/CSP.
 - **Khóa điều hướng & HTTPS nghiêm ngặt**:
   - `allowNavigation` chỉ cho phép `kstn.fit.iuh.edu.vn`; link ngoài được chuyển sang trình duyệt hệ thống qua `@capacitor/browser`.
   - Android: `network_security_config.xml` chặn cleartext HTTP trong release, `android:allowBackup="false"`, `MainActivity` tắt `allowFileAccess` / `allowContentAccess` / Mixed Content và kích hoạt R8 minify + shrinkResources.

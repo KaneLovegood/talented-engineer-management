@@ -30,6 +30,8 @@ import {
 } from '../scoring/schemas/scoring-set-version.schema';
 import { ProgramCyclesController } from './program-cycles.controller';
 import { ProgramCyclesService } from './program-cycles.service';
+import { PublicCyclesController } from './public-cycles.controller';
+import { PublicCyclesService } from './services/public-cycles.service';
 
 @Module({
   imports: [
@@ -51,8 +53,8 @@ import { ProgramCyclesService } from './program-cycles.service';
       { name: ProgramEnrollmentEntity.name, schema: ProgramEnrollmentSchema },
     ]),
   ],
-  controllers: [ProgramCyclesController],
-  providers: [ProgramCyclesService],
+  controllers: [PublicCyclesController, ProgramCyclesController],
+  providers: [ProgramCyclesService, PublicCyclesService],
   exports: [ProgramCyclesService],
 })
 export class CyclesModule {}
