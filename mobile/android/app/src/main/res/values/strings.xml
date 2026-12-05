@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KSTN IUH</string>
+    <string name="title_activity_main">KSTN IUH</string>
+    <string name="package_name">vn.edu.iuh.fit.kstn</string>
+    <string name="custom_url_scheme">vn.edu.iuh.fit.kstn</string>
+</resources>

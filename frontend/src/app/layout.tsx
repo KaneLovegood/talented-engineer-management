@@ -1,8 +1,9 @@
 import './globals.css';
 
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Be_Vietnam_Pro, Geist_Mono } from 'next/font/google';
 
+import { CapacitorNativeBridge } from '@/components/capacitor-native-bridge';
 import { DynamicHeadManager } from '@/components/dynamic-head-manager';
 import { Toaster } from '@/components/ui/sonner';
 import { clientEnv } from '@/config/env';
@@ -28,6 +29,12 @@ const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
 });
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const config = await getServerSystemConfig();
@@ -146,6 +153,7 @@ export default async function RootLayout({
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
         <DynamicHeadManager />
         <AppearanceThemeRouteSync defaultTheme={DEFAULT_APPEARANCE_THEME} />
+        <CapacitorNativeBridge />
         {children}
         <Toaster closeButton position="top-right" richColors visibleToasts={4} />
       </body>
