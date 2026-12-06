@@ -242,12 +242,41 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  build-and-push-backup:
+    name: Build & Push Backup Docker Image
+    needs: [prepare]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and Push Backup Image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./deploy/backup
+          file: ./deploy/backup/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ needs.prepare.outputs.owner }}/${{ needs.prepare.outputs.name }}-backup:${{ needs.prepare.outputs.image_tag }}
+          cache-from: type=gha,scope=backup
+          cache-to: type=gha,mode=max,scope=backup
+
   # ==========================================
   # STAGE 4: VPS DEPLOYMENT & HEALTH CHECK
   # ==========================================
   deploy:
     name: Deploy to VPS (Zero-Build Runtime)
-    needs: [prepare, build-and-push-backend, build-and-push-frontend]
+    needs: [prepare, build-and-push-backend, build-and-push-frontend, build-and-push-backup]
     runs-on: ubuntu-latest
     steps:
       - name: Connect to Tailscale
@@ -302,6 +331,13 @@ jobs:
               "https://api.github.com/repos/${{ github.repository }}/contents/deploy/proxy/upstream.green.conf?ref=${{ github.sha }}" \
               -o proxy/upstream.green.conf
 
+            mkdir -p backup
+            curl -fsSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+              -H "Accept: application/vnd.github.v3.raw" \
+              "https://api.github.com/repos/${{ github.repository }}/contents/deploy/backup/restore.sh?ref=${{ github.sha }}" \
+              -o backup/restore.sh
+            chmod +x backup/restore.sh
+
             # 3. Validate cấu hình docker compose trước khi thực hiện
             echo "Validating Docker Compose configuration..."
             docker compose -f docker-compose.prod.yml config -q
@@ -338,11 +374,13 @@ jobs:
 
             BACKEND_IMAGE="ghcr.io/${IMAGE_OWNER}/${IMAGE_NAME}-backend:${NEW_TAG}"
             FRONTEND_IMAGE="ghcr.io/${IMAGE_OWNER}/${IMAGE_NAME}-frontend:${NEW_TAG}"
+            BACKUP_IMAGE="ghcr.io/${IMAGE_OWNER}/${IMAGE_NAME}-backup:${NEW_TAG}"
 
             # 7. Pull image mới trước - nếu fail dừng ngay mà KHÔNG chạm vào container đang chạy
             echo "Pre-fetching container images with retry..."
             pull_with_retry "$BACKEND_IMAGE"
             pull_with_retry "$FRONTEND_IMAGE"
+            pull_with_retry "$BACKUP_IMAGE"
 
             # 8. Sao lưu .env trước khi cập nhật
             cp .env .env.backup
@@ -368,6 +406,21 @@ jobs:
 
             # 10. Đảm bảo các hạ tầng cốt lõi (mongodb, redis, minio) đang chạy
             docker compose -f docker-compose.prod.yml up -d mongodb redis minio
+
+            # 10b. Khởi động dịch vụ backup và sao lưu MongoDB TRƯỚC khi chạy code mới
+            # (code mới có thể migrate dữ liệu). Thất bại => dừng deploy, slot cũ không bị chạm.
+            echo "Starting backup service and creating pre-deploy backup..."
+            docker compose -f docker-compose.prod.yml up -d backup
+            PRE_DEPLOY_LABEL=$(echo "$NEW_TAG" | cut -c1-12)
+            if ! docker compose -f docker-compose.prod.yml exec -T backup kstn-backup run pre-deploy "$PRE_DEPLOY_LABEL"; then
+              echo "❌ Pre-deploy backup failed! Aborting deployment (running slot is untouched)."
+              docker compose -f docker-compose.prod.yml logs --tail 50 backup || true
+              cp .env.backup .env
+              if [ -n "$OLD_TAG" ]; then
+                docker compose -f docker-compose.prod.yml up -d backup || true
+              fi
+              exit 1
+            fi
 
             # 11. Xác định Slot triển khai (Blue / Green)
             CURRENT_SLOT="blue"

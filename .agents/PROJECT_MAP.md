@@ -56,6 +56,7 @@ These are search starting points, not guaranteed one-to-one module boundaries. S
 - Shared Drive UI: `frontend/src/components/ui/README.md` documents Button variants, surfaces, metadata tiles, breadcrumb, copy and view-mode controls; `frontend/src/stories/DriveComponents.stories.tsx` provides interactive examples. Color values live in `frontend/src/app/globals.css`.
 
 - CI commands and working directories: `.github/workflows/ci-cd.yaml`.
+- Data backup/restore (MongoDB, MinIO, uploads, deploy `.env`): `deploy/backup/` (`kstn-backup` image, `backup`/`backup-restore` compose services, pre-deploy backup step in CI). Design and runbook: `deploy/backup/README.md`.
 - Backend tests: colocated `*.spec.ts`; run the backend workflow gates from `backend/`.
 - Frontend tests: locate relevant `*.test.ts`/`*.test.tsx`; run the frontend workflow gates from `frontend/`.
 - Root setup and local run instructions: `README.md`.
