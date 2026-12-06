@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-import { IUH_OFFICIAL_FANPAGE_URL } from '../data/iuh-profile';
+import { IUH_OFFICIAL_FANPAGE_URL, TECHNICAL_SUPPORT_PHONE } from '../data/iuh-profile';
 import type { LandingSystemInfo } from '../types/landing.types';
 
 interface LandingFooterProps {
@@ -19,6 +19,8 @@ export function LandingFooter({ systemInfo }: LandingFooterProps) {
     { href: systemInfo.admissionFanpageUrl || IUH_OFFICIAL_FANPAGE_URL, label: 'Fanpage' },
     { href: systemInfo.admissionZaloGroupUrl, label: 'Nhóm Zalo' },
   ].filter((item): item is { href: string; label: string } => Boolean(item.href));
+  const showTechnicalSupportPhone =
+    systemInfo.contactPhone.replace(/\D/g, '') !== TECHNICAL_SUPPORT_PHONE;
 
   return (
     <footer className="mx-auto max-w-[1160px] px-4 pb-12 sm:px-6 lg:px-8 lg:pb-16">
@@ -99,6 +101,15 @@ export function LandingFooter({ systemInfo }: LandingFooterProps) {
                 >
                   <Phone className="size-3.5 shrink-0 text-(--lp-accent-text)" aria-hidden="true" />
                   {systemInfo.contactPhone}
+                </a>
+              ) : null}
+              {showTechnicalSupportPhone ? (
+                <a
+                  href={`tel:${TECHNICAL_SUPPORT_PHONE}`}
+                  className="inline-flex items-center gap-1.5 rounded-sm hover:text-(--lp-accent-text) hover:underline focus-visible:ring-2 focus-visible:ring-(--lp-accent) focus-visible:outline-none"
+                >
+                  <Phone className="size-3.5 shrink-0 text-(--lp-accent-text)" aria-hidden="true" />
+                  <span>Hỗ trợ kỹ thuật: {TECHNICAL_SUPPORT_PHONE}</span>
                 </a>
               ) : null}
             </div>
