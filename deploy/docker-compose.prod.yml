@@ -58,6 +58,31 @@ x-backend-base: &backend-base
   networks:
     - kstn-network
 
+x-backup-base: &backup-base
+  image: ghcr.io/${IMAGE_OWNER:-trinhhao42}/${IMAGE_NAME:-talented-engineer-management}-backup:${IMAGE_TAG:-latest}
+  environment:
+    - TZ=${BACKUP_TZ:-Asia/Ho_Chi_Minh}
+    - MONGODB_URI=${MONGODB_URI:?MONGODB_URI is required}
+    - MONGODB_DATABASE=${MONGODB_DATABASE:-talented-engineer-management}
+    - BACKUP_MONGODB_URI=${BACKUP_MONGODB_URI:-}
+    - STORAGE_PROVIDER=${STORAGE_PROVIDER:-minio}
+    - MINIO_ENDPOINT=${MINIO_ENDPOINT:-http://minio:9000}
+    - MINIO_ROOT_USER=${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}
+    - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
+    - MINIO_BUCKET=${MINIO_BUCKET:-kstn-achievements}
+    - BACKUP_MINIO_ENABLED=${BACKUP_MINIO_ENABLED:-true}
+    - BACKUP_INTERVAL_DAYS=${BACKUP_INTERVAL_DAYS:-30}
+    - BACKUP_HOUR=${BACKUP_HOUR:-2}
+    - BACKUP_SCHEDULED_KEEP=${BACKUP_SCHEDULED_KEEP:-0}
+    - BACKUP_PRE_DEPLOY_KEEP=${BACKUP_PRE_DEPLOY_KEEP:-10}
+    - BACKUP_MANUAL_KEEP=${BACKUP_MANUAL_KEEP:-0}
+    - BACKUP_PRE_RESTORE_KEEP=${BACKUP_PRE_RESTORE_KEEP:-0}
+    - BACKUP_PRE_DEPLOY_REQUIRED=${BACKUP_PRE_DEPLOY_REQUIRED:-true}
+    - BACKUP_PRE_DEPLOY_SCOPE=${BACKUP_PRE_DEPLOY_SCOPE:-mongo}
+    - BACKUP_MIN_FREE_MB=${BACKUP_MIN_FREE_MB:-2048}
+  networks:
+    - kstn-network
+
 x-frontend-env: &frontend-env
   NODE_ENV: production
   NODE_OPTIONS: --max-old-space-size=384
@@ -180,11 +205,46 @@ services:
       <<: *frontend-env
       BACKEND_URL: http://kstn-backend-green:3000
 
+  # ==========================================
+  # 7. DATA BACKUP (deploy/backup/README.md)
+  # ==========================================
+  # Scheduler: full backup (MongoDB + MinIO + uploads + .env) every
+  # BACKUP_INTERVAL_DAYS days; CI also runs a pre-deploy MongoDB backup here.
+  backup:
+    <<: *backup-base
+    container_name: kstn-backup
+    restart: always
+    depends_on:
+      - mongodb
+      - minio
+    command: [ "scheduler" ]
+    volumes:
+      # Set BACKUP_VOLUME to a host path (e.g. /srv/kstn-backups) to keep
+      # backups on a separate disk; defaults to the named volume.
+      - ${BACKUP_VOLUME:-kstn_backups}:/backups
+      - kstn_uploads:/source/uploads:ro
+      - ./:/source/deploy:ro
+
+  # One-off restore runner with write access to the uploads volume.
+  # Also mounts /source/uploads and /source/deploy read-only so the automatic
+  # pre-restore safety backup captures uploads and .env before overwriting.
+  # Use via backup/restore.sh; never started by `docker compose up`.
+  backup-restore:
+    <<: *backup-base
+    profiles: [ "restore" ]
+    restart: "no"
+    volumes:
+      - ${BACKUP_VOLUME:-kstn_backups}:/backups
+      - kstn_uploads:/source/uploads:ro
+      - ./:/source/deploy:ro
+      - kstn_uploads:/restore/uploads
+
 volumes:
   kstn_mongo_data:
   kstn_redis_data:
   kstn_uploads:
   kstn_minio_data:
+  kstn_backups:
 
 networks:
   kstn-network:
