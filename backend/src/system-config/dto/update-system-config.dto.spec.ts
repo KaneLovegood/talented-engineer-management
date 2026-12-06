@@ -9,7 +9,7 @@ describe('UpdateSystemConfigDto Validation', () => {
   it('should validate full default payload successfully', async () => {
     const payload = {
       address: '12 Nguyễn Văn Bảo, Phường 4, Quận Gò Vấp, TP. Hồ Chí Minh',
-      admissionFanpageUrl: 'https://facebook.com/fit.iuh',
+      admissionFanpageUrl: 'https://www.facebook.com/sviuh?locale=vi_VN',
       admissionHandbookUrl: '',
       admissionZaloGroupUrl: 'https://zalo.me/g/kstniuh',
       allowedEvidenceExtensions: 'pdf,png,jpg,jpeg',

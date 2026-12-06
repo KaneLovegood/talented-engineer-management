@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
+import { IUH_OFFICIAL_FANPAGE_URL } from '../data/iuh-profile';
 import type { LandingSystemInfo } from '../types/landing.types';
 
 interface LandingFooterProps {
@@ -15,7 +16,7 @@ interface LandingFooterProps {
 export function LandingFooter({ systemInfo }: LandingFooterProps) {
   const externalResources = [
     { href: systemInfo.admissionHandbookUrl, label: 'Cẩm nang' },
-    { href: systemInfo.admissionFanpageUrl, label: 'Fanpage' },
+    { href: systemInfo.admissionFanpageUrl || IUH_OFFICIAL_FANPAGE_URL, label: 'Fanpage' },
     { href: systemInfo.admissionZaloGroupUrl, label: 'Nhóm Zalo' },
   ].filter((item): item is { href: string; label: string } => Boolean(item.href));
 

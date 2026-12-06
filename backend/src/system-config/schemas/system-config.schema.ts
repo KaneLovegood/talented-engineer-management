@@ -133,7 +133,7 @@ export class SystemConfigEntity {
   @Prop({ default: '', trim: true, type: String })
   admissionZaloGroupUrl!: string;
 
-  @Prop({ default: 'https://facebook.com/fit.iuh', trim: true, type: String })
+  @Prop({ default: 'https://www.facebook.com/sviuh?locale=vi_VN', trim: true, type: String })
   admissionFanpageUrl!: string;
 
   @Prop({ default: '', trim: true, type: String })
