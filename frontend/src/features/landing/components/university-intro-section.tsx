@@ -12,7 +12,13 @@ import {
 import Image from 'next/image';
 import { useRef, useState } from 'react';
 
-import { IUH_CAMPUS_GALLERY, IUH_CARE_TRAITS, IUH_CREDENTIAL_STATS } from '../data/iuh-profile';
+import {
+  IUH_CAMPUS_GALLERY,
+  IUH_CARE_TRAITS,
+  IUH_CREDENTIAL_STATS,
+  IUH_OFFICIAL_FANPAGE_URL,
+  IUH_OFFICIAL_WEBSITE_URL,
+} from '../data/iuh-profile';
 
 const EASE_OUT_EXPO = [0.22, 1, 0.36, 1] as const;
 
@@ -193,14 +199,26 @@ export function UniversityIntroSection() {
               </div>
             </div>
 
-            <div className="mt-6">
+            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2.5">
               <a
-                href="https://iuh.edu.vn"
+                href={IUH_OFFICIAL_WEBSITE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group inline-flex items-center gap-1.5 text-sm font-semibold text-(--lp-accent-text) transition-opacity hover:opacity-85"
+                className="group inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-(--lp-accent-text) transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-(--lp-accent) focus-visible:outline-none"
               >
                 Cổng thông tin chính thức iuh.edu.vn
+                <ArrowUpRight
+                  className="size-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  aria-hidden="true"
+                />
+              </a>
+              <a
+                href={IUH_OFFICIAL_FANPAGE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-(--lp-accent-text) transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-(--lp-accent) focus-visible:outline-none"
+              >
+                Fanpage chính thức IUH
                 <ArrowUpRight
                   className="size-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                   aria-hidden="true"

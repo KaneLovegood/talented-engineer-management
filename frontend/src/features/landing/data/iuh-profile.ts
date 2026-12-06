@@ -21,6 +21,9 @@ export interface IuhCampusPhoto {
   width: number;
 }
 
+export const IUH_OFFICIAL_WEBSITE_URL = 'https://iuh.edu.vn';
+export const IUH_OFFICIAL_FANPAGE_URL = 'https://www.facebook.com/sviuh?locale=vi_VN';
+
 export const IUH_CREDENTIAL_STATS: IuhStatItem[] = [
   {
     value: '1956',

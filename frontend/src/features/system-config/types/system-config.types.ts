@@ -145,7 +145,7 @@ export const DEFAULT_SYSTEM_CONFIG: SystemConfig = {
   copyrightText: '© 2026 Khoa Công nghệ Thông tin - Trường Đại học Công nghiệp TP.HCM (IUH)',
 
   admissionZaloGroupUrl: 'https://zalo.me/g/kstniuh',
-  admissionFanpageUrl: 'https://facebook.com/fit.iuh',
+  admissionFanpageUrl: 'https://www.facebook.com/sviuh?locale=vi_VN',
   admissionHandbookUrl: '',
   metaTitle: 'KSTN - Chương trình Kỹ sư Tài năng | Đại học Công nghiệp TP.HCM',
   metaDescription:

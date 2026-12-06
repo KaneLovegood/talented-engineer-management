@@ -1,5 +1,6 @@
 import { getServerSystemConfig } from '@/features/system-config/lib/server-system-config';
 
+import { IUH_OFFICIAL_FANPAGE_URL } from '../data/iuh-profile';
 import type {
   LandingActiveCycle,
   LandingCyclePhase,
@@ -35,6 +36,16 @@ const VALID_TYPES = new Set<LandingCycleType>([
   'PROMOTION',
   'SUPPLEMENTARY_RECRUITMENT',
 ]);
+
+const LEGACY_FANPAGE_URL_PATTERN = /^https?:\/\/(?:www\.)?facebook\.com\/fit\.iuh\/?(?:\?.*)?$/i;
+
+function resolveLandingFanpageUrl(configuredUrl?: string): string {
+  const trimmed = configuredUrl?.trim();
+  if (!trimmed || LEGACY_FANPAGE_URL_PATTERN.test(trimmed)) {
+    return IUH_OFFICIAL_FANPAGE_URL;
+  }
+  return trimmed;
+}
 
 function resolveBackendUrl(): string {
   return (
@@ -147,7 +158,7 @@ export async function getServerLandingData(): Promise<{
     copyrightText:
       config.copyrightText || '© Trường Đại học Công nghiệp TP.HCM — Chương trình Kỹ sư Tài năng',
     admissionHandbookUrl: config.admissionHandbookUrl?.trim() || undefined,
-    admissionFanpageUrl: config.admissionFanpageUrl?.trim() || undefined,
+    admissionFanpageUrl: resolveLandingFanpageUrl(config.admissionFanpageUrl),
     admissionZaloGroupUrl: config.admissionZaloGroupUrl?.trim() || undefined,
   };
 
