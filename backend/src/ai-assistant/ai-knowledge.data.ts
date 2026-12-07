@@ -1,9 +1,9 @@
-import type { AuthUser, RoleCode } from '../auth/auth.types';
+import type { AuthUser } from '../auth/auth.types';
 import { APP_NAVIGATION_GUIDES, type AppGuideEntry } from './ai-navigation-guides.data';
 
 export { APP_NAVIGATION_GUIDES, type AppGuideEntry };
 
-export const ROLE_DISPLAY_LABELS: Record<RoleCode, string> = {
+export const ROLE_DISPLAY_LABELS: Record<string, string> = {
   ACADEMIC_AFFAIRS_REPRESENTATIVE: 'Đại diện Phòng Đào tạo',
   FACULTY_ADMINISTRATOR: 'Quản trị Khoa',
   FACULTY_LEADERSHIP_REPRESENTATIVE: 'Lãnh đạo Khoa',

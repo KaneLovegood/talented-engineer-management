@@ -76,7 +76,17 @@ export function useChatRealtime() {
           });
       };
     };
-    connect();
+    let loadHandler: (() => void) | undefined;
+    if (typeof document !== 'undefined' && document.readyState !== 'complete') {
+      loadHandler = () => {
+        if (!disposed) {
+          connect();
+        }
+      };
+      window.addEventListener('load', loadHandler, { once: true });
+    } else {
+      connect();
+    }
     const focus = () => {
       if (!disposed) {
         refresh();
@@ -86,6 +96,9 @@ export function useChatRealtime() {
     window.addEventListener('focus', focus);
     return () => {
       disposed = true;
+      if (loadHandler) {
+        window.removeEventListener('load', loadHandler);
+      }
       source?.close();
       clearTimeout(reconnectTimer);
       window.removeEventListener('online', focus);

@@ -10,6 +10,7 @@ interface RetryableRequestConfig extends InternalAxiosRequestConfig {
 type CrossTabEventType =
   | 'login'
   | 'logout'
+  | 'permissions-updated'
   | 'refresh-failed'
   | 'refresh-started'
   | 'refresh-succeeded'
@@ -60,6 +61,7 @@ const refreshClient = axios.create({
 });
 
 let refreshTokenRequest: Promise<void> | null = null;
+let permissionsRefreshRequest: Promise<void> | null = null;
 let broadcastChannel: BroadcastChannel | null = null;
 let crossTabInitialized = false;
 const refreshEventListeners = new Set<(event: CrossTabEvent) => void>();
@@ -110,6 +112,8 @@ function handleCrossTabEvent(event: CrossTabEvent): void {
     setUnauthenticated();
   } else if (event.type === 'login') {
     setUnknown();
+  } else if (event.type === 'permissions-updated') {
+    void refreshAuthenticatedUserPermissions(false);
   }
 }
 
@@ -370,6 +374,28 @@ async function refreshAuthentication(): Promise<void> {
   await refreshWithCrossTabLease();
 }
 
+export function refreshAuthenticatedUserPermissions(broadcast = false): Promise<void> {
+  if (useAuthSessionStore.getState().status !== 'authenticated') {
+    return Promise.resolve();
+  }
+
+  permissionsRefreshRequest ??= fetchCurrentUserWithoutRefresh()
+    .then((freshUser) => {
+      if (freshUser && useAuthSessionStore.getState().status === 'authenticated') {
+        setAuthenticated(freshUser);
+        if (broadcast) {
+          publishCrossTabEvent('permissions-updated');
+        }
+      }
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      permissionsRefreshRequest = null;
+    });
+
+  return permissionsRefreshRequest;
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
@@ -377,6 +403,15 @@ apiClient.interceptors.response.use(
     const isExcludedEndpoint = AUTH_ENDPOINTS_WITHOUT_REFRESH.some((endpoint) =>
       request?.url?.includes(endpoint),
     );
+
+    if (
+      error.response?.status === 403 &&
+      !isExcludedEndpoint &&
+      !request?.url?.includes('/auth/me') &&
+      useAuthSessionStore.getState().status === 'authenticated'
+    ) {
+      void refreshAuthenticatedUserPermissions(true);
+    }
 
     if (error.response?.status !== 401 || !request || request._retry || isExcludedEndpoint) {
       throw error;

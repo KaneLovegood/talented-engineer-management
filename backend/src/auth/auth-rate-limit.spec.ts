@@ -13,7 +13,9 @@ describe('AuthController rate-limit policy', () => {
   const me = AuthController.prototype.me;
   const logout = AuthController.prototype.logout;
 
-  it('uses a moderate shared-IP limit for login', () => {
+  it('uses a moderate shared-IP limit for login and global campus NAT traffic', () => {
+    expect(RATE_LIMIT_POLICY.loginIp.limit).toBeGreaterThanOrEqual(20);
+    expect(RATE_LIMIT_POLICY.global.limit).toBeGreaterThanOrEqual(300);
     expect(Reflect.getMetadata(`${THROTTLER_LIMIT}default`, login)).toBe(
       RATE_LIMIT_POLICY.loginIp.limit,
     );

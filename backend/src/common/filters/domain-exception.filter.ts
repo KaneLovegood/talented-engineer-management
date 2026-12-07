@@ -51,7 +51,16 @@ export class DomainExceptionFilter implements ExceptionFilter {
       const res = exception.getResponse();
 
       if (typeof res === 'string') {
-        message = translateValidationMessage(res);
+        if (statusCode === HttpStatus.TOO_MANY_REQUESTS) {
+          code = 'TOO_MANY_REQUESTS';
+          message =
+            res.includes('ThrottlerException') || res.includes('Too Many Requests')
+              ? 'Thao tác quá nhanh, vui lòng thử lại sau ít phút.'
+              : translateValidationMessage(res);
+        } else {
+          code = `HTTP_${statusCode}`;
+          message = translateValidationMessage(res);
+        }
       } else if (typeof res === 'object' && res !== null) {
         const resObj = res as Record<string, unknown>;
         const {
@@ -66,9 +75,18 @@ export class DomainExceptionFilter implements ExceptionFilter {
         } = resObj;
         extraFields = rest;
         const rawMessage = resObj.message ?? exception.message;
-        message = translateValidationMessages(rawMessage);
+        const translated = translateValidationMessages(rawMessage);
+        message =
+          statusCode === HttpStatus.TOO_MANY_REQUESTS &&
+          (translated.includes('ThrottlerException') || translated.includes('Too Many Requests'))
+            ? 'Thao tác quá nhanh, vui lòng thử lại sau ít phút.'
+            : translated;
         details = resObj.error ?? resObj.details;
-        code = (resObj.code as string) ?? (resObj.error as string) ?? `HTTP_${statusCode}`;
+        code =
+          (resObj.code as string) ??
+          (statusCode === HttpStatus.TOO_MANY_REQUESTS
+            ? 'TOO_MANY_REQUESTS'
+            : ((resObj.error as string) ?? `HTTP_${statusCode}`));
       }
     } else if (
       exception &&

@@ -54,7 +54,7 @@ export async function appendWorkspaceItem<K extends WorkspaceArrayField>(
       {
         $push: { [field]: item },
       },
-      { new: true, projection: { _id: 1 }, runValidators: true },
+      { returnDocument: 'after', projection: { _id: 1 }, runValidators: true },
     )
     .lean()
     .exec();

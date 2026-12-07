@@ -1,6 +1,6 @@
-import type { RoleCode } from '@/features/auth/types/auth.types';
+import { isSystemRoleCode, type SystemRoleCode } from '@/features/auth/types/auth.types';
 
-const ROLE_AUTHORITY: Record<RoleCode, number> = {
+const ROLE_AUTHORITY: Record<SystemRoleCode, number> = {
   SYSTEM_ADMINISTRATOR: 100,
   SCHOOL_LEADERSHIP: 80,
   ACADEMIC_AFFAIRS_REPRESENTATIVE: 70,
@@ -11,9 +11,16 @@ const ROLE_AUTHORITY: Record<RoleCode, number> = {
   STUDENT: 0,
 };
 
+function getAuthorityForRole(roleCode: string): number {
+  if (isSystemRoleCode(roleCode)) {
+    return ROLE_AUTHORITY[roleCode];
+  }
+  return 35;
+}
+
 function highestAuthority(roleCodes: readonly string[]): number {
   return roleCodes.reduce(
-    (highest, roleCode) => Math.max(highest, ROLE_AUTHORITY[roleCode as RoleCode] ?? -1),
+    (highest, roleCode) => Math.max(highest, getAuthorityForRole(roleCode)),
     -1,
   );
 }
@@ -26,11 +33,10 @@ export function canAssignStaffRole(
     return targetRoleCode !== 'STUDENT' && targetRoleCode !== 'SYSTEM_ADMINISTRATOR';
   }
 
-  const targetAuthority = ROLE_AUTHORITY[targetRoleCode as RoleCode];
+  const targetAuthority = getAuthorityForRole(targetRoleCode);
   return (
     targetRoleCode !== 'SYSTEM_ADMINISTRATOR' &&
     targetRoleCode !== 'STUDENT' &&
-    targetAuthority !== undefined &&
     highestAuthority(actorRoleCodes) > targetAuthority
   );
 }

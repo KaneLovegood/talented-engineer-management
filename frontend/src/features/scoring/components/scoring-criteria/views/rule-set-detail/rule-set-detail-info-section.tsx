@@ -28,7 +28,7 @@ interface RuleSetDetailInfoSectionProps {
 }
 
 function formatCohortCode(raw?: string | null): string {
-  if (!raw || !raw.trim()) {
+  if (!raw?.trim()) {
     return '—';
   }
   const cleaned = raw.trim().replace(/^k/i, '');

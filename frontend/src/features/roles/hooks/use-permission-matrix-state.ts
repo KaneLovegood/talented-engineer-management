@@ -26,6 +26,7 @@ export interface PendingRolePermissionSave {
 
 interface RoleDraftEntry {
   baseline: Map<string, RbacScope>;
+  baselineMultiScopes: Map<string, RbacScope[]>;
   draft: Map<string, RbacScope>;
   roleCode: string;
   roleName: string;
@@ -61,6 +62,22 @@ function buildPermissionMap(permissions: RolePermissionAssignment[] = []): Map<s
       continue;
     }
     map.set(p.permissionCode, normalizeScope(p.scope));
+  }
+  return map;
+}
+
+function buildPermissionScopesMap(
+  permissions: RolePermissionAssignment[] = [],
+): Map<string, RbacScope[]> {
+  const map = new Map<string, RbacScope[]>();
+  for (const p of permissions) {
+    if (p.permissionCode.startsWith('ACHIEVEMENT_')) {
+      continue;
+    }
+    const scopes = p.scopes?.length
+      ? p.scopes.map((s) => normalizeScope(s))
+      : [normalizeScope(p.scope)];
+    map.set(p.permissionCode, scopes);
   }
   return map;
 }
@@ -117,6 +134,13 @@ export function usePermissionMatrixState({
     return buildPermissionMap(roleDetail.permissions);
   }, [isActiveDetailReady, roleDetail]);
 
+  const serverBaselineMultiScopes = useMemo(() => {
+    if (!isActiveDetailReady || !roleDetail) {
+      return new Map<string, RbacScope[]>();
+    }
+    return buildPermissionScopesMap(roleDetail.permissions);
+  }, [isActiveDetailReady, roleDetail]);
+
   const currentDraftEntry = selectedRoleCode ? draftsByRole.get(selectedRoleCode) : undefined;
 
   const matrixState = useMemo(() => {
@@ -130,6 +154,7 @@ export function usePermissionMatrixState({
     if (isActiveDetailReady && roleDetail) {
       return {
         baseline: serverBaseline,
+        baselineMultiScopes: serverBaselineMultiScopes,
         roleCode: roleDetail.code,
         roleName: roleDetail.name,
         roleScope: normalizeScope(roleDetail.scopeType),
@@ -138,23 +163,33 @@ export function usePermissionMatrixState({
     if (currentDraftEntry) {
       return {
         baseline: currentDraftEntry.baseline,
+        baselineMultiScopes: currentDraftEntry.baselineMultiScopes,
         roleCode: currentDraftEntry.roleCode,
         roleName: currentDraftEntry.roleName,
         roleScope: currentDraftEntry.roleScope,
       };
     }
     return null;
-  }, [currentDraftEntry, isActiveDetailReady, roleDetail, serverBaseline]);
+  }, [
+    currentDraftEntry,
+    isActiveDetailReady,
+    roleDetail,
+    serverBaseline,
+    serverBaselineMultiScopes,
+  ]);
 
   const mutateCurrentRole = useCallback(
     (updater: (next: Map<string, RbacScope>, roleScope: RbacScope) => void) => {
       if (!activeRoleMeta) {
         return;
       }
-      const { baseline, roleCode, roleName, roleScope } = activeRoleMeta;
+      const { baseline, baselineMultiScopes, roleCode, roleName, roleScope } = activeRoleMeta;
       setDraftsByRole((prev) => {
         const existingEntry = prev.get(roleCode);
         const baseForComparison = existingEntry ? existingEntry.baseline : baseline;
+        const baseMultiScopes = existingEntry
+          ? existingEntry.baselineMultiScopes
+          : baselineMultiScopes;
         const nextDraft = new Map(existingEntry ? existingEntry.draft : baseline);
         updater(nextDraft, roleScope);
         syncDerivedPermissions(nextDraft, baseForComparison, roleScope);
@@ -165,6 +200,7 @@ export function usePermissionMatrixState({
         } else {
           nextMap.set(roleCode, {
             baseline: baseForComparison,
+            baselineMultiScopes: baseMultiScopes,
             draft: nextDraft,
             roleCode,
             roleName,
@@ -326,13 +362,20 @@ export function usePermissionMatrixState({
       const latestRole = roleMap.get(entry.roleCode);
       const effectiveScope = normalizeScope(latestRole?.scopeType ?? entry.roleScope);
       return {
-        assignments: Array.from(entry.draft.keys())
-          .filter((code) => !code.startsWith('ACHIEVEMENT_'))
-          .map((code) => ({
-            permissionCode: code,
-            scope: effectiveScope,
-            scopes: [effectiveScope],
-          })),
+        assignments: Array.from(entry.draft.entries())
+          .filter(([code]) => !code.startsWith('ACHIEVEMENT_'))
+          .map(([code, draftScope]) => {
+            const resolvedScope = normalizeScope(draftScope ?? effectiveScope);
+            const preservedScopes =
+              entry.baseline.get(code) === draftScope
+                ? entry.baselineMultiScopes.get(code)
+                : undefined;
+            return {
+              permissionCode: code,
+              scope: resolvedScope,
+              scopes: preservedScopes?.length ? preservedScopes : [resolvedScope],
+            };
+          }),
         roleCode: entry.roleCode,
         roleName: latestRole?.name ?? entry.roleName,
       };

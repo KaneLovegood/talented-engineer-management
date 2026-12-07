@@ -4,6 +4,7 @@ import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
+import { createRedisRetryStrategy, formatRedisError } from '../common/redis/redis-error.util';
 import type { AiAgentRunResult } from './ai-assistant.types';
 import { normalizeVietnameseText } from './ai-knowledge.data';
 
@@ -68,6 +69,7 @@ export class AiCacheService implements OnModuleDestroy {
   private userRepeatCache = new Map<string, { expiresAt: number; value: AiAgentRunResult }>();
   private qaHits = 0;
   private qaMisses = 0;
+  private hasLoggedDisconnect = false;
 
   constructor(private readonly configService: ConfigService) {
     const redisUrl = this.configService.get<string>('REDIS_URL');
@@ -78,14 +80,20 @@ export class AiCacheService implements OnModuleDestroy {
           enableOfflineQueue: false,
           lazyConnect: false,
           maxRetriesPerRequest: 1,
-          retryStrategy: (times) => Math.min(times * 500, 10_000),
+          retryStrategy: createRedisRetryStrategy(),
+        });
+        client.on('ready', () => {
+          this.hasLoggedDisconnect = false;
         });
         client.on('error', (err) => {
-          this.logger.debug(`Redis AI cache offline or unreachable: ${err.message}`);
+          if (!this.hasLoggedDisconnect) {
+            this.hasLoggedDisconnect = true;
+            this.logger.debug(`Redis AI cache offline or unreachable: ${formatRedisError(err)}`);
+          }
         });
         this.redis = client;
       } catch (err) {
-        this.logger.warn(`Failed to initialize Redis AI cache: ${String(err)}`);
+        this.logger.warn(`Failed to initialize Redis AI cache: ${formatRedisError(err)}`);
       }
     }
   }

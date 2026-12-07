@@ -136,7 +136,9 @@ function SocialPreview({
   displayOgDesc: string;
   imageUrl: string;
 }) {
+  const [fallbackUsed, setFallbackUsed] = useState(false);
   const [imgError, setImgError] = useState(false);
+  const effectiveImageUrl = fallbackUsed ? '/login/logo.webp' : imageUrl;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4.5 shadow-xs">
@@ -163,12 +165,18 @@ function SocialPreview({
           <div className="relative size-14 shrink-0 overflow-hidden rounded-xl border border-blue-100/80 bg-white shadow-2xs">
             {!imgError ? (
               <Image
-                src={imageUrl}
+                src={effectiveImageUrl}
                 alt="OG Preview"
                 fill
                 unoptimized
                 className="object-contain p-1"
-                onError={() => setImgError(true)}
+                onError={() => {
+                  if (!fallbackUsed && !effectiveImageUrl.endsWith('/login/logo.webp')) {
+                    setFallbackUsed(true);
+                  } else {
+                    setImgError(true);
+                  }
+                }}
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center text-slate-400">

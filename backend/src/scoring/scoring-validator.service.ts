@@ -174,18 +174,25 @@ export class ScoringValidatorService {
       return false;
     }
     if (min !== undefined && max !== undefined) {
-      return Number.isFinite(min) && Number.isFinite(max) && min < max;
+      return (
+        Number.isFinite(min) &&
+        Number.isFinite(max) &&
+        (min < max || (min === max && axis.minInclusive !== false && axis.maxInclusive !== false))
+      );
     }
     return Number.isFinite(min ?? max);
   }
 
-  private validRange(rule: Pick<TierRuleDto, 'min' | 'max'>): boolean {
+  private validRange(
+    rule: Pick<TierRuleDto, 'min' | 'max' | 'minInclusive' | 'maxInclusive'>,
+  ): boolean {
     return (
       rule.min === undefined ||
       rule.min === null ||
       rule.max === undefined ||
       rule.max === null ||
-      rule.min < rule.max
+      rule.min < rule.max ||
+      (rule.min === rule.max && rule.minInclusive !== false && rule.maxInclusive !== false)
     );
   }
 

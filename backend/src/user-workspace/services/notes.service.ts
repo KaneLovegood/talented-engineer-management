@@ -92,7 +92,11 @@ export class NotesService {
       .findOneAndUpdate(
         { userId: user.id, 'notes._id': id },
         { $set: changes },
-        { new: true, projection: { notes: { $elemMatch: { _id: id } } }, runValidators: true },
+        {
+          returnDocument: 'after',
+          projection: { notes: { $elemMatch: { _id: id } } },
+          runValidators: true,
+        },
       )
       .lean()
       .exec();

@@ -1,4 +1,4 @@
-import { validateEnvironment } from './environment';
+import { resolveExpressTrustProxy, validateEnvironment } from './environment';
 
 describe('validateEnvironment', () => {
   it('trusts only loopback proxies by default in development', () => {
@@ -39,13 +39,29 @@ describe('validateEnvironment', () => {
     expect(validated.JWT_AUDIENCE).toBe('kstn-web');
   });
 
+  it('accepts uniquelocal proxy mode for Docker bridge reverse proxies in production', () => {
+    expect(
+      validateEnvironment({
+        PORT: '3000',
+        FRONTEND_URL: 'https://kstn.fit.iuh.edu.vn',
+        JWT_ACCESS_SECRET: 'production-access-secret-with-at-least-32-characters',
+        JWT_REFRESH_SECRET: 'production-refresh-secret-with-at-least-32-characters',
+        NODE_ENV: 'production',
+        TRUST_PROXY: 'uniquelocal',
+      }).TRUST_PROXY,
+    ).toBe('uniquelocal');
+    expect(resolveExpressTrustProxy('uniquelocal')).toBe('loopback, linklocal, uniquelocal');
+    expect(resolveExpressTrustProxy('loopback')).toBe('loopback');
+    expect(resolveExpressTrustProxy(false)).toBe(false);
+  });
+
   it('rejects an unrestricted or unknown proxy mode', () => {
     expect(() =>
       validateEnvironment({
         NODE_ENV: 'test',
         TRUST_PROXY: 'true',
       }),
-    ).toThrow('TRUST_PROXY must be either "false" or "loopback".');
+    ).toThrow('TRUST_PROXY must be "false", "loopback", or "uniquelocal".');
   });
 
   it('rejects non-positive or invalid integer values', () => {

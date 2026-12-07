@@ -17,8 +17,9 @@ import { StudentDashboardBanners } from './student-dashboard-banners';
 import { StudentDashboardTable } from './student-dashboard-table';
 
 export function StudentDashboardContent() {
-  const { user } = useRbac();
+  const { user, canCreate, canRead } = useRbac();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
+  const canDeclareAchievement = canRead('ACHIEVEMENT') && canCreate('ACHIEVEMENT');
 
   const cyclesQuery = useQuery(admissionCyclesQueryOptions());
   const applicationsQuery = useQuery(myApplicationsQueryOptions());
@@ -72,6 +73,7 @@ export function StudentDashboardContent() {
         <StudentDashboardBanners
           activeCycles={cycles}
           applications={applications}
+          canDeclareAchievement={canDeclareAchievement}
           myClassInfo={myClassQuery.data}
           user={user}
         />

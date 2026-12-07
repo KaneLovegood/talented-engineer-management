@@ -7,6 +7,7 @@ import {
   ArrowUpDown,
   Copy,
   Eye,
+  Pencil,
   RotateCcw,
   Trash2,
 } from 'lucide-react';
@@ -34,10 +35,11 @@ export function TemplateLibraryListMode({ vm }: { vm: TemplateLibraryViewModel }
   const {
     canCopyTemplate,
     canDeleteTemplate,
-    canManageLibrary,
+    canManageTemplate,
     handleSort,
     openCopy,
     openDetail,
+    openEdit,
     setArchiving,
     setDeleting,
     setRestoring,
@@ -282,7 +284,23 @@ export function TemplateLibraryListMode({ vm }: { vm: TemplateLibraryViewModel }
                           </SimpleTooltip>
                         )}
 
-                        {canManageLibrary &&
+                        {canManageTemplate(template) && (
+                          <SimpleTooltip content="Chỉnh sửa mẫu">
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                openEdit(template);
+                              }}
+                              aria-label="Chỉnh sửa mẫu"
+                              className="flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/80 hover:text-slate-900 active:bg-slate-300 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white"
+                            >
+                              <Pencil className="size-4" />
+                            </button>
+                          </SimpleTooltip>
+                        )}
+
+                        {canManageTemplate(template) &&
                           (template.isActive ? (
                             <SimpleTooltip content="Ẩn mẫu">
                               <button

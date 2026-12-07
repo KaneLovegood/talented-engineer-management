@@ -7,6 +7,7 @@ import {
   decideCycleProposal,
   forwardCycleProposal,
   getCycleProposal,
+  publishCycleProposal,
   returnCycleProposalResult,
   submitCycleProposal,
 } from '@/features/admission-cycles/api/admission-cycles.api';
@@ -100,6 +101,14 @@ export function useProposalDetail(cycleId: string) {
   const canReturnResult =
     !isStudent && canActAsAcademicAffairs && proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN';
   const canResubmit = !isStudent && canSubmitProposal && proposalStatus === 'REJECTED';
+  const isProposalPublished = Boolean(
+    proposalDetail?.proposal.publishedAt || proposalDetail?.cycle.publishedAt,
+  );
+  const canPublishProposal =
+    !isStudent &&
+    (canSubmitProposal || canActAsAcademicAffairs || isSystemAdmin) &&
+    proposalStatus === 'APPROVED_BY_RECTOR' &&
+    !isProposalPublished;
 
   const [isForwardModalOpen, setIsForwardModalOpen] = useState(false);
   const [isRectorModalOpen, setIsRectorModalOpen] = useState(false);
@@ -174,8 +183,22 @@ export function useProposalDetail(cycleId: string) {
     },
   });
 
+  const publishProposalMutation = useMutation({
+    mutationFn: () => publishCycleProposal(cycleId),
+    onError: (err) => {
+      notification.error(
+        getApiErrorMessage(err, { fallback: 'Lỗi khi công bố kết quả trúng tuyển.' }),
+      );
+    },
+    onSuccess: (data) => {
+      syncProposalCache(data);
+      notification.success('Đã công bố chính thức kết quả trúng tuyển của đợt xét tuyển!');
+    },
+  });
+
   return {
     canForward,
+    canPublishProposal,
     canRectorDecide,
     canResubmit,
     canReturnResult,
@@ -187,6 +210,7 @@ export function useProposalDetail(cycleId: string) {
     isAcademicAffairs,
     isForwardModalOpen,
     isPaperFullscreenOpen,
+    isProposalPublished,
     isRectorModalOpen,
     isReturnResultModalOpen,
     isSchoolLeadership,
@@ -199,6 +223,7 @@ export function useProposalDetail(cycleId: string) {
     proposalDetail,
     proposalQuery,
     proposalStatus,
+    publishProposalMutation,
     returnResultMutation,
     setInspectCandidate,
     setIsForwardModalOpen,

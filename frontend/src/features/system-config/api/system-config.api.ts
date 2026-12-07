@@ -103,12 +103,24 @@ export async function updateSystemConfig(data: UpdateSystemConfigInput): Promise
   return normalized;
 }
 
+export interface TestSmtpPayload {
+  smtpFromEmail?: string;
+  smtpFromName?: string;
+  smtpHost?: string;
+  smtpPassword?: string;
+  smtpPort?: number;
+  smtpSecure?: boolean;
+  smtpUser?: string;
+  toEmail?: string;
+}
+
 export async function testSmtpConnection(
-  toEmail?: string,
+  input?: string | TestSmtpPayload,
 ): Promise<{ message: string; success: boolean }> {
+  const payload: TestSmtpPayload = typeof input === 'string' ? { toEmail: input } : (input ?? {});
   const res = await apiClient.post<{ message: string; success: boolean }>(
     '/system-config/test-smtp',
-    { toEmail },
+    payload,
   );
   return res.data;
 }

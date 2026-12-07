@@ -48,8 +48,12 @@ export async function deleteRole(code: string): Promise<{ message: string }> {
   return (await apiClient.delete<{ message: string }>(`/roles/${code}`)).data;
 }
 
-export async function listPermissionsCatalog(): Promise<PermissionDefinition[]> {
-  return (await apiClient.get<PermissionDefinition[]>('/roles/permissions/catalog')).data;
+export async function listPermissionsCatalog(role?: string): Promise<PermissionDefinition[]> {
+  return (
+    await apiClient.get<PermissionDefinition[]>('/roles/permissions/catalog', {
+      params: role ? { role } : undefined,
+    })
+  ).data;
 }
 
 export async function updateRolePermissions(

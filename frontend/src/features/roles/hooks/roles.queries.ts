@@ -41,10 +41,12 @@ export const roleMembersQueryOptions = (code: string, page: number) =>
     placeholderData: keepPreviousData,
   });
 
-export const permissionsCatalogQueryOptions = () =>
+export const permissionsCatalogQueryOptions = (role?: string) =>
   queryOptions({
-    queryKey: rolesQueryKeys.permissionsCatalog(),
-    queryFn: listPermissionsCatalog,
+    queryKey: role
+      ? ([...rolesQueryKeys.permissionsCatalog(), role] as const)
+      : rolesQueryKeys.permissionsCatalog(),
+    queryFn: () => listPermissionsCatalog(role),
   });
 
 export const userEffectivePermissionsQueryOptions = (userId: string) =>

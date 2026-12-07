@@ -190,7 +190,7 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
             },
           },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean()
       .exec();

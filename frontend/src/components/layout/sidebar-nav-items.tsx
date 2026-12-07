@@ -6,6 +6,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import { SimpleTooltip } from '@/components/ui/tooltip';
 
+import { isActivePath } from './sidebar-nav.utils';
+
 export interface NavigationItem {
   badgeCount?: number;
   children?: NavigationItem[];
@@ -19,25 +21,6 @@ export interface NavigationGroup {
   id: string;
   items: NavigationItem[];
   label: string;
-}
-
-export function isActivePath(pathname: string, href: string, search = '') {
-  const [path, query] = href.split('?');
-  const isPathActive =
-    path === '/dashboard' || path === '/dashboard/system-config'
-      ? pathname === path
-      : pathname.startsWith(path);
-  if (!isPathActive) {
-    return false;
-  }
-
-  const currentParams = new URLSearchParams(search);
-  const targetParams = new URLSearchParams(query ?? '');
-  if (targetParams.size > 0) {
-    return [...targetParams].every(([key, value]) => currentParams.get(key) === value);
-  }
-
-  return !(pathname === path && currentParams.get('tab') === 'appearance');
 }
 
 export function StudentNavItem({

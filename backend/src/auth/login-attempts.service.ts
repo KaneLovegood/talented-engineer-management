@@ -4,6 +4,7 @@ import { HttpException, HttpStatus, Injectable, Logger, OnModuleDestroy } from '
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
+import { createRedisRetryStrategy, formatRedisError } from '../common/redis/redis-error.util';
 import { RATE_LIMIT_POLICY } from '../config/rate-limit-policy';
 
 interface FailedAttemptBucket {
@@ -17,6 +18,7 @@ export class LoginAttemptsService implements OnModuleDestroy {
   private readonly redis: Redis | null = null;
   private readonly buckets = new Map<string, FailedAttemptBucket>();
   private failuresSinceSweep = 0;
+  private hasLoggedDisconnect = false;
 
   constructor(private readonly configService: ConfigService) {
     const isTest = process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined;
@@ -31,14 +33,24 @@ export class LoginAttemptsService implements OnModuleDestroy {
           enableOfflineQueue: false,
           lazyConnect: false,
           maxRetriesPerRequest: 1,
-          retryStrategy: (times) => Math.min(times * 500, 10_000),
+          retryStrategy: createRedisRetryStrategy(),
+        });
+        client.on('ready', () => {
+          this.hasLoggedDisconnect = false;
         });
         client.on('error', (err) => {
-          this.logger.debug(`Redis offline or unreachable for login attempts: ${err.message}`);
+          if (!this.hasLoggedDisconnect) {
+            this.hasLoggedDisconnect = true;
+            this.logger.debug(
+              `Redis offline or unreachable for login attempts: ${formatRedisError(err)}`,
+            );
+          }
         });
         this.redis = client;
       } catch (err) {
-        this.logger.warn(`Failed to initialize Redis client for login attempts: ${err}`);
+        this.logger.warn(
+          `Failed to initialize Redis client for login attempts: ${formatRedisError(err)}`,
+        );
       }
     }
   }

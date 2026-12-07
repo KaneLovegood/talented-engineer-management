@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { canAccessDashboardPath } from '@/features/auth/authorization';
-import type { RoleCode } from '@/features/auth/types/auth.types';
+import type { SystemRoleCode } from '@/features/auth/types/auth.types';
 import { evaluateUserDepartmentScope } from '@/features/departments/lib/department-scope';
 import { buildTemplateScopes } from '@/features/template-library/components/template-builder.types';
 
-const LIVE_ROLE_PERMISSIONS: Record<RoleCode, readonly string[]> = {
+const LIVE_ROLE_PERMISSIONS: Record<SystemRoleCode, readonly string[]> = {
   ACADEMIC_AFFAIRS_REPRESENTATIVE: [
     'COORDINATOR_READ',
     'CRITERIA_READ',
@@ -75,6 +75,7 @@ const LIVE_ROLE_PERMISSIONS: Record<RoleCode, readonly string[]> = {
     'MAJOR_READ',
     'MAJOR_UPDATE',
     'PROGRAM_CREATE',
+    'PROGRAM_CYCLE_APPROVE',
     'PROGRAM_CYCLE_CREATE',
     'PROGRAM_CYCLE_DELETE',
     'PROGRAM_CYCLE_READ',
@@ -106,10 +107,10 @@ const LIVE_ROLE_PERMISSIONS: Record<RoleCode, readonly string[]> = {
   SYSTEM_ADMINISTRATOR: [],
 };
 
-const ALL_ROLES = Object.keys(LIVE_ROLE_PERMISSIONS) as RoleCode[];
+const ALL_ROLES = Object.keys(LIVE_ROLE_PERMISSIONS) as SystemRoleCode[];
 
 describe('Frontend All-Roles Live RBAC Matrix', () => {
-  const routeExpectations: Array<{ path: string; allowed: RoleCode[] }> = [
+  const routeExpectations: Array<{ path: string; allowed: SystemRoleCode[] }> = [
     {
       path: '/dashboard/users',
       allowed: ['SYSTEM_ADMINISTRATOR'],

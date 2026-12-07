@@ -3,15 +3,15 @@ import {
   IsArray,
   IsEmail,
   IsEnum,
-  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MinLength,
 } from 'class-validator';
 
-import { ROLE_CODES, type RoleCode } from '../../auth/auth.types';
+import { CUSTOM_ROLE_CODE_REGEX, type RoleCode } from '../../auth/auth.types';
 
 export class CreateUserDto {
   @IsString()
@@ -26,7 +26,8 @@ export class CreateUserDto {
   @IsNotEmpty()
   name!: string;
 
-  @IsIn(ROLE_CODES)
+  @IsString()
+  @Matches(CUSTOM_ROLE_CODE_REGEX, { message: 'Mã vai trò không hợp lệ.' })
   role!: RoleCode;
 
   @IsOptional()

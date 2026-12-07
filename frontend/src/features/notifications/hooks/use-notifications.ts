@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { admissionCycleQueryKeys } from '@/features/admission-cycles/hooks/admission-cycles.queries';
+import { refreshAuthenticatedUserPermissions } from '@/features/auth/api/http-client';
 import {
   fetchNotifications,
   fetchUnreadCount,
@@ -49,26 +50,33 @@ export function useNotifications() {
     }
   }, [unreadCountQuery.data, setUnreadCount]);
 
+  const userId = user?.id;
+
   useEffect(() => {
-    if (!user) {
+    if (!userId) {
       return;
     }
 
-    return streamNotifications((notificationData) => {
-      addNotification(notificationData);
-      queryClient.setQueryData<number>(['notifications-unread-count'], (prev = 0) => prev + 1);
-      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    return streamNotifications(
+      (notificationData) => {
+        addNotification(notificationData);
+        queryClient.setQueryData<number>(['notifications-unread-count'], (prev = 0) => prev + 1);
+        void queryClient.invalidateQueries({ queryKey: ['notifications'] });
 
-      if (notificationData.type?.startsWith('CYCLE_PROPOSAL_')) {
-        void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.proposals() });
-        void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
-      }
+        if (notificationData.type?.startsWith('CYCLE_PROPOSAL_')) {
+          void queryClient.invalidateQueries({ queryKey: admissionCycleQueryKeys.proposals() });
+          void queryClient.invalidateQueries({ queryKey: programQueryKeys.all });
+        }
 
-      notification.info(notificationData.title, {
-        description: notificationData.message,
-      });
-    });
-  }, [user, addNotification, queryClient]);
+        notification.info(notificationData.title, {
+          description: notificationData.message,
+        });
+      },
+      () => {
+        void refreshAuthenticatedUserPermissions(true);
+      },
+    );
+  }, [userId, addNotification, queryClient]);
 
   return {
     notifications: notificationsQuery.data ?? [],

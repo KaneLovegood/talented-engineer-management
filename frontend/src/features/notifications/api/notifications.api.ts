@@ -32,29 +32,62 @@ export function deleteAllNotifications(): Promise<void> {
   return apiClient.delete('/notifications').then((response) => response.data);
 }
 
-export function streamNotifications(onNotification: (notification: NotificationResponse) => void) {
+export function streamNotifications(
+  onNotification: (notification: NotificationResponse) => void,
+  onPermissionsUpdated?: () => void,
+) {
   if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
     return () => {};
   }
 
-  const source = new EventSource('/api/notifications/stream', { withCredentials: true });
+  let disposed = false;
+  let source: EventSource | null = null;
 
-  source.onmessage = (event) => {
-    try {
-      const notification = JSON.parse(event.data) as NotificationResponse;
-      onNotification(notification);
-    } catch {
-      // Ignore malformed SSE messages
+  const connect = () => {
+    if (disposed) {
+      return;
     }
+    source = new EventSource('/api/notifications/stream', { withCredentials: true });
+
+    source.onmessage = (event) => {
+      try {
+        const parsed = JSON.parse(event.data) as Record<string, unknown>;
+        if (parsed?.type === 'PERMISSIONS_UPDATED') {
+          onPermissionsUpdated?.();
+          return;
+        }
+        onNotification(parsed as unknown as NotificationResponse);
+      } catch {
+        // Ignore malformed SSE messages
+      }
+    };
+
+    source.addEventListener('permissions.updated', () => {
+      onPermissionsUpdated?.();
+    });
+
+    source.onerror = () => {
+      // Native EventSource auto-reconnects on drop.
+      // Clean up when explicitly closed to avoid noisy terminal logs.
+      if (source && source.readyState === EventSource.CLOSED) {
+        source.close();
+      }
+    };
   };
 
-  source.onerror = () => {
-    // Native EventSource auto-reconnects on drop.
-    // Clean up when explicitly closed to avoid noisy terminal logs.
-    if (source.readyState === EventSource.CLOSED) {
-      source.close();
-    }
-  };
+  let loadHandler: (() => void) | undefined;
+  if (typeof document !== 'undefined' && document.readyState !== 'complete') {
+    loadHandler = () => connect();
+    window.addEventListener('load', loadHandler, { once: true });
+  } else {
+    connect();
+  }
 
-  return () => source.close();
+  return () => {
+    disposed = true;
+    if (loadHandler) {
+      window.removeEventListener('load', loadHandler);
+    }
+    source?.close();
+  };
 }

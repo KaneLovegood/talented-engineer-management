@@ -195,7 +195,7 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {/* Favicon Upload */}
-          <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/50 p-4">
+          <div className="min-w-0 space-y-3 rounded-xl border border-slate-100 bg-slate-50/50 p-4">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-bold text-slate-800">
                 Biểu tượng Favicon (.ico, .png, .svg)
@@ -238,7 +238,7 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
                 value={formState.faviconUrl ?? ''}
                 onChange={(e) => onChange('faviconUrl', e.target.value)}
                 placeholder="/favicon.ico hoặc dán link ảnh"
-                className="flex-1 border-none bg-transparent px-2.5 py-1 text-xs text-slate-700 focus:outline-none"
+                className="min-w-0 flex-1 border-none bg-transparent px-2.5 py-1 text-xs text-slate-700 focus:outline-none"
               />
               <input
                 ref={faviconInputRef}
@@ -282,7 +282,7 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
           </div>
 
           {/* Logo Upload */}
-          <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/50 p-4">
+          <div className="min-w-0 space-y-3 rounded-xl border border-slate-100 bg-slate-50/50 p-4">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-bold text-slate-800">
                 Logo hệ thống (.png, .svg, .webp)
@@ -325,7 +325,7 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
                 value={formState.logoUrl ?? ''}
                 onChange={(e) => onChange('logoUrl', e.target.value)}
                 placeholder="/login/logo.webp hoặc dán link ảnh"
-                className="flex-1 border-none bg-transparent px-2.5 py-1 text-xs text-slate-700 focus:outline-none"
+                className="min-w-0 flex-1 border-none bg-transparent px-2.5 py-1 text-xs text-slate-700 focus:outline-none"
               />
               <input
                 ref={logoInputRef}
@@ -359,9 +359,9 @@ export function IdentityTab({ formState, onChange }: IdentityTabProps) {
               <span className="mb-1 block text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
                 Xem trước Logo hiển thị (Header & Đăng nhập)
               </span>
-              <div className="flex min-h-16 w-full items-center justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-32 shrink-0 items-center justify-center rounded-lg border border-slate-100 bg-slate-50 p-1">
+              <div className="flex min-h-16 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-12 w-24 shrink-0 items-center justify-center rounded-lg border border-slate-100 bg-slate-50 p-1 sm:w-32">
                     <img
                       src={activeLogo}
                       alt="Logo Preview"

@@ -216,7 +216,7 @@ export async function executeConfirmedPersonalAction(params: {
           },
         },
       },
-      { new: true },
+      { returnDocument: 'after' },
     )
     .lean()
     .exec();

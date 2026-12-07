@@ -19,6 +19,9 @@ export class EmbeddedProgramClass {
   @Prop({ min: 1, required: true, type: Number, validate: Number.isInteger })
   capacity!: number;
 
+  @Prop({ default: null, trim: true, type: String })
+  homeroomTeacherName?: string | null;
+
   @Prop({ default: false, type: Boolean })
   isAnnounced?: boolean;
 

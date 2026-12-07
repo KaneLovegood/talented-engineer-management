@@ -10,16 +10,23 @@ import {
 import type { CanvasDocumentBlock } from '@/features/admission-cycles/types/application-form-template.types';
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 import { listTemplates } from '@/features/template-library/api/template-library.api';
-import type { TemplateLibraryType } from '@/features/template-library/types/template-library.types';
+import type {
+  TemplateLibraryType,
+  TemplatePublicationScope,
+} from '@/features/template-library/types/template-library.types';
 
 interface UseTemplateBuilderSourceParams {
+  editId?: string | null;
   enabled: boolean;
   onHydrate: (payload: {
     admissionBlocks?: CanvasDocumentBlock[];
     applicableCohort?: string;
     criteria?: EvaluationCriterion[];
     description?: string;
+    facultyCode?: string;
+    majorCode?: string;
     name: string;
+    publicationScope?: TemplatePublicationScope;
     studyPlanConfig?: StudyPlanTemplateConfig;
     templateKind?: 'ADMISSION' | 'PROMOTION' | 'COMPLETION';
   }) => void;
@@ -28,15 +35,18 @@ interface UseTemplateBuilderSourceParams {
   type: TemplateLibraryType;
 }
 
-/** Hydrates TemplateBuilderView from an existing template when opened with `?sourceId=...`. */
+/** Hydrates TemplateBuilderView from an existing template when opened with `?sourceId=...` or `?editId=...`. */
 export function useTemplateBuilderSource({
+  editId,
   enabled,
   onHydrate,
   restoredFromDraft,
   sourceId,
   type,
 }: UseTemplateBuilderSourceParams) {
-  const hydratedSourceIdRef = useRef<string | null>(null);
+  const targetId = editId || sourceId;
+  const isEditMode = Boolean(editId);
+  const hydratedTargetRef = useRef<string | null>(null);
   const onHydrateRef = useRef(onHydrate);
 
   useEffect(() => {
@@ -44,21 +54,21 @@ export function useTemplateBuilderSource({
   }, [onHydrate]);
 
   const sourceTemplatesQuery = useQuery({
-    enabled: enabled && Boolean(sourceId),
-    queryFn: () => listTemplates(),
-    queryKey: ['template-library', 'cycle-create-all'],
-    staleTime: 60_000,
+    enabled: enabled && Boolean(targetId),
+    queryFn: () => listTemplates(isEditMode),
+    queryKey: ['template-library', isEditMode ? 'edit-all' : 'cycle-create-all'],
+    staleTime: isEditMode ? 0 : 60_000,
   });
 
   useEffect(() => {
-    if (!sourceId || restoredFromDraft || hydratedSourceIdRef.current === sourceId) {
+    if (!targetId || restoredFromDraft || hydratedTargetRef.current === targetId) {
       return;
     }
-    const source = sourceTemplatesQuery.data?.find((item) => item.id === sourceId);
+    const source = sourceTemplatesQuery.data?.find((item) => item.id === targetId);
     if (!source || source.templateType !== type) {
       return;
     }
-    hydratedSourceIdRef.current = sourceId;
+    hydratedTargetRef.current = targetId;
     const content = source.content ?? {};
     const formObj =
       content.applicationFormTemplate && typeof content.applicationFormTemplate === 'object'
@@ -103,9 +113,12 @@ export function useTemplateBuilderSource({
       applicableCohort,
       criteria,
       description: source.description || undefined,
-      name: `${source.name} (Bản chỉnh sửa)`,
+      facultyCode: source.facultyCode ?? undefined,
+      majorCode: source.majorCode ?? undefined,
+      name: isEditMode ? source.name : `${source.name} (Bản chỉnh sửa)`,
+      publicationScope: source.publicationScope,
       studyPlanConfig,
       templateKind,
     });
-  }, [restoredFromDraft, sourceId, sourceTemplatesQuery.data, type]);
+  }, [isEditMode, restoredFromDraft, sourceTemplatesQuery.data, targetId, type]);
 }

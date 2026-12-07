@@ -28,8 +28,8 @@ export class RolesController {
 
   @Get('permissions/catalog')
   @RequirePermission('ROLE_READ')
-  listPermissions() {
-    return this.rolesService.listPermissions();
+  listPermissions(@Query('role') role?: string) {
+    return this.rolesService.listPermissions(role);
   }
 
   @Get('users/:userId/effective-permissions')

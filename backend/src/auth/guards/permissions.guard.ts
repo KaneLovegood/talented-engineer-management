@@ -82,6 +82,11 @@ export class PermissionsGuard implements CanActivate {
       }
 
       if (!allowed) {
+        if (candidates.length > 1) {
+          throw new ForbiddenException(
+            `Người dùng không có quyền thực hiện thao tác này (cần tối thiểu một trong các quyền: ${candidates.join(', ')}).`,
+          );
+        }
         throw new ForbiddenException(
           lastReason ??
             `Bạn không có quyền thực hiện thao tác này (yêu cầu: ${candidates.join(' hoặc ')}).`,
