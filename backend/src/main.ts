@@ -1,6 +1,6 @@
 import * as dns from 'node:dns';
 
-import { ValidationPipe } from '@nestjs/common';
+import { ForbiddenException, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -41,7 +41,10 @@ async function bootstrap() {
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error('CORS request rejected: origin not in allowed whitelist.'), false);
+        callback(
+          new ForbiddenException('Origin không nằm trong danh sách được phép (CORS).'),
+          false,
+        );
       }
     },
     credentials: true,

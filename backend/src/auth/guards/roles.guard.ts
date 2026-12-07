@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
+import { ADMIN_ROLE_CODES, isStaffRoleCode } from '../admin-roles.constants';
 import type { AuthUser, RoleCode } from '../auth.types';
 import {
   type PermissionRequirement,
@@ -38,7 +39,13 @@ export class RolesGuard implements CanActivate {
     }
 
     const user = context.switchToHttp().getRequest<AuthenticatedRequest>().user;
-    const hasRole = user?.roleCodes.some((rc) => requiredRoles.includes(rc)) ?? false;
+    const allowsAnyAdminStaffRole =
+      !requiredRoles.includes('STUDENT') &&
+      ADMIN_ROLE_CODES.every((adminRole) => requiredRoles.includes(adminRole));
+    const hasRole =
+      user?.roleCodes.some(
+        (rc) => requiredRoles.includes(rc) || (allowsAnyAdminStaffRole && isStaffRoleCode(rc)),
+      ) ?? false;
     const requiredPermissions = this.reflector.getAllAndOverride<PermissionRequirement[]>(
       REQUIRED_PERMISSIONS_KEY,
       [context.getHandler(), context.getClass()],

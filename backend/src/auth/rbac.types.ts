@@ -129,6 +129,7 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'MAJOR_UPDATE',
     'MAJOR_DELETE',
     'STUDENT_READ',
+    'STUDENT_UPDATE',
   ],
   MAJOR_HEAD: [
     'PROGRAM_READ',
@@ -144,6 +145,7 @@ export const ROLE_BASE_PERMISSIONS: Record<string, string[]> = {
     'PROGRAM_CYCLE_CREATE',
     'PROGRAM_CYCLE_UPDATE',
     'PROGRAM_CYCLE_DELETE',
+    'PROGRAM_CYCLE_APPROVE',
     'PROPOSAL_READ',
     'PROPOSAL_CREATE',
     'COORDINATOR_READ',

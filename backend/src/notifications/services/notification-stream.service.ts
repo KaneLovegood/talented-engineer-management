@@ -47,6 +47,30 @@ export class NotificationStreamService {
     }
   }
 
+  sendEventToUser(userId: string, eventName: string, payload: Record<string, unknown> = {}): void {
+    const userClients = this.clients.get(userId);
+    if (!userClients || userClients.size === 0) {
+      return;
+    }
+
+    const frame = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
+    for (const client of userClients) {
+      if (!client.closed && !client.stream.destroyed) {
+        client.stream.push(frame);
+      }
+    }
+  }
+
+  sendEventToUsers(
+    userIds: Iterable<string>,
+    eventName: string,
+    payload: Record<string, unknown> = {},
+  ): void {
+    for (const userId of userIds) {
+      this.sendEventToUser(userId, eventName, payload);
+    }
+  }
+
   private addClient(client: SseClient): void {
     const set = this.clients.get(client.userId);
     if (set) {

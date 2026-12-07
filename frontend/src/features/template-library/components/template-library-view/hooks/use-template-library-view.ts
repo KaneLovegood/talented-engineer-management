@@ -284,15 +284,48 @@ export function useTemplateLibraryView() {
 
   const scopes = scopesQuery.data ?? [];
   const canManageLibrary = canManage && scopes.length > 0;
+  const canManageTemplate = (template: TemplateLibraryItem): boolean => {
+    if (!canUpdate('CRITERIA')) {
+      return false;
+    }
+    if (isSystemAdmin) {
+      return true;
+    }
+    if (template.publicationScope === 'SCHOOL_WIDE') {
+      return scopes.some((s) => s.publicationScope === 'SCHOOL_WIDE');
+    }
+    if (template.publicationScope === 'DEPARTMENT') {
+      return scopes.some(
+        (s) =>
+          s.publicationScope === 'DEPARTMENT' &&
+          s.facultyCode?.toUpperCase() === template.facultyCode?.toUpperCase(),
+      );
+    }
+    if (template.publicationScope === 'SECTOR') {
+      return scopes.some(
+        (s) =>
+          s.publicationScope === 'SECTOR' &&
+          s.majorCode?.toUpperCase() === template.majorCode?.toUpperCase(),
+      );
+    }
+    return false;
+  };
   const canCopyTemplate = (template: TemplateLibraryItem): boolean =>
     template.templateType === 'CRITERIA'
       ? canCreateCriteria && template.isActive
       : canManageLibrary;
   const selectedCopyScope = toScope(copyScope, scopes);
+  const editId = searchParams.get('editId');
 
   const openCreate = () => {
     setSelectedType(activeType === 'ALL' ? 'CRITERIA' : activeType);
     setShowCreate(true);
+  };
+
+  const openEdit = (template: TemplateLibraryItem) => {
+    router.push(
+      `/dashboard/templates?editId=${encodeURIComponent(template.id)}&type=${template.templateType}`,
+    );
   };
 
   const openDetail = (template: TemplateLibraryItem) => {
@@ -341,6 +374,7 @@ export function useTemplateLibraryView() {
     canDeleteTemplate,
     canManage,
     canManageLibrary,
+    canManageTemplate,
     copying,
     copyMutation,
     copyName,
@@ -348,6 +382,7 @@ export function useTemplateLibraryView() {
     deleteMutation,
     deleting,
     detailing,
+    editId,
     error,
     handlePageSizeChange,
     handleResetFilters,
@@ -360,6 +395,7 @@ export function useTemplateLibraryView() {
     openCopy,
     openCreate,
     openDetail,
+    openEdit,
     page,
     restoreMutation,
     restoring,

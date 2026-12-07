@@ -1,27 +1,19 @@
-import { createReadStream, existsSync, promises as fsPromises } from 'node:fs';
-import { extname, join } from 'node:path';
 import { Readable } from 'node:stream';
 
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  Optional,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import nodemailer from 'nodemailer';
-import { v7 as uuidv7 } from 'uuid';
 
+import type { AuthUser } from '../auth/auth.types';
 import {
   REFERENCE_CACHE_KEYS,
   ReferenceCacheService,
 } from '../common/cache/reference-cache.service';
-import { assertFileMagicBytes } from '../common/utils/file-signature.util';
 import {
   isEchoedEnvSmtpHost,
+  normalizeSmtpSecure,
   parseSmtpUrl,
   resolveEffectiveSmtpConfig,
 } from '../notifications/lib/smtp-config.util';
@@ -31,9 +23,17 @@ import {
   mergeAssistantConfigSecrets,
   sanitizeAssistantConfigForAdmin,
 } from './assistant-secret.util';
+import { buildSmtpTestMailOptions, TestSmtpDto } from './dto/test-smtp.dto';
 import { UpdateSystemConfigDto } from './dto/update-system-config.dto';
 import { type SystemConfigDocument, SystemConfigEntity } from './schemas/system-config.schema';
 import { type UploadedAssetFile } from './system-config.types';
+import {
+  processAndStoreSystemAsset,
+  resolveSystemAssetStream,
+  validateFaviconAsset,
+  validateLogoAsset,
+  validateOgImageAsset,
+} from './system-config-assets.helper';
 
 const PUBLIC_CONFIG_FIELDS = [
   'appearance',
@@ -74,6 +74,32 @@ const PUBLIC_CONFIG_FIELDS = [
   'assistantConfig',
 ] as const;
 
+const SEO_ALLOWED_UPDATE_FIELDS = new Set<string>([
+  'metaTitle',
+  'metaDescription',
+  'metaKeywords',
+  'canonicalUrl',
+  'robotsIndexing',
+  'ogTitle',
+  'ogDescription',
+  'ogImageUrl',
+  'ogImageStorageKey',
+  'admissionZaloGroupUrl',
+  'admissionFanpageUrl',
+  'admissionHandbookUrl',
+  'sitemapEnabled',
+  'sitemapChangeFreq',
+  'sitemapPriority',
+  'sitemapCustomUrls',
+  'googleAnalyticsId',
+]);
+
+const BLOCKED_SMTP_HOSTS = new Set([
+  '169.254.169.254',
+  'metadata.google.internal',
+  '100.100.100.200',
+]);
+
 type SafeConfigResponse = Record<string, unknown> & {
   smtpPasswordConfigured?: boolean;
 };
@@ -113,10 +139,6 @@ export class SystemConfigService {
     }
   }
 
-  /**
-   * Retrieves the current system configuration.
-   * If none exists in the database, automatically creates and returns the default config.
-   */
   async getConfig(): Promise<SystemConfigDocument> {
     let config = await this.configModel.findOne().exec();
     if (!config) {
@@ -166,10 +188,6 @@ export class SystemConfigService {
     return this.toAdminConfig(await this.getConfig());
   }
 
-  /**
-   * Updates the system configuration.
-   * Creates the default document first if not already initialized.
-   */
   async updateConfig(dto: UpdateSystemConfigDto): Promise<SystemConfigDocument> {
     const {
       _id: _ignoredMongoId,
@@ -182,8 +200,6 @@ export class SystemConfigService {
 
     const cleanedUpdate: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(updateData)) {
-      // An empty password means "keep the existing credential". This prevents
-      // the masked admin form from accidentally clearing the stored secret.
       if (key === 'smtpPassword' && (typeof val !== 'string' || val.trim() === '')) {
         continue;
       }
@@ -199,8 +215,6 @@ export class SystemConfigService {
     const hasStoredPassword =
       typeof config?.smtpPassword === 'string' && config.smtpPassword.trim() !== '';
 
-    // Prevent the admin form (which pre-fills smtpHost/smtpUser from SMTP_URL when DB is empty)
-    // from saving an env-derived smtpHost with an empty smtpPassword into MongoDB.
     if (
       !hasIncomingPassword &&
       !hasStoredPassword &&
@@ -243,17 +257,88 @@ export class SystemConfigService {
     return config;
   }
 
-  async updateAdminConfig(dto: UpdateSystemConfigDto): Promise<SafeConfigResponse> {
-    return this.toAdminConfig(await this.updateConfig(dto));
+  async updateAdminConfig(
+    dto: UpdateSystemConfigDto,
+    user?: AuthUser,
+  ): Promise<SafeConfigResponse> {
+    const canUpdateFullSystem =
+      !user ||
+      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
+      Boolean(user.permissions?.includes('SYSTEM_CONFIG_UPDATE'));
+
+    let effectiveDto = dto;
+    if (!canUpdateFullSystem) {
+      const filtered: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(dto as Record<string, unknown>)) {
+        if (SEO_ALLOWED_UPDATE_FIELDS.has(key) && value !== undefined) {
+          filtered[key] = value;
+        }
+      }
+      effectiveDto = filtered as UpdateSystemConfigDto;
+    }
+
+    return this.toAdminConfig(await this.updateConfig(effectiveDto));
   }
 
-  /**
-   * Tests SMTP server configuration and optionally dispatches a test email.
-   */
-  async testSmtp(targetEmail?: string): Promise<{ message: string; success: boolean }> {
-    const config = await this.getConfig();
+  private resolveSmtpTestTarget(
+    config: SystemConfigDocument,
+    overrides?: TestSmtpDto,
+  ): {
+    fromEmail: string;
+    fromName: string;
+    host: string;
+    pass: string;
+    port: number;
+    secure: boolean;
+    user: string;
+  } {
     const envSmtpUrl = this.configService?.get<string>('SMTP_URL') || process.env.SMTP_URL;
     const envSmtpFrom = this.configService?.get<string>('SMTP_FROM') || process.env.SMTP_FROM;
+
+    if (overrides?.smtpHost !== undefined) {
+      const host = overrides.smtpHost.trim();
+      if (!host) {
+        throw new BadRequestException('Máy chủ SMTP chưa được cấu hình địa chỉ Host.');
+      }
+      if (BLOCKED_SMTP_HOSTS.has(host.toLowerCase())) {
+        throw new BadRequestException('Địa chỉ máy chủ SMTP không hợp lệ.');
+      }
+
+      const port = overrides.smtpPort || config?.smtpPort || 587;
+      const secure = normalizeSmtpSecure(port, overrides.smtpSecure ?? config?.smtpSecure);
+      const user = (
+        overrides.smtpUser !== undefined ? overrides.smtpUser : (config?.smtpUser ?? '')
+      ).trim();
+
+      let pass = '';
+      if (overrides.smtpPassword?.trim()) {
+        pass = overrides.smtpPassword.trim();
+      } else if (
+        config?.smtpPassword &&
+        host.toLowerCase() === (config.smtpHost ?? '').trim().toLowerCase() &&
+        (!user ||
+          !config.smtpUser?.trim() ||
+          user.toLowerCase() === config.smtpUser.trim().toLowerCase())
+      ) {
+        pass = config.smtpPassword;
+      } else if (isEchoedEnvSmtpHost(host, user, envSmtpUrl)) {
+        pass = parseSmtpUrl(envSmtpUrl)?.pass ?? '';
+      }
+
+      const fromEmail =
+        overrides.smtpFromEmail?.trim() ||
+        config?.smtpFromEmail?.trim() ||
+        user ||
+        'kstn.fit@iuh.edu.vn';
+      const fromName =
+        overrides.smtpFromName?.trim() ||
+        config?.smtpFromName?.trim() ||
+        config?.shortName?.trim() ||
+        'KSTN IUH';
+
+      return { fromEmail, fromName, host, pass, port, secure, user };
+    }
+
     const resolved = resolveEffectiveSmtpConfig({
       envSmtpFrom,
       envSmtpUrl,
@@ -263,38 +348,39 @@ export class SystemConfigService {
     if (!resolved) {
       throw new BadRequestException('Máy chủ SMTP chưa được cấu hình địa chỉ Host.');
     }
+    if (BLOCKED_SMTP_HOSTS.has(resolved.host.toLowerCase())) {
+      throw new BadRequestException('Địa chỉ máy chủ SMTP không hợp lệ.');
+    }
 
-    const { fromEmail, fromName, host, pass, port, secure, user } = resolved;
+    return resolved;
+  }
+
+  async testSmtp(input?: string | TestSmtpDto): Promise<{ message: string; success: boolean }> {
+    const targetEmail = typeof input === 'string' ? input : input?.toEmail;
+    const overrides = typeof input === 'object' && input !== null ? input : undefined;
+    const config = await this.getConfig();
+    const { fromEmail, fromName, host, pass, port, secure, user } = this.resolveSmtpTestTarget(
+      config,
+      overrides,
+    );
 
     try {
       const transporter = nodemailer.createTransport({
         auth: user ? { pass, user } : undefined,
-        connectionTimeout: 10000,
+        connectionTimeout: 7000,
+        greetingTimeout: 7000,
         host,
         port,
         secure,
+        socketTimeout: 10000,
       });
 
       await transporter.verify();
 
       if (targetEmail?.trim()) {
-        await transporter.sendMail({
-          from: `"${fromName}" <${fromEmail}>`,
-          html: `<div style="font-family: Arial, sans-serif; padding: 20px; line-height: 1.6; color: #1e293b;">
-            <h2 style="color: #1e40af; margin-bottom: 8px;">[KSTN IUH] Kiểm tra kết nối SMTP thành công</h2>
-            <p>Xin chào,</p>
-            <p>Đây là email kiểm tra kết nối máy chủ gửi thư tự động từ <strong>Hệ thống Quản lý Kỹ sư tài năng - IUH</strong>.</p>
-            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 8px; margin: 16px 0;">
-              <p style="margin: 0;"><strong>Máy chủ (Host):</strong> ${host}:${port}</p>
-              <p style="margin: 4px 0 0 0;"><strong>Tài khoản gửi:</strong> ${fromEmail}</p>
-              <p style="margin: 4px 0 0 0;"><strong>Thời gian kiểm tra:</strong> ${new Date().toLocaleString('vi-VN')}</p>
-            </div>
-            <p style="color: #16a34a; font-weight: bold; margin-top: 12px;">✅ Cấu hình SMTP của hệ thống đã sẵn sàng hoạt động!</p>
-          </div>`,
-          subject: '[KSTN IUH] Thử nghiệm cấu hình máy chủ Email (SMTP)',
-          text: `Xin chào,\n\nĐây là email kiểm tra kết nối máy chủ gửi thư (SMTP) từ Hệ thống Quản lý Kỹ sư tài năng - IUH.\nMáy chủ: ${host}:${port}\nThời gian gửi: ${new Date().toLocaleString('vi-VN')}\n\nCấu hình SMTP đã hoạt động chính xác!`,
-          to: targetEmail.trim(),
-        });
+        await transporter.sendMail(
+          buildSmtpTestMailOptions({ fromEmail, fromName, host, port, targetEmail }),
+        );
       }
 
       return {
@@ -305,237 +391,58 @@ export class SystemConfigService {
       };
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
-      this.logger.error(`SMTP connection test failed: ${msg}`);
+      this.logger.error(`SMTP connection test failed (${host}:${port}): ${msg}`);
       throw new BadRequestException(`Kết nối máy chủ SMTP thất bại: ${msg}`);
     }
   }
 
-  private async processAndStoreAsset(
-    file: UploadedAssetFile,
-    prefix: string,
-    oldStorageKey?: string,
-  ): Promise<{ filename: string; storageKey: string; url: string }> {
-    const extension = extname(file.originalname).toLowerCase() || '.png';
-    const filename = `${prefix}-${Date.now()}-${uuidv7().slice(0, 8)}${extension}`;
-    const storageKey = `system-assets/${filename}`;
-
-    if (this.minioStorageService.isEnabled()) {
-      await this.minioStorageService.uploadFile(storageKey, file.path, file.mimetype);
-      if (oldStorageKey) {
-        await this.minioStorageService.deleteFile(oldStorageKey);
-      }
-      try {
-        await fsPromises.unlink(file.path);
-      } catch {
-        // Ignore unlink failure
-      }
-    } else {
-      const localDir = join(process.cwd(), 'uploads', 'system-assets');
-      await fsPromises.mkdir(localDir, { recursive: true });
-      const destPath = join(localDir, filename);
-      await fsPromises.rename(file.path, destPath);
-
-      if (oldStorageKey) {
-        const oldPath = join(
-          process.cwd(),
-          'uploads',
-          'system-assets',
-          oldStorageKey.replace(/^system-assets\//, ''),
-        );
-        try {
-          await fsPromises.unlink(oldPath);
-        } catch {
-          // Ignore old file removal error
-        }
-      }
-    }
-
-    const url = `/api/system-config/asset/${filename}`;
-    return { filename, storageKey, url };
-  }
-
-  /**
-   * Uploads an image asset for Open Graph / Social Sharing.
-   */
   async uploadOgImage(
     file: UploadedAssetFile,
   ): Promise<{ message: string; storageKey: string; success: boolean; url: string }> {
-    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (!allowedMimeTypes.includes(file.mimetype.toLowerCase())) {
-      throw new BadRequestException(
-        'Chỉ chấp nhận các tệp hình ảnh định dạng JPG, PNG, WEBP hoặc GIF.',
-      );
-    }
-
-    await assertFileMagicBytes(
-      file.path,
-      allowedMimeTypes,
-      'Nội dung tệp không khớp với định dạng hình ảnh cho phép (Magic Bytes verification failed).',
-    );
-
+    await validateOgImageAsset(file);
     const config = await this.getConfig();
-    const { storageKey, url } = await this.processAndStoreAsset(
+    const { storageKey, url } = await processAndStoreSystemAsset(
+      this.minioStorageService,
       file,
       'og-image',
       config.ogImageStorageKey,
     );
-
-    await this.updateConfig({
-      ogImageUrl: url,
-      ogImageStorageKey: storageKey,
-    });
-
-    return {
-      message: 'Tải ảnh đại diện mạng xã hội thành công.',
-      storageKey,
-      success: true,
-      url,
-    };
+    await this.updateConfig({ ogImageStorageKey: storageKey, ogImageUrl: url });
+    return { message: 'Tải ảnh đại diện mạng xã hội thành công.', storageKey, success: true, url };
   }
 
-  /**
-   * Uploads an image asset for system favicon.
-   */
   async uploadFavicon(
     file: UploadedAssetFile,
   ): Promise<{ message: string; storageKey: string; success: boolean; url: string }> {
-    const allowedMimeTypes = [
-      'image/x-icon',
-      'image/vnd.microsoft.icon',
-      'image/ico',
-      'image/icon',
-      'image/png',
-      'image/svg+xml',
-      'image/webp',
-      'image/jpeg',
-    ];
-    const allowedExtensions = ['.ico', '.png', '.svg', '.webp', '.jpg', '.jpeg'];
-    const extension = extname(file.originalname).toLowerCase();
-    const mime = file.mimetype.toLowerCase();
-
-    if (!allowedMimeTypes.includes(mime) && !allowedExtensions.includes(extension)) {
-      throw new BadRequestException(
-        'Chỉ chấp nhận tệp biểu tượng định dạng ICO, PNG, SVG, WEBP hoặc JPG.',
-      );
-    }
-
-    await assertFileMagicBytes(
-      file.path,
-      allowedMimeTypes,
-      'Nội dung tệp không khớp với định dạng biểu tượng cho phép (Magic Bytes verification failed).',
-    );
-
+    await validateFaviconAsset(file);
     const config = await this.getConfig();
-    const { storageKey, url } = await this.processAndStoreAsset(
+    const { storageKey, url } = await processAndStoreSystemAsset(
+      this.minioStorageService,
       file,
       'favicon',
       config.faviconStorageKey,
     );
-
-    await this.updateConfig({
-      faviconUrl: url,
-      faviconStorageKey: storageKey,
-    });
-
-    return {
-      message: 'Tải biểu tượng Favicon thành công.',
-      storageKey,
-      success: true,
-      url,
-    };
+    await this.updateConfig({ faviconStorageKey: storageKey, faviconUrl: url });
+    return { message: 'Tải biểu tượng Favicon thành công.', storageKey, success: true, url };
   }
 
-  /**
-   * Uploads an image asset for system logo.
-   */
   async uploadLogo(
     file: UploadedAssetFile,
   ): Promise<{ message: string; storageKey: string; success: boolean; url: string }> {
-    const allowedMimeTypes = [
-      'image/png',
-      'image/svg+xml',
-      'image/webp',
-      'image/jpeg',
-      'image/gif',
-    ];
-    const allowedExtensions = ['.png', '.svg', '.webp', '.jpg', '.jpeg', '.gif'];
-    const extension = extname(file.originalname).toLowerCase();
-    const mime = file.mimetype.toLowerCase();
-
-    if (!allowedMimeTypes.includes(mime) && !allowedExtensions.includes(extension)) {
-      throw new BadRequestException(
-        'Chỉ chấp nhận tệp hình ảnh logo định dạng PNG, SVG, WEBP, JPG hoặc GIF.',
-      );
-    }
-
-    await assertFileMagicBytes(
-      file.path,
-      allowedMimeTypes,
-      'Nội dung tệp không khớp với định dạng logo cho phép (Magic Bytes verification failed).',
-    );
-
+    await validateLogoAsset(file);
     const config = await this.getConfig();
-    const { storageKey, url } = await this.processAndStoreAsset(
+    const { storageKey, url } = await processAndStoreSystemAsset(
+      this.minioStorageService,
       file,
       'logo',
       config.logoStorageKey,
     );
-
-    await this.updateConfig({
-      logoUrl: url,
-      logoStorageKey: storageKey,
-    });
-
-    return {
-      message: 'Tải logo hệ thống thành công.',
-      storageKey,
-      success: true,
-      url,
-    };
+    await this.updateConfig({ logoStorageKey: storageKey, logoUrl: url });
+    return { message: 'Tải logo hệ thống thành công.', storageKey, success: true, url };
   }
 
-  /**
-   * Retrieves a stream of the stored system asset file.
-   */
   async getAssetStream(filename: string): Promise<{ mimeType: string; stream: Readable }> {
-    if (!/^[\w.-]+$/.test(filename) || filename.includes('..')) {
-      throw new BadRequestException('Tên tệp không hợp lệ.');
-    }
-
-    const ext = extname(filename).toLowerCase();
-    const mimeMap: Record<string, string> = {
-      '.gif': 'image/gif',
-      '.ico': 'image/x-icon',
-      '.jpeg': 'image/jpeg',
-      '.jpg': 'image/jpeg',
-      '.png': 'image/png',
-      '.svg': 'image/svg+xml',
-      '.webp': 'image/webp',
-    };
-    const mimeType = mimeMap[ext] ?? 'application/octet-stream';
-    const storageKey = `system-assets/${filename}`;
-
-    if (this.minioStorageService.isEnabled()) {
-      try {
-        const stream = await this.minioStorageService.getFileStream(storageKey);
-        return { mimeType, stream };
-      } catch (error) {
-        if (error instanceof NotFoundException) {
-          const localPath = join(process.cwd(), 'uploads', 'system-assets', filename);
-          if (existsSync(localPath)) {
-            return { mimeType, stream: createReadStream(localPath) };
-          }
-        }
-        throw error;
-      }
-    }
-
-    const localPath = join(process.cwd(), 'uploads', 'system-assets', filename);
-    if (!existsSync(localPath)) {
-      throw new NotFoundException('Không tìm thấy tệp tài nguyên.');
-    }
-
-    return { mimeType, stream: createReadStream(localPath) };
+    return resolveSystemAssetStream(this.minioStorageService, filename);
   }
 
   private toAdminConfig(config: SystemConfigDocument): SafeConfigResponse {

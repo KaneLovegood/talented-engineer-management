@@ -235,7 +235,12 @@ describe('All-Roles Live RBAC Matrix Verification (Guards)', () => {
       name: 'PUT /reviewer/applications/:id/criteria/:criterionCode/score (PROGRAM_CYCLE_APPROVE)',
       controller: ReviewerApplicationsController,
       method: 'updateCriterionScore',
-      allowed: ['SYSTEM_ADMINISTRATOR', 'KSTN_PROGRAM_COORDINATOR', 'SCHOOL_LEADERSHIP'],
+      allowed: [
+        'SYSTEM_ADMINISTRATOR',
+        'KSTN_PROGRAM_COORDINATOR',
+        'MAJOR_HEAD',
+        'SCHOOL_LEADERSHIP',
+      ],
     },
     {
       name: 'GET /roles (ROLE_READ)',

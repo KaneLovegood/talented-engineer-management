@@ -2,6 +2,8 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
+import { createRedisRetryStrategy, formatRedisError } from '../common/redis/redis-error.util';
+
 export interface PendingForgotPassword {
   attempts: number;
   createdAt: number;
@@ -23,9 +25,11 @@ export class ForgotPasswordStore implements OnModuleDestroy {
   private readonly logger = new Logger(ForgotPasswordStore.name);
   private readonly redis: Redis | null = null;
   private readonly memoryStore = new Map<string, MemoryEntry>();
+  private hasLoggedDisconnect = false;
 
   constructor(configService: ConfigService) {
-    const redisUrl = configService.get<string>('REDIS_URL');
+    const isTest = process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined;
+    const redisUrl = !isTest ? configService.get<string>('REDIS_URL') : undefined;
     if (redisUrl) {
       try {
         const client = new Redis(redisUrl, {
@@ -33,18 +37,28 @@ export class ForgotPasswordStore implements OnModuleDestroy {
           enableOfflineQueue: false,
           lazyConnect: true,
           maxRetriesPerRequest: 1,
+          retryStrategy: createRedisRetryStrategy(),
+        });
+        client.on('ready', () => {
+          this.hasLoggedDisconnect = false;
         });
         client.on('error', (err) => {
-          this.logger.debug(`Redis offline or unreachable: ${err.message}`);
+          if (!this.hasLoggedDisconnect) {
+            this.hasLoggedDisconnect = true;
+            this.logger.debug(`Redis offline or unreachable: ${formatRedisError(err)}`);
+          }
         });
         void client.connect().catch((err) => {
-          this.logger.debug(
-            `Redis initial connect failed, using in-memory store: ${err instanceof Error ? err.message : String(err)}`,
-          );
+          if (!this.hasLoggedDisconnect) {
+            this.hasLoggedDisconnect = true;
+            this.logger.debug(
+              `Redis initial connect failed, using in-memory store: ${formatRedisError(err)}`,
+            );
+          }
         });
         this.redis = client;
       } catch (err) {
-        this.logger.warn(`Failed to initialize Redis client: ${err}`);
+        this.logger.warn(`Failed to initialize Redis client: ${formatRedisError(err)}`);
       }
     }
   }

@@ -9,7 +9,8 @@ export const ROLE_CODES = [
   'SYSTEM_ADMINISTRATOR',
 ] as const;
 
-export type RoleCode = (typeof ROLE_CODES)[number];
+export type SystemRoleCode = (typeof ROLE_CODES)[number];
+export type RoleCode = SystemRoleCode | (string & {});
 
 export interface AuthUser {
   avatarUrl?: string | null;
@@ -37,8 +38,12 @@ export interface AuthResponse {
   user: AuthUser;
 }
 
+export function isSystemRoleCode(value: unknown): value is SystemRoleCode {
+  return typeof value === 'string' && (ROLE_CODES as readonly string[]).includes(value);
+}
+
 export function isRoleCode(value: unknown): value is RoleCode {
-  return typeof value === 'string' && ROLE_CODES.some((role) => role === value);
+  return typeof value === 'string' && /^[A-Z][A-Z0-9_]{1,63}$/.test(value);
 }
 
 export function assertAuthUser(value: unknown): asserts value is AuthUser {

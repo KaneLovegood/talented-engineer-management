@@ -9,7 +9,7 @@ import { notification, notifyApiError } from '@/lib/notification';
 
 import { createRole } from '../api/roles.api';
 import { rolesQueryKeys } from '../hooks/roles.queries';
-import type { CreateRoleInput } from '../types/roles.types';
+import type { CreateRoleInput, RbacScope } from '../types/roles.types';
 
 interface CreateRoleDialogProps {
   isOpen: boolean;
@@ -60,6 +60,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [scopeType, setScopeType] = useState<RbacScope>('MAJOR');
   const [preset, setPreset] = useState<CreateRoleInput['preset']>('EMPTY');
 
   const createMutation = useMutation({
@@ -78,6 +79,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
     setCode('');
     setName('');
     setDescription('');
+    setScopeType('MAJOR');
     setPreset('EMPTY');
     onClose();
   };
@@ -93,6 +95,7 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
       name: name.trim(),
       description: description.trim(),
       preset,
+      scopeType,
     });
   };
 
@@ -172,6 +175,26 @@ export function CreateRoleDialog({ isOpen, onClose }: CreateRoleDialogProps) {
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
               />
             </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="role-scope"
+              className="mb-1.5 block text-xs font-semibold text-slate-700 uppercase"
+            >
+              Phạm vi dữ liệu mặc định (Scope)
+            </label>
+            <select
+              id="role-scope"
+              value={scopeType}
+              onChange={(e) => setScopeType(e.target.value as RbacScope)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+            >
+              <option value="ALL">Toàn trường (ALL)</option>
+              <option value="FACULTY">Theo Khoa / Viện (FACULTY)</option>
+              <option value="MAJOR">Theo Ngành đào tạo (MAJOR)</option>
+              <option value="OWN">Cá nhân / Được phân công (OWN)</option>
+            </select>
           </div>
 
           <div>

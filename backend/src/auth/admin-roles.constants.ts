@@ -16,3 +16,7 @@ export const ADMIN_ROLE_CODES: readonly RoleCode[] = [
   'FACULTY_ADMINISTRATOR',
   'SYSTEM_ADMINISTRATOR',
 ] as const;
+
+export function isStaffRoleCode(role: string): boolean {
+  return Boolean(role) && role !== 'STUDENT';
+}

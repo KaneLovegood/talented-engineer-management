@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { createReadStream, existsSync, promises as fsPromises } from 'node:fs';
-import { extname, join } from 'node:path';
 import type { Readable } from 'node:stream';
 
 import {
@@ -17,17 +15,18 @@ import { compare, hash } from 'bcrypt';
 import type { CookieOptions, Response } from 'express';
 import type { Model } from 'mongoose';
 
-import { assertFileMagicBytes } from '../common/utils/file-signature.util';
 import { MinioStorageService } from '../storage/minio-storage.service';
 import { ConcurrentRefreshException } from './auth.errors';
 import {
   type AuthUser,
   type AuthUserRecord,
   isRoleCode,
+  isSystemRoleCode,
   type JwtPayload,
   type RoleCode,
   type UploadedAvatarFile,
 } from './auth.types';
+import { resolveUserAvatarStream, uploadUserAvatarAsset } from './auth-avatar.helper';
 import type { ChangePasswordDto } from './dto/change-password.dto';
 import type { LoginDto } from './dto/login.dto';
 import { LoginAttemptsService } from './login-attempts.service';
@@ -41,7 +40,6 @@ const ACCESS_COOKIE = 'access_token';
 const REFRESH_COOKIE = 'refresh_token';
 const REFRESH_COOKIE_PATH = '/api/auth';
 const LEGACY_REFRESH_COOKIE_PATH = '/api/auth/refresh-token';
-// Reject tokens issued before identity and role were cryptographically bound together.
 const AUTH_VERSION = 1;
 const DUMMY_PASSWORD_HASH = '$2b$12$C6UzMDM.H6dfI/f/IKcEe.7dWNFOg3M.pXJ4F0vvf7Ux24s0CWR9i';
 
@@ -73,15 +71,32 @@ export class AuthService {
       record?.passwordHash ?? DUMMY_PASSWORD_HASH,
     );
 
-    if (record?.status === 'DISABLED') {
+    if (!record || !passwordMatches) {
+      await this.loginAttemptsService.recordFailure(dto.identifier);
+      throw new UnauthorizedException('Thông tin đăng nhập không chính xác.');
+    }
+
+    if (record.status === 'DISABLED') {
       throw new UnauthorizedException(
         'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.',
       );
     }
 
-    if (!record || !passwordMatches || record.status !== 'ACTIVE') {
+    if (record.status !== 'ACTIVE') {
       await this.loginAttemptsService.recordFailure(dto.identifier);
       throw new UnauthorizedException('Thông tin đăng nhập không chính xác.');
+    }
+
+    const primaryRole = this.resolveRole(record.role);
+    if (!isSystemRoleCode(primaryRole)) {
+      const activeCustomRole = await this.roleModel
+        .findOne({ code: primaryRole, status: 'ACTIVE' })
+        .lean();
+      if (!activeCustomRole) {
+        throw new UnauthorizedException(
+          'Vai trò của tài khoản hiện đang ngừng hoạt động hoặc không tồn tại.',
+        );
+      }
     }
 
     const permissions = await this.resolvePermissions(record);
@@ -219,117 +234,11 @@ export class AuthService {
     userId: string,
     file: UploadedAvatarFile,
   ): Promise<{ avatarUrl: string; message: string; success: boolean }> {
-    if (!file) {
-      throw new BadRequestException('Vui lòng chọn hình ảnh đại diện.');
-    }
-
-    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (!allowedMimeTypes.includes(file.mimetype.toLowerCase())) {
-      throw new BadRequestException(
-        'Định dạng hình ảnh không hợp lệ. Vui lòng chọn tệp JPG, PNG, WEBP hoặc GIF.',
-      );
-    }
-
-    await assertFileMagicBytes(
-      file.path,
-      allowedMimeTypes,
-      'Nội dung tệp không khớp với định dạng hình ảnh cho phép (Magic Bytes verification failed).',
-    );
-
-    const user = await this.usersRepository.findById(userId);
-    if (!user) {
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
-    }
-
-    const extension = extname(file.originalname).toLowerCase() || '.jpg';
-    const storageKey = `avatars/${userId}-${Date.now()}${extension}`;
-
-    if (this.minioStorageService.isEnabled()) {
-      await this.minioStorageService.uploadFile(storageKey, file.path, file.mimetype);
-      if (user.avatarStorageKey) {
-        await this.minioStorageService.deleteFile(user.avatarStorageKey);
-      }
-      try {
-        await fsPromises.unlink(file.path);
-      } catch {
-        // Ignore unlink failure
-      }
-    } else {
-      const localDir = join(process.cwd(), 'uploads', 'avatars');
-      await fsPromises.mkdir(localDir, { recursive: true });
-      const destPath = join(localDir, `${userId}-${Date.now()}${extension}`);
-      await fsPromises.rename(file.path, destPath);
-    }
-
-    const avatarUrl = `/api/auth/avatar/${userId}?t=${Date.now()}`;
-    await this.usersRepository.updateUser(userId, {
-      avatarStorageKey: storageKey,
-      avatarUrl,
-    });
-
-    return {
-      avatarUrl,
-      message: 'Cập nhật ảnh đại diện thành công.',
-      success: true,
-    };
+    return uploadUserAvatarAsset(this.usersRepository, this.minioStorageService, userId, file);
   }
 
   async getAvatarStream(userId: string): Promise<{ mimeType: string; stream: Readable }> {
-    const user = await this.usersRepository.findById(userId);
-    if (!user?.avatarStorageKey) {
-      throw new NotFoundException('Người dùng chưa có ảnh đại diện.');
-    }
-
-    const ext = extname(user.avatarStorageKey).toLowerCase();
-    const mimeMap: Record<string, string> = {
-      '.gif': 'image/gif',
-      '.jpeg': 'image/jpeg',
-      '.jpg': 'image/jpeg',
-      '.png': 'image/png',
-      '.webp': 'image/webp',
-    };
-    const mimeType = mimeMap[ext] ?? 'image/jpeg';
-
-    if (this.minioStorageService.isEnabled()) {
-      try {
-        const stream = await this.minioStorageService.getFileStream(user.avatarStorageKey);
-        return { mimeType, stream };
-      } catch (error) {
-        if (error instanceof NotFoundException) {
-          const localPath = join(
-            process.cwd(),
-            'uploads',
-            'avatars',
-            user.avatarStorageKey.replace(/^avatars\//, ''),
-          );
-          if (existsSync(localPath)) {
-            return { mimeType, stream: createReadStream(localPath) };
-          }
-
-          await this.usersRepository.updateUser(userId, {
-            avatarStorageKey: null,
-            avatarUrl: null,
-          });
-        }
-        throw error;
-      }
-    }
-
-    const localPath = join(
-      process.cwd(),
-      'uploads',
-      'avatars',
-      user.avatarStorageKey.replace(/^avatars\//, ''),
-    );
-    if (!existsSync(localPath)) {
-      await this.usersRepository.updateUser(userId, {
-        avatarStorageKey: null,
-        avatarUrl: null,
-      });
-      throw new NotFoundException('Không tìm thấy tệp ảnh đại diện.');
-    }
-
-    return { mimeType, stream: createReadStream(localPath) };
+    return resolveUserAvatarStream(this.usersRepository, this.minioStorageService, userId);
   }
 
   private async createSession(user: AuthUser, response: Response): Promise<void> {
@@ -411,6 +320,15 @@ export class AuthService {
         throw new Error('Unexpected JWT claims.');
       }
 
+      if (!isSystemRoleCode(payload.role)) {
+        const activeCustomRole = await this.roleModel
+          .findOne({ code: payload.role, status: 'ACTIVE' })
+          .lean();
+        if (!activeCustomRole) {
+          throw new Error('Unrecognized custom role.');
+        }
+      }
+
       return payload;
     } catch {
       throw new UnauthorizedException(
@@ -458,6 +376,9 @@ export class AuthService {
 
     for (const code of roleCodes) {
       const roleDoc = roleDocMap.get(code);
+      if (roleDoc?.status === 'INACTIVE' && code !== 'SYSTEM_ADMINISTRATOR') {
+        continue;
+      }
       (roleDoc?.permissions ?? []).forEach((p) => permissions.add(p.permissionCode));
       if (!roleDoc?.permissionsConfigured && code !== 'SYSTEM_ADMINISTRATOR') {
         const perms = ROLE_BASE_PERMISSIONS[code] ?? [];
@@ -546,9 +467,6 @@ export class AuthService {
   private accessCookieOptions(): CookieOptions {
     return {
       ...this.baseCookieOptions(),
-      // The JWT still expires after JWT_ACCESS_TTL_SECONDS. Keeping its HttpOnly
-      // cookie through the refresh lifetime lets Next.js proxy perform an
-      // optimistic role check and mount the client so it can refresh the token.
       maxAge: this.configService.getOrThrow<number>('JWT_REFRESH_TTL_SECONDS') * 1_000,
       path: '/',
     };

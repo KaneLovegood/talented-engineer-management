@@ -161,9 +161,7 @@ export function DashboardSidebar({
   const isApproverLead =
     !isStudent &&
     !roleCodes.includes('SYSTEM_ADMINISTRATOR') &&
-    (Boolean(permissions?.includes('PROPOSAL_APPROVE')) ||
-      roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-      roleCodes.includes('SCHOOL_LEADERSHIP'));
+    Boolean(permissions?.includes('PROPOSAL_APPROVE'));
   const canAccessProposals =
     !isStudent && canAccessDashboardPath(roleCodes, '/dashboard/final-results', permissions);
 

@@ -16,7 +16,15 @@ describe('dashboard page authorization', () => {
     expect(
       canAccessDashboardPath(['STUDENT'], '/dashboard/achievements', ['ACHIEVEMENT_READ']),
     ).toBe(true);
-    expect(canAccessDashboardPath(['STUDENT'], '/dashboard/achievements', [])).toBe(true);
+    expect(canAccessDashboardPath(['STUDENT'], '/dashboard/achievements', [])).toBe(false);
+    expect(
+      canAccessDashboardPath(['STUDENT'], '/dashboard/achievements/declare', [
+        'ACHIEVEMENT_CREATE',
+      ]),
+    ).toBe(true);
+    expect(
+      canAccessDashboardPath(['STUDENT'], '/dashboard/achievements/declare', ['ACHIEVEMENT_READ']),
+    ).toBe(false);
     expect(canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/users', [])).toBe(false);
     expect(
       canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/achievements', [
@@ -26,6 +34,31 @@ describe('dashboard page authorization', () => {
     expect(
       canAccessDashboardPath(['MAJOR_HEAD'], '/dashboard/achievements', ['ACHIEVEMENT_READ']),
     ).toBe(false);
+  });
+
+  it('protects template creation with CRITERIA_CREATE and supports custom staff roles', () => {
+    expect(
+      canAccessDashboardPath(['KSTN_PROGRAM_COORDINATOR'], '/dashboard/templates', [
+        'CRITERIA_READ',
+      ]),
+    ).toBe(true);
+    expect(
+      canAccessDashboardPath(['KSTN_PROGRAM_COORDINATOR'], '/dashboard/templates/new', [
+        'CRITERIA_READ',
+      ]),
+    ).toBe(false);
+    expect(
+      canAccessDashboardPath(['KSTN_PROGRAM_COORDINATOR'], '/dashboard/templates/new', [
+        'CRITERIA_READ',
+        'CRITERIA_CREATE',
+      ]),
+    ).toBe(true);
+    expect(
+      canAccessDashboardPath(['QA_CUSTOM_ROLE'], '/dashboard/programs', ['PROGRAM_READ']),
+    ).toBe(true);
+    expect(canAccessDashboardPath(['QA_CUSTOM_ROLE'], '/dashboard/my-class', [])).toBe(false);
+    expect(canRoleAccessDashboardPath(['QA_CUSTOM_ROLE'], '/dashboard/programs')).toBe(true);
+    expect(canRoleAccessDashboardPath(['QA_CUSTOM_ROLE'], '/dashboard/my-class')).toBe(false);
   });
 
   it('protects program creation more narrowly than the program list', () => {
@@ -88,7 +121,9 @@ describe('dashboard page authorization', () => {
       '/dashboard/settings',
     ];
     for (const path of validStudentPaths) {
-      expect(canAccessDashboardPath(['STUDENT'], path, [])).toBe(true);
+      expect(
+        canAccessDashboardPath(['STUDENT'], path, ['ACHIEVEMENT_READ', 'ACHIEVEMENT_CREATE']),
+      ).toBe(true);
     }
   });
 

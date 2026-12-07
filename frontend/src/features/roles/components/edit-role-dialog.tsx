@@ -9,7 +9,7 @@ import { notification, notifyApiError } from '@/lib/notification';
 
 import { updateRole } from '../api/roles.api';
 import { rolesQueryKeys } from '../hooks/roles.queries';
-import type { RoleItem } from '../types/roles.types';
+import type { RbacScope, RoleItem } from '../types/roles.types';
 
 interface EditRoleDialogProps {
   isOpen: boolean;
@@ -22,19 +22,29 @@ export function EditRoleDialog({ isOpen, onClose, role }: EditRoleDialogProps) {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [scopeType, setScopeType] = useState<RbacScope>('ALL');
   const [status, setStatus] = useState<'ACTIVE' | 'INACTIVE'>('ACTIVE');
 
   useEffect(() => {
     if (role) {
       setName(role.name);
       setDescription(role.description || '');
+      setScopeType(
+        role.scopeType === 'PROGRAM'
+          ? 'MAJOR'
+          : ((role.scopeType as RbacScope | undefined) ?? 'ALL'),
+      );
       setStatus(role.status);
     }
   }, [role]);
 
   const updateMutation = useMutation({
-    mutationFn: (input: { description?: string; name?: string; status?: 'ACTIVE' | 'INACTIVE' }) =>
-      updateRole(role!.code, input),
+    mutationFn: (input: {
+      description?: string;
+      name?: string;
+      scopeType?: RbacScope;
+      status?: 'ACTIVE' | 'INACTIVE';
+    }) => updateRole(role!.code, input),
     onSuccess: (updatedRole) => {
       notification.success(`Cập nhật vai trò "${updatedRole.name}" thành công`);
       void queryClient.invalidateQueries({ queryKey: rolesQueryKeys.lists() });
@@ -55,6 +65,7 @@ export function EditRoleDialog({ isOpen, onClose, role }: EditRoleDialogProps) {
     updateMutation.mutate({
       name: name.trim(),
       description: description.trim(),
+      scopeType,
       status,
     });
   };
@@ -129,22 +140,44 @@ export function EditRoleDialog({ isOpen, onClose, role }: EditRoleDialogProps) {
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="edit-role-status"
-              className="mb-1.5 block text-xs font-semibold text-slate-700 uppercase"
-            >
-              Trạng thái
-            </label>
-            <select
-              id="edit-role-status"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'INACTIVE')}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
-            >
-              <option value="ACTIVE">Hoạt động (ACTIVE)</option>
-              <option value="INACTIVE">Vô hiệu hóa (INACTIVE)</option>
-            </select>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="edit-role-scope"
+                className="mb-1.5 block text-xs font-semibold text-slate-700 uppercase"
+              >
+                Phạm vi dữ liệu (Scope)
+              </label>
+              <select
+                id="edit-role-scope"
+                value={scopeType}
+                onChange={(e) => setScopeType(e.target.value as RbacScope)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+              >
+                <option value="ALL">Toàn trường (ALL)</option>
+                <option value="FACULTY">Theo Khoa (FACULTY)</option>
+                <option value="MAJOR">Theo Ngành (MAJOR)</option>
+                <option value="OWN">Cá nhân (OWN)</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="edit-role-status"
+                className="mb-1.5 block text-xs font-semibold text-slate-700 uppercase"
+              >
+                Trạng thái
+              </label>
+              <select
+                id="edit-role-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'INACTIVE')}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
+              >
+                <option value="ACTIVE">Hoạt động (ACTIVE)</option>
+                <option value="INACTIVE">Vô hiệu hóa (INACTIVE)</option>
+              </select>
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">

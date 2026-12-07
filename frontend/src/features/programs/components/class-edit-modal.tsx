@@ -37,6 +37,7 @@ export function ClassEditModal({
   const queryClient = useQueryClient();
   const [editClassCode, setEditClassCode] = useState('');
   const [capacity, setCapacity] = useState('20');
+  const [homeroomTeacherName, setHomeroomTeacherName] = useState('');
   const [adminReason, setAdminReason] = useState('');
   const [mounted, setMounted] = useState(false);
   const capacityInputRef = useNumberInputWheel<HTMLInputElement>();
@@ -49,6 +50,7 @@ export function ClassEditModal({
     if (isOpen && classItem) {
       setEditClassCode(classItem.code);
       setCapacity(String(classItem.capacity || '20'));
+      setHomeroomTeacherName(classItem.homeroomTeacherName ?? '');
       setAdminReason('');
     }
   }, [isOpen, classItem]);
@@ -94,7 +96,13 @@ export function ClassEditModal({
       return;
     }
 
-    if (trimmedCode === classItem.code && cap === classItem.capacity && !adminReason.trim()) {
+    const trimmedTeacher = homeroomTeacherName.trim();
+    if (
+      trimmedCode === classItem.code &&
+      cap === classItem.capacity &&
+      trimmedTeacher === (classItem.homeroomTeacherName ?? '') &&
+      !adminReason.trim()
+    ) {
       onClose();
       return;
     }
@@ -105,6 +113,7 @@ export function ClassEditModal({
         adminReason: isSystemAdmin ? adminReason.trim() : undefined,
         capacity: cap,
         code: trimmedCode,
+        homeroomTeacherName: trimmedTeacher,
         name: trimmedCode,
       },
     });
@@ -182,6 +191,19 @@ export function ClassEditModal({
               onChange={(e) => setCapacity(e.target.value)}
               placeholder="Ví dụ: 20"
               className="border-line-strong bg-surface text-fg focus:border-drive-blue mt-1 h-11 w-full rounded-xl border px-3.5 text-sm font-medium focus:border-2 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="text-fg-muted block text-xs font-semibold uppercase">
+              Giảng viên chủ nhiệm (GVCN)
+            </label>
+            <input
+              type="text"
+              value={homeroomTeacherName}
+              onChange={(e) => setHomeroomTeacherName(e.target.value)}
+              placeholder="VD: TS. Nguyễn Văn A"
+              className="border-line-strong bg-surface text-fg focus:border-drive-blue mt-1 h-11 w-full rounded-xl border px-3.5 text-sm focus:border-2 focus:outline-none"
             />
           </div>
 

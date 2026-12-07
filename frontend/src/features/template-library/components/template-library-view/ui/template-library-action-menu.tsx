@@ -1,6 +1,6 @@
 'use client';
 
-import { Archive, Copy, Eye, MoreVertical, RotateCcw, Trash2 } from 'lucide-react';
+import { Archive, Copy, Eye, MoreVertical, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import React from 'react';
 
 import {
@@ -31,15 +31,17 @@ export function TemplateLibraryActionMenu({
   const {
     canCopyTemplate,
     canDeleteTemplate,
-    canManageLibrary,
+    canManageTemplate,
     openCopy,
     openDetail,
+    openEdit,
     setArchiving,
     setDeleting,
     setRestoring,
   } = vm;
 
   const canCopy = canCopyTemplate(template);
+  const canManageItem = canManageTemplate(template);
   const copyLabel =
     template.templateType === 'CRITERIA' ? 'Tạo bộ tiêu chí từ mẫu' : 'Sao chép mẫu';
 
@@ -90,9 +92,21 @@ export function TemplateLibraryActionMenu({
           </DropdownMenuItem>
         )}
 
-        {canManageLibrary && <DropdownMenuSeparator />}
+        {canManageItem && <DropdownMenuSeparator />}
 
-        {canManageLibrary &&
+        {canManageItem && (
+          <DropdownMenuItem
+            onClick={(e) => {
+              e.stopPropagation();
+              openEdit(template);
+            }}
+          >
+            <Pencil className="size-4 text-slate-600" aria-hidden="true" />
+            <span>Chỉnh sửa mẫu</span>
+          </DropdownMenuItem>
+        )}
+
+        {canManageItem &&
           (template.isActive ? (
             <DropdownMenuItem
               onClick={(e) => {

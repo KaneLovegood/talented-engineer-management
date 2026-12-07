@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 import type { AuthUser } from '../auth/auth.types';
 import { ScoringService } from './scoring.service';
@@ -273,18 +273,18 @@ describe('ScoringService version archive', () => {
     expect(fixture.auditModel.create).not.toHaveBeenCalled();
   });
 
-  it('does not grant version archive to a system administrator without a managed scope', async () => {
+  it('allows a system administrator to archive a version without a managed scope', async () => {
     const fixture = createFixture();
     const systemAdministrator: AuthUser = { ...user, roleCodes: ['SYSTEM_ADMINISTRATOR'] };
 
     await expect(
       fixture.service.archiveVersion(systemAdministrator, 'version-selected'),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(fixture.versionModel.findOneAndUpdate).not.toHaveBeenCalled();
-    expect(fixture.auditModel.create).not.toHaveBeenCalled();
+    ).resolves.toBeDefined();
+    expect(fixture.versionModel.findOneAndUpdate).toHaveBeenCalled();
+    expect(fixture.auditModel.create).toHaveBeenCalled();
   });
 
-  it('does not grant version archive to a system administrator with a business role', async () => {
+  it('allows a system administrator with a business role to archive a version', async () => {
     const fixture = createFixture();
     const systemAdministrator: AuthUser = {
       ...user,
@@ -293,9 +293,9 @@ describe('ScoringService version archive', () => {
 
     await expect(
       fixture.service.archiveVersion(systemAdministrator, 'version-selected'),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(fixture.versionModel.findOneAndUpdate).not.toHaveBeenCalled();
-    expect(fixture.auditModel.create).not.toHaveBeenCalled();
+    ).resolves.toBeDefined();
+    expect(fixture.versionModel.findOneAndUpdate).toHaveBeenCalled();
+    expect(fixture.auditModel.create).toHaveBeenCalled();
   });
 
   it('deletes a published version that is not linked to a program or an evaluation cycle', async () => {

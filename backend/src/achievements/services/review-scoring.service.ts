@@ -41,12 +41,11 @@ export class ReviewScoringService {
     const cycleSnapshot = options?.cycle?.scoringRuleSetSnapshot;
     let policy: 'LEGACY' | 'SUBMITTED_ONLY' | undefined =
       options?.policy ?? cycleSnapshot?.scoringPolicy;
-    let criteria: any[] =
-      options?.criteria && options.criteria.length
-        ? options.criteria
-        : Array.isArray(cycleSnapshot?.criteria)
-          ? cycleSnapshot.criteria
-          : [];
+    let criteria: any[] = options?.criteria?.length
+      ? options.criteria
+      : Array.isArray(cycleSnapshot?.criteria)
+        ? cycleSnapshot.criteria
+        : [];
     if (
       (!policy || !criteria.length) &&
       versionId &&

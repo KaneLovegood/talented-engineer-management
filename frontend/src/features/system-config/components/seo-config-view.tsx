@@ -12,7 +12,7 @@ import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 
-import { getSystemConfig, updateSystemConfig } from '../api/system-config.api';
+import { getAdminSystemConfig, updateSystemConfig } from '../api/system-config.api';
 import { DEFAULT_SYSTEM_CONFIG, type SystemConfig } from '../types/system-config.types';
 import { SeoMetaCard } from './seo-meta-card';
 import { SeoPreviewCard } from './seo-preview-card';
@@ -20,6 +20,36 @@ import { SeoSitemapCard } from './seo-sitemap-card';
 import { SeoSocialCard } from './seo-social-card';
 
 type SeoSectionTab = 'all' | 'meta' | 'social' | 'sitemap';
+
+const SEO_CONFIG_KEYS = [
+  'metaTitle',
+  'metaDescription',
+  'metaKeywords',
+  'canonicalUrl',
+  'robotsIndexing',
+  'ogTitle',
+  'ogDescription',
+  'ogImageUrl',
+  'ogImageStorageKey',
+  'admissionZaloGroupUrl',
+  'admissionFanpageUrl',
+  'admissionHandbookUrl',
+  'sitemapEnabled',
+  'sitemapChangeFreq',
+  'sitemapPriority',
+  'sitemapCustomUrls',
+  'googleAnalyticsId',
+] as const satisfies ReadonlyArray<keyof SystemConfig>;
+
+function pickSeoPayload(source: SystemConfig): Partial<SystemConfig> {
+  const picked: Record<string, unknown> = {};
+  for (const key of SEO_CONFIG_KEYS) {
+    if (source[key] !== undefined) {
+      picked[key] = source[key];
+    }
+  }
+  return picked as Partial<SystemConfig>;
+}
 
 const SEO_TABS: ReadonlyArray<DrivePillTab<SeoSectionTab>> = [
   { key: 'all', label: 'Tất cả' },
@@ -52,8 +82,8 @@ function withSeoDefaults(config: SystemConfig): SystemConfig {
 
 export function SeoConfigView() {
   const { data: config, isLoading } = useQuery({
-    queryKey: ['system-config'],
-    queryFn: getSystemConfig,
+    queryKey: ['system-config', 'admin'],
+    queryFn: getAdminSystemConfig,
   });
 
   if (isLoading || !config) {
@@ -78,7 +108,8 @@ function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
 
   const baseline = useMemo(() => withSeoDefaults(initialConfig), [initialConfig]);
   const [formState, setFormState] = useState<SystemConfig>(() => withSeoDefaults(initialConfig));
-  const isDirty = JSON.stringify(formState) !== JSON.stringify(baseline);
+  const isDirty =
+    JSON.stringify(pickSeoPayload(formState)) !== JSON.stringify(pickSeoPayload(baseline));
 
   useEffect(() => {
     if (!isDirty && initialConfig) {
@@ -91,6 +122,7 @@ function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
     onSuccess: (updated) => {
       const normalized = withSeoDefaults(updated);
       setFormState(normalized);
+      queryClient.setQueryData(['system-config', 'admin'], normalized);
       queryClient.setQueryData(['system-config'], normalized);
       void queryClient.invalidateQueries({ queryKey: ['system-config'] });
       toast.success('Đã lưu cấu hình SEO, Social Metadata & Sitemap thành công');
@@ -112,7 +144,7 @@ function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
     if (!canUpdateSeo) {
       return;
     }
-    updateMutation.mutate(formState);
+    updateMutation.mutate(pickSeoPayload(formState));
   };
 
   const handleReset = () => {

@@ -31,3 +31,10 @@ export type CopyTemplateLibraryInput = Pick<
   CreateTemplateLibraryInput,
   'name' | 'publicationScope' | 'facultyCode' | 'majorCode'
 >;
+
+export interface UpdateTemplateLibraryInput {
+  content?: Record<string, unknown>;
+  description?: string;
+  isActive?: boolean;
+  name?: string;
+}

@@ -12,8 +12,15 @@ import type { AuthUser } from '../auth/auth.types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ClassStudentApplicationsService } from './class-student-applications.service';
 import { ProgramClassesRepository } from './program-classes.repository';
+import {
+  assertCanManageProgramClass,
+  assertCanReadProgramClass,
+  assertStudentOnly,
+  assertSystemAdminReason,
+  presentClassStudentRecord,
+} from './program-classes-access.util';
 
-interface ProgramRecord {
+export interface ProgramRecord {
   _id: string;
   name?: string;
   facultyCode: string;
@@ -24,6 +31,7 @@ export interface ProgramClassRecord {
   _id: string;
   capacity?: number;
   code?: string;
+  homeroomTeacherName?: string | null;
   name?: string;
   programId: string;
   isAnnounced?: boolean;
@@ -41,7 +49,7 @@ export interface EnrollmentRecord {
   studentId?: string;
 }
 
-interface StudentRecord {
+export interface StudentRecord {
   _id: string;
   avatarStorageKey?: string;
   avatarUrl?: string;
@@ -50,7 +58,7 @@ interface StudentRecord {
   name: string;
 }
 
-interface ProfileRecord {
+export interface ProfileRecord {
   className?: string;
   cohort?: string;
   dateOfBirth?: Date;
@@ -61,6 +69,7 @@ interface ProfileRecord {
 }
 
 interface ProgramClassesRepositoryPort {
+  assertClassAnnounceable?(programId: string, classId: string): Promise<void>;
   countEnrollmentsInClass(classId: string): Promise<number>;
   createAudit(input: {
     action: string;
@@ -77,6 +86,7 @@ interface ProgramClassesRepositoryPort {
     code: string,
     name: string,
     capacity: number,
+    homeroomTeacherName?: string | null,
   ): Promise<ProgramClassRecord>;
   deleteClass(classId: string, programId: string): Promise<ProgramClassRecord | null>;
   findActiveEnrollment(studentId: string): Promise<EnrollmentRecord | null>;
@@ -85,10 +95,10 @@ interface ProgramClassesRepositoryPort {
     programId: string,
     studentId: string,
   ): Promise<EnrollmentRecord | null>;
-  findClass(classId: string): Promise<ProgramClassRecord | undefined>;
-  findEnrollment(enrollmentId: string): Promise<EnrollmentRecord | undefined>;
+  findClass(classId: string): Promise<ProgramClassRecord | null | undefined>;
+  findEnrollment(enrollmentId: string): Promise<EnrollmentRecord | null | undefined>;
   findProfile(studentId: string): Promise<ProfileRecord | null>;
-  findProgram(programId: string): Promise<ProgramRecord | undefined>;
+  findProgram(programId: string): Promise<ProgramRecord | null | undefined>;
   findStudent(studentId: string): Promise<StudentRecord | null>;
   isEnrollmentPublished?(enrollment: EnrollmentRecord): Promise<boolean>;
   listClassEnrollments(
@@ -116,11 +126,12 @@ interface ProgramClassesRepositoryPort {
   updateClass(
     classId: string,
     input: {
+      announcedAt?: Date | null;
       capacity?: number;
       code?: string;
-      name?: string;
+      homeroomTeacherName?: string | null;
       isAnnounced?: boolean;
-      announcedAt?: Date | null;
+      name?: string;
     },
     programId: string,
   ): Promise<ProgramClassRecord | null>;
@@ -165,23 +176,30 @@ export class ProgramClassesService {
       const classes = await this.repository.listClasses(programId);
       return classes.filter((item) => item._id === enrollment.classId && item.isAnnounced);
     }
-    this.assertCanRead(user, program);
+    assertCanReadProgramClass(user, program);
     return this.repository.listClasses(programId);
   }
 
   async createClass(
     user: AuthUser,
     programId: string,
-    input: { adminReason?: string; capacity: number; code: string; name: string },
+    input: {
+      adminReason?: string;
+      capacity: number;
+      code: string;
+      homeroomTeacherName?: string;
+      name: string;
+    },
   ) {
     const program = await this.getProgram(programId);
-    this.assertCanManage(user, program);
-    this.assertAdminReason(user, input.adminReason);
+    assertCanManageProgramClass(user, program);
+    assertSystemAdminReason(user, input.adminReason);
     const created = await this.repository.createClass(
       programId,
       input.code.trim().toUpperCase(),
       input.name.trim(),
       input.capacity,
+      ...(input.homeroomTeacherName !== undefined ? [input.homeroomTeacherName] : []),
     );
     await this.audit(
       user,
@@ -199,11 +217,17 @@ export class ProgramClassesService {
     user: AuthUser,
     programId: string,
     classId: string,
-    input: { adminReason?: string; capacity?: number; code?: string; name?: string },
+    input: {
+      adminReason?: string;
+      capacity?: number;
+      code?: string;
+      homeroomTeacherName?: string;
+      name?: string;
+    },
   ) {
     const program = await this.getProgram(programId);
-    this.assertCanManage(user, program);
-    this.assertAdminReason(user, input.adminReason);
+    assertCanManageProgramClass(user, program);
+    assertSystemAdminReason(user, input.adminReason);
     const programClass = await this.getClass(programId, classId);
     if (input.capacity !== undefined) {
       const memberCount = await this.repository.countEnrollmentsInClass(classId);
@@ -220,6 +244,9 @@ export class ProgramClassesService {
       {
         capacity: input.capacity,
         code: input.code?.trim().toUpperCase(),
+        ...(input.homeroomTeacherName !== undefined
+          ? { homeroomTeacherName: input.homeroomTeacherName }
+          : {}),
         name: input.name?.trim(),
       },
       programId,
@@ -241,8 +268,8 @@ export class ProgramClassesService {
 
   async deleteClass(user: AuthUser, programId: string, classId: string, adminReason?: string) {
     const program = await this.getProgram(programId);
-    this.assertCanManage(user, program);
-    this.assertAdminReason(user, adminReason);
+    assertCanManageProgramClass(user, program);
+    assertSystemAdminReason(user, adminReason);
     const programClass = await this.getClass(programId, classId);
     if (await this.repository.countEnrollmentsInClass(classId)) {
       throw new ConflictException('Chỉ có thể xóa lớp khi không còn sinh viên đang hoạt động.');
@@ -279,7 +306,7 @@ export class ProgramClassesService {
     );
     const totalPages = Math.ceil(result.total / limit);
     return {
-      items: result.items.map((item) => this.presentStudent(user, item)),
+      items: result.items.map((item) => presentClassStudentRecord(user, item)),
       pagination: {
         hasNextPage: page < totalPages,
         hasPreviousPage: page > 1,
@@ -298,8 +325,8 @@ export class ProgramClassesService {
     input: { adminReason?: string; classId: string | null; expectedClassId: string | null },
   ) {
     const program = await this.getProgram(programId);
-    this.assertCanManage(user, program);
-    this.assertAdminReason(user, input.adminReason);
+    assertCanManageProgramClass(user, program);
+    assertSystemAdminReason(user, input.adminReason);
 
     const enrollment = await this.repository.findEnrollment(enrollmentId);
     if (!enrollment || enrollment.programId !== programId || enrollment.status !== 'ACTIVE') {
@@ -358,11 +385,10 @@ export class ProgramClassesService {
     },
   ) {
     const program = await this.getProgram(programId);
-    this.assertCanManage(user, program);
-    this.assertAdminReason(user, input.adminReason);
+    assertCanManageProgramClass(user, program);
+    assertSystemAdminReason(user, input.adminReason);
     await this.assertStudentInClass(programId, classId, studentId);
     const before = await this.repository.findProfile(studentId);
-    // Canonical `fullName` wins; legacy `name` kept for backward compatibility.
     const resolvedName = input.fullName?.trim() || input.name?.trim();
     await this.repository.updateStudent(studentId, {
       dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : undefined,
@@ -399,13 +425,13 @@ export class ProgramClassesService {
       throw new NotFoundException('Không tìm thấy sinh viên.');
     }
     return {
-      ...this.presentStudent(user, { enrollment, profile, user: student }),
+      ...presentClassStudentRecord(user, { enrollment, profile, user: student }),
       applications,
     };
   }
 
   async getMyProfile(user: AuthUser) {
-    this.assertStudent(user);
+    assertStudentOnly(user);
     const [student, profile, enrollment] = await Promise.all([
       this.repository.findStudent(user.id),
       this.repository.findProfile(user.id),
@@ -414,7 +440,7 @@ export class ProgramClassesService {
     if (!student) {
       throw new NotFoundException('Không tìm thấy sinh viên.');
     }
-    return this.presentStudent(user, {
+    return presentClassStudentRecord(user, {
       enrollment: enrollment ?? {
         _id: '',
         classId: null,
@@ -439,7 +465,7 @@ export class ProgramClassesService {
       specialization?: string;
     },
   ) {
-    this.assertStudent(user);
+    assertStudentOnly(user);
     await this.repository.updateStudent(user.id, {
       className: input.className?.trim(),
       dateOfBirth: input.dateOfBirth ? new Date(input.dateOfBirth) : undefined,
@@ -451,12 +477,8 @@ export class ProgramClassesService {
     return this.getMyProfile(user);
   }
 
-  /**
-   * Minimal class DTO for the student's own enrollment only.
-   * Never exposes class capacity totals, admin config, or other programs.
-   */
   async getMyClass(user: AuthUser) {
-    this.assertStudent(user);
+    assertStudentOnly(user);
     const enrollment = await this.repository.findActiveEnrollment(user.id);
     if (!enrollment) {
       const removedEnrollment = await this.repository.findLatestRemovedEnrollment?.(user.id);
@@ -509,6 +531,9 @@ export class ProgramClassesService {
           ? {
               capacity: programClass.capacity ?? null,
               code: programClass.code ?? null,
+              ...(programClass.homeroomTeacherName
+                ? { homeroomTeacherName: programClass.homeroomTeacherName }
+                : {}),
               id: programClass._id,
               name: programClass.name,
             }
@@ -527,8 +552,9 @@ export class ProgramClassesService {
 
   async announceClass(user: AuthUser, programId: string, classId: string) {
     const program = await this.getProgram(programId);
-    this.assertCanManage(user, program);
+    assertCanManageProgramClass(user, program);
     const programClass = await this.getClass(programId, classId);
+    await this.repository.assertClassAnnounceable?.(programId, classId);
     const announcedAt = new Date();
     const updatedClass = await this.repository.updateClass(
       classId,
@@ -575,12 +601,8 @@ export class ProgramClassesService {
     };
   }
 
-  /**
-   * Members of the student's own class only. Reuses the same
-   * published-field masking as the staff class roster.
-   */
   async listMyClassMembers(user: AuthUser, query: { limit?: number; page?: number; q?: string }) {
-    this.assertStudent(user);
+    assertStudentOnly(user);
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const emptyPagination = {
@@ -612,7 +634,7 @@ export class ProgramClassesService {
     const totalPages = Math.ceil(result.total / limit) || 1;
     return {
       items: result.items.map((item) =>
-        this.presentStudent(user, item, { enforcePrivacyForSelf: true }),
+        presentClassStudentRecord(user, item, { enforcePrivacyForSelf: true }),
       ),
       pagination: {
         hasNextPage: page < totalPages,
@@ -649,61 +671,7 @@ export class ProgramClassesService {
       }
       return;
     }
-    this.assertCanRead(user, program);
-  }
-
-  private isCoordinatorInScope(
-    user: AuthUser,
-    program: ProgramRecord,
-    allowMajorFallbackWithAssignments: boolean,
-  ): boolean {
-    if (!user.roleCodes.includes('KSTN_PROGRAM_COORDINATOR')) {
-      return false;
-    }
-    if (user.programIds.includes(program._id)) {
-      return true;
-    }
-    if (allowMajorFallbackWithAssignments || user.programIds.length === 0) {
-      return user.majorCodes.includes(program.majorCode);
-    }
-    return false;
-  }
-
-  private assertCanRead(user: AuthUser, program: ProgramRecord) {
-    const allowed =
-      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-      user.roleCodes.includes('SCHOOL_LEADERSHIP') ||
-      user.roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-      ((user.roleCodes.includes('FACULTY_ADMINISTRATOR') ||
-        user.roleCodes.includes('FACULTY_LEADERSHIP_REPRESENTATIVE')) &&
-        user.facultyCodes.includes(program.facultyCode)) ||
-      (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode)) ||
-      this.isCoordinatorInScope(user, program, true);
-    if (!allowed) {
-      throw new ForbiddenException('Bạn không có quyền xem lớp của chương trình này.');
-    }
-  }
-
-  private assertCanManage(user: AuthUser, program: ProgramRecord) {
-    const allowed =
-      user.roleCodes.includes('SYSTEM_ADMINISTRATOR') ||
-      (user.roleCodes.includes('MAJOR_HEAD') && user.majorCodes.includes(program.majorCode)) ||
-      this.isCoordinatorInScope(user, program, false);
-    if (!allowed) {
-      throw new ForbiddenException('Bạn không có quyền quản lý lớp của chương trình này.');
-    }
-  }
-
-  private assertStudent(user: AuthUser) {
-    if (!user.roleCodes.includes('STUDENT')) {
-      throw new ForbiddenException('Chỉ sinh viên có thể quản lý thông tin cá nhân.');
-    }
-  }
-
-  private assertAdminReason(user: AuthUser, reason?: string) {
-    if (user.roleCodes.includes('SYSTEM_ADMINISTRATOR') && !reason?.trim()) {
-      throw new ForbiddenException('Quản trị viên hệ thống phải nhập lý do thực hiện.');
-    }
+    assertCanReadProgramClass(user, program);
   }
 
   private async getProgram(programId: string) {
@@ -720,45 +688,6 @@ export class ProgramClassesService {
       throw new NotFoundException('Không tìm thấy lớp thuộc chương trình.');
     }
     return programClass;
-  }
-
-  private presentStudent(
-    viewer: AuthUser,
-    item: { enrollment: EnrollmentRecord; profile: ProfileRecord | null; user: StudentRecord },
-    options: { enforcePrivacyForSelf?: boolean } = {},
-  ) {
-    const profile = item.profile;
-    const self = String(viewer.id) === String(item.user._id);
-    const staff = !viewer.roleCodes.includes('STUDENT');
-    const allowPrivate = staff || (self && !options.enforcePrivacyForSelf);
-    const published = new Set(profile?.publishedFields ?? []);
-    const avatarUrl =
-      item.user.avatarUrl ??
-      (item.user.avatarStorageKey ? `/api/auth/avatar/${item.user._id}` : null);
-    return {
-      classId: item.enrollment.classId,
-      currentKstnYear: (item.enrollment as any).currentKstnYear ?? 1,
-      evaluationStatus: (item as any).evaluationStatus ?? null,
-      avatarUrl,
-      enrollmentId: item.enrollment._id,
-      id: item.user._id,
-      name: item.user.name,
-      studentCode: item.user.institutionalCode,
-      className: profile?.className ?? null,
-      cohort: profile?.cohort ?? null,
-      publishedFields: profile?.publishedFields ?? [],
-      specialization: profile?.specialization ?? null,
-      ...(allowPrivate || published.has('institutionalEmail')
-        ? { institutionalEmail: item.user.institutionalEmail }
-        : {}),
-      ...(allowPrivate || published.has('phone') ? { phone: profile?.phone ?? null } : {}),
-      ...(allowPrivate || published.has('dateOfBirth')
-        ? { dateOfBirth: profile?.dateOfBirth?.toISOString().slice(0, 10) ?? null }
-        : {}),
-      ...(allowPrivate || published.has('placeOfBirth')
-        ? { placeOfBirth: profile?.placeOfBirth ?? null }
-        : {}),
-    };
   }
 
   private async audit(

@@ -9,6 +9,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { ReviewAchievementDto } from './dto/review-achievement.dto';
 import { UndoApplicationTransitionDto } from './dto/undo-application-transition.dto';
 import { UpdateApplicationDecisionDto } from './dto/update-application-decision.dto';
+import { UpdateCriterionScoreDto } from './dto/update-criterion-score.dto';
 import { CriteriaAppraisalService } from './services/criteria-appraisal.service';
 import { ReviewAchievementService } from './services/review-achievement.service';
 import { ReviewConfirmService } from './services/review-confirm.service';
@@ -142,7 +143,7 @@ export class ReviewerApplicationsController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Param('criterionCode') criterionCode: string,
-    @Body() dto: { score?: number; isAutoScored: boolean },
+    @Body() dto: UpdateCriterionScoreDto,
   ): Promise<any> {
     return this.reviewScores.updateSingleCriterionScore(user, id, criterionCode, dto);
   }

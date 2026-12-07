@@ -180,7 +180,7 @@ export function useCriterionAssign({
     const normalized = code.toUpperCase();
     for (const block of blocks) {
       const assigned = assignedByBlock.get(block.id);
-      if (assigned && assigned.includes(normalized)) {
+      if (assigned?.includes(normalized)) {
         return block.id;
       }
     }

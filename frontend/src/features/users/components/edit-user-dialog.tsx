@@ -5,8 +5,8 @@ import { CheckCircle2, Edit, KeyRound, LoaderCircle, Lock, X } from 'lucide-reac
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { SearchableSelect, type SearchableSelectOption } from '@/components/ui/searchable-select';
+import { useRbac } from '@/features/auth/hooks/use-rbac';
 import type { RoleCode } from '@/features/auth/types/auth.types';
 import { rolesQueryOptions } from '@/features/roles/hooks/roles.queries';
 import { notification, notifyApiError } from '@/lib/notification';
@@ -15,7 +15,7 @@ import { resetUserPassword, updateUser } from '../api/users.api';
 import { userCreationOptionsQueryOptions, usersQueryKeys } from '../hooks/users.queries';
 import { ROLE_LABELS } from '../lib/profile-role-meta';
 import type { User, UserStatus } from '../types/users.types';
-import { UserPermissionOverridesDialog } from './user-permission-overrides-dialog';
+import { EditUserConfirmModals } from './edit-user-confirm-modals';
 
 const ORDERED_ROLES: RoleCode[] = [
   'SYSTEM_ADMINISTRATOR',
@@ -36,6 +36,8 @@ interface EditUserDialogProps {
 }
 
 export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: EditUserDialogProps) {
+  const { user: currentUser } = useRbac();
+  const isCurrentUser = Boolean(currentUser?.id && user?.id && currentUser.id === user.id);
   const queryClient = useQueryClient();
   const optionsQuery = useQuery(userCreationOptionsQueryOptions());
   const options = optionsQuery.data;
@@ -52,6 +54,22 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
     }
     return map;
   }, [rolesList]);
+
+  const availableRoles = useMemo<RoleCode[]>(() => {
+    const inactiveCodes = new Set(
+      rolesList.filter((r) => r.status === 'INACTIVE').map((r) => r.code),
+    );
+    const customCodes = rolesList
+      .filter((r) => r.status === 'ACTIVE' && !ORDERED_ROLES.includes(r.code))
+      .map((r) => r.code as RoleCode);
+    const merged = [...ORDERED_ROLES, ...customCodes].filter(
+      (code) => !inactiveCodes.has(code) || code === user?.role,
+    );
+    if (user?.role && !merged.includes(user.role)) {
+      merged.push(user.role);
+    }
+    return merged;
+  }, [rolesList, user?.role]);
 
   const [name, setName] = useState(user?.name ?? '');
   const [institutionalEmail, setInstitutionalEmail] = useState(user?.email ?? '');
@@ -161,7 +179,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
       return;
     }
 
-    const payload: Parameters<typeof updateUser>[1] = {
+    updateMutation.mutate({
       facultyCodes: selectedFaculty ? [selectedFaculty] : [],
       institutionalEmail: institutionalEmail.trim(),
       majorCodes: selectedMajor ? [selectedMajor] : [],
@@ -169,9 +187,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
       programIds: user.programIds ?? [],
       role,
       status,
-    };
-
-    updateMutation.mutate(payload);
+    });
   };
 
   if (!isOpen || !user) {
@@ -181,7 +197,6 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-xs">
       <div className="relative my-8 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
-        {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-200 pb-4">
           <div className="flex items-center gap-2.5">
             <div className="bg-accent/10 text-accent grid size-9 place-items-center rounded-lg">
@@ -207,7 +222,6 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          {/* Name & Email */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-slate-700">
@@ -234,7 +248,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
               />
             </div>
           </div>
-          {/* Role & Reset Password */}
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-slate-700">
@@ -245,7 +259,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                 onChange={(e) => setRole(e.target.value as RoleCode)}
                 className="border-line bg-surface-2 focus:border-accent focus:bg-surface focus:ring-accent/20 mt-1 h-10 w-full rounded-[9px] border px-3 text-sm font-medium text-slate-800 transition-colors outline-none hover:border-slate-300 focus:ring-2"
               >
-                {ORDERED_ROLES.map((roleCode) => (
+                {availableRoles.map((roleCode) => (
                   <option key={roleCode} value={roleCode}>
                     {roleLabelMap[roleCode] ?? ROLE_LABELS[roleCode] ?? roleCode}
                   </option>
@@ -289,7 +303,6 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
             </div>
           </div>
 
-          {/* Status Section */}
           <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -314,12 +327,17 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                 </p>
               </div>
 
-              {/* Action Button */}
               {status === 'ACTIVE' ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={isCurrentUser}
+                  title={
+                    isCurrentUser
+                      ? 'Không thể tự khóa tài khoản đang đăng nhập'
+                      : 'Khóa tài khoản và thu hồi phiên đăng nhập'
+                  }
                   onClick={() => setShowDisableConfirm(true)}
                   className="h-8 gap-1.5 rounded-lg border-rose-200 text-xs font-medium text-rose-600 hover:border-rose-300 hover:bg-rose-50"
                 >
@@ -340,13 +358,11 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
             </div>
           </div>
 
-          {/* Faculties & Majors Selection */}
           <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
             <h3 className="text-accent text-xs font-bold tracking-wider uppercase">
               Phạm vi Khoa / Ngành áp dụng
             </h3>
             <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {/* Faculties */}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Khoa / Viện
@@ -361,7 +377,6 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                 />
               </div>
 
-              {/* Majors */}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Ngành đào tạo
@@ -378,7 +393,6 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
             </div>
           </div>
 
-          {/* Modal Actions */}
           <div className="flex items-center justify-between pt-4">
             <div>
               {onViewPermissions && (
@@ -393,16 +407,18 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
                   <span>Xem quyền hiệu lực</span>
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsPermissionEditorOpen(true)}
-                className="h-8 gap-1.5 text-xs text-blue-700 hover:bg-blue-50"
-              >
-                <Lock className="size-3.5" />
-                <span>Chỉnh quyền riêng</span>
-              </Button>
+              {user.role !== 'SYSTEM_ADMINISTRATOR' && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsPermissionEditorOpen(true)}
+                  className="h-8 gap-1.5 text-xs text-blue-700 hover:bg-blue-50"
+                >
+                  <Lock className="size-3.5" />
+                  <span>Chỉnh quyền riêng</span>
+                </Button>
+              )}
             </div>
             <div className="flex items-center gap-3">
               <Button type="button" variant="outline" onClick={onClose}>
@@ -426,24 +442,20 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
           </div>
         </form>
 
-        {/* Reset Password Confirmation Modal */}
-        <ConfirmationModal
-          isOpen={showResetPasswordConfirm}
-          onClose={() => setShowResetPasswordConfirm(false)}
-          onConfirm={() => resetPasswordMutation.mutate()}
-          isLoading={resetPasswordMutation.isPending}
-          title="Xác nhận cấp lại mật khẩu"
-          description="Bạn muốn cấp lại mật khẩu cho tài khoản này?"
-          confirmText="Xác nhận"
-          cancelText="Hủy"
-          variant="warning"
-        />
-
-        {/* Lock Account Confirmation Modal */}
-        <ConfirmationModal
-          isOpen={showDisableConfirm}
-          onClose={() => setShowDisableConfirm(false)}
-          onConfirm={() => {
+        <EditUserConfirmModals
+          user={user}
+          isPermissionEditorOpen={isPermissionEditorOpen}
+          isResetLoading={resetPasswordMutation.isPending}
+          isUpdateLoading={updateMutation.isPending}
+          showDisableConfirm={showDisableConfirm}
+          showEnableConfirm={showEnableConfirm}
+          showResetPasswordConfirm={showResetPasswordConfirm}
+          onClosePermissionEditor={() => setIsPermissionEditorOpen(false)}
+          onCloseDisableConfirm={() => setShowDisableConfirm(false)}
+          onCloseEnableConfirm={() => setShowEnableConfirm(false)}
+          onCloseResetPasswordConfirm={() => setShowResetPasswordConfirm(false)}
+          onConfirmResetPassword={() => resetPasswordMutation.mutate()}
+          onConfirmDisable={() => {
             updateMutation.mutate({
               facultyCodes: selectedFaculty ? [selectedFaculty] : [],
               institutionalEmail: institutionalEmail.trim(),
@@ -455,19 +467,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
             });
             setShowDisableConfirm(false);
           }}
-          isLoading={updateMutation.isPending}
-          title="Khóa tài khoản người dùng"
-          description="Bạn có chắc chắn muốn khóa tài khoản này?"
-          confirmText="Xác nhận khóa"
-          cancelText="Hủy"
-          variant="danger"
-        />
-
-        {/* Unlock Account Confirmation Modal */}
-        <ConfirmationModal
-          isOpen={showEnableConfirm}
-          onClose={() => setShowEnableConfirm(false)}
-          onConfirm={() => {
+          onConfirmEnable={() => {
             updateMutation.mutate({
               facultyCodes: selectedFaculty ? [selectedFaculty] : [],
               institutionalEmail: institutionalEmail.trim(),
@@ -479,20 +479,7 @@ export function EditUserDialog({ isOpen, onClose, user, onViewPermissions }: Edi
             });
             setShowEnableConfirm(false);
           }}
-          isLoading={updateMutation.isPending}
-          title="Mở khóa tài khoản người dùng"
-          description={`Bạn có chắc chắn muốn mở khóa tài khoản "${user.name}" (${user.institutionalCode})?`}
-          note="Người dùng sẽ có thể đăng nhập lại vào hệ thống và email thông báo sẽ được gửi cho người dùng."
-          confirmText="Xác nhận mở khóa"
-          cancelText="Hủy"
-          variant="success"
         />
-        {isPermissionEditorOpen ? (
-          <UserPermissionOverridesDialog
-            user={user}
-            onClose={() => setIsPermissionEditorOpen(false)}
-          />
-        ) : null}
       </div>
     </div>
   );

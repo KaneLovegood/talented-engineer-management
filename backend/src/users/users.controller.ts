@@ -36,8 +36,8 @@ export class UsersController {
   @Get('permissions/catalog')
   @RequirePermission('USER_UPDATE')
   @ApiOperation({ summary: 'Lấy danh mục quyền có thể cấp trực tiếp cho tài khoản' })
-  listAssignablePermissions() {
-    return this.usersService.listAssignablePermissions();
+  listAssignablePermissions(@Query('role') role?: string) {
+    return this.usersService.listAssignablePermissions(role);
   }
 
   @Get('creation-options')

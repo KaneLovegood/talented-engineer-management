@@ -104,7 +104,11 @@ export class TasksService {
       .findOneAndUpdate(
         { userId: user.id, 'tasks._id': id },
         { $set: changes },
-        { new: true, projection: { tasks: { $elemMatch: { _id: id } } }, runValidators: true },
+        {
+          returnDocument: 'after',
+          projection: { tasks: { $elemMatch: { _id: id } } },
+          runValidators: true,
+        },
       )
       .lean()
       .exec();

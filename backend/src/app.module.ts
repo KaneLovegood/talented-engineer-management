@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 
 import { AcademicUnitsModule } from './academic-units/academic-units.module';
 import { AchievementsModule } from './achievements/achievements.module';
@@ -15,6 +15,7 @@ import { PermissionsGuard } from './auth/guards/permissions.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { ChatModule } from './chat/chat.module';
 import { ReferenceCacheModule } from './common/cache/reference-cache.module';
+import { UserAwareThrottlerGuard } from './common/guards/user-aware-throttler.guard';
 import { validateEnvironment } from './config/environment';
 import { RATE_LIMIT_POLICY } from './config/rate-limit-policy';
 import { CyclesModule } from './cycles/cycles.module';
@@ -74,7 +75,7 @@ import { UsersModule } from './users/users.module';
   providers: [
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: UserAwareThrottlerGuard,
     },
     {
       provide: APP_GUARD,

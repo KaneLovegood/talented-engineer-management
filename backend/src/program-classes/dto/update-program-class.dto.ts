@@ -18,6 +18,11 @@ export class UpdateProgramClassDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(120)
+  homeroomTeacherName?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(500)
   adminReason?: string;
 }
