@@ -1,10 +1,10 @@
 export const RATE_LIMIT_POLICY = {
   global: {
-    limit: 100,
+    limit: 300,
     ttl: 60_000,
   },
   loginIp: {
-    limit: 5,
+    limit: 20,
     ttl: 60_000,
   },
   loginIdentifierFailures: {
@@ -12,7 +12,7 @@ export const RATE_LIMIT_POLICY = {
     ttl: 15 * 60_000,
   },
   refreshToken: {
-    limit: 10,
+    limit: 30,
     ttl: 60_000,
   },
 } as const;

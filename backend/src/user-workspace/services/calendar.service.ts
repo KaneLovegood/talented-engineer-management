@@ -313,7 +313,11 @@ export class CalendarService {
       .findOneAndUpdate(
         { userId: user.id, 'events._id': id },
         { $set: changes },
-        { new: true, projection: { events: { $elemMatch: { _id: id } } }, runValidators: true },
+        {
+          projection: { events: { $elemMatch: { _id: id } } },
+          returnDocument: 'after',
+          runValidators: true,
+        },
       )
       .lean()
       .exec();

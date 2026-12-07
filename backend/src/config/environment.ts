@@ -83,7 +83,17 @@ function parseJwtSecret(
   return secret;
 }
 
-function parseTrustProxy(value: string | undefined, nodeEnvironment: string): false | 'loopback' {
+export type TrustProxyMode = false | 'loopback' | 'uniquelocal';
+export type ExpressTrustProxySetting = false | 'loopback' | 'loopback, linklocal, uniquelocal';
+
+export function resolveExpressTrustProxy(mode: TrustProxyMode): ExpressTrustProxySetting {
+  if (mode === 'uniquelocal') {
+    return 'loopback, linklocal, uniquelocal';
+  }
+  return mode;
+}
+
+function parseTrustProxy(value: string | undefined, nodeEnvironment: string): TrustProxyMode {
   const normalized = value?.trim().toLowerCase();
 
   if (!normalized) {
@@ -94,11 +104,11 @@ function parseTrustProxy(value: string | undefined, nodeEnvironment: string): fa
     return false;
   }
 
-  if (normalized === 'loopback') {
-    return 'loopback';
+  if (normalized === 'loopback' || normalized === 'uniquelocal') {
+    return normalized;
   }
 
-  throw new Error('TRUST_PROXY must be either "false" or "loopback".');
+  throw new Error('TRUST_PROXY must be "false", "loopback", or "uniquelocal".');
 }
 
 const ALLOWED_AI_PROVIDERS = new Set([

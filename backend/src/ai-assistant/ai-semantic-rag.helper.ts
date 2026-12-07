@@ -2,6 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 
 import type { AssistantProviderConfig } from '../system-config/assistant-config.defaults';
 import { decryptAssistantSecret } from '../system-config/assistant-secret.util';
+import { isValidOpenRouterApiKey } from './ai-provider-config.helper';
 import { normalizeRagText } from './ai-rag-scorer';
 
 interface SemanticConceptRule {
@@ -217,7 +218,7 @@ export function resolveEmbeddingProvider(
   }
 
   const openrouterEnvKey = configService.get<string>('OPENROUTER_API_KEY')?.trim();
-  if (openrouterEnvKey) {
+  if (isValidOpenRouterApiKey(openrouterEnvKey)) {
     return {
       apiKey: openrouterEnvKey,
       baseUrl: 'https://openrouter.ai/api/v1',

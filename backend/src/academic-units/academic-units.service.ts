@@ -274,7 +274,7 @@ export class AcademicUnitsService {
       .findOneAndUpdate(
         { code: normalizedCode },
         { $set: { name: dto.name.trim() } },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .exec();
     if (!faculty) {
@@ -402,7 +402,7 @@ export class AcademicUnitsService {
       .findOneAndUpdate(
         { 'majors.code': normalizedCode },
         { $set: { 'majors.$.name': dto.name.trim() } },
-        { new: true },
+        { returnDocument: 'after' },
       )
       .lean()
       .exec();

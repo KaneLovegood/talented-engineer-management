@@ -118,7 +118,7 @@ export class UserAppearanceService {
             },
           },
         ],
-        { new: true, updatePipeline: true },
+        { returnDocument: 'after', updatePipeline: true },
       )
       .lean<{ appearance: UserAppearance }>()
       .exec();

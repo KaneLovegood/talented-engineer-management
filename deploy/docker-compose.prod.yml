@@ -10,7 +10,7 @@ x-backend-base: &backend-base
     - NODE_OPTIONS=--max-old-space-size=512
     - PORT=3000
     - FRONTEND_URL=${FRONTEND_URL}
-    - TRUST_PROXY=loopback
+    - TRUST_PROXY=${TRUST_PROXY:-uniquelocal}
     - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
     - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
     - JWT_ISSUER=${JWT_ISSUER:-kstn-api}

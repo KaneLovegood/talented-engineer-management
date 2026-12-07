@@ -51,7 +51,7 @@ export function FacultyDetailView({ faculty }: { faculty: Faculty }) {
   });
   const criteriaQuery = useQuery({
     queryKey: ['faculty-detail', faculty.code, 'criteria'],
-    queryFn: () => listRuleSets({ page: 1, limit: 100 }),
+    queryFn: () => listRuleSets({ page: 1, limit: 50 }),
     enabled: canRead('CRITERIA'),
   });
 
