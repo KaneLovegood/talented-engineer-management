@@ -2,6 +2,8 @@ import { Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/comm
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
+import { createRedisRetryStrategy, formatRedisError } from '../redis/redis-error.util';
+
 export const REFERENCE_CACHE_KEYS = {
   FACULTIES_ALL: 'ref:academic_units:faculties',
   MAJORS_ALL: 'ref:academic_units:majors',
@@ -33,6 +35,7 @@ export class ReferenceCacheService implements OnModuleDestroy {
   private readonly redis: Redis | null = null;
   private readonly localCache = new Map<string, LocalCacheEntry>();
   private readonly disabled: boolean;
+  private hasLoggedDisconnect = false;
 
   constructor(
     @Optional() private readonly configService?: ConfigService,
@@ -59,14 +62,20 @@ export class ReferenceCacheService implements OnModuleDestroy {
           enableOfflineQueue: false,
           lazyConnect: false,
           maxRetriesPerRequest: 1,
-          retryStrategy: (times) => Math.min(times * 500, 10_000),
+          retryStrategy: createRedisRetryStrategy(),
+        });
+        client.on('ready', () => {
+          this.hasLoggedDisconnect = false;
         });
         client.on('error', (err) => {
-          this.logger.debug(`Redis reference cache unreachable: ${err.message}`);
+          if (!this.hasLoggedDisconnect) {
+            this.hasLoggedDisconnect = true;
+            this.logger.debug(`Redis reference cache unreachable: ${formatRedisError(err)}`);
+          }
         });
         this.redis = client;
       } catch (err) {
-        this.logger.warn(`Failed to initialize Redis reference cache: ${String(err)}`);
+        this.logger.warn(`Failed to initialize Redis reference cache: ${formatRedisError(err)}`);
       }
     }
   }

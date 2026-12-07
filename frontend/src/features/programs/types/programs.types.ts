@@ -110,6 +110,7 @@ export interface ProgramClass {
   code: string;
   createdAt?: string;
   capacity: number;
+  homeroomTeacherName?: string | null;
   id: string;
   memberCount: number;
   name: string;
@@ -123,6 +124,7 @@ export interface CreateProgramClassInput {
   adminReason?: string;
   capacity: number;
   code: string;
+  homeroomTeacherName?: string;
   name: string;
 }
 
@@ -130,6 +132,7 @@ export interface UpdateProgramClassInput {
   adminReason?: string;
   capacity?: number;
   code?: string;
+  homeroomTeacherName?: string;
   name?: string;
 }
 
@@ -258,7 +261,13 @@ export interface UpdateMyProfileInput {
 }
 
 export interface MyClassInfo {
-  class: { capacity?: number | null; code: string | null; id: string; name: string | null } | null;
+  class: {
+    capacity?: number | null;
+    code: string | null;
+    homeroomTeacherName?: string | null;
+    id: string;
+    name: string | null;
+  } | null;
   currentKstnYear?: number | null;
   enrollmentId: string | null;
   program: {

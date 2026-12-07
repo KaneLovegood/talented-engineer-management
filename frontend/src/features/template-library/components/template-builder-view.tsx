@@ -5,6 +5,7 @@ import { LoaderCircle } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
+import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
@@ -20,7 +21,10 @@ import {
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { ApplicationFormCanvas } from '@/features/scoring/components/scoring-criteria/application-form-canvas';
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
-import { createTemplate } from '@/features/template-library/api/template-library.api';
+import {
+  createTemplate,
+  updateTemplate,
+} from '@/features/template-library/api/template-library.api';
 import { CriteriaTemplateForm } from '@/features/template-library/components/criteria-template-form';
 import { StudyPlanTemplateCanvas } from '@/features/template-library/components/study-plan-template-canvas';
 import {
@@ -38,9 +42,12 @@ export function TemplateBuilderView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const { user, isSystemAdmin, canCreate } = useRbac();
+  const { user, isSystemAdmin, canCreate, canUpdate } = useRbac();
   const type = searchParams.get('type') as TemplateLibraryType;
   const sourceId = searchParams.get('sourceId');
+  const editId = searchParams.get('editId');
+  const isEditMode = Boolean(editId);
+  const hasBuilderPermission = isEditMode ? canUpdate('CRITERIA') : canCreate('CRITERIA');
   const validType = type in TYPE_INFO;
 
   const [name, setName] = useState('');
@@ -64,7 +71,7 @@ export function TemplateBuilderView() {
 
   const { faculties, isFacultyOnly, isLoadingScopes, isMajorOnly, majors, scopes, selectedScope } =
     useTemplateBuilderScope({
-      canCreateTemplate: canCreate('CRITERIA'),
+      canCreateTemplate: hasBuilderPermission,
       isSystemAdmin,
       scopeValue,
       setMajorCode,
@@ -77,7 +84,7 @@ export function TemplateBuilderView() {
 
   const { clearDraft, restoredFromDraft } = useWorkspaceFormDraft<TemplateBuilderDraft>({
     formKey: 'template-create',
-    enabled: validType,
+    enabled: validType && hasBuilderPermission && !isEditMode,
     isDirty: Boolean(name.trim() || description.trim() || scopeValue || criteria.length > 0),
     value: {
       templateType: type,
@@ -134,14 +141,29 @@ export function TemplateBuilderView() {
   });
 
   useTemplateBuilderSource({
-    enabled: validType,
+    editId,
+    enabled: validType && hasBuilderPermission,
     restoredFromDraft,
     sourceId,
     type,
     onHydrate: (hydrated) => {
       setName(hydrated.name);
-      if (hydrated.description) {
+      if (hydrated.description !== undefined) {
         setDescription(hydrated.description);
+      }
+      if (hydrated.publicationScope) {
+        setPublicationScope(hydrated.publicationScope);
+        setScopeValue(
+          hydrated.publicationScope === 'SCHOOL_WIDE'
+            ? 'SCHOOL_WIDE'
+            : `${hydrated.publicationScope}:${hydrated.facultyCode ?? hydrated.majorCode ?? ''}`,
+        );
+      }
+      if (hydrated.facultyCode) {
+        setManagingDepartment(hydrated.facultyCode);
+      }
+      if (hydrated.majorCode) {
+        setMajorCode(hydrated.majorCode);
       }
       if (hydrated.admissionBlocks) {
         setAdmissionBlocks(hydrated.admissionBlocks);
@@ -184,6 +206,14 @@ export function TemplateBuilderView() {
           criteria,
         };
 
+        if (isEditMode && editId) {
+          return updateTemplate(editId, {
+            content,
+            description: description.trim(),
+            name: name.trim(),
+          });
+        }
+
         return createTemplate({
           name: name.trim(),
           description: description.trim(),
@@ -195,14 +225,22 @@ export function TemplateBuilderView() {
         });
       }
 
-      if (!selectedScope) {
-        throw new Error('Chưa chọn phạm vi lưu mẫu.');
-      }
-
       const content: Record<string, unknown> =
         type === 'ADMISSION_FORM'
           ? { ...DEFAULT_KSTN_TEMPLATE_CONFIG, blocks: admissionBlocks }
           : { type: 'STUDENT_DECLARATION', templateConfig: studyPlanConfig };
+
+      if (isEditMode && editId) {
+        return updateTemplate(editId, {
+          content,
+          description: description.trim(),
+          name: name.trim(),
+        });
+      }
+
+      if (!selectedScope) {
+        throw new Error('Chưa chọn phạm vi lưu mẫu.');
+      }
 
       return createTemplate({
         name: name.trim(),
@@ -217,18 +255,25 @@ export function TemplateBuilderView() {
     onSuccess: async () => {
       clearDraft();
       await queryClient.invalidateQueries({ queryKey: ['template-library'] });
-      notification.success('Đã tạo mẫu thành công trong thư viện.');
+      notification.success(
+        isEditMode ? 'Đã cập nhật mẫu thành công.' : 'Đã tạo mẫu thành công trong thư viện.',
+      );
       router.push('/dashboard/templates');
     },
-    onError: (error) => notifyApiError(error, { fallback: 'Không thể tạo mẫu.' }),
+    onError: (error) =>
+      notifyApiError(error, {
+        fallback: isEditMode ? 'Không thể cập nhật mẫu.' : 'Không thể tạo mẫu.',
+      }),
   });
 
   const canSave = Boolean(
     validType &&
     name.trim() &&
-    (type === 'CRITERIA'
-      ? Boolean(managingDepartment || publicationScope === 'SCHOOL_WIDE')
-      : Boolean(selectedScope)) &&
+    (isEditMode
+      ? true
+      : type === 'CRITERIA'
+        ? Boolean(managingDepartment || publicationScope === 'SCHOOL_WIDE')
+        : Boolean(selectedScope)) &&
     !saveMutation.isPending,
   );
 
@@ -250,6 +295,10 @@ export function TemplateBuilderView() {
     clearDraft();
     router.push('/dashboard/templates');
   };
+
+  if (!hasBuilderPermission) {
+    return <AccessDeniedView />;
+  }
 
   if (!validType) {
     return (
@@ -280,7 +329,7 @@ export function TemplateBuilderView() {
             <BreadcrumbBack
               href="/dashboard/templates"
               parentLabel="Thư viện mẫu"
-              currentLabel={title}
+              currentLabel={isEditMode ? `Chỉnh sửa ${title.toLowerCase()}` : title}
               backLabel="Quay lại thư viện mẫu"
             />
 
@@ -306,7 +355,7 @@ export function TemplateBuilderView() {
                 {saveMutation.isPending && (
                   <LoaderCircle className="mr-1.5 size-3.5 animate-spin sm:mr-2 sm:size-4" />
                 )}
-                {saveMutation.isPending ? 'Đang lưu...' : 'Tạo mẫu'}
+                {saveMutation.isPending ? 'Đang lưu...' : isEditMode ? 'Lưu thay đổi' : 'Tạo mẫu'}
               </Button>
             </div>
           </div>

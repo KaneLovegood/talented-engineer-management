@@ -227,4 +227,49 @@ describe('criterion scoring', () => {
       ]),
     ).toMatchObject({ rawScore: 20, score: 20 });
   });
+
+  it('prefers non-disqualified matched evidence over disqualified or fallback when tied at 0 raw score', () => {
+    const result = scoreCriterion(criterion, [
+      {
+        sourceAchievementId: 'ach-disqualified-earlier',
+        createdAt: '2026-08-01T08:00:00.000Z',
+        achievementSnapshot: { attributes: { PASSED: 60, FAILED: -1 } },
+      },
+      {
+        sourceAchievementId: 'ach-valid-zero-later',
+        createdAt: '2026-08-01T09:00:00.000Z',
+        achievementSnapshot: { attributes: { PASSED: 0, FAILED: 0 } },
+      },
+    ]);
+
+    expect(result).toMatchObject({
+      sourceAchievementId: 'ach-valid-zero-later',
+      rawScore: 0,
+      score: 0,
+      disqualified: false,
+      fellBack: false,
+    });
+  });
+
+  it('breaks ties among valid evidences with identical raw scores by earliest createdAt', () => {
+    const result = scoreCriterion(criterion, [
+      {
+        sourceAchievementId: 'ach-later',
+        createdAt: '2026-08-01T09:00:00.000Z',
+        achievementSnapshot: { attributes: { PASSED: 60, FAILED: 0 } },
+      },
+      {
+        sourceAchievementId: 'ach-earlier',
+        createdAt: '2026-08-01T08:00:00.000Z',
+        achievementSnapshot: { attributes: { PASSED: 60, FAILED: 0 } },
+      },
+    ]);
+
+    expect(result).toMatchObject({
+      sourceAchievementId: 'ach-earlier',
+      rawScore: 2,
+      score: 4,
+      disqualified: false,
+    });
+  });
 });

@@ -80,11 +80,13 @@ export interface CreateRoleInput {
   description?: string;
   name: string;
   preset?: 'EMPTY' | 'VIEWER' | 'EDITOR' | 'MANAGER' | 'FULL_ACCESS';
+  scopeType?: RbacScope;
 }
 
 export interface UpdateRoleInput {
   description?: string;
   name?: string;
+  scopeType?: RbacScope;
   status?: 'ACTIVE' | 'INACTIVE';
 }
 

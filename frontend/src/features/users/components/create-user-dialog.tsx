@@ -51,17 +51,34 @@ export function CreateUserDialog({ isOpen, onClose }: CreateUserDialogProps) {
   const defaultMajor = isMajorScopeUser ? (user?.majorCodes?.[0] ?? '') : '';
 
   const allowedRoles = useMemo<RoleCode[]>(() => {
+    const inactiveCodes = new Set(
+      rolesList.filter((r) => r.status === 'INACTIVE').map((r) => r.code),
+    );
+    const activeCustomAll = rolesList
+      .filter((r) => r.status === 'ACTIVE' && !(ROLE_CODES as readonly string[]).includes(r.code))
+      .map((r) => r.code as RoleCode);
+    const activeCustomScoped = rolesList
+      .filter(
+        (r) =>
+          r.status === 'ACTIVE' &&
+          r.scopeType !== 'ALL' &&
+          !(ROLE_CODES as readonly string[]).includes(r.code),
+      )
+      .map((r) => r.code as RoleCode);
+
     if (isAllScopeUser) {
-      return ROLE_CODES as unknown as RoleCode[];
+      return [...(ROLE_CODES as unknown as RoleCode[]), ...activeCustomAll].filter(
+        (c) => !inactiveCodes.has(c),
+      );
     }
     if (isFacultyScopeUser) {
-      return (ROLE_CODES as unknown as RoleCode[]).filter((r) => !isUniversityLevelRole(r));
-    }
-    if (isMajorScopeUser) {
-      return ['STUDENT'] as RoleCode[];
+      return [
+        ...(ROLE_CODES as unknown as RoleCode[]).filter((r) => !isUniversityLevelRole(r)),
+        ...activeCustomScoped,
+      ].filter((c) => !inactiveCodes.has(c));
     }
     return ['STUDENT'] as RoleCode[];
-  }, [isAllScopeUser, isFacultyScopeUser, isMajorScopeUser]);
+  }, [isAllScopeUser, isFacultyScopeUser, rolesList]);
 
   const [institutionalCode, setInstitutionalCode] = useState('');
   const [name, setName] = useState('');

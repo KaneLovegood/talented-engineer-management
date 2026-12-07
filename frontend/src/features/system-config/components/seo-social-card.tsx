@@ -169,6 +169,11 @@ export function SeoSocialCard({ formState, onChange }: SeoSocialCardProps) {
                     src={formState.ogImageUrl}
                     alt="OG Preview"
                     className="size-full object-cover"
+                    onError={(e) => {
+                      if (!e.currentTarget.src.endsWith('/login/logo.webp')) {
+                        e.currentTarget.src = '/login/logo.webp';
+                      }
+                    }}
                   />
                 </div>
                 <div className="min-w-0 flex-1">

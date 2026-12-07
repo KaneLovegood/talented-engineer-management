@@ -216,22 +216,37 @@ function createService(options?: {
     findById: jest.fn().mockReturnValue(query(options?.currentApplication ?? null)),
     findOne: jest.fn().mockReturnValue(query(options?.currentApplication ?? null)),
     updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
-    find: jest.fn().mockImplementation((filter) =>
-      query(
+    find: jest.fn().mockImplementation((filter) => {
+      const matchesClause = (application: any, clause: any): boolean => {
+        if (clause.status?.$ne !== undefined && application.status === clause.status.$ne) {
+          return false;
+        }
+        if (clause.status?.$in && !clause.status.$in.includes(application.status)) {
+          return false;
+        }
+        if (typeof clause.status === 'string' && application.status !== clause.status) {
+          return false;
+        }
+        if (
+          typeof clause.outcomeStatus === 'string' &&
+          application.outcomeStatus !== clause.outcomeStatus
+        ) {
+          return false;
+        }
+        return true;
+      };
+      return query(
         (options?.applications ?? []).filter((application) => {
           if (filter._id?.$in && !filter._id.$in.includes(application._id)) {
             return false;
           }
-          return filter.status?.$ne !== undefined
-            ? application.status !== filter.status.$ne
-            : filter.status?.$in
-              ? filter.status.$in.includes(application.status)
-              : typeof filter.status === 'string'
-                ? application.status === filter.status
-                : true;
+          if (Array.isArray(filter.$or)) {
+            return filter.$or.some((clause: any) => matchesClause(application, clause));
+          }
+          return matchesClause(application, filter);
         }),
-      ),
-    ),
+      );
+    }),
     updateMany: jest.fn().mockImplementation((filter, update) => {
       const apps = options?.applications ?? [];
       for (const app of apps) {
@@ -523,19 +538,29 @@ describe('ProgramCyclesService', () => {
     );
   });
 
-  it('refuses to overwrite a rejected attempt when recording a paper application', async () => {
+  it('allows re-recording a paper application in-place onto a rejected admission attempt', async () => {
     const service = createService({
-      currentApplication: { _id: 'rejected-first-attempt', attemptNumber: 1, status: 'REJECTED' },
+      currentApplication: {
+        _id: 'rejected-first-attempt',
+        attemptNumber: 1,
+        status: 'REJECTED',
+        submittedAt: new Date('2026-09-05T00:00:00.000Z'),
+      },
     });
 
-    await expect(
-      service.recordPaperApplication(manager, cycleId, {
-        applicationForm: { fullName: 'Student' },
-        selections: [],
-        studentCode: 'sv001',
-      } as never),
-    ).rejects.toMatchObject({ response: { code: 'APPLICATION_REAPPLY_REQUIRED' } });
-    expect(service.testModels.auditModel.create).not.toHaveBeenCalled();
+    await service.recordPaperApplication(manager, cycleId, {
+      applicationForm: { fullName: 'Student' },
+      selections: [],
+      studentCode: 'sv001',
+    } as never);
+    expect(service.testModels.applicationModel.updateOne).toHaveBeenCalledWith(
+      { _id: 'rejected-first-attempt', status: 'REJECTED' },
+      expect.objectContaining({
+        $inc: { resubmitCount: 1, submissionRevision: 1 },
+        $set: expect.objectContaining({ decisionReason: null, status: 'PENDING' }),
+      }),
+      expect.anything(),
+    );
   });
 
   it('allows re-recording paper submission onto a rejected roster application in PROMOTION cycles', async () => {

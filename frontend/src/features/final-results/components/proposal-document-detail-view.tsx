@@ -1,6 +1,6 @@
 'use client';
 
-import { FileCheck2, Maximize2, RotateCcw, Send } from 'lucide-react';
+import { FileCheck2, Maximize2, Megaphone, RotateCcw, Send } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import React, { useMemo } from 'react';
@@ -163,6 +163,23 @@ export function ProposalDocumentDetailView({
               >
                 <RotateCcw className="size-4" aria-hidden="true" />
                 <span>Trình lại danh sách</span>
+              </Button>
+            ) : null}
+
+            {vm.canPublishProposal ? (
+              <Button
+                type="button"
+                variant="drive-primary"
+                shape="pill"
+                size="pill"
+                disabled={vm.publishProposalMutation.isPending}
+                onClick={() => vm.publishProposalMutation.mutate()}
+                className="px-3.5 sm:px-4.5"
+              >
+                <Megaphone className="size-4" aria-hidden="true" />
+                <span>
+                  {vm.publishProposalMutation.isPending ? 'Đang công bố...' : 'Công bố kết quả'}
+                </span>
               </Button>
             ) : null}
           </div>

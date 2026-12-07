@@ -10,12 +10,12 @@ import type { ChatPeer } from './chat.types';
 
 type ChatAccount = Pick<
   AuthUserEntity,
-  'name' | 'institutionalEmail' | 'role' | 'status' | 'programIds'
+  'name' | 'institutionalEmail' | 'role' | 'status' | 'programIds' | 'majorCodes'
 > & {
   _id: Types.ObjectId;
 };
 
-const ACCOUNT_FIELDS = 'name institutionalEmail role status programIds';
+const ACCOUNT_FIELDS = 'name institutionalEmail role status programIds majorCodes';
 
 @Injectable()
 export class ChatDirectoryService {
@@ -30,39 +30,79 @@ export class ChatDirectoryService {
     const own = await this.account(user.id);
     if (own.role === 'STUDENT') {
       const programIds = await this.studentPrograms(user.id);
-      const [staff, programs] = await Promise.all([
-        this.users
-          .find({
-            status: 'ACTIVE',
-            role: 'KSTN_PROGRAM_COORDINATOR',
-            programIds: { $in: programIds },
-          })
-          .select(ACCOUNT_FIELDS)
-          .sort({ name: 1 })
-          .lean()
-          .exec(),
-        this.programs
-          .find({ _id: { $in: programIds } })
-          .select('name')
-          .lean()
-          .exec(),
-      ]);
+      const programs = await this.programs
+        .find({ _id: { $in: programIds } })
+        .select('name majorCode')
+        .lean()
+        .exec();
+      const majorCodes = [
+        ...new Set(
+          programs
+            .map((program) => (program as { majorCode?: string }).majorCode)
+            .filter((code): code is string => Boolean(code)),
+        ),
+      ];
+      const coordinatorFilter =
+        majorCodes.length > 0
+          ? {
+              status: 'ACTIVE' as const,
+              role: 'KSTN_PROGRAM_COORDINATOR' as const,
+              $or: [
+                { programIds: { $in: programIds } },
+                { programIds: { $size: 0 }, majorCodes: { $in: majorCodes } },
+              ],
+            }
+          : {
+              status: 'ACTIVE' as const,
+              role: 'KSTN_PROGRAM_COORDINATOR' as const,
+              programIds: { $in: programIds },
+            };
+
+      const staff = await this.users
+        .find(coordinatorFilter)
+        .select(ACCOUNT_FIELDS)
+        .sort({ name: 1 })
+        .lean()
+        .exec();
+
       return staff.map((account) =>
         this.toPeer(
           account,
           true,
           programs
-            .filter((program) => account.programIds.includes(program._id))
+            .filter((program) => {
+              if (account.programIds.length > 0) {
+                return account.programIds.includes(program._id);
+              }
+              const progMajor = (program as { majorCode?: string }).majorCode;
+              return Boolean(progMajor && account.majorCodes?.includes(progMajor));
+            })
             .map((program) => program.name),
         ),
       );
     }
 
-    // Staff can start with colleagues; coordinators can also reach their active students.
+    let coordinatorProgramIds = own.programIds ?? [];
+    if (
+      own.role === 'KSTN_PROGRAM_COORDINATOR' &&
+      coordinatorProgramIds.length === 0 &&
+      own.majorCodes?.length
+    ) {
+      const majorPrograms = await this.programs
+        .find({ majorCode: { $in: own.majorCodes } })
+        .select('_id')
+        .lean()
+        .exec();
+      coordinatorProgramIds = majorPrograms.map((p) => String(p._id));
+    }
+
     const studentIds =
       own.role === 'KSTN_PROGRAM_COORDINATOR'
         ? await this.enrollments
-            .distinct('studentId', { status: 'ACTIVE', programId: { $in: own.programIds } })
+            .distinct('studentId', {
+              status: 'ACTIVE',
+              programId: { $in: coordinatorProgramIds },
+            })
             .exec()
         : [];
     const accounts = await this.users
@@ -124,7 +164,23 @@ export class ChatDirectoryService {
       return false;
     }
     const enrolled = await this.studentPrograms(student._id.toString());
-    return staff.programIds.some((id) => enrolled.includes(id));
+    if (staff.programIds.length > 0) {
+      return staff.programIds.some((id) => enrolled.includes(id));
+    }
+    if (enrolled.length > 0 && staff.majorCodes?.length) {
+      const enrolledPrograms = await this.programs
+        .find({ _id: { $in: enrolled } })
+        .select('majorCode')
+        .lean()
+        .exec();
+      return enrolledPrograms.some((program) =>
+        Boolean(
+          (program as { majorCode?: string }).majorCode &&
+          staff.majorCodes?.includes((program as { majorCode?: string }).majorCode!),
+        ),
+      );
+    }
+    return false;
   }
 
   private toPeer(account: ChatAccount, canMessage: boolean, programNames: string[] = []): ChatPeer {

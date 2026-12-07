@@ -9,10 +9,17 @@ export const ROLE_CODES = [
   'SYSTEM_ADMINISTRATOR',
 ] as const;
 
-export type RoleCode = (typeof ROLE_CODES)[number];
+export type SystemRoleCode = (typeof ROLE_CODES)[number];
+export type RoleCode = SystemRoleCode | (string & {});
+
+export const CUSTOM_ROLE_CODE_REGEX = /^[A-Z][A-Z0-9_]{1,63}$/;
+
+export function isSystemRoleCode(value: unknown): value is SystemRoleCode {
+  return typeof value === 'string' && (ROLE_CODES as readonly string[]).includes(value);
+}
 
 export function isRoleCode(value: unknown): value is RoleCode {
-  return typeof value === 'string' && ROLE_CODES.some((role) => role === value);
+  return typeof value === 'string' && CUSTOM_ROLE_CODE_REGEX.test(value);
 }
 
 export interface AuthUserRecord {

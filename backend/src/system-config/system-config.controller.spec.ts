@@ -72,7 +72,7 @@ describe('SystemConfigController', () => {
 
     const result = await controller.updateConfig(dto);
     expect(result).toBe(updated);
-    expect(mockService.updateAdminConfig).toHaveBeenCalledWith(dto);
+    expect(mockService.updateAdminConfig).toHaveBeenCalledWith(dto, undefined);
   });
 
   it('testSmtp should delegate to service', async () => {
@@ -81,7 +81,7 @@ describe('SystemConfigController', () => {
 
     const result = await controller.testSmtp({ toEmail: 'test@iuh.edu.vn' });
     expect(result).toBe(expected);
-    expect(mockService.testSmtp).toHaveBeenCalledWith('test@iuh.edu.vn');
+    expect(mockService.testSmtp).toHaveBeenCalledWith({ toEmail: 'test@iuh.edu.vn' });
   });
 
   it('uploadOgImage should throw if file is not provided', async () => {

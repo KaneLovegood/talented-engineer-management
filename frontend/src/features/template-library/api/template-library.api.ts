@@ -4,6 +4,7 @@ import type {
   CopyTemplateLibraryInput,
   CreateTemplateLibraryInput,
   TemplateLibraryItem,
+  UpdateTemplateLibraryInput,
 } from '../types/template-library.types';
 
 export async function listTemplates(includeArchived = false): Promise<TemplateLibraryItem[]> {
@@ -16,6 +17,12 @@ export async function listTemplates(includeArchived = false): Promise<TemplateLi
 
 export async function createTemplate(input: CreateTemplateLibraryInput) {
   return (await apiClient.post<TemplateLibraryItem>('/template-library', input)).data;
+}
+
+export async function updateTemplate(id: string, input: UpdateTemplateLibraryInput) {
+  return (
+    await apiClient.patch<TemplateLibraryItem>(`/template-library/${encodeURIComponent(id)}`, input)
+  ).data;
 }
 
 export async function copyTemplate(id: string, input: CopyTemplateLibraryInput) {

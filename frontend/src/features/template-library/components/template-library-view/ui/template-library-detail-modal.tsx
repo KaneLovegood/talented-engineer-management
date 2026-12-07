@@ -7,6 +7,7 @@ import {
   Copy,
   Globe,
   Layers,
+  Pencil,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -50,6 +51,7 @@ interface TemplateLibraryDetailModalProps {
   onClose: () => void;
   onCopy?: (template: TemplateLibraryItem) => void;
   onDelete?: (template: TemplateLibraryItem) => void;
+  onEdit?: (template: TemplateLibraryItem) => void;
   onRestore?: (template: TemplateLibraryItem) => void;
   template: TemplateLibraryItem;
 }
@@ -98,6 +100,7 @@ export function TemplateLibraryDetailModal({
   onClose,
   onCopy,
   onDelete,
+  onEdit,
   onRestore,
   template,
 }: TemplateLibraryDetailModalProps) {
@@ -394,6 +397,21 @@ export function TemplateLibraryDetailModal({
                 <span>
                   {template.templateType === 'CRITERIA' ? 'Tạo bộ tiêu chí từ mẫu' : 'Sao chép mẫu'}
                 </span>
+              </Button>
+            )}
+            {canManage && onEdit && (
+              <Button
+                type="button"
+                variant="drive-outline"
+                shape="pill"
+                size="pill-sm"
+                onClick={() => {
+                  onClose();
+                  onEdit(template);
+                }}
+              >
+                <Pencil className="size-3.5 text-slate-600" aria-hidden="true" />
+                <span>Chỉnh sửa mẫu</span>
               </Button>
             )}
             {canManage &&

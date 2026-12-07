@@ -112,7 +112,6 @@ export class ChatService {
           },
           {
             upsert: true,
-            new: true,
             returnDocument: 'after',
             runValidators: true,
             timestamps: false,

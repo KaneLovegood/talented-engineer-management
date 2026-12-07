@@ -1,11 +1,13 @@
 import { Controller, Get, Optional } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import { Connection } from 'mongoose';
 
 import { Public } from './auth/decorators/public.decorator';
 
 @ApiTags('System')
+@SkipThrottle()
 @Controller()
 export class AppController {
   constructor(

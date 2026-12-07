@@ -1,6 +1,6 @@
 export const RATE_LIMIT_POLICY = {
   global: {
-    limit: 100,
+    limit: 300,
     ttl: 60_000,
   },
   loginIp: {

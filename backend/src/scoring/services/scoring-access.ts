@@ -162,11 +162,9 @@ export class ScoringAccess {
   }
 
   assertVersionArchiveManager(user: AuthUser): void {
-    const canManage =
-      !user.roleCodes.includes('SYSTEM_ADMINISTRATOR') &&
-      user.roleCodes.some((roleCode) =>
-        ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR'].includes(roleCode),
-      );
+    const canManage = user.roleCodes.some((roleCode) =>
+      ['MAJOR_HEAD', 'KSTN_PROGRAM_COORDINATOR', 'SYSTEM_ADMINISTRATOR'].includes(roleCode),
+    );
     if (!canManage) {
       throw new ForbiddenException('Bạn không có quyền lưu trữ hoặc xóa phiên bản tiêu chí.');
     }

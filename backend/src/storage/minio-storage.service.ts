@@ -52,25 +52,27 @@ export class MinioStorageService implements OnModuleInit {
           secretAccessKey: this.secretKey,
         },
         forcePathStyle: true,
+        maxAttempts: 1,
         tls: this.useSsl,
       });
     }
   }
 
-  async onModuleInit(): Promise<void> {
+  onModuleInit(): void {
     if (this.isMinio && this.s3Client) {
-      try {
-        await this.ensureBucketExists();
-        this.logger.log(
-          `MinIO connected successfully! Bucket: "${this.bucket}" at ${this.endpoint}`,
-        );
-      } catch (error) {
-        // Không có fallback sang local disk ở các thao tác bên dưới, chỉ ghi
-        // log để người vận hành biết MinIO chưa sẵn sàng.
-        this.logger.warn(
-          `Could not connect to MinIO at ${this.endpoint}. File operations will fail until the service is reachable. Error: ${(error as Error).message}`,
-        );
-      }
+      // Probe MinIO asynchronously with a short timeout so an offline storage node
+      // never blocks NestJS startup for 60+ seconds.
+      void this.ensureBucketExists(3_000)
+        .then(() => {
+          this.logger.log(
+            `MinIO connected successfully! Bucket: "${this.bucket}" at ${this.endpoint}`,
+          );
+        })
+        .catch((error: unknown) => {
+          this.logger.warn(
+            `Could not connect to MinIO at ${this.endpoint}. File operations will fail fast until reachable. Error: ${(error as Error).message}`,
+          );
+        });
     }
   }
 
@@ -82,19 +84,23 @@ export class MinioStorageService implements OnModuleInit {
     return this.bucket;
   }
 
-  async ensureBucketExists(): Promise<void> {
+  async ensureBucketExists(timeoutMs = 3_500): Promise<void> {
     if (!this.s3Client || this.bucketInitialized) {
       return;
     }
 
     try {
-      await this.s3Client.send(new HeadBucketCommand({ Bucket: this.bucket }));
+      await this.s3Client.send(new HeadBucketCommand({ Bucket: this.bucket }), {
+        abortSignal: AbortSignal.timeout(timeoutMs),
+      });
       this.bucketInitialized = true;
     } catch (error: unknown) {
       const err = error as { name?: string; $metadata?: { httpStatusCode?: number } };
       if (err.name === 'NotFound' || err.$metadata?.httpStatusCode === 404) {
         this.logger.log(`Bucket "${this.bucket}" does not exist. Creating bucket...`);
-        await this.s3Client.send(new CreateBucketCommand({ Bucket: this.bucket }));
+        await this.s3Client.send(new CreateBucketCommand({ Bucket: this.bucket }), {
+          abortSignal: AbortSignal.timeout(timeoutMs),
+        });
         this.bucketInitialized = true;
         this.logger.log(`Bucket "${this.bucket}" created successfully.`);
       } else {
@@ -146,7 +152,9 @@ export class MinioStorageService implements OnModuleInit {
         Key: storageKey,
       });
 
-      const response = await this.s3Client.send(command);
+      const response = await this.s3Client.send(command, {
+        abortSignal: AbortSignal.timeout(4_000),
+      });
       if (!response.Body) {
         throw new NotFoundException(`Empty body returned from MinIO for key: ${storageKey}`);
       }

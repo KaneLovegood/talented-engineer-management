@@ -30,17 +30,12 @@ import { MailerService } from './mailer.service';
 import { type NotificationDocument, NotificationEntity } from './notification.schema';
 import type { CreateNotificationInput, NotificationResponse } from './notification.types';
 import { NotificationEmailQueueService } from './services/notification-email-queue.service';
-
-interface SseClient {
-  userId: string;
-  stream: Readable;
-  closed: boolean;
-}
+import { NotificationStreamService } from './services/notification-stream.service';
 
 @Injectable()
 export class NotificationsService implements OnModuleInit {
   private readonly logger = new Logger(NotificationsService.name);
-  private readonly clients = new Map<string, Set<SseClient>>();
+  private readonly streamRegistry: NotificationStreamService;
 
   constructor(
     @InjectModel(NotificationEntity.name)
@@ -59,7 +54,11 @@ export class NotificationsService implements OnModuleInit {
     private readonly authEngine: AuthorizationEngineService,
     @Optional()
     private readonly emailQueueService?: NotificationEmailQueueService,
-  ) {}
+    @Optional()
+    streamService?: NotificationStreamService,
+  ) {
+    this.streamRegistry = streamService ?? new NotificationStreamService();
+  }
 
   onModuleInit() {
     this.logger.log('NotificationsService initialized');
@@ -68,59 +67,11 @@ export class NotificationsService implements OnModuleInit {
   // ─── SSE streaming ───────────────────────────────────────────────
 
   subscribe(userId: string): Readable {
-    const stream = new Readable({
-      read() {},
-      objectMode: false,
-    });
-
-    const client: SseClient = { userId, stream, closed: false };
-    this.addClient(client);
-
-    stream.on('error', () => {
-      this.removeClient(client);
-    });
-    stream.on('close', () => {
-      this.removeClient(client);
-    });
-
-    return stream;
+    return this.streamRegistry.subscribe(userId);
   }
 
   sendToUser(userId: string, notification: NotificationResponse): void {
-    const userClients = this.clients.get(userId);
-    if (!userClients || userClients.size === 0) {
-      return;
-    }
-
-    const data = `data: ${JSON.stringify(notification)}\n\n`;
-    for (const client of userClients) {
-      if (!client.closed && !client.stream.destroyed) {
-        client.stream.push(data);
-      }
-    }
-  }
-
-  private addClient(client: SseClient): void {
-    const set = this.clients.get(client.userId);
-    if (set) {
-      set.add(client);
-    } else {
-      this.clients.set(client.userId, new Set([client]));
-    }
-  }
-
-  private removeClient(client: SseClient): void {
-    client.closed = true;
-    const set = this.clients.get(client.userId);
-    if (set) {
-      set.delete(client);
-      if (set.size === 0) {
-        this.clients.delete(client.userId);
-      }
-    }
-    if (!client.stream.destroyed) {
-      client.stream.destroy();
-    }
+    this.streamRegistry.sendToUser(userId, notification);
   }
 
   // ─── Notification creation ─────────────────────────────────────────

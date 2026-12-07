@@ -23,6 +23,7 @@ import { cn, formatDate } from '@/lib/utils';
 export interface StudentDashboardBannersProps {
   activeCycles?: ActiveCycle[];
   applications?: StudentApplication[];
+  canDeclareAchievement?: boolean;
   myClassInfo?: MyClassInfo | null;
   user?: {
     avatarUrl?: string | null;
@@ -34,6 +35,7 @@ export interface StudentDashboardBannersProps {
 export function StudentDashboardBanners({
   activeCycles = [],
   applications = [],
+  canDeclareAchievement = true,
   myClassInfo,
   user,
 }: StudentDashboardBannersProps) {
@@ -109,16 +111,18 @@ export function StudentDashboardBanners({
 
         {/* Action buttons: Hidden on mobile, visible on sm+ screens */}
         <div className="hidden items-center gap-2 sm:flex">
-          <Link
-            href="/dashboard/achievements"
-            className={cn(
-              buttonVariants({ variant: 'outline', size: 'sm' }),
-              'h-8.5 gap-1.5 px-3 text-xs font-medium',
-            )}
-          >
-            <BookOpen aria-hidden="true" className="size-3.5 text-slate-500" />
-            <span>Khai báo minh chứng</span>
-          </Link>
+          {canDeclareAchievement ? (
+            <Link
+              href="/dashboard/achievements"
+              className={cn(
+                buttonVariants({ variant: 'outline', size: 'sm' }),
+                'h-8.5 gap-1.5 px-3 text-xs font-medium',
+              )}
+            >
+              <BookOpen aria-hidden="true" className="size-3.5 text-slate-500" />
+              <span>Khai báo minh chứng</span>
+            </Link>
+          ) : null}
           <Link
             href="/dashboard/cycles"
             className={cn(

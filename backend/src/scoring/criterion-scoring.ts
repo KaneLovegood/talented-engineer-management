@@ -341,6 +341,8 @@ export function scoreCriterion(
   const best = candidates.sort(
     (left, right) =>
       right.raw - left.raw ||
+      Number(left.disqualified) - Number(right.disqualified) ||
+      Number(left.fellBack) - Number(right.fellBack) ||
       new Date(left.achievement.createdAt ?? 0).getTime() -
         new Date(right.achievement.createdAt ?? 0).getTime(),
   )[0];

@@ -56,6 +56,7 @@ const TURNSTILE_SCRIPT_SRC =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const LOAD_FAILED_MESSAGE =
   'Không thể tải xác thực bảo mật Cloudflare Turnstile. Vui lòng thử lại.';
+const IS_TURNSTILE_ENABLED = process.env.NEXT_PUBLIC_TURNSTILE_ENABLED !== 'false';
 
 function ensureTurnstileLoaded(timeoutMs = 15000): Promise<TurnstileApi> {
   if (typeof window === 'undefined') {
@@ -186,6 +187,10 @@ export const TurnstileCaptcha = forwardRef<TurnstileCaptchaRef, TurnstileCaptcha
 
     useImperativeHandle(ref, () => ({
       execute: async () => {
+        if (!IS_TURNSTILE_ENABLED) {
+          return '';
+        }
+
         if (pendingRef.current) {
           pendingRef.current.reject(new Error('Yêu cầu xác thực đã được thay thế.'));
           pendingRef.current = null;
@@ -308,6 +313,9 @@ export const TurnstileCaptcha = forwardRef<TurnstileCaptchaRef, TurnstileCaptcha
         });
       },
       reset: () => {
+        if (!IS_TURNSTILE_ENABLED) {
+          return;
+        }
         needsResetRef.current = false;
         if (isMountedRef.current) {
           setIsInteractive(false);
@@ -322,6 +330,10 @@ export const TurnstileCaptcha = forwardRef<TurnstileCaptchaRef, TurnstileCaptcha
         }
       },
     }));
+
+    if (!IS_TURNSTILE_ENABLED) {
+      return null;
+    }
 
     const isExpanded = isInteractive || (hasTriggered && appearance !== 'interaction-only');
 

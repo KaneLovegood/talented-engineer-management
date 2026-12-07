@@ -229,7 +229,7 @@ export async function resolveCurrentPageEntityContext(
 }
 
 export function formatPageEntitySnapshot(data: Record<string, unknown> | undefined): string | null {
-  if (!data || !data.entityType) {
+  if (!data?.entityType) {
     return null;
   }
   const type = String(data.entityType);
