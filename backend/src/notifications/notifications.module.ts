@@ -46,6 +46,11 @@ import { NotificationTargetingService } from './services/notification-targeting.
     NotificationStreamService,
     NotificationTargetingService,
   ],
-  exports: [NotificationsService, MailerModule, NotificationEmailQueueService],
+  exports: [
+    NotificationsService,
+    MailerModule,
+    NotificationEmailQueueService,
+    NotificationStreamService,
+  ],
 })
 export class NotificationsModule {}

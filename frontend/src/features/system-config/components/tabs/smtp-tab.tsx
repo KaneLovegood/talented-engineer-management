@@ -29,7 +29,17 @@ export function SmtpTab({
   const [testResult, setTestResult] = useState<{ message: string; success: boolean } | null>(null);
 
   const testMutation = useMutation({
-    mutationFn: (email: string) => testSmtpConnection(email || undefined),
+    mutationFn: (email: string) =>
+      testSmtpConnection({
+        toEmail: email || undefined,
+        smtpHost: formState.smtpHost?.trim(),
+        smtpPort: formState.smtpPort,
+        smtpSecure: Boolean(formState.smtpSecure),
+        smtpUser: formState.smtpUser?.trim(),
+        ...(passwordDraft.trim() ? { smtpPassword: passwordDraft.trim() } : {}),
+        smtpFromEmail: formState.smtpFromEmail?.trim(),
+        smtpFromName: formState.smtpFromName?.trim(),
+      }),
     onSuccess: (data) => {
       setTestResult(data);
       toast.success(data.message || 'Kết nối máy chủ SMTP thành công');

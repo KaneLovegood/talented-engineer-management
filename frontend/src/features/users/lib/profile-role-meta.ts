@@ -1,6 +1,6 @@
 import type { RoleCode } from '@/features/auth/types/auth.types';
 
-export const ROLE_LABELS: Record<RoleCode, string> = {
+export const ROLE_LABELS: Record<string, string> = {
   STUDENT: 'Sinh viên',
   MAJOR_HEAD: 'Chủ nhiệm ngành',
   KSTN_PROGRAM_COORDINATOR: 'Người phụ trách chương trình',
@@ -11,7 +11,7 @@ export const ROLE_LABELS: Record<RoleCode, string> = {
   SYSTEM_ADMINISTRATOR: 'Quản trị viên hệ thống',
 };
 
-export const ROLE_COLORS: Record<RoleCode, { bg: string; border: string; text: string }> = {
+export const ROLE_COLORS: Record<string, { bg: string; border: string; text: string }> = {
   STUDENT: {
     bg: 'bg-surface-2',
     border: 'border-line',

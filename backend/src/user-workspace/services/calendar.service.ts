@@ -314,8 +314,8 @@ export class CalendarService {
         { userId: user.id, 'events._id': id },
         { $set: changes },
         {
-          projection: { events: { $elemMatch: { _id: id } } },
           returnDocument: 'after',
+          projection: { events: { $elemMatch: { _id: id } } },
           runValidators: true,
         },
       )

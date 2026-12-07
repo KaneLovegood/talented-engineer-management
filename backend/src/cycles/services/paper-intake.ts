@@ -78,18 +78,7 @@ export class PaperIntake {
         message: 'Sinh viên không thuộc danh sách xét duyện của đợt này.',
       });
     }
-    if (existingApplication?.status === 'REJECTED' && !isRosterCycleType(cycle.type)) {
-      // A rejected attempt is final on admission cycles. Recording paper onto it would overwrite a
-      // closed decision, so the student must go through re-application first.
-      throw new ConflictException({
-        code: 'APPLICATION_REAPPLY_REQUIRED',
-        message:
-          'Hồ sơ giấy đã được kết luận không đạt. Hãy để sinh viên sử dụng chức năng "Xét tuyển lại" trước khi ghi nhận bản giấy mới.',
-      });
-    }
-    const updatablePaperStatuses = isRosterCycleType(cycle.type)
-      ? ['DRAFT', 'NEEDS_SUPPLEMENT', 'REJECTED']
-      : ['DRAFT', 'NEEDS_SUPPLEMENT'];
+    const updatablePaperStatuses = ['DRAFT', 'PENDING', 'NEEDS_SUPPLEMENT', 'REJECTED'];
     if (existingApplication && !updatablePaperStatuses.includes(existingApplication.status)) {
       throw new ConflictException({ code: 'APPLICATION_ALREADY_DECIDED' });
     }

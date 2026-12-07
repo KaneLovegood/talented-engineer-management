@@ -113,6 +113,11 @@ export const PAGE_PERMISSIONS: readonly PagePermission[] = [
     roles: STAFF_ROLES,
   },
   {
+    path: '/dashboard/templates/new',
+    requiredPermission: 'CRITERIA_CREATE',
+    roles: STAFF_ROLES,
+  },
+  {
     path: '/dashboard/templates',
     requiredPermission: 'CRITERIA_READ',
     roles: STAFF_ROLES,
@@ -192,9 +197,20 @@ export const STUDENT_ALLOWED_PATHS: readonly string[] = [
   '/dashboard/system-config/appearance',
 ] as const;
 
+function matchesAllowedRoles(
+  userRoles: readonly string[],
+  allowedRoles: readonly string[],
+): boolean {
+  const allowsAllStaff = STAFF_ROLES.every((staffRole) => allowedRoles.includes(staffRole));
+  return userRoles.some(
+    (role) => allowedRoles.includes(role) || (allowsAllStaff && role !== 'STUDENT'),
+  );
+}
+
 /**
  * Determine if a user with the given roleCodes and permissions can view/access a dashboard path.
- * Sinh viên (STUDENT) has dedicated student routes and does not depend on the staff RBAC matrix.
+ * Sinh viên (STUDENT) is constrained to dedicated student routes and still respects granular
+ * student permissions (such as ACHIEVEMENT_READ / ACHIEVEMENT_CREATE).
  * Staff routes require holding the designated roles and granular permissions.
  */
 export function canAccessDashboardPath(
@@ -208,12 +224,13 @@ export function canAccessDashboardPath(
 
   const isStudent = roleCodes.includes('STUDENT');
 
-  // Student specific logic: purely independent of staff RBAC matrix.
-  // Students only use dedicated student routes; admin URLs fail closed.
   if (isStudent) {
-    return STUDENT_ALLOWED_PATHS.some((p) =>
+    const isAllowedStudentRoute = STUDENT_ALLOWED_PATHS.some((p) =>
       p === '/dashboard' ? pathname === p : pathname === p || pathname.startsWith(`${p}/`),
     );
+    if (!isAllowedStudentRoute) {
+      return false;
+    }
   }
 
   const permission = PAGE_PERMISSIONS.find((candidate) => matchesPage(pathname, candidate));
@@ -228,10 +245,7 @@ export function canAccessDashboardPath(
 
   // If a role restriction is specified, enforce it
   if (permission.roles && permission.roles.length > 0) {
-    const hasAllowedRole = roleCodes.some((role) =>
-      (permission.roles as readonly string[]).includes(role),
-    );
-    if (!hasAllowedRole) {
+    if (!matchesAllowedRoles(roleCodes, permission.roles)) {
       return false;
     }
   }
@@ -288,7 +302,7 @@ export function canRoleAccessDashboardPath(
   }
 
   if (permission.roles && permission.roles.length > 0) {
-    return roleCodes.some((role) => (permission.roles as readonly string[]).includes(role));
+    return matchesAllowedRoles(roleCodes, permission.roles);
   }
 
   return true;

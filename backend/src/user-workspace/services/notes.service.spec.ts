@@ -47,7 +47,7 @@ describe('NotesService', () => {
     expect(workspaces.findOneAndUpdate).toHaveBeenCalledWith(
       { userId: 'u1', 'notes.199': { $exists: false } },
       { $push: { notes: expect.objectContaining({ content: doc.content }) } },
-      { projection: { _id: 1 }, returnDocument: 'after', runValidators: true },
+      { returnDocument: 'after', projection: { _id: 1 }, runValidators: true },
     );
   });
 
@@ -66,8 +66,8 @@ describe('NotesService', () => {
       { userId: 'u1', 'notes._id': 'n1' },
       { $set: { 'notes.$.content': 'x', 'notes.$.updatedAt': expect.any(Date) } },
       {
-        projection: { notes: { $elemMatch: { _id: 'n1' } } },
         returnDocument: 'after',
+        projection: { notes: { $elemMatch: { _id: 'n1' } } },
         runValidators: true,
       },
     );

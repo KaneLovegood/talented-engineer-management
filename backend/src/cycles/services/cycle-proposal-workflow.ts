@@ -79,29 +79,26 @@ export class CycleProposalWorkflow {
         message: 'Dự thảo đã được Ban Giám hiệu phê duyệt hoặc đã công bố, không thể nộp lại.',
       });
     }
+    const classAssignedFilter = {
+      evaluationCycleId: cycleId,
+      $or: [
+        { status: 'APPROVED' as const, outcomeStatus: 'CLASS_ASSIGNED' as const },
+        { status: 'CLASS_ASSIGNED' as const },
+      ],
+    };
     let candidateIds = dto.candidateIds;
     if (!candidateIds || candidateIds.length === 0) {
       const classAssignedApps = await this.applicationModel
-        .find({ evaluationCycleId: cycleId, status: 'CLASS_ASSIGNED' })
+        .find(classAssignedFilter)
         .select({ _id: 1 })
         .lean()
         .exec();
-      if (classAssignedApps.length > 0) {
-        candidateIds = classAssignedApps.map((a) => a._id);
-      } else {
-        const approvedApps = await this.applicationModel
-          .find({ evaluationCycleId: cycleId, status: 'APPROVED' })
-          .select({ _id: 1 })
-          .lean()
-          .exec();
-        candidateIds = approvedApps.map((a) => a._id);
-      }
+      candidateIds = classAssignedApps.map((a) => a._id);
     } else {
       const validApps = await this.applicationModel
         .find({
+          ...classAssignedFilter,
           _id: { $in: candidateIds },
-          evaluationCycleId: cycleId,
-          status: { $in: ['APPROVED', 'CLASS_ASSIGNED'] },
         })
         .select({ _id: 1 })
         .lean()
@@ -111,7 +108,7 @@ export class CycleProposalWorkflow {
       if (invalidIds.length > 0) {
         throw new BadRequestException({
           code: 'INVALID_CANDIDATE_IDS',
-          message: `Các mã hồ sơ sau không hợp lệ hoặc không thuộc đợt xét tuyển này: ${invalidIds.join(', ')}`,
+          message: `Các mã hồ sơ sau không hợp lệ hoặc không thuộc đợt xét tuyển này (yêu cầu đã xếp lớp): ${invalidIds.join(', ')}`,
         });
       }
     }

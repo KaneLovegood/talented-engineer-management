@@ -105,8 +105,8 @@ export class TasksService {
         { userId: user.id, 'tasks._id': id },
         { $set: changes },
         {
-          projection: { tasks: { $elemMatch: { _id: id } } },
           returnDocument: 'after',
+          projection: { tasks: { $elemMatch: { _id: id } } },
           runValidators: true,
         },
       )

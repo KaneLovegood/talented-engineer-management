@@ -176,7 +176,7 @@ export class ProgramCyclesController {
   }
 
   @Post(':id/paper-applications')
-  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  @RequireAnyPermission('PROGRAM_CYCLE_APPROVE', 'PROGRAM_CYCLE_UPDATE', 'STUDENT_UPDATE')
   recordPaper(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -186,7 +186,7 @@ export class ProgramCyclesController {
   }
 
   @Post(':id/applications/:applicationId/confirm-paper')
-  @RequirePermission('PROGRAM_CYCLE_APPROVE')
+  @RequireAnyPermission('PROGRAM_CYCLE_APPROVE', 'PROGRAM_CYCLE_UPDATE', 'STUDENT_UPDATE')
   confirmPaper(
     @CurrentUser() user: AuthUser,
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,

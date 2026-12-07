@@ -15,11 +15,7 @@ import {
   type EvaluationCycleDocument,
   EvaluationCycleEntity,
 } from '../achievements/schemas/program-cycle.schema';
-import {
-  type AuthUserDocument,
-  AuthUserEntity,
-  type EmbeddedStudentProfile,
-} from '../auth/schemas/auth-user.schema';
+import { type AuthUserDocument, AuthUserEntity } from '../auth/schemas/auth-user.schema';
 import { type AuditLogDocument, AuditLogEntity } from '../database/schemas/audit-log.schema';
 import {
   type ProgramEnrollmentDocument,
@@ -32,6 +28,12 @@ import {
   type ProgramDocument,
   ProgramEntity,
 } from '../programs/schemas/program.schema';
+import {
+  assertProgramClassReadyToAnnounce,
+  mapEmbeddedStudentProfile,
+  markSourceApplicationUnassigned,
+  queryClassEnrollmentsPage,
+} from './program-classes-roster.helper';
 
 @Injectable()
 export class ProgramClassesRepository {
@@ -85,22 +87,6 @@ export class ProgramClassesRepository {
     }
   }
 
-  private mapEmbeddedProfile(accountId: string, profile?: EmbeddedStudentProfile | null) {
-    if (!profile) {
-      return null;
-    }
-    return {
-      accountId,
-      className: profile.className,
-      cohort: profile.cohort,
-      dateOfBirth: profile.dateOfBirth,
-      phone: profile.phone,
-      placeOfBirth: profile.placeOfBirth,
-      publishedFields: profile.publishedFields ?? [],
-      specialization: profile.specialization,
-    };
-  }
-
   findProgram(programId: string) {
     return this.programModel.findById(programId).exec();
   }
@@ -132,6 +118,17 @@ export class ProgramClassesRepository {
     return this.enrollmentModel.findOne({ programId, status: 'ACTIVE', studentId }).lean().exec();
   }
 
+  assertClassAnnounceable(programId: string, classId: string): Promise<void> {
+    return assertProgramClassReadyToAnnounce({
+      applicationModel: this.applicationModel,
+      classId,
+      connection: this.connection,
+      cycleModel: this.cycleModel,
+      enrollmentModel: this.enrollmentModel,
+      programId,
+    });
+  }
+
   moveEnrollment(
     enrollmentId: string,
     expectedClassId: string | null,
@@ -158,12 +155,8 @@ export class ProgramClassesRepository {
         }
       }
       const updateData: Record<string, unknown> = { classId };
-      if (classId === null) {
-        // Bỏ lớp giữ enrollment ACTIVE, chỉ gỡ classId (ghi lastClassId để tra
-        // cứu). Hồ sơ và lịch sử được cập nhật cùng transaction bên dưới.
-        if (expectedClassId) {
-          updateData.lastClassId = expectedClassId;
-        }
+      if (classId === null && expectedClassId) {
+        updateData.lastClassId = expectedClassId;
       }
       const updated = await this.enrollmentModel
         .findOneAndUpdate(
@@ -178,126 +171,32 @@ export class ProgramClassesRepository {
       if (classId === null && unassign && updated.studentId) {
         const linkedApplicationId = (updated as { admissionApplicationId?: unknown })
           .admissionApplicationId;
-        await this.markApplicationUnassigned(
-          String(updated.studentId),
-          String(updated.entryCycleId),
-          String(updated._id),
-          expectedClassId,
-          linkedApplicationId === null || linkedApplicationId === undefined
-            ? null
-            : String(linkedApplicationId),
-          unassign.actorUserId,
+        await markSourceApplicationUnassigned({
+          actorUserId: unassign.actorUserId,
+          applicationModel: this.applicationModel,
+          applicationTransitionModel: this.applicationTransitionModel,
+          enrollmentId: String(updated._id),
+          entryCycleId: String(updated.entryCycleId),
+          linkedApplicationId:
+            linkedApplicationId === null || linkedApplicationId === undefined
+              ? null
+              : String(linkedApplicationId),
+          previousClassId: expectedClassId,
           session,
-        );
+          studentId: String(updated.studentId),
+        });
       }
       return updated;
     });
   }
 
-  /**
-   * Trả đúng hồ sơ xét tuyển nguồn về APPROVED khi bỏ lớp, kèm bản ghi lịch
-   * sử UNASSIGN_CLASS để hoàn tác. Hồ sơ, enrollment và lịch sử nằm cùng một
-   * transaction. Không chọn tùy ý khi có nhiều hồ sơ phù hợp.
-   */
-  private async markApplicationUnassigned(
-    studentId: string,
-    entryCycleId: string,
-    enrollmentId: string,
-    previousClassId: string | null,
-    linkedApplicationId: string | null,
-    actorUserId: string | null,
-    session: ClientSession,
-  ): Promise<void> {
-    if (!this.applicationModel || !this.applicationTransitionModel) {
-      return;
-    }
-    const candidates = await this.applicationModel
-      .find({
-        evaluationCycleId: entryCycleId,
-        studentId,
-        $or: [
-          { status: 'APPROVED', outcomeStatus: 'CLASS_ASSIGNED' },
-          { status: 'CLASS_ASSIGNED' },
-        ],
-      })
-      .sort({ attemptNumber: -1 })
-      .session(session)
-      .lean()
-      .exec();
-    if (candidates.length === 0) {
-      return;
-    }
-    const byLink = linkedApplicationId
-      ? candidates.filter((item) => String(item._id) === linkedApplicationId)
-      : [];
-    const byEnrollment = candidates.filter(
-      (item) => String(item.enrollmentId ?? '') === enrollmentId,
-    );
-    const chosen =
-      byLink.length === 1
-        ? byLink[0]
-        : byEnrollment.length === 1 && byLink.length === 0
-          ? byEnrollment[0]
-          : candidates.length === 1
-            ? candidates[0]
-            : null;
-    if (!chosen) {
-      throw new ConflictException({
-        code: 'APPLICATION_UNASSIGN_AMBIGUOUS',
-        message: 'Có nhiều hồ sơ đã xếp lớp phù hợp, không thể tự chọn để trả về.',
-      });
-    }
-    const updated = await this.applicationModel
-      .updateOne(
-        { _id: chosen._id, status: chosen.status },
-        { $set: { status: 'APPROVED', outcomeStatus: null } },
-        { session },
-      )
-      .exec();
-    if (updated.matchedCount !== 1) {
-      throw new ConflictException({ code: 'APPLICATION_STATUS_CONFLICT' });
-    }
-    await this.applicationTransitionModel.create(
-      [
-        {
-          _id: uuidv7(),
-          action: 'UNASSIGN_CLASS',
-          actorUserId,
-          applicationId: String(chosen._id),
-          applicationVersion: null,
-          fromStatus: chosen.status,
-          reason: null,
-          revertedByTransitionId: null,
-          revertsTransitionId: null,
-          snapshot: {
-            after: { status: 'APPROVED', outcomeStatus: null },
-            before: {
-              decisionEffect: (chosen as { decisionEffect?: unknown }).decisionEffect ?? null,
-              decisionReason: (chosen as { decisionReason?: unknown }).decisionReason ?? null,
-              enrollmentId: (chosen as { enrollmentId?: unknown }).enrollmentId ?? enrollmentId,
-              result: (chosen as { result?: unknown }).result ?? null,
-              scoreBreakdown: (chosen as { scoreBreakdown?: unknown }).scoreBreakdown ?? [],
-              status: chosen.status,
-              outcomeStatus: 'CLASS_ASSIGNED',
-              totalScore: String(
-                (chosen as { totalScore?: unknown }).totalScore?.toString?.() ?? '0',
-              ),
-            },
-            effect: {
-              afterClassId: null,
-              beforeClassId: previousClassId,
-              enrollmentId,
-              kind: 'UNASSIGN_CLASS',
-            },
-          },
-          toStatus: 'APPROVED',
-        },
-      ],
-      { session },
-    );
-  }
-
-  createClass(programId: string, code: string, name: string, capacity: number) {
+  createClass(
+    programId: string,
+    code: string,
+    name: string,
+    capacity: number,
+    homeroomTeacherName?: string | null,
+  ) {
     return this.withAllocation(programId, async (session, program) => {
       const normalizedCode = code.trim().toUpperCase();
       const existingClasses = getProgramClasses(program);
@@ -311,6 +210,7 @@ export class ProgramClassesRepository {
         capacity,
         code: normalizedCode,
         createdAt: now,
+        homeroomTeacherName: homeroomTeacherName?.trim() || null,
         isAnnounced: false,
         name,
         updatedAt: now,
@@ -325,11 +225,12 @@ export class ProgramClassesRepository {
   updateClass(
     classId: string,
     input: {
+      announcedAt?: Date | null;
       capacity?: number;
       code?: string;
-      name?: string;
+      homeroomTeacherName?: string | null;
       isAnnounced?: boolean;
-      announcedAt?: Date | null;
+      name?: string;
     },
     programId: string,
   ) {
@@ -377,6 +278,11 @@ export class ProgramClassesRepository {
       if (input.name !== undefined) {
         setFields['classes.$.name'] = input.name;
         updatedRecord.name = input.name;
+      }
+      if (input.homeroomTeacherName !== undefined) {
+        const cleanTeacher = input.homeroomTeacherName?.trim() || null;
+        setFields['classes.$.homeroomTeacherName'] = cleanTeacher;
+        updatedRecord.homeroomTeacherName = cleanTeacher;
       }
       if (input.isAnnounced !== undefined) {
         setFields['classes.$.isAnnounced'] = input.isAnnounced;
@@ -432,7 +338,7 @@ export class ProgramClassesRepository {
       .select('_id studentProfile')
       .lean()
       .exec();
-    return user ? this.mapEmbeddedProfile(String(user._id), user.studentProfile) : null;
+    return user ? mapEmbeddedStudentProfile(String(user._id), user.studentProfile) : null;
   }
 
   findActiveEnrollment(studentId: string) {
@@ -531,7 +437,6 @@ export class ProgramClassesRepository {
     const applications = await this.applicationModel.find(filter).select('_id').lean().exec();
     const appIds = applications.map((a) => a._id);
     if (appIds.length > 0) {
-      // Do not delete application or achievements; keep them intact in cycle review
       await this.applicationModel
         .updateMany({ _id: { $in: appIds } }, { $set: { enrollmentId: null } })
         .exec();
@@ -609,90 +514,16 @@ export class ProgramClassesRepository {
     }));
   }
 
-  async listClassEnrollments(classId: string, page: number, limit: number, search?: string) {
-    const filter: Record<string, unknown> = { classId, status: 'ACTIVE' };
-    if (search) {
-      const matchingUsers = await this.userModel
-        .find({
-          $or: [{ institutionalCode: new RegExp(search, 'i') }, { name: new RegExp(search, 'i') }],
-        })
-        .select('_id')
-        .lean()
-        .exec();
-      filter.studentId = { $in: matchingUsers.map((item) => item._id) };
-    }
-    const total = await this.enrollmentModel.countDocuments(filter).exec();
-    const enrollments = await this.enrollmentModel
-      .find(filter)
-      .sort({ createdAt: 1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean()
-      .exec();
-    const users = await this.userModel
-      .find({ _id: { $in: enrollments.map((item) => item.studentId) } })
-      .select(
-        '+avatarStorageKey avatarUrl institutionalCode institutionalEmail name studentProfile',
-      )
-      .lean()
-      .exec();
-    const usersById = new Map(users.map((item) => [item._id.toString(), item]));
-    const visibleEnrollments = enrollments.filter((item) => usersById.has(item.studentId));
-
-    const programId = visibleEnrollments[0]?.programId;
-    const evaluationStatusByEnrollmentId = new Map<
-      string,
-      'APPROVED' | 'REJECTED' | 'UNSUBMITTED'
-    >();
-    if (programId && this.cycleModel && this.applicationModel) {
-      const endedPromotionCycle = await this.cycleModel
-        .findOne({ programId, type: 'PROMOTION', status: 'ENDED' })
-        .sort({ endedAt: -1, createdAt: -1 })
-        .select('_id')
-        .lean()
-        .exec();
-      if (endedPromotionCycle) {
-        const apps = await this.applicationModel
-          .find({
-            evaluationCycleId: endedPromotionCycle._id,
-            enrollmentId: { $in: visibleEnrollments.map((e) => e._id) },
-          })
-          .select('enrollmentId outcomeStatus status submittedAt')
-          .lean()
-          .exec();
-        for (const app of apps) {
-          if (app.enrollmentId) {
-            let evalStatus: 'APPROVED' | 'REJECTED' | 'UNSUBMITTED' = 'UNSUBMITTED';
-            if (
-              app.status === 'APPROVED' ||
-              app.status === 'CONTINUED' ||
-              app.outcomeStatus === 'CONTINUED'
-            ) {
-              evalStatus = 'APPROVED';
-            } else if (app.status === 'REJECTED' && !app.submittedAt) {
-              evalStatus = 'UNSUBMITTED';
-            } else if (app.status === 'REJECTED') {
-              evalStatus = 'REJECTED';
-            } else if (app.status === 'DRAFT') {
-              evalStatus = 'UNSUBMITTED';
-            }
-            evaluationStatusByEnrollmentId.set(String(app.enrollmentId), evalStatus);
-          }
-        }
-      }
-    }
-
-    return {
-      items: visibleEnrollments.map((enrollment) => {
-        const user = usersById.get(enrollment.studentId)!;
-        return {
-          enrollment,
-          evaluationStatus: evaluationStatusByEnrollmentId.get(String(enrollment._id)) ?? null,
-          profile: this.mapEmbeddedProfile(String(user._id), user.studentProfile),
-          user,
-        };
-      }),
-      total,
-    };
+  listClassEnrollments(classId: string, page: number, limit: number, search?: string) {
+    return queryClassEnrollmentsPage({
+      applicationModel: this.applicationModel,
+      classId,
+      cycleModel: this.cycleModel,
+      enrollmentModel: this.enrollmentModel,
+      limit,
+      page,
+      search,
+      userModel: this.userModel,
+    });
   }
 }

@@ -43,6 +43,9 @@ export class RoleEntity {
   @Prop({ type: [RoleEmbeddedPermissionSchema], default: [] })
   permissions!: RoleEmbeddedPermission[];
 
+  @Prop({ type: [String], default: [] })
+  appliedMigrations?: string[];
+
   createdAt!: Date;
   updatedAt!: Date;
 }

@@ -93,8 +93,8 @@ export class NotesService {
         { userId: user.id, 'notes._id': id },
         { $set: changes },
         {
-          projection: { notes: { $elemMatch: { _id: id } } },
           returnDocument: 'after',
+          projection: { notes: { $elemMatch: { _id: id } } },
           runValidators: true,
         },
       )

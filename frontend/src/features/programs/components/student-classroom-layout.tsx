@@ -67,13 +67,15 @@ export function StudentClassroomLayout({
           <div>
             <div className="flex items-center gap-2">
               <h4 className="text-fg text-sm font-bold">
-                GVCN: {homeroomTeacherName || 'Chưa có thông tin'}
+                {homeroomTeacherName
+                  ? `GVCN: ${homeroomTeacherName}`
+                  : 'Bàn giảng viên & Ban điều phối KSTN'}
               </h4>
             </div>
             <p className="text-fg-muted text-xs">
               {homeroomTeacherName
-                ? 'Giáo viên chủ nhiệm phụ trách lớp'
-                : 'Chưa có thông tin giáo viên chủ nhiệm'}
+                ? 'Giảng viên chủ nhiệm phụ trách lớp'
+                : `Không gian điều phối học tập — ${className}`}
             </p>
           </div>
         </div>

@@ -2,6 +2,7 @@
 
 import { Download, Eye, FileText } from 'lucide-react';
 
+import { downloadAchievementEvidence } from '@/features/achievements/api/student-achievements.api';
 import { getFieldLabel } from '@/features/applications/components/reviewer-workspace/lib/field-labels';
 
 interface CriterionEvidenceProps {
@@ -107,48 +108,44 @@ export function CriterionEvidence({
           <p className="text-xs text-slate-400 italic">Không có tệp minh chứng đính kèm.</p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
-            {snap.files.map((file: any) => {
-              const fileUrl = `/api/achievements/files/${file.fileId}`;
-
-              return (
-                <div
-                  key={file.fileId}
-                  className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs transition-colors hover:bg-slate-100"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <FileText className="text-accent size-4 shrink-0" />
-                    <span className="truncate font-medium text-slate-800" title={file.originalName}>
-                      {file.originalName}
-                    </span>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onPreviewFile({
-                          fileId: file.fileId,
-                          originalName: file.originalName,
-                        })
-                      }
-                      className="text-accent hover:border-accent-line hover:bg-accent-soft grid size-7 place-items-center rounded-lg border border-slate-200 bg-white transition-colors"
-                      title="Xem trực tiếp tệp"
-                    >
-                      <Eye className="size-3.5" />
-                    </button>
-
-                    <a
-                      href={fileUrl}
-                      download={file.originalName}
-                      className="grid size-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
-                      title="Tải về"
-                    >
-                      <Download className="size-3.5" />
-                    </a>
-                  </div>
+            {snap.files.map((file: any) => (
+              <div
+                key={file.fileId}
+                className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 text-xs transition-colors hover:bg-slate-100"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <FileText className="text-accent size-4 shrink-0" />
+                  <span className="truncate font-medium text-slate-800" title={file.originalName}>
+                    {file.originalName}
+                  </span>
                 </div>
-              );
-            })}
+
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onPreviewFile({
+                        fileId: file.fileId,
+                        originalName: file.originalName,
+                      })
+                    }
+                    className="text-accent hover:border-accent-line hover:bg-accent-soft grid size-7 place-items-center rounded-lg border border-slate-200 bg-white transition-colors"
+                    title="Xem trực tiếp tệp"
+                  >
+                    <Eye className="size-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void downloadAchievementEvidence(file.fileId, file.originalName)}
+                    className="grid size-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                    title="Tải về"
+                  >
+                    <Download className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

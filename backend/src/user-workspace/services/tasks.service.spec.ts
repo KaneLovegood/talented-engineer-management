@@ -35,8 +35,8 @@ describe('TasksService', () => {
         },
       },
       {
-        projection: { tasks: { $elemMatch: { _id: 't1' } } },
         returnDocument: 'after',
+        projection: { tasks: { $elemMatch: { _id: 't1' } } },
         runValidators: true,
       },
     );
@@ -76,7 +76,7 @@ describe('TasksService', () => {
     expect(workspaces.findOneAndUpdate).toHaveBeenCalledWith(
       { userId: 'u1', 'tasks.499': { $exists: false } },
       { $push: { tasks: expect.objectContaining({ _id: 'workspace-id', dueDate: now }) } },
-      { projection: { _id: 1 }, returnDocument: 'after', runValidators: true },
+      { returnDocument: 'after', projection: { _id: 1 }, runValidators: true },
     );
   });
 

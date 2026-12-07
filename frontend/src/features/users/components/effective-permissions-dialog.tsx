@@ -45,7 +45,7 @@ export function EffectivePermissionsDialog({
   });
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [scopeFilter, setScopeFilter] = useState('ALL');
+  const [scopeFilter, setScopeFilter] = useState('FILTER_ANY');
   const [actionFilter, setActionFilter] = useState('ALL');
 
   const permissions = useMemo(() => data?.permissions ?? [], [data?.permissions]);
@@ -65,17 +65,18 @@ export function EffectivePermissionsDialog({
     return permissions.filter((p) => {
       const matchesSearch =
         !q || p.name.toLowerCase().includes(q) || p.permissionCode.toLowerCase().includes(q);
-      const matchesScope = scopeFilter === 'ALL' || p.scope === scopeFilter;
+      const matchesScope = scopeFilter === 'FILTER_ANY' || p.scope === scopeFilter;
       const matchesAction = actionFilter === 'ALL' || p.action === actionFilter;
       return matchesSearch && matchesScope && matchesAction;
     });
   }, [permissions, searchQuery, scopeFilter, actionFilter]);
 
-  const isFiltered = Boolean(searchQuery.trim()) || scopeFilter !== 'ALL' || actionFilter !== 'ALL';
+  const isFiltered =
+    Boolean(searchQuery.trim()) || scopeFilter !== 'FILTER_ANY' || actionFilter !== 'ALL';
 
   const resetFilters = () => {
     setSearchQuery('');
-    setScopeFilter('ALL');
+    setScopeFilter('FILTER_ANY');
     setActionFilter('ALL');
   };
 
@@ -228,7 +229,7 @@ export function EffectivePermissionsDialog({
                     onChange={(e) => setScopeFilter(e.target.value)}
                     className="h-8 w-full cursor-pointer appearance-none rounded-md border border-slate-200 bg-white pr-7 pl-2.5 text-xs font-medium text-slate-700 transition-colors outline-none hover:border-slate-300 focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20"
                   >
-                    <option value="ALL">Tất cả phạm vi</option>
+                    <option value="FILTER_ANY">Tất cả phạm vi</option>
                     <option value="ALL">Toàn trường</option>
                     <option value="FACULTY">Theo Khoa</option>
                     <option value="MAJOR">Theo Ngành</option>

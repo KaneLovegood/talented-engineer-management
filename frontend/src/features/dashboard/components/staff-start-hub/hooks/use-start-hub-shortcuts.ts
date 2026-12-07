@@ -47,9 +47,7 @@ export function useStartHubShortcuts({
   const isApproverLead = useMemo(
     () =>
       !roleCodes.includes('SYSTEM_ADMINISTRATOR') &&
-      (Boolean(permissions?.includes('PROPOSAL_APPROVE')) ||
-        roleCodes.includes('ACADEMIC_AFFAIRS_REPRESENTATIVE') ||
-        roleCodes.includes('SCHOOL_LEADERSHIP')),
+      Boolean(permissions?.includes('PROPOSAL_APPROVE')),
     [permissions, roleCodes],
   );
 

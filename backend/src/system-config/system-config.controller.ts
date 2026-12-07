@@ -16,12 +16,16 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { diskStorage } from 'multer';
 import { v7 as uuidv7 } from 'uuid';
 
+import type { AuthUser } from '../auth/auth.types';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { RequireAnyPermission } from '../auth/decorators/permissions.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { TestSmtpDto } from './dto/test-smtp.dto';
 import { UpdateSystemConfigDto } from './dto/update-system-config.dto';
 import { SystemConfigService } from './system-config.service';
 import { type UploadedAssetFile } from './system-config.types';
@@ -32,6 +36,7 @@ export class SystemConfigController {
   constructor(private readonly configService: SystemConfigService) {}
 
   @Public()
+  @SkipThrottle()
   @Get()
   @ApiOperation({ summary: 'Lấy thông tin cấu hình hệ thống, SEO và hướng dẫn' })
   async getConfig() {
@@ -55,18 +60,16 @@ export class SystemConfigController {
   @Put()
   @RequireAnyPermission('SYSTEM_CONFIG_UPDATE', 'SEO_CONFIG_UPDATE')
   @ApiOperation({ summary: 'Cập nhật cấu hình hệ thống, SEO và hướng dẫn' })
-  async updateConfig(@Body() dto: UpdateSystemConfigDto) {
-    return this.configService.updateAdminConfig(dto);
+  async updateConfig(@Body() dto: UpdateSystemConfigDto, @CurrentUser() user?: AuthUser) {
+    return this.configService.updateAdminConfig(dto, user);
   }
 
   @ApiBearerAuth('bearer-auth')
   @Post('test-smtp')
   @RequireAnyPermission('SYSTEM_CONFIG_UPDATE')
   @ApiOperation({ summary: 'Kiểm tra kết nối máy chủ gửi email (SMTP)' })
-  async testSmtp(
-    @Body() dto: { toEmail?: string },
-  ): Promise<{ message: string; success: boolean }> {
-    return this.configService.testSmtp(dto?.toEmail);
+  async testSmtp(@Body() dto: TestSmtpDto): Promise<{ message: string; success: boolean }> {
+    return this.configService.testSmtp(dto);
   }
 
   @ApiBearerAuth('bearer-auth')
@@ -139,6 +142,7 @@ export class SystemConfigController {
   }
 
   @Public()
+  @SkipThrottle()
   @Get('asset/:filename')
   @ApiOperation({ summary: 'Truy xuất tài nguyên hệ thống (ảnh Open Graph, logo, favicon)' })
   async getAsset(

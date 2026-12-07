@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
   turbopack: {
-    root: __dirname,
+    root: process.cwd(),
   },
   async headers() {
     return [

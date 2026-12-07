@@ -4,6 +4,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { type Job, Queue, Worker } from 'bullmq';
 import type { Model } from 'mongoose';
 
+import { createRedisRetryStrategy, formatRedisError } from '../../common/redis/redis-error.util';
 import { MailerService } from '../mailer.service';
 import { type NotificationDocument, NotificationEntity } from '../notification.schema';
 
@@ -23,6 +24,8 @@ export class NotificationEmailQueueService implements OnModuleDestroy {
   private readonly logger = new Logger(NotificationEmailQueueService.name);
   private queue: Queue<EmailJobData> | null = null;
   private worker: Worker<EmailJobData> | null = null;
+  private redisReady = false;
+  private hasLoggedDisconnect = false;
 
   constructor(
     private readonly configService: ConfigService,
@@ -34,29 +37,44 @@ export class NotificationEmailQueueService implements OnModuleDestroy {
   }
 
   private parseRedisConnection(): {
+    enableOfflineQueue: boolean;
     host: string;
     maxRetriesPerRequest: null;
     password?: string;
     port: number;
+    retryStrategy: (times: number) => number | null;
     tls?: Record<string, never>;
     username?: string;
   } | null {
+    const isTest = process.env.NODE_ENV === 'test' || process.env.JEST_WORKER_ID !== undefined;
+    if (isTest) {
+      return null;
+    }
     const redisUrl = this.configService.get<string>('REDIS_URL') || process.env.REDIS_URL;
     if (!redisUrl) {
       return null;
     }
+    const retryStrategy = createRedisRetryStrategy();
     try {
       const parsed = new URL(redisUrl);
       return {
+        enableOfflineQueue: false,
         host: parsed.hostname || '127.0.0.1',
         maxRetriesPerRequest: null,
         password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
         port: parsed.port ? Number.parseInt(parsed.port, 10) : 6379,
+        retryStrategy,
         tls: parsed.protocol === 'rediss:' ? {} : undefined,
         username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
       };
     } catch {
-      return { host: '127.0.0.1', maxRetriesPerRequest: null, port: 6379 };
+      return {
+        enableOfflineQueue: false,
+        host: '127.0.0.1',
+        maxRetriesPerRequest: null,
+        port: 6379,
+        retryStrategy,
+      };
     }
   }
 
@@ -84,8 +102,34 @@ export class NotificationEmailQueueService implements OnModuleDestroy {
       });
 
       this.queue.on('error', (err) => {
-        this.logger.error(`Email queue Redis error: ${err.message}`);
+        this.redisReady = false;
+        if (!this.hasLoggedDisconnect) {
+          this.hasLoggedDisconnect = true;
+          this.logger.warn(
+            `Email queue Redis unavailable, falling back to direct SMTP delivery: ${formatRedisError(err)}`,
+          );
+        }
       });
+
+      void this.queue.client
+        .then((client) => {
+          if (client.status === 'ready') {
+            this.redisReady = true;
+          }
+          client.on('ready', () => {
+            this.redisReady = true;
+            this.hasLoggedDisconnect = false;
+          });
+          client.on('end', () => {
+            this.redisReady = false;
+          });
+          client.on('close', () => {
+            this.redisReady = false;
+          });
+        })
+        .catch(() => {
+          this.redisReady = false;
+        });
 
       this.worker = new Worker<EmailJobData>(
         QUEUE_NAME,
@@ -103,7 +147,11 @@ export class NotificationEmailQueueService implements OnModuleDestroy {
       );
 
       this.worker.on('error', (err) => {
-        this.logger.error(`Email delivery worker Redis error: ${err.message}`);
+        this.redisReady = false;
+        if (!this.hasLoggedDisconnect) {
+          this.hasLoggedDisconnect = true;
+          this.logger.warn(`Email delivery worker Redis unavailable: ${formatRedisError(err)}`);
+        }
       });
 
       this.worker.on('completed', (job) => {
@@ -171,7 +219,7 @@ export class NotificationEmailQueueService implements OnModuleDestroy {
   }
 
   async enqueue(data: EmailJobData): Promise<void> {
-    if (!this.queue) {
+    if (!this.queue || !this.redisReady) {
       await this.sendDirect(data);
       return;
     }

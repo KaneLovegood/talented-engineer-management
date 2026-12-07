@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -98,10 +99,33 @@ export class ReviewScoreService {
 
     const existingBreakdown = [...(app.scoreBreakdown || [])];
     const targetCriterion = criteria.find((c) => c.code === criterionCode);
-    const critName = targetCriterion?.name || criterionCode;
+    if (!targetCriterion) {
+      throw new NotFoundException(
+        `Không tìm thấy tiêu chí ${criterionCode} trong bộ tiêu chí của đợt.`,
+      );
+    }
+    const critName = targetCriterion.name || criterionCode;
+    const maxScore = Number(
+      targetCriterion.maxScore?.toString?.() ?? targetCriterion.maxScore ?? 0,
+    );
+
+    if (!dto.isAutoScored) {
+      if (dto.score === undefined || dto.score === null || !Number.isFinite(dto.score)) {
+        throw new BadRequestException('Điểm chấm thủ công không hợp lệ.');
+      }
+      if (dto.score < 0 || dto.score > maxScore) {
+        throw new BadRequestException({
+          code: 'CRITERION_SCORE_OUT_OF_RANGE',
+          maxScore,
+          message: `Điểm tiêu chí ${criterionCode} phải nằm trong khoảng từ 0 đến ${maxScore}.`,
+          score: dto.score,
+        });
+      }
+    }
 
     const autoScore = computedMap.get(criterionCode)?.score ?? 0;
-    const finalScore = dto.isAutoScored ? autoScore : (dto.score ?? autoScore);
+    const rawFinalScore = dto.isAutoScored ? autoScore : (dto.score ?? autoScore);
+    const finalScore = Math.round(rawFinalScore * 100) / 100;
 
     const existingIdx = existingBreakdown.findIndex((b: any) => b.criterionCode === criterionCode);
     const computedRow = computedMap.get(criterionCode);

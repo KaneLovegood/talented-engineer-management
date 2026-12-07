@@ -257,7 +257,7 @@ describe('CalendarService', () => {
     expect(workspaces.findOneAndUpdate).toHaveBeenCalledWith(
       { userId: 'u1', 'events.499': { $exists: false } },
       { $push: { events: expect.objectContaining({ title: 'x' }) } },
-      { projection: { _id: 1 }, returnDocument: 'after', runValidators: true },
+      { returnDocument: 'after', projection: { _id: 1 }, runValidators: true },
     );
   });
 

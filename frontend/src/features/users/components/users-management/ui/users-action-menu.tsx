@@ -104,7 +104,7 @@ export function UsersActionMenu({
           </DropdownMenuItem>
         )}
 
-        {canModify && canReadRole && (
+        {canModify && canReadRole && user.role !== 'SYSTEM_ADMINISTRATOR' && (
           <DropdownMenuItem
             onClick={(event) => {
               event.stopPropagation();

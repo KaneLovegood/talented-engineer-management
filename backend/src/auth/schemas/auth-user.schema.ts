@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 
-import { ROLE_CODES, type RoleCode } from '../auth.types';
+import { CUSTOM_ROLE_CODE_REGEX, type RoleCode } from '../auth.types';
 
 export const STUDENT_PROFILE_PUBLISHABLE_FIELDS = [
   'institutionalEmail',
@@ -92,7 +92,13 @@ export class AuthUserEntity {
   @Prop({ default: [], type: [String] })
   permissionRevocations!: string[];
 
-  @Prop({ type: String, enum: [...ROLE_CODES], required: true })
+  @Prop({
+    type: String,
+    match: CUSTOM_ROLE_CODE_REGEX,
+    required: true,
+    trim: true,
+    uppercase: true,
+  })
   role!: RoleCode;
 
   @Prop({ type: String, required: true, select: false })

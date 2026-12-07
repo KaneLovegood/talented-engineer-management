@@ -106,7 +106,7 @@ describe('ContactsService', () => {
     expect(workspaces.findOneAndUpdate).toHaveBeenCalledWith(
       { userId: 'u1', 'contacts.199': { $exists: false } },
       { $push: { contacts: expect.objectContaining({ name: 'An' }) } },
-      { projection: { _id: 1 }, returnDocument: 'after', runValidators: true },
+      { returnDocument: 'after', projection: { _id: 1 }, runValidators: true },
     );
   });
 

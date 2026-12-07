@@ -197,11 +197,7 @@ function ApplicationsContent() {
                       scoring.setManualScores((prev) => ({ ...prev, [criterionCode]: value }))
                     }
                     onPreviewFile={(file) =>
-                      detail.setPreviewFile({
-                        fileId: file.fileId,
-                        originalName: file.originalName,
-                        url: `/api/achievements/files/${file.fileId}`,
-                      })
+                      void detail.handlePreviewSavedPdf(file.fileId, file.originalName)
                     }
                     onSaveSupplement={handleSaveSupplement}
                     onStatusChange={handleCriterionStatusChange}

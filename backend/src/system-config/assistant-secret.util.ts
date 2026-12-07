@@ -123,9 +123,16 @@ export function mergeAssistantConfigSecrets(
   if (!incomingRaw || typeof incomingRaw !== 'object' || Array.isArray(incomingRaw)) {
     return incomingRaw;
   }
+  const base =
+    existingRaw && typeof existingRaw === 'object' && !Array.isArray(existingRaw)
+      ? (existingRaw as unknown as Record<string, unknown>)
+      : {};
   const incoming = incomingRaw as Record<string, unknown>;
   if (!Array.isArray(incoming.providers)) {
-    return incomingRaw;
+    return {
+      ...base,
+      ...incoming,
+    };
   }
 
   const existingById = new Map<string, AssistantProviderConfig>();
@@ -158,6 +165,7 @@ export function mergeAssistantConfigSecrets(
   });
 
   return {
+    ...base,
     ...incoming,
     providers: mergedProviders,
   };

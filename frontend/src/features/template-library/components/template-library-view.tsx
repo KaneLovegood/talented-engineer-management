@@ -9,6 +9,7 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { PinnedPaginationFooter } from '@/components/ui/pagination';
 import { cn } from '@/lib/utils';
 
+import { TemplateBuilderView } from './template-builder-view';
 import { TemplateDialog } from './template-dialog';
 import {
   TemplateLibraryDetailModal,
@@ -24,6 +25,9 @@ export function TemplateLibraryView() {
   const vm = useTemplateLibraryView();
 
   useEffect(() => {
+    if (vm.editId) {
+      return;
+    }
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -33,10 +37,14 @@ export function TemplateLibraryView() {
       document.body.style.overflow = prevBodyOverflow;
       document.documentElement.style.overflow = prevHtmlOverflow;
     };
-  }, []);
+  }, [vm.editId]);
 
   if (!vm.hasReadPermission) {
     return <AccessDeniedView />;
+  }
+
+  if (vm.editId) {
+    return <TemplateBuilderView />;
   }
 
   const showPagination =
@@ -115,10 +123,11 @@ export function TemplateLibraryView() {
         <TemplateLibraryDetailModal
           template={vm.detailing}
           canDelete={vm.canDeleteTemplate}
-          canManage={vm.canManageLibrary}
+          canManage={vm.canManageTemplate(vm.detailing)}
           canCopy={vm.canCopyTemplate(vm.detailing)}
           onClose={() => vm.setDetailing(null)}
           onCopy={vm.openCopy}
+          onEdit={vm.openEdit}
           onArchive={vm.setArchiving}
           onRestore={vm.setRestoring}
           onDelete={vm.setDeleting}

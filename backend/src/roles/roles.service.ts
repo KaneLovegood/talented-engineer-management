@@ -24,24 +24,18 @@ import {
   REFERENCE_CACHE_KEYS,
   ReferenceCacheService,
 } from '../common/cache/reference-cache.service';
+import { NotificationStreamService } from '../notifications/services/notification-stream.service';
 import { CloneRoleDto } from './dto/clone-role.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { ListRoleMembersQueryDto } from './dto/list-role-members-query.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { UpdateRolePermissionsDto } from './dto/update-role-permissions.dto';
-import { migrateStudentAndProposalPermissions } from './rbac-permission-migration.util';
-
-function defaultPermissionsForRole(roleCode: string): RoleEmbeddedPermission[] {
-  const basePerms = ROLE_BASE_PERMISSIONS[roleCode] ?? [];
-  const defaultScope =
-    (ROLE_DEFAULT_SCOPES[roleCode] === 'PROGRAM' ? 'MAJOR' : ROLE_DEFAULT_SCOPES[roleCode]) ||
-    'ALL';
-  return basePerms.map((permissionCode) => ({
-    permissionCode,
-    scope: defaultScope as RbacScope,
-    scopes: [defaultScope as RbacScope],
-  }));
-}
+import { bootstrapRolesAndPermissions, defaultPermissionsForRole } from './roles-bootstrap.util';
+import {
+  broadcastRolePermissionsUpdated,
+  buildRoleMemberScopeFilter,
+  buildUserEffectivePermissions,
+} from './roles-effective-permissions.util';
 
 @Injectable()
 export class RolesService implements OnModuleInit {
@@ -59,30 +53,21 @@ export class RolesService implements OnModuleInit {
     private readonly connection?: Connection,
     @Optional()
     private readonly referenceCache?: ReferenceCacheService,
+    @Optional()
+    private readonly notificationStreamService?: NotificationStreamService,
   ) {}
 
   private getMemberScopeFilter(user?: AuthUser): Record<string, unknown> {
-    if (!user) {
-      return {};
-    }
+    return buildRoleMemberScopeFilter(user);
+  }
 
-    const allScopeRoles = new Set([
-      'SYSTEM_ADMINISTRATOR',
-      'SCHOOL_LEADERSHIP',
-      'ACADEMIC_AFFAIRS_REPRESENTATIVE',
-    ]);
-    if (user.roleCodes.some((roleCode) => allScopeRoles.has(roleCode))) {
-      return {};
-    }
-
-    const facultyScopeRoles = new Set([
-      'FACULTY_ADMINISTRATOR',
-      'FACULTY_LEADERSHIP_REPRESENTATIVE',
-    ]);
-    if (user.roleCodes.some((roleCode) => facultyScopeRoles.has(roleCode))) {
-      return { facultyCodes: { $in: user.facultyCodes ?? [] } };
-    }
-    return { majorCodes: { $in: user.majorCodes ?? [] } };
+  private notifyRolePermissionsChanged(roleCode: string): Promise<void> {
+    return broadcastRolePermissionsUpdated({
+      logger: this.logger,
+      notificationStreamService: this.notificationStreamService,
+      roleCode,
+      userModel: this.userModel,
+    });
   }
 
   private async withSession<T>(work: (session?: ClientSession) => Promise<T>): Promise<T> {
@@ -119,138 +104,12 @@ export class RolesService implements OnModuleInit {
   }
 
   async onModuleInit(): Promise<void> {
-    const [hadStudentCatalog, hadProposalCatalog] =
-      typeof this.permissionModel.exists === 'function'
-        ? await Promise.all([
-            this.permissionModel.exists({ code: 'STUDENT_READ' }),
-            this.permissionModel.exists({ code: 'PROPOSAL_READ' }),
-          ])
-        : [false, false];
-
-    await this.permissionModel.bulkWrite(
-      SYSTEM_PERMISSIONS.map((perm) => ({
-        updateOne: {
-          filter: { code: perm.code },
-          update: {
-            $set: {
-              action: perm.action,
-              code: perm.code,
-              description: perm.description,
-              name: perm.name,
-              resource: perm.resource,
-            },
-          },
-          upsert: true,
-        },
-      })),
-    );
-
-    const rolesWithLegacy = await this.roleModel.find({
-      'permissions.permissionCode': { $regex: /^ACADEMIC_UNIT_/ },
-    });
-    for (const r of rolesWithLegacy) {
-      const newPerms = [...(r.permissions || [])];
-      for (const p of r.permissions || []) {
-        if (p.permissionCode.startsWith('ACADEMIC_UNIT_')) {
-          const action = p.permissionCode.replace('ACADEMIC_UNIT_', '');
-          newPerms.push(
-            { permissionCode: `FACULTY_${action}`, scope: p.scope, scopes: p.scopes },
-            { permissionCode: `MAJOR_${action}`, scope: p.scope, scopes: p.scopes },
-          );
-        }
-      }
-      r.permissions = newPerms.filter((p) => !p.permissionCode.startsWith('ACADEMIC_UNIT_'));
-      await r.save();
-    }
-
-    const rolesWithSysConfig = await this.roleModel.find({
-      'permissions.permissionCode': { $regex: /^SYSTEM_CONFIG_/ },
-    });
-    for (const r of rolesWithSysConfig) {
-      const perms = r.permissions || [];
-      const hasSeo = perms.some((p) => p.permissionCode.startsWith('SEO_CONFIG_'));
-      if (!hasSeo) {
-        const added = perms
-          .filter((p) => p.permissionCode.startsWith('SYSTEM_CONFIG_'))
-          .map((p) => ({
-            permissionCode: p.permissionCode.replace('SYSTEM_CONFIG_', 'SEO_CONFIG_'),
-            scope: p.scope,
-            scopes: p.scopes,
-          }));
-        r.permissions = [...perms, ...added];
-        await r.save();
-      }
-    }
-
-    const migratedNewCatalogs = await migrateStudentAndProposalPermissions({
-      hadProposalCatalog: Boolean(hadProposalCatalog),
-      hadStudentCatalog: Boolean(hadStudentCatalog),
+    await bootstrapRolesAndPermissions({
+      permissionModel: this.permissionModel,
+      referenceCache: this.referenceCache,
       roleModel: this.roleModel,
       userModel: this.userModel,
     });
-
-    const validCodes = SYSTEM_PERMISSIONS.map((p) => p.code);
-    await this.permissionModel.deleteMany({ code: { $nin: validCodes } });
-    await this.roleModel.updateMany(
-      {},
-      {
-        $pull: {
-          permissions: { permissionCode: { $nin: validCodes } },
-        },
-      },
-    );
-
-    for (const [code, scope] of Object.entries(ROLE_DEFAULT_SCOPES)) {
-      await this.roleModel.updateOne(
-        { code, $or: [{ scopeType: { $exists: false } }, { scopeType: null }] },
-        { $set: { scopeType: scope } },
-      );
-    }
-
-    for (const [roleCode, perms] of Object.entries(ROLE_BASE_PERMISSIONS)) {
-      if (roleCode === 'SYSTEM_ADMINISTRATOR' || roleCode === 'STUDENT') {
-        continue;
-      }
-
-      const existingRole = await this.roleModel.findOne({ code: roleCode });
-      if (existingRole && !existingRole.permissionsConfigured) {
-        const defaultScope =
-          (ROLE_DEFAULT_SCOPES[roleCode] === 'PROGRAM' ? 'MAJOR' : ROLE_DEFAULT_SCOPES[roleCode]) ||
-          'ALL';
-
-        let modified = false;
-        const currentPerms = Array.isArray(existingRole.permissions)
-          ? [...existingRole.permissions]
-          : [];
-
-        for (const permCode of perms) {
-          if (!currentPerms.some((p) => p.permissionCode === permCode)) {
-            const scope =
-              roleCode === 'MAJOR_HEAD' && permCode === 'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR'
-                ? 'MAJOR'
-                : roleCode === 'KSTN_PROGRAM_COORDINATOR' &&
-                    permCode === 'PROGRAM_INCREMENT_TALENTED_ENGINEER_YEAR'
-                  ? 'OWN'
-                  : defaultScope;
-            currentPerms.push({
-              permissionCode: permCode,
-              scope: scope as RbacScope,
-              scopes: [scope as RbacScope],
-            });
-            modified = true;
-          }
-        }
-
-        if (modified) {
-          existingRole.permissions = currentPerms;
-          await existingRole.save();
-        }
-      }
-    }
-
-    if (migratedNewCatalogs) {
-      await this.referenceCache?.invalidate(REFERENCE_CACHE_KEYS.ROLES_ALL);
-    }
   }
 
   async listRoles(user?: AuthUser) {
@@ -335,10 +194,33 @@ export class RolesService implements OnModuleInit {
     };
   }
 
+  private async countUsersForRole(roleCode: string): Promise<number> {
+    const countResult = this.userModel.countDocuments({ role: roleCode as any });
+    if (countResult && typeof (countResult as any).exec === 'function') {
+      return (countResult as any).exec();
+    }
+    return countResult;
+  }
+
   async getRoleByCode(code: string, _user?: AuthUser) {
     const targetCode = code.toUpperCase();
     if (targetCode === 'SYSTEM_ADMINISTRATOR' || targetCode === 'STUDENT') {
-      throw new ForbiddenException('Không được phép xem hoặc chỉnh sửa vai trò này.');
+      const userCount = await this.countUsersForRole(targetCode);
+      const scopeType = ROLE_DEFAULT_SCOPES[targetCode] ?? 'ALL';
+      return {
+        code: targetCode,
+        description:
+          targetCode === 'STUDENT'
+            ? 'Vai trò mặc định của sinh viên trên cổng thông tin KSTN.'
+            : 'Vai trò quản trị tối cao của hệ thống.',
+        isSystem: true,
+        name: targetCode === 'STUDENT' ? 'Sinh viên' : 'Quản trị viên hệ thống',
+        permissions: defaultPermissionsForRole(targetCode),
+        permissionsConfigured: false,
+        scopeType,
+        status: 'ACTIVE' as const,
+        userCount,
+      };
     }
 
     const role = await this.roleModel.findOne({ code: targetCode }).lean();
@@ -356,7 +238,7 @@ export class RolesService implements OnModuleInit {
       effectivePermissions = defaultPermissionsForRole(role.code);
     }
 
-    const userCount = await this.userModel.countDocuments({ role: role.code as any });
+    const userCount = await this.countUsersForRole(role.code);
 
     return {
       ...role,
@@ -436,6 +318,8 @@ export class RolesService implements OnModuleInit {
       throw new NotFoundException(`Không tìm thấy vai trò với mã: ${code}`);
     }
 
+    const affectsAuthz = dto.status !== undefined || dto.scopeType !== undefined;
+
     if (dto.name !== undefined) {
       role.name = dto.name.trim();
     }
@@ -451,10 +335,17 @@ export class RolesService implements OnModuleInit {
 
     await role.save();
     await this.referenceCache?.invalidate(REFERENCE_CACHE_KEYS.ROLES_ALL);
+    if (affectsAuthz) {
+      await this.notifyRolePermissionsChanged(targetCode);
+    }
     return this.getRoleByCode(code, user);
   }
 
   async cloneRole(sourceCode: string, dto: CloneRoleDto) {
+    const sourceCodeUpper = sourceCode.toUpperCase().trim();
+    if (sourceCodeUpper === 'SYSTEM_ADMINISTRATOR' || sourceCodeUpper === 'STUDENT') {
+      throw new ForbiddenException('Không được phép nhân bản vai trò hệ thống đặc biệt này.');
+    }
     const source = await this.getRoleByCode(sourceCode);
     const newCode = dto.newCode.toUpperCase().trim();
 
@@ -506,7 +397,7 @@ export class RolesService implements OnModuleInit {
       throw new BadRequestException('Không thể xóa vai trò hệ thống mặc định.');
     }
 
-    const userCount = await this.userModel.countDocuments({ role: role.code as any });
+    const userCount = await this.countUsersForRole(role.code);
     if (userCount > 0) {
       throw new BadRequestException(
         `Không thể xóa vai trò đang có ${userCount} tài khoản liên kết. Vui lòng chuyển vai trò của các tài khoản này trước.`,
@@ -525,13 +416,19 @@ export class RolesService implements OnModuleInit {
     return { message: `Đã xóa vai trò ${role.name} (${role.code}) thành công.` };
   }
 
-  async listPermissions() {
-    const permissions = await this.permissionModel
-      .find({ resource: { $ne: 'ACHIEVEMENT' } })
+  async listPermissions(role?: string) {
+    const isStudentRole = role?.trim().toUpperCase() === 'STUDENT';
+    const permissions = await (
+      isStudentRole
+        ? this.permissionModel.find({ resource: 'ACHIEVEMENT' })
+        : this.permissionModel.find({ resource: { $ne: 'ACHIEVEMENT' } })
+    )
       .sort({ resource: 1, action: 1 })
       .lean();
     if (permissions.length === 0) {
-      return SYSTEM_PERMISSIONS.filter((p) => p.resource !== 'ACHIEVEMENT');
+      return SYSTEM_PERMISSIONS.filter((p) =>
+        isStudentRole ? p.resource === 'ACHIEVEMENT' : p.resource !== 'ACHIEVEMENT',
+      );
     }
     return permissions;
   }
@@ -579,78 +476,16 @@ export class RolesService implements OnModuleInit {
     });
 
     await this.referenceCache?.invalidate(REFERENCE_CACHE_KEYS.ROLES_ALL);
+    await this.notifyRolePermissionsChanged(role.code);
     return this.getRoleByCode(role.code, user);
   }
 
   async getUserEffectivePermissions(userId: string) {
-    const user = await this.userModel.findById(userId).lean();
-    if (!user) {
-      throw new NotFoundException('Không tìm thấy tài khoản.');
-    }
-
-    const role = await this.roleModel.findOne({ code: user.role }).lean();
-    let permissions: RoleEmbeddedPermission[] = role?.permissions ?? [];
-
-    if (permissions.length === 0 && !role?.permissionsConfigured) {
-      permissions = defaultPermissionsForRole(user.role);
-    }
-
-    const allPerms = await this.permissionModel.find().lean();
-    const permDetailMap = new Map(allPerms.map((p) => [p.code, p]));
-
-    const directScope =
-      ROLE_DEFAULT_SCOPES[user.role] === 'PROGRAM'
-        ? 'MAJOR'
-        : ((ROLE_DEFAULT_SCOPES[user.role] as RbacScope | undefined) ?? 'ALL');
-    const revokedPermissions = new Set(user.permissionRevocations ?? []);
-    const effectiveList = permissions
-      .filter((rp) => !revokedPermissions.has(rp.permissionCode))
-      .map((rp) => {
-        const def = permDetailMap.get(rp.permissionCode);
-        return {
-          permissionCode: rp.permissionCode,
-          resource: def?.resource || rp.permissionCode.split('_')[0],
-          action: def?.action || rp.permissionCode.split('_')[1],
-          name: def?.name || rp.permissionCode,
-          description: def?.description || '',
-          scope: rp.scopes?.[0] ?? rp.scope ?? 'ALL',
-          scopes: rp.scopes?.length ? rp.scopes : [rp.scope ?? 'ALL'],
-        };
-      });
-
-    const rolePermissionCodes = new Set(permissions.map((permission) => permission.permissionCode));
-    for (const permissionCode of user.permissionGrants ?? []) {
-      if (revokedPermissions.has(permissionCode) || rolePermissionCodes.has(permissionCode)) {
-        continue;
-      }
-      const definition = permDetailMap.get(permissionCode);
-      effectiveList.push({
-        permissionCode,
-        resource: definition?.resource || permissionCode.split('_')[0],
-        action: definition?.action || permissionCode.split('_').slice(1).join('_'),
-        name: definition?.name || permissionCode,
-        description: definition?.description || '',
-        scope: directScope,
-        scopes: [directScope],
-      });
-    }
-
-    return {
-      user: {
-        id: user._id.toString(),
-        name: user.name,
-        email: user.institutionalEmail,
-        institutionalCode: user.institutionalCode,
-        role: user.role,
-        facultyCodes: user.facultyCodes,
-        majorCodes: user.majorCodes,
-        programIds: user.programIds,
-        status: user.status,
-        permissionGrants: user.permissionGrants ?? [],
-        permissionRevocations: user.permissionRevocations ?? [],
-      },
-      role: role || { code: user.role, name: user.role },
-      permissions: effectiveList,
-    };
+    return buildUserEffectivePermissions({
+      permissionModel: this.permissionModel,
+      roleModel: this.roleModel,
+      userId,
+      userModel: this.userModel,
+    });
   }
 }
