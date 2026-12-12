@@ -12,6 +12,7 @@ import {
   getMyApplicationById,
   getMyApplications,
 } from '@/features/achievements/api/achievements.api';
+import { normalizeApiError } from '@/lib/api-error';
 
 /**
  * `applications()` is the attempt list and the prefix that invalidates every
@@ -63,9 +64,9 @@ export const admissionCyclesQueryOptions = (enabled = true) =>
 export const admissionCycleQueryOptions = (cycleId: string, enabled = true) =>
   queryOptions({
     enabled: enabled && Boolean(cycleId),
-    placeholderData: keepPreviousData,
     queryFn: () => getAdmissionCycle(cycleId),
     queryKey: achievementQueryKeys.cycle(cycleId),
+    retry: (count, error) => count < 1 && normalizeApiError(error).status !== 404,
     staleTime: 30_000,
   });
 

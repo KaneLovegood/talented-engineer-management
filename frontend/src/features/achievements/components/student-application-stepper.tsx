@@ -215,14 +215,18 @@ export function StudentApplicationStepper({
     }
   }, [application?.lastSavedAt]);
 
-  if (data.applicationQuery.isError) {
+  if (data.applicationQuery.isError || (data.cycleQuery.isError && !cycle)) {
     const queryErrorCode = mutations.apiErrorCode(data.applicationQuery.error);
     const blockedText =
       queryErrorCode === 'ADMISSION_BLOCKED_BY_CLASS_ASSIGNMENT'
         ? (blockedReasonMessage(queryErrorCode) ?? 'Không thể nộp hồ sơ đợt này.')
         : null;
     return (
-      <div className="border-danger-soft bg-danger-soft text-danger rounded-xl border p-4 text-sm">
+      <div
+        role="alert"
+        className="border-danger-soft bg-danger-soft text-danger rounded-xl border p-4 text-sm"
+      >
+        {backButton}
         <p>{blockedText ?? 'Không tải được hồ sơ. Vui lòng tải lại trang.'}</p>
         {blockedText && (
           <p className="mt-1 text-xs opacity-80">Hồ sơ lịch sử vẫn xem được ở mục Hồ sơ của tôi.</p>
