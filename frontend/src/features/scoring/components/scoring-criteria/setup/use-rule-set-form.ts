@@ -81,7 +81,7 @@ export function useRuleSetForm({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const { clearDraft } = useWorkspaceFormDraft<{
+  const { clearDraft, restoredFromDraft } = useWorkspaceFormDraft<{
     name: string;
     managingDepartment: string;
     majorCode: string;
@@ -90,17 +90,18 @@ export function useRuleSetForm({
     templateKind: CreateRuleSetInput['templateKind'];
     publicationScope: PublicationScope;
     description: string;
+    ruleSetId?: string;
   }>({
-    formKey: 'scoring-ruleset-create',
-    enabled:
-      !isDetailMode &&
-      !initialSourceRuleSetId &&
-      !initialLibraryTemplateId &&
-      !initialSystemTemplateId,
+    formKey: isDetailMode ? 'scoring-ruleset-edit' : 'scoring-ruleset-create',
+    enabled: isDetailMode
+      ? Boolean(isEditing && ruleSet?.id)
+      : !initialSourceRuleSetId && !initialLibraryTemplateId && !initialSystemTemplateId,
     isDirty: Boolean(
-      !isDetailMode && (name.trim() || description.trim() || applicableCohort.trim()),
+      (isDetailMode ? isEditing : true) &&
+        (name.trim() || description.trim() || applicableCohort.trim()),
     ),
     value: {
+      ruleSetId: ruleSet?.id,
       name,
       managingDepartment,
       majorCode,
@@ -111,6 +112,9 @@ export function useRuleSetForm({
       description,
     },
     onRestore: (draft) => {
+      if (isDetailMode && draft.ruleSetId !== ruleSet?.id) {
+        return;
+      }
       if (draft.name !== undefined) {
         setName(draft.name);
       }
@@ -275,7 +279,7 @@ export function useRuleSetForm({
   }, [allMajors, effectiveFacultyCode]);
 
   useEffect(() => {
-    if (isDetailMode && ruleSet) {
+    if (isDetailMode && ruleSet && (!isEditing || !restoredFromDraft)) {
       setApplicableCohort(
         ruleSet.entryCohortCode ? ruleSet.entryCohortCode.replace(/^K/i, '') : '',
       );

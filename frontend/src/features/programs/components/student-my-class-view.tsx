@@ -3,7 +3,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { GraduationCap, Info, LayoutGrid, List, Search, UsersRound } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ import {
   myClassMembersQueryOptions,
   myClassQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 import { cn } from '@/lib/utils';
 
 const PAGE_SIZE = 40;
@@ -23,7 +25,15 @@ const PAGE_SIZE = 40;
 export function StudentMyClassView() {
   const { user } = useRbac();
   const isStudent = user?.roleCodes?.includes('STUDENT') ?? false;
-  const [viewMode, setViewMode] = useState<'classroom' | 'list'>('classroom');
+  const searchParams = useSearchParams();
+  const rawView = searchParams.get('view');
+  const [viewMode, setViewMode] = useState<'classroom' | 'list'>(
+    rawView === 'list' ? 'list' : 'classroom',
+  );
+
+  useEffect(() => {
+    syncWorkspaceQueryParam('view', viewMode, 'classroom');
+  }, [viewMode]);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');

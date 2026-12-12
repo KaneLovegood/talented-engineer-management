@@ -35,6 +35,7 @@ interface CriteriaTemplateFormProps {
   criteria: EvaluationCriterion[];
   description: string;
   faculties: Array<{ code: string; name: string }>;
+  isReadOnly?: boolean;
   isReadOnlyFaculty: boolean;
   isReadOnlyMajor: boolean;
   isReadOnlyScope: boolean;
@@ -56,7 +57,15 @@ interface CriteriaTemplateFormProps {
 }
 
 export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
-  const { admissionBlocks, criteria, name, setAdmissionBlocks, setCriteria, templateKind } = props;
+  const {
+    admissionBlocks,
+    criteria,
+    isReadOnly = false,
+    name,
+    setAdmissionBlocks,
+    setCriteria,
+    templateKind,
+  } = props;
   const [editingCriterion, setEditingCriterion] = useState<EvaluationCriterion | null>(null);
   const [showCriterionForm, setShowCriterionForm] = useState(false);
   const [showEnglishBenchmark, setShowEnglishBenchmark] = useState(false);
@@ -162,7 +171,9 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
   return (
     <div className="space-y-6">
       {/* 1. THIẾT LẬP THÔNG TIN BỘ TIÊU CHÍ */}
-      <CriteriaTemplateMetadataCard {...props} />
+      <fieldset disabled={isReadOnly} className="min-w-0 border-0 p-0">
+        <CriteriaTemplateMetadataCard {...props} />
+      </fieldset>
 
       {formSync.severity !== 'ok' && (
         <FormTemplateSyncBanner
@@ -186,7 +197,7 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
               Danh sách tiêu chí
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              {criteria.length} tiêu chí · Đang chỉnh sửa
+              {criteria.length} tiêu chí · {isReadOnly ? 'Chỉ xem' : 'Đang chỉnh sửa'}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -201,40 +212,48 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
               <Languages aria-hidden="true" className="size-4 shrink-0 text-blue-600" />
               <span>Chuẩn tiếng Anh</span>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setShowReusePicker(true)}
-              title="Dùng lại tiêu chí từ thư viện mẫu"
-              className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
-            >
-              <BookCopy aria-hidden="true" className="size-4 shrink-0" />
-              <span>Dùng lại</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setEditingCriterion(null);
-                setShowCriterionForm(true);
-              }}
-              className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
-            >
-              <Plus aria-hidden="true" className="size-4 shrink-0" />
-              <span>Thêm tiêu chí</span>
-            </Button>
+            {!isReadOnly && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowReusePicker(true)}
+                  title="Dùng lại tiêu chí từ thư viện mẫu"
+                  className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
+                >
+                  <BookCopy aria-hidden="true" className="size-4 shrink-0" />
+                  <span>Dùng lại</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setEditingCriterion(null);
+                    setShowCriterionForm(true);
+                  }}
+                  className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
+                >
+                  <Plus aria-hidden="true" className="size-4 shrink-0" />
+                  <span>Thêm tiêu chí</span>
+                </Button>
+              </>
+            )}
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setShowTemplateDesigner(true)}
-              title="Mở trình thiết kế mẫu đơn đi kèm bộ mẫu"
+              title={
+                isReadOnly
+                  ? 'Xem mẫu đơn đi kèm bộ mẫu'
+                  : 'Mở trình thiết kế mẫu đơn đi kèm bộ mẫu'
+              }
               className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
             >
               <PenTool aria-hidden="true" className="size-4 shrink-0" />
-              <span>Thiết kế mẫu đơn</span>
+              <span>{isReadOnly ? 'Xem mẫu đơn' : 'Thiết kế mẫu đơn'}</span>
               <FormTemplateSyncBadge status={formSync} />
             </Button>
           </div>
@@ -281,9 +300,12 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
             className="p-4 sm:p-5"
             criteria={criteria}
             isBusy={false}
-            isEditable={true}
+            isEditable={!isReadOnly}
             onDelete={(id) => setCriteria((prev) => prev.filter((c) => c.id !== id))}
             onEdit={(criterion) => {
+              if (isReadOnly) {
+                return;
+              }
               setEditingCriterion(criterion);
               setShowCriterionForm(true);
             }}
@@ -340,9 +362,12 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
       {detailingCriterion && (
         <ScoringCriterionDetailDrawer
           criterion={detailingCriterion}
-          isEditable={true}
+          isEditable={!isReadOnly}
           onClose={() => setDetailingCriterion(null)}
           onEdit={(criterion) => {
+            if (isReadOnly) {
+              return;
+            }
             setDetailingCriterion(null);
             setEditingCriterion(criterion);
             setShowCriterionForm(true);
@@ -356,7 +381,7 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
           host={{
             criteria: assignableCriteria,
             defaultOpenFullscreen: true,
-            editable: true,
+            editable: !isReadOnly,
             fullscreenTitle: `${name || 'Bộ mẫu tiêu chí'} · Mẫu đơn đi kèm`,
             initialBlocks: admissionBlocks,
             onBlocksChange: setAdmissionBlocks,
@@ -365,10 +390,13 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
               setShowTemplateDesigner(false);
             },
             onSave: async (blocks) => {
+              if (isReadOnly) {
+                return;
+              }
               setAdmissionBlocks(blocks);
               notification.success('Đã lưu bố cục mẫu đơn đi kèm vào bộ mẫu.');
             },
-            readOnlyHint: '',
+            readOnlyHint: isReadOnly ? 'Bạn chỉ có quyền xem mẫu này.' : '',
           }}
         />
       )}

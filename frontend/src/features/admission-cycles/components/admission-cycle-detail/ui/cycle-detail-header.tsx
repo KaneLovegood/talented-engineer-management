@@ -163,7 +163,8 @@ export function CycleDetailHeader({ vm }: CycleDetailHeaderProps) {
         <BreadcrumbBack
           href="/dashboard/admission-cycles"
           parentLabel="Đợt xét tuyển"
-          currentLabel={isEditing ? 'Chỉnh sửa' : 'Chi tiết'}
+          currentLabel={isEditing ? 'Chỉnh sửa' : cycle.name}
+          currentClassName={isEditing ? undefined : 'font-bold text-slate-900 dark:text-neutral-100'}
           backLabel="Quay lại danh sách đợt xét tuyển"
         />
 

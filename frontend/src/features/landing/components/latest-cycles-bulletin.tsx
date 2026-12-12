@@ -1,17 +1,14 @@
 'use client';
 
-import { ArrowRight, ArrowUpRight, Calendar, ChevronDown } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { ArrowRight, ArrowUpRight, CalendarDays, ChevronDown } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-import type {
-  LandingActiveCycle,
-  LandingCyclePhase,
-  LandingCycleType,
-} from '../types/landing.types';
+import type { LandingActiveCycle, LandingCycleType } from '../types/landing.types';
 
 interface LatestCyclesBulletinProps {
   activeCycles: LandingActiveCycle[];
@@ -24,226 +21,154 @@ const DATE_FORMATTER = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh',
 });
 
-const PHASE_META: Record<
-  LandingCyclePhase,
-  { badgeClass: string; dotClass: string; label: string }
-> = {
-  ACCEPTING: {
-    label: 'Đang nhận hồ sơ',
-    badgeClass: 'bg-(--lp-emerald-bg) text-(--lp-emerald-fg)',
-    dotClass: 'bg-emerald-500',
-  },
-  UPCOMING: {
-    label: 'Sắp mở nhận đơn',
-    badgeClass: 'bg-(--lp-accent-soft) text-(--lp-accent-soft-fg)',
-    dotClass: 'bg-(--lp-accent)',
-  },
-  REVIEWING: {
-    label: 'Đang xét duyệt',
-    badgeClass: 'bg-(--lp-amber-bg) text-(--lp-amber-fg)',
-    dotClass: 'bg-amber-500',
-  },
-  PAUSED: {
-    label: 'Tạm dừng nhận đơn',
-    badgeClass: 'bg-(--lp-surface-soft) text-(--lp-fg-muted)',
-    dotClass: 'bg-slate-400',
-  },
-};
-
 const CYCLE_TYPE_LABELS: Record<LandingCycleType, string> = {
-  ADMISSION: 'Tuyển sinh mới',
+  ADMISSION: 'Tuyển sinh',
   SUPPLEMENTARY_RECRUITMENT: 'Tuyển bổ sung',
   PROMOTION: 'Xét chuyển tiếp',
   COMPLETION: 'Xét hoàn thành',
 };
 
-function formatDateVi(isoString: string): string {
-  const parsed = new Date(isoString);
-  if (Number.isNaN(parsed.getTime())) {
-    return '';
+function getSchedule(cycle: LandingActiveCycle) {
+  if (cycle.phase === 'PAUSED') return 'Tạm dừng nhận hồ sơ';
+  if (cycle.phase === 'REVIEWING') return 'Đang xét duyệt';
+
+  const upcoming = cycle.phase === 'UPCOMING';
+  const date = new Date(upcoming ? cycle.applicationStartAt : cycle.applicationEndAt);
+  if (Number.isNaN(date.getTime())) {
+    return upcoming ? 'Sắp nhận hồ sơ' : 'Đang nhận hồ sơ';
   }
-  return DATE_FORMATTER.format(parsed);
+
+  return `${upcoming ? 'Nhận hồ sơ từ' : 'Nhận hồ sơ đến'} ${DATE_FORMATTER.format(date)}`;
+}
+
+function getCycleCopy(cycle: LandingActiveCycle) {
+  const { name, academicYear, majorName, programName, entryCohortCode } = cycle;
+  const yearSuffix = ` (${academicYear})`;
+  const title = academicYear && name.endsWith(yearSuffix) ? name.slice(0, -yearSuffix.length) : name;
+  const program = majorName ?? programName;
+  const details = [
+    CYCLE_TYPE_LABELS[cycle.type],
+    program && !title.includes(program) ? program : null,
+    entryCohortCode ? `Khóa ${entryCohortCode}` : null,
+    academicYear && !title.includes(academicYear) ? `Năm học ${academicYear}` : null,
+  ];
+
+  return { title, subtitle: details.filter(Boolean).join(' · ') };
+}
+
+function cycleLoginHref(id: string) {
+  const redirect = `/dashboard/cycles?cycleId=${encodeURIComponent(id)}`;
+  return `/login?redirect=${encodeURIComponent(redirect)}`;
 }
 
 export function LatestCyclesBulletin({ activeCycles }: LatestCyclesBulletinProps) {
   const [showAll, setShowAll] = useState(false);
-  const prefersReducedMotion = useReducedMotion();
-
-  const visibleCycles = showAll ? activeCycles : activeCycles.slice(0, 3);
-  const hiddenCount = activeCycles.length - visibleCycles.length;
+  const [featured, ...others] = activeCycles;
+  const visibleOthers = showAll ? others : others.slice(0, 2);
+  const hiddenCount = others.length - visibleOthers.length;
+  const { title, subtitle } = featured
+    ? getCycleCopy(featured)
+    : {
+        title: 'Chuẩn bị hồ sơ xét tuyển',
+        subtitle:
+          'Hiện chưa có đợt xét tuyển nào. Bạn có thể tạo tài khoản và lưu sẵn minh chứng cho đợt tiếp theo.',
+      };
 
   return (
     <section
       id="ban-tin"
       aria-labelledby="bulletin-section-title"
-      className="mx-auto max-w-[1160px] scroll-mt-24 px-4 pb-12 sm:px-6 lg:px-8 lg:pb-16"
+      className="mx-auto max-w-[1160px] scroll-mt-24 px-4 pb-16 sm:px-6 lg:px-8 lg:pb-24"
     >
-      <motion.div
-        initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.25 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex size-2.5" aria-hidden="true">
-              {activeCycles.length > 0 && !prefersReducedMotion ? (
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-65" />
-              ) : null}
-              <span
-                className={cn(
-                  'relative inline-flex size-2.5 rounded-full',
-                  activeCycles.length > 0 ? 'bg-emerald-500' : 'bg-(--lp-fg-subtle)',
-                )}
-              />
-            </span>
-            <h2
-              id="bulletin-section-title"
-              className="font-[family-name:var(--font-hanken)] text-sm font-bold tracking-[-0.01em] text-(--lp-fg) sm:text-[15px]"
-            >
-              Bản tin đợt đang diễn ra
-            </h2>
-          </div>
+      <div className="landing-cycle-cover relative isolate overflow-hidden rounded-3xl text-white">
+        <Image
+          src="/landing/iuh-emblem-atrium.webp"
+          alt=""
+          width={1600}
+          height={1200}
+          sizes="(max-width: 1160px) 100vw, 1096px"
+          className="absolute inset-x-0 bottom-0 -z-20 h-88 w-full object-cover object-[65%_bottom] sm:h-full sm:object-[center_85%]"
+        />
 
-          <Link
-            href="/login?redirect=/dashboard/cycles"
-            className="group inline-flex items-center gap-1 text-xs font-semibold text-(--lp-accent-text) transition-opacity hover:opacity-85"
+        <div className="p-6 pb-40 sm:w-2/3 sm:p-8 lg:p-12">
+          <h2
+            id="bulletin-section-title"
+            className="font-[family-name:var(--font-hanken)] text-2xl leading-[1.16] font-bold tracking-[-0.025em] text-balance wrap-anywhere max-[360px]:text-xl sm:text-[32px] lg:text-[44px]"
           >
-            Xem đầy đủ trong cổng
-            <ArrowRight
-              className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
-              aria-hidden="true"
-            />
-          </Link>
-        </div>
+            {title}
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-balance wrap-anywhere text-white/90 lg:text-base">
+            {subtitle}
+          </p>
 
-        {activeCycles.length === 0 ? (
-          <div
-            style={{
-              backgroundColor: 'var(--lp-window-sheet)',
-              boxShadow: '0 0 0 1px var(--lp-ring)',
-            }}
-            className="flex flex-col justify-between gap-3 rounded-2xl px-5 py-4 sm:flex-row sm:items-center"
-          >
-            <p className="text-sm text-(--lp-fg-muted)">
-              Hiện chưa có đợt tuyển sinh nào đang mở. Bạn vẫn có thể mở tài khoản trước và lưu trữ
-              sẵn minh chứng để kịp nộp khi đợt mới bắt đầu.
+          {featured && (
+            <p className="mt-5 flex items-center gap-2 text-sm font-semibold tabular-nums lg:text-base">
+              <CalendarDays className="size-5 shrink-0" aria-hidden="true" />
+              {getSchedule(featured)}
             </p>
+          )}
+
+          {featured?.phase !== 'ACCEPTING' && (
             <Link
-              href="/register/student"
-              className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-(--lp-accent-text) hover:underline"
+              href={featured ? cycleLoginHref(featured.id) : '/register/student'}
+              className={cn(
+                buttonVariants({ size: 'pill', shape: 'pill' }),
+                'group mt-6 h-11 gap-2 border-transparent bg-white px-5 text-sm font-bold text-(--cover-ink) hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-(--cover-ink) sm:h-12 sm:px-6 lg:mt-8',
+              )}
             >
-              Mở tài khoản trước
-              <ArrowUpRight className="size-4" aria-hidden="true" />
+              {featured ? 'Xem chi tiết' : 'Mở tài khoản sinh viên'}
+              <ArrowRight
+                aria-hidden="true"
+                className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+              />
             </Link>
-          </div>
-        ) : (
-          <div
-            style={{
-              backgroundColor: 'var(--lp-window-sheet)',
-              boxShadow: 'var(--lp-item-shadow), 0 0 0 1px var(--lp-ring)',
-            }}
-            className="overflow-hidden rounded-2xl"
-          >
-            <ul className="divide-y divide-(--lp-divider)">
-              {visibleCycles.map((cycle, index) => {
-                const phase = PHASE_META[cycle.phase];
-                const typeLabel = CYCLE_TYPE_LABELS[cycle.type];
-                const endLabel = formatDateVi(cycle.applicationEndAt);
-                const startLabel = formatDateVi(cycle.applicationStartAt);
+          )}
+        </div>
+      </div>
 
-                const subParts = [
-                  cycle.majorName ?? cycle.programName,
-                  cycle.entryCohortCode ? `Khóa ${cycle.entryCohortCode}` : null,
-                  cycle.academicYear ? `Năm học ${cycle.academicYear}` : null,
-                ].filter(Boolean);
-
-                return (
-                  <li
-                    key={cycle.id}
-                    className={cn(
-                      'flex flex-col justify-between gap-4 px-5 py-4 transition-colors sm:flex-row sm:items-center',
-                      index === 0 ? 'bg-(--lp-surface-soft)/55' : 'hover:bg-(--lp-surface-soft)/45',
-                    )}
+      {others.length > 0 && (
+        <div className="mt-8">
+          <h2 className="font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight">
+            Các đợt khác
+          </h2>
+          <ul className="mt-4 space-y-6">
+            {visibleOthers.map((cycle) => {
+              const copy = getCycleCopy(cycle);
+              return (
+                <li key={cycle.id}>
+                  <Link
+                    href={cycleLoginHref(cycle.id)}
+                    className="group flex items-center justify-between gap-4 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--lp-accent-text)"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                            phase.badgeClass,
-                          )}
-                        >
-                          <span
-                            className={cn('size-1.5 rounded-full', phase.dotClass)}
-                            aria-hidden="true"
-                          />
-                          {phase.label}
-                        </span>
-                        <span className="text-[11px] font-medium text-(--lp-fg-subtle)">
-                          {typeLabel}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-1.5 truncate font-[family-name:var(--font-hanken)] text-[15px] font-bold text-(--lp-fg) sm:text-base">
-                        {cycle.name}
+                    <div className="min-w-0 wrap-anywhere">
+                      <h3 className="font-[family-name:var(--font-hanken)] text-xl font-bold group-hover:text-(--lp-accent-text)">
+                        {copy.title}
                       </h3>
-
-                      {subParts.length > 0 ? (
-                        <p className="mt-0.5 truncate text-xs text-(--lp-fg-muted)">
-                          {subParts.join(' · ')}
-                        </p>
-                      ) : null}
+                      <p className="mt-1 text-sm text-(--lp-fg-muted)">{copy.subtitle}</p>
+                      <p className="mt-2 text-sm font-semibold">{getSchedule(cycle)}</p>
                     </div>
+                    <span className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-(--lp-accent-text)">
+                      <span className="sr-only sm:not-sr-only">Xem chi tiết</span>
+                      <ArrowUpRight className="size-5" aria-hidden="true" />
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-                      <div className="inline-flex items-center gap-1.5 text-xs text-(--lp-fg-muted)">
-                        <Calendar className="size-3.5 text-(--lp-accent-text)" aria-hidden="true" />
-                        <span>
-                          {cycle.phase === 'UPCOMING' && startLabel
-                            ? `Mở từ ${startLabel}`
-                            : endLabel
-                              ? `Hạn nộp ${endLabel}`
-                              : 'Đang mở'}
-                        </span>
-                      </div>
-
-                      <Link
-                        href="/login?redirect=/dashboard/cycles"
-                        className={cn(
-                          'inline-flex items-center gap-1 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-200',
-                          cycle.phase === 'ACCEPTING'
-                            ? 'bg-(--lp-accent) text-white hover:bg-(--lp-accent-hover)'
-                            : 'bg-(--lp-accent-soft) text-(--lp-accent-soft-fg) hover:opacity-90',
-                        )}
-                      >
-                        {cycle.phase === 'ACCEPTING' ? 'Nộp hồ sơ' : 'Xem chi tiết'}
-                        <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                      </Link>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-
-            {hiddenCount > 0 ? (
-              <div
-                style={{ borderColor: 'var(--lp-divider)' }}
-                className="border-t bg-(--lp-surface-soft)/40 px-5 py-2.5 text-center"
-              >
-                <button
-                  type="button"
-                  onClick={() => setShowAll(true)}
-                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-(--lp-accent-text) hover:underline"
-                >
-                  Xem thêm {hiddenCount} đợt đang diễn ra
-                  <ChevronDown className="size-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            ) : null}
-          </div>
-        )}
-      </motion.div>
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowAll(true)}
+              className="mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full text-sm font-semibold text-(--lp-accent-text) underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+            >
+              Xem thêm {hiddenCount} đợt
+              <ChevronDown className="size-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

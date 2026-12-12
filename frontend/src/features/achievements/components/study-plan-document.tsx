@@ -11,8 +11,10 @@ import {
   type StudyPlanTemplateConfig,
 } from '@/features/achievements/types/study-plan-template.types';
 import { formatStudyPlanTimeRange } from '@/features/achievements/utils/study-plan-date';
+import { cn } from '@/lib/utils';
 
 interface StudyPlanDocumentProps {
+  fullWidth?: boolean;
   studyPlan: StudyPlanData | null | undefined;
   studentName?: string;
   studentCode?: string;
@@ -81,6 +83,7 @@ function renderCellContent(item: StudyPlanItem, col: StudyPlanColumnConfig) {
 }
 
 export function StudyPlanDocument({
+  fullWidth = false,
   studyPlan,
   studentName = '',
   studentCode = '',
@@ -98,6 +101,9 @@ export function StudyPlanDocument({
   const studyGoals = studyPlan?.studyGoals?.trim();
   const template = studyPlan?.templateConfig ?? DEFAULT_STUDY_PLAN_TEMPLATE;
   const columns = resolveStudyPlanColumns(template);
+  // Keep the standard table in view. Extra columns can scroll within the editor.
+  const tableMinWidth =
+    fullWidth && columns.length > 3 ? `${2.5 + columns.length * 5.5}rem` : undefined;
 
   const templateText = (
     key: keyof StudyPlanTemplateConfig,
@@ -190,11 +196,15 @@ export function StudyPlanDocument({
     <article
       id="kstn-study-plan-document"
       spellCheck={false}
-      className="kstn-a4-paper mx-auto w-full max-w-[794px] bg-white p-6 text-slate-900 shadow-xl sm:p-10 print:m-0 print:w-full print:max-w-none print:rounded-none print:border-none print:p-0 print:shadow-none"
+      className={cn(
+        'kstn-a4-paper @container mx-auto w-full bg-white text-slate-900 shadow-xl print:m-0 print:w-full print:max-w-none print:rounded-none print:border-none print:p-0 print:shadow-none',
+        fullWidth
+          ? 'kstn-paper-light rounded-sm border border-slate-300 p-4 wrap-anywhere sm:p-8 lg:p-10'
+          : 'min-h-[1123px] max-w-[794px] p-6 sm:p-10',
+      )}
       style={{
         boxSizing: 'border-box',
         fontFamily: '"Times New Roman", Times, serif',
-        minHeight: '1123px',
       }}
     >
       {/* Quốc hiệu & Tiêu ngữ */}
@@ -220,24 +230,24 @@ export function StudyPlanDocument({
       <div className="mt-5 space-y-3 text-xs text-slate-800">
         {/* Chương trình */}
         <div className="flex items-baseline gap-1.5">
-          <span className="shrink-0 font-medium text-slate-600">
+          <span className="max-w-1/2 shrink-0 font-medium text-slate-600">
             {templateText('programLabel')}
           </span>
           <strong className="font-semibold text-slate-900">{programName}</strong>
-          <span className="min-w-[40px] flex-1 border-b border-dotted border-slate-300" />
+          <span className="hidden min-w-[40px] flex-1 border-b border-dotted border-slate-300 @min-[24rem]:block" />
         </div>
 
         {/* Năm học & Niên khóa */}
-        <div className="grid grid-cols-1 items-baseline gap-3 sm:grid-cols-12">
-          <div className="flex items-baseline gap-1.5 sm:col-span-6">
-            <span className="shrink-0 font-medium text-slate-600">
+        <div className="grid grid-cols-1 items-baseline gap-3 @min-[32rem]:grid-cols-2">
+          <div className="flex items-baseline gap-1.5">
+            <span className="max-w-1/2 shrink-0 font-medium text-slate-600">
               {templateText('academicYearLabel')}
             </span>
             <strong className="font-semibold text-slate-900">{academicYear || '—'}</strong>
             <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
           </div>
-          <div className="flex items-baseline gap-1.5 sm:col-span-6">
-            <span className="shrink-0 font-medium text-slate-600">
+          <div className="flex items-baseline gap-1.5">
+            <span className="max-w-1/2 shrink-0 font-medium text-slate-600">
               {templateText('cohortLabel')}
             </span>
             <strong className="font-semibold text-slate-900">{cohortCode || '—'}</strong>
@@ -247,16 +257,16 @@ export function StudyPlanDocument({
 
         {/* Sinh viên & MSSV */}
         {(studentName || studentCode) && (
-          <div className="grid grid-cols-1 items-baseline gap-3 sm:grid-cols-12">
-            <div className="flex items-baseline gap-1.5 sm:col-span-7">
-              <span className="shrink-0 font-medium text-slate-600">
+          <div className="grid grid-cols-1 items-baseline gap-3 @min-[32rem]:grid-cols-[7fr_5fr]">
+            <div className="flex items-baseline gap-1.5">
+              <span className="max-w-1/2 shrink-0 font-medium text-slate-600">
                 {templateText('studentNameLabel')}
               </span>
               <strong className="font-semibold text-slate-900">{studentName || '—'}</strong>
               <span className="min-w-[20px] flex-1 border-b border-dotted border-slate-300" />
             </div>
-            <div className="flex items-baseline gap-1.5 sm:col-span-5">
-              <span className="shrink-0 font-medium text-slate-600">
+            <div className="flex items-baseline gap-1.5">
+              <span className="max-w-1/2 shrink-0 font-medium text-slate-600">
                 {templateText('studentCodeLabel')}
               </span>
               <strong className="font-mono font-semibold text-slate-900">
@@ -305,54 +315,68 @@ export function StudyPlanDocument({
           )}
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse border border-slate-400 text-left text-xs">
-            <thead>
+        <div className={tableMinWidth ? 'overflow-x-auto print:overflow-visible' : undefined}>
+          <table
+            className="w-full table-fixed border-collapse border border-slate-400 text-left text-xs print:min-w-0! @max-[28rem]:[&_td]:px-1 @max-[28rem]:[&_th]:px-1"
+            style={{ minWidth: tableMinWidth }}
+          >
+            <thead className="[&_th]:wrap-anywhere [&_th]:whitespace-normal!">
               <tr className="bg-slate-100 text-center font-bold text-slate-800">
-                <th className="w-10 border border-slate-400 p-2 text-center">
+                <th className="w-8 border border-slate-400 p-2 text-center @min-[20rem]:w-10">
                   {templateText('indexColumnLabel', DEFAULT_STUDY_PLAN_TEMPLATE.indexColumnLabel)}
                 </th>
-                {columns.map((col) => (
-                  <th
-                    key={col.id}
-                    className="border border-slate-400 p-2 text-center"
-                    style={{ minWidth: col.minWidth || '140px' }}
-                  >
-                    <div className="group relative flex items-center justify-center gap-1">
-                      <TemplateText
-                        value={col.label}
-                        editable={editable}
-                        onCommit={(val) => handleUpdateColumnLabel(col.id, val)}
-                      />
-                      {editable && (
-                        <div className="inline-flex items-center gap-0.5">
-                          <button
-                            type="button"
-                            onClick={() => handleCycleColumnType(col.id)}
-                            title={`Kiểu: ${col.type === 'dateRange' ? 'Khoảng ngày' : col.type === 'text' ? 'Văn bản ngắn' : 'Văn bản nhiều dòng'}. Nhấn để đổi kiểu nhập.`}
-                            className="cursor-pointer rounded bg-slate-200/80 px-1 py-0.5 text-[9px] font-normal text-slate-600 transition hover:bg-slate-300"
-                          >
-                            {col.type === 'dateRange'
-                              ? 'Ngày'
-                              : col.type === 'text'
-                                ? 'Text'
-                                : 'Mô tả'}
-                          </button>
-                          {columns.length > 1 && (
+                {columns.map((col) => {
+                  const isDateCol = col.fieldKey === 'dateRange' || col.type === 'dateRange';
+                  const isPlanCol = col.fieldKey === 'title_description' || col.id === 'plan';
+                  const widthClass =
+                    columns.length === 3 && isDateCol
+                      ? 'w-[4.25rem] @min-[20rem]:w-[22%]'
+                      : columns.length === 3 && isPlanCol
+                        ? '@min-[20rem]:w-[44%]'
+                        : isDateCol
+                          ? 'w-[20%]'
+                          : undefined;
+                  return (
+                    <th
+                      key={col.id}
+                      className={cn('border border-slate-400 p-2 text-center', widthClass)}
+                    >
+                      <div className="group relative flex flex-wrap items-center justify-center gap-1">
+                        <TemplateText
+                          value={col.label}
+                          editable={editable}
+                          onCommit={(val) => handleUpdateColumnLabel(col.id, val)}
+                        />
+                        {editable && (
+                          <div className="inline-flex items-center gap-0.5">
                             <button
                               type="button"
-                              onClick={() => handleRemoveColumn(col.id)}
-                              title={`Xóa cột "${col.label}"`}
-                              className="cursor-pointer rounded p-0.5 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600"
+                              onClick={() => handleCycleColumnType(col.id)}
+                              title={`Kiểu: ${col.type === 'dateRange' ? 'Khoảng ngày' : col.type === 'text' ? 'Văn bản ngắn' : 'Văn bản nhiều dòng'}. Nhấn để đổi kiểu nhập.`}
+                              className="cursor-pointer rounded bg-slate-200/80 px-1 py-0.5 text-[9px] font-normal text-slate-600 transition hover:bg-slate-300"
                             >
-                              <Trash2 className="size-3" />
+                              {col.type === 'dateRange'
+                                ? 'Ngày'
+                                : col.type === 'text'
+                                  ? 'Text'
+                                  : 'Mô tả'}
                             </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </th>
-                ))}
+                            {columns.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveColumn(col.id)}
+                                title={`Xóa cột "${col.label}"`}
+                                className="cursor-pointer rounded p-0.5 text-slate-400 transition hover:bg-rose-100 hover:text-rose-600"
+                              >
+                                <Trash2 className="size-3" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
@@ -374,10 +398,10 @@ export function StudyPlanDocument({
                     {columns.map((col) => (
                       <td
                         key={col.id}
-                        className={`border border-slate-400 p-2 align-top text-xs ${
+                        className={`border border-slate-400 p-2 align-top text-xs break-words ${
                           col.fieldKey === 'dateRange' || col.type === 'dateRange'
-                            ? 'text-center whitespace-nowrap text-slate-800'
-                            : 'break-words text-slate-900'
+                            ? 'text-center text-slate-800'
+                            : 'text-slate-900'
                         }`}
                       >
                         {renderCellContent(item, col)}

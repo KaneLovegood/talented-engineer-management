@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { CanvasDocumentBlock } from '@/features/admission-cycles/types/application-form-template.types';
@@ -25,6 +26,7 @@ import {
   type ScoringRuleSet,
 } from '@/features/scoring/types/scoring.types';
 import { computeFormTemplateSyncStatus } from '@/features/scoring/utils/form-template-sync';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 
 import { shouldResumeInCreateWizard } from '../../setup/wizard/wizard-routing';
 import type { RuleSetDetailSection, RuleSetDetailViewProps } from './rule-set-detail.types';
@@ -52,8 +54,13 @@ export function useRuleSetDetail({
 }: RuleSetDetailViewProps) {
   const queryClient = useQueryClient();
   const [selectedRuleSetId, setSelectedRuleSetId] = useState(initialRuleSetId ?? '');
+  const searchParams = useSearchParams();
   const [selectedVersionId, setSelectedVersionId] = useState(initialVersionId ?? '');
   const [activeSection, setActiveSection] = useState<RuleSetDetailSection>(() => {
+    const rawSection = searchParams.get('section');
+    if (rawSection === 'info' || rawSection === 'criteria' || rawSection === 'form') {
+      return rawSection;
+    }
     if (initialOpenDesigner) {
       return 'form';
     }
@@ -73,7 +80,16 @@ export function useRuleSetDetail({
   const [showReuseLibrary, setShowReuseLibrary] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [showEnglishBenchmarkModal, setShowEnglishBenchmarkModal] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(() => searchParams.get('mode') === 'edit');
+
+  useEffect(() => {
+    const defaultSection = isSystemTemplate ? 'criteria' : 'info';
+    syncWorkspaceQueryParam('section', activeSection, defaultSection);
+  }, [activeSection, isSystemTemplate]);
+
+  useEffect(() => {
+    syncWorkspaceQueryParam('mode', isEditing ? 'edit' : null);
+  }, [isEditing]);
   const [isSavingRuleSet, setIsSavingRuleSet] = useState(false);
   const [showCloneConfirmModal, setShowCloneConfirmModal] = useState(false);
   const [deleteCriterionId, setDeleteCriterionId] = useState<string | null>(null);

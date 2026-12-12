@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { recordRecentVisit } from '@/features/dashboard/components/staff-start-hub/lib/start-hub-recents';
 import { notification } from '@/lib/notification';
 
+import { syncCurrentWindowHrefToActiveTab } from '../lib/sync-route-query';
 import { MAX_WORKSPACE_TABS } from '../types';
 import { useWorkspaceTabsStore } from '../workspace-tabs.store';
 
@@ -130,6 +131,7 @@ export function WorkspaceTabsController({ userId }: WorkspaceTabsControllerProps
         return;
       }
 
+      syncCurrentWindowHrefToActiveTab();
       const created = openNewTab(targetHref, {
         activate: true,
         openerTabId: activeTabId || null,

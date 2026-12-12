@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { type DrivePillTab, DrivePillTabs } from '@/components/ui/drive-toolbar';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 
@@ -59,12 +61,34 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
     ['identity', 'operations', 'smtp', 'guide'].includes(initialTab) ? initialTab : 'identity',
   );
 
+  useEffect(() => {
+    syncWorkspaceQueryParam('tab', activeTab, 'identity');
+  }, [activeTab]);
+
   const [formState, setFormState] = useState<SystemConfig>(initialConfig);
   const [baseline, setBaseline] = useState<SystemConfig>(initialConfig);
   const [smtpPasswordDraft, setSmtpPasswordDraft] = useState('');
 
   const isDirty =
     JSON.stringify(formState) !== JSON.stringify(baseline) || smtpPasswordDraft.trim().length > 0;
+
+  const { clearDraft } = useWorkspaceFormDraft<{
+    formState: SystemConfig;
+    smtpPasswordDraft: string;
+  }>({
+    formKey: 'system-config-edit',
+    enabled: canUpdateConfig,
+    isDirty,
+    value: { formState, smtpPasswordDraft },
+    onRestore: (draft) => {
+      if (draft.formState) {
+        setFormState(draft.formState);
+      }
+      if (draft.smtpPasswordDraft !== undefined) {
+        setSmtpPasswordDraft(draft.smtpPasswordDraft);
+      }
+    },
+  });
 
   useEffect(() => {
     if (!isDirty && initialConfig) {
@@ -80,6 +104,7 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
         ...(smtpPasswordDraft.trim() ? { smtpPassword: smtpPasswordDraft } : {}),
       }),
     onSuccess: (updated) => {
+      clearDraft();
       setSmtpPasswordDraft('');
       setFormState(updated);
       setBaseline(updated);

@@ -23,6 +23,10 @@ import {
 } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-return';
 import { useCycleEvaluation } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-evaluation';
 import { useCycleOutcome } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-outcome';
+import {
+  replaceWorkspaceUrl,
+  syncWorkspaceQueryParam,
+} from '@/features/workspace-tabs/lib/sync-route-query';
 import { useCyclePaperIntake } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-paper-intake';
 import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import { CycleApplicationsFilterActions } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-filter-actions';
@@ -137,6 +141,23 @@ export function CycleApplicationsSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appTabParam]);
 
+  useEffect(() => {
+    syncWorkspaceQueryParam(
+      'tab',
+      activeCycleTab === 'CRITERIA_APPRAISAL' ? 'criteria' : null,
+    );
+  }, [activeCycleTab]);
+
+  useEffect(() => {
+    const param =
+      filters.appListTab === 'PENDING'
+        ? 'pending'
+        : filters.appListTab === 'DECIDED'
+          ? 'decided'
+          : null;
+    syncWorkspaceQueryParam('appTab', param);
+  }, [filters.appListTab]);
+
   const endSummaryQuery = useQuery(
     cycleEndSummaryQueryOptions(cycleId, Boolean(cycleId) && hasReadPermission),
   );
@@ -182,7 +203,7 @@ export function CycleApplicationsSection({
       if (url.searchParams.has('id') || url.searchParams.has('appId')) {
         url.searchParams.delete('id');
         url.searchParams.delete('appId');
-        window.history.replaceState(null, '', url.pathname + (url.search ? url.search : ''));
+        replaceWorkspaceUrl(url.pathname + (url.search ? url.search : ''));
       }
     }
     const currentDetailStatus = evaluation?.detail?.status;

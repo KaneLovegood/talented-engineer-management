@@ -111,7 +111,7 @@ export function InteractiveColorPreview({
       fields.forEach((field, index) => {
         const fromEl = connectorRefs.current[field.key];
         const toEl = targetRefs.current[field.key];
-        if (!fromEl || !toEl) {
+        if (!fromEl?.offsetWidth || !toEl) {
           return;
         }
         const fromRect = fromEl.getBoundingClientRect();
@@ -260,7 +260,7 @@ export function InteractiveColorPreview({
       style={{ borderColor: theme.border, backgroundColor: theme.surface, fontFamily }}
     >
       <div
-        {...partProps('tableHeader', 'Nền header bảng')}
+        {...partProps('tableHeader', 'Nền tiêu đề bảng')}
         className="relative grid cursor-pointer grid-cols-3 gap-2 px-4 py-3 text-xs font-semibold"
         style={{ backgroundColor: theme.tableHeader }}
       >
@@ -268,7 +268,7 @@ export function InteractiveColorPreview({
         {['Mã khoa', 'Tên khoa', 'Số ngành'].map((col, idx) => (
           <div key={col} className="min-w-0">
             <span
-              {...partProps('tableHeaderText', 'Chữ header bảng', 'tableHeader')}
+              {...partProps('tableHeaderText', 'Chữ tiêu đề bảng', 'tableHeader')}
               className="relative inline-block cursor-pointer"
               style={{ color: theme.tableHeaderText }}
             >
@@ -395,11 +395,11 @@ export function InteractiveColorPreview({
   return (
     <div
       ref={stageRef}
-      className="relative mt-4 grid grid-cols-1 items-center gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-[190px_minmax(0,1fr)_190px] xl:gap-9"
+      className="relative mt-4 grid grid-cols-1 items-center gap-3 @min-[30rem]/advanced:grid-cols-2 @min-[30rem]/advanced:gap-5 @min-[52rem]/advanced:grid-cols-[12rem_minmax(0,1fr)_12rem] @min-[52rem]/advanced:gap-9"
     >
       <svg
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 hidden size-full overflow-visible xl:block"
+        className="pointer-events-none absolute inset-0 z-10 hidden size-full overflow-visible @min-[52rem]/advanced:block"
       >
         <defs>
           {(
@@ -454,10 +454,10 @@ export function InteractiveColorPreview({
         })}
       </svg>
 
-      <div className="relative z-20 order-2 xl:order-1">
+      <div className="relative z-20 order-2 @min-[52rem]/advanced:order-1">
         {renderCalloutStack(leftFields, 'left')}
       </div>
-      <div className="relative z-0 order-1 min-w-0 sm:col-span-2 xl:order-2 xl:col-span-1">
+      <div className="relative z-0 order-1 min-w-0 @min-[30rem]/advanced:col-span-2 @min-[52rem]/advanced:order-2 @min-[52rem]/advanced:col-span-1">
         {renderIllustration()}
       </div>
       <div className="relative z-20 order-3">{renderCalloutStack(rightFields, 'right')}</div>

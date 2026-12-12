@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BarChart3, BookOpen, FlaskConical, RotateCcw, Save, Sliders } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 
 import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
@@ -10,6 +11,8 @@ import { type DrivePillTab, DrivePillTabs } from '@/components/ui/drive-toolbar'
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { AssistantRobotIcon } from '@/features/ai-assistant/components/assistant-robot-icon';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 
@@ -55,9 +58,19 @@ export function AssistantConfigView() {
 
 function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
   const { canUpdate } = useRbac();
   const canUpdateConfig = canUpdate('SYSTEM_CONFIG');
-  const [activeTab, setActiveTab] = useState<AssistantTabKey>('general');
+  const rawTab = searchParams.get('tab') as AssistantTabKey | null;
+  const [activeTab, setActiveTab] = useState<AssistantTabKey>(
+    rawTab && ['general', 'knowledge', 'playground', 'analytics'].includes(rawTab)
+      ? rawTab
+      : 'general',
+  );
+
+  useEffect(() => {
+    syncWorkspaceQueryParam('tab', activeTab, 'general');
+  }, [activeTab]);
 
   const defaultAssistant = initialConfig.assistantConfig ?? DEFAULT_SYSTEM_CONFIG.assistantConfig!;
 
@@ -65,6 +78,16 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
   const [baseline, setBaseline] = useState<AssistantConfig>(defaultAssistant);
 
   const isDirty = JSON.stringify(assistantState) !== JSON.stringify(baseline);
+
+  const { clearDraft } = useWorkspaceFormDraft<AssistantConfig>({
+    formKey: 'assistant-config-edit',
+    enabled: canUpdateConfig,
+    isDirty,
+    value: assistantState,
+    onRestore: (draft) => {
+      setAssistantState(draft);
+    },
+  });
 
   useEffect(() => {
     if (!isDirty && initialConfig.assistantConfig) {
@@ -79,6 +102,7 @@ function AssistantConfigForm({ initialConfig }: { initialConfig: SystemConfig })
         assistantConfig: data,
       }),
     onSuccess: (updated) => {
+      clearDraft();
       const nextConf = updated.assistantConfig ?? assistantState;
       setAssistantState(nextConf);
       setBaseline(nextConf);

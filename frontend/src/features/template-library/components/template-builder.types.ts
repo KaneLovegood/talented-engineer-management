@@ -117,3 +117,42 @@ export function buildTemplateScopes({
 
   return scopes;
 }
+
+export function canEditTemplateInScopes({
+  canUpdateCriteria,
+  isSystemAdmin,
+  majorCode,
+  managingDepartment,
+  publicationScope,
+  scopes,
+}: {
+  canUpdateCriteria: boolean;
+  isSystemAdmin: boolean;
+  majorCode: string;
+  managingDepartment: string;
+  publicationScope: 'SCHOOL_WIDE' | 'DEPARTMENT' | 'SECTOR';
+  scopes: Scope[];
+}): boolean {
+  if (!canUpdateCriteria) {
+    return false;
+  }
+  if (isSystemAdmin) {
+    return true;
+  }
+  if (publicationScope === 'SCHOOL_WIDE') {
+    return scopes.some((s) => s.publicationScope === 'SCHOOL_WIDE');
+  }
+  if (publicationScope === 'DEPARTMENT') {
+    return scopes.some(
+      (s) =>
+        s.publicationScope === 'DEPARTMENT' &&
+        s.facultyCode?.toUpperCase() === managingDepartment.toUpperCase(),
+    );
+  }
+  if (publicationScope === 'SECTOR') {
+    return scopes.some(
+      (s) => s.publicationScope === 'SECTOR' && s.majorCode?.toUpperCase() === majorCode.toUpperCase(),
+    );
+  }
+  return false;
+}

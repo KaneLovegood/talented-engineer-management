@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileCode2, RotateCcw, Save, Search, Share2 } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
@@ -9,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { type DrivePillTab, DrivePillTabs } from '@/components/ui/drive-toolbar';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification as toast } from '@/lib/notification';
 
@@ -102,14 +105,32 @@ export function SeoConfigView() {
 
 function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
   const { canUpdate } = useRbac();
   const canUpdateSeo = canUpdate('SEO_CONFIG') || canUpdate('SYSTEM_CONFIG');
-  const [activeSection, setActiveSection] = useState<SeoSectionTab>('all');
+  const rawSection = searchParams.get('section') as SeoSectionTab | null;
+  const [activeSection, setActiveSection] = useState<SeoSectionTab>(
+    rawSection && ['all', 'meta', 'social', 'sitemap'].includes(rawSection) ? rawSection : 'all',
+  );
+
+  useEffect(() => {
+    syncWorkspaceQueryParam('section', activeSection, 'all');
+  }, [activeSection]);
 
   const baseline = useMemo(() => withSeoDefaults(initialConfig), [initialConfig]);
   const [formState, setFormState] = useState<SystemConfig>(() => withSeoDefaults(initialConfig));
   const isDirty =
     JSON.stringify(pickSeoPayload(formState)) !== JSON.stringify(pickSeoPayload(baseline));
+
+  const { clearDraft } = useWorkspaceFormDraft<SystemConfig>({
+    formKey: 'seo-config-edit',
+    enabled: canUpdateSeo,
+    isDirty,
+    value: formState,
+    onRestore: (draft) => {
+      setFormState(withSeoDefaults(draft));
+    },
+  });
 
   useEffect(() => {
     if (!isDirty && initialConfig) {
@@ -120,6 +141,7 @@ function SeoConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
   const updateMutation = useMutation({
     mutationFn: (data: Partial<SystemConfig>) => updateSystemConfig(data),
     onSuccess: (updated) => {
+      clearDraft();
       const normalized = withSeoDefaults(updated);
       setFormState(normalized);
       queryClient.setQueryData(['system-config', 'admin'], normalized);

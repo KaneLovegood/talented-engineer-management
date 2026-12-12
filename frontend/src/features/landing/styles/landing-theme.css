@@ -63,6 +63,9 @@ html:has(.landing-page-root[data-lp-theme='light']) {
   --lp-donut-track: #e9eef6;
   --lp-logo-filter: none;
   --lp-photo-filter: none;
+  --lp-campus-night-tint: color-mix(in srgb, var(--lp-accent-text) 78%, var(--lp-bg));
+  --lp-campus-night-mask: linear-gradient(#0007, black 34%, black 55%, transparent 98%);
+  --lp-campus-night-edge: black 28%, #000a 54%, transparent 98%;
 
   --lp-card-shadow: 0 10px 34px rgba(11, 87, 208, 0.05), 0 2px 6px rgba(15, 23, 42, 0.025);
   --lp-float-shadow: 0 12px 36px rgba(11, 87, 208, 0.07), 0 2px 8px rgba(15, 23, 42, 0.03);
@@ -145,9 +148,9 @@ html:has(.landing-page-root[data-lp-theme='light']) {
     --lp-banner-bg: #173f8f;
     --lp-banner-shadow: 0 16px 40px rgba(2, 6, 23, 0.48);
 
-    --lp-grad-strong: #60a5fa;
-    --lp-grad-main: #93c5fd;
-    --lp-grad-mid: #c084fc;
+    --lp-campus-tint: var(--lp-campus-night-tint);
+    --lp-campus-mask: var(--lp-campus-night-mask);
+    --lp-campus-edge: var(--lp-campus-night-edge);
   }
 }
 
@@ -205,13 +208,86 @@ html:has(.landing-page-root[data-lp-theme='light']) {
   --lp-banner-bg: #173f8f;
   --lp-banner-shadow: 0 16px 40px rgba(2, 6, 23, 0.48);
 
-  --lp-grad-strong: #60a5fa;
-  --lp-grad-main: #93c5fd;
-  --lp-grad-mid: #c084fc;
+  --lp-campus-tint: var(--lp-campus-night-tint);
+  --lp-campus-mask: var(--lp-campus-night-mask);
+  --lp-campus-edge: var(--lp-campus-night-edge);
 }
 
 .landing-page-root[data-lp-theme='light'] {
   color-scheme: light;
+}
+
+/* Keep the campus behind the hero and featured cycle when the list expands. */
+@media (min-width: 64rem) {
+  .landing-campus-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    max-height: 48rem;
+    pointer-events: none;
+    mask-image: var(--lp-campus-mask, linear-gradient(black 68%, transparent));
+  }
+
+  .landing-campus-backdrop::before,
+  .landing-campus-backdrop::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    width: min(36%, 50% - 15rem);
+    background-size: cover;
+    background-color: var(--lp-campus-tint, white);
+    background-blend-mode: multiply;
+    filter: var(--lp-photo-filter);
+  }
+
+  .landing-campus-backdrop::before {
+    left: 0;
+    background-image: url('/landing/iuh-facade-building.webp');
+    background-position: center 48%;
+    mask-image: linear-gradient(to right, var(--lp-campus-edge, black 50%, transparent));
+  }
+
+  .landing-campus-backdrop::after {
+    right: 0;
+    background-image: url('/landing/iuh-building-x-campus.webp');
+    background-position: center;
+    mask-image: linear-gradient(to left, var(--lp-campus-edge, black 50%, transparent));
+  }
+}
+
+/* Keep the lettering over the shaded side and the IUH sign in the clear. */
+.landing-cycle-cover {
+  --cover-ink: #041e49;
+  background: var(--cover-ink);
+}
+
+.landing-cycle-cover img {
+  filter: var(--lp-photo-filter);
+}
+
+.landing-cycle-cover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    to top,
+    transparent 3rem,
+    color-mix(in srgb, var(--cover-ink) 86%, transparent) 10rem,
+    var(--cover-ink) 22rem
+  );
+}
+
+@media (min-width: 40rem) {
+  .landing-cycle-cover::before {
+    background: linear-gradient(
+      to right,
+      var(--cover-ink),
+      color-mix(in srgb, var(--cover-ink) 90%, transparent) 36%,
+      color-mix(in srgb, var(--cover-ink) 68%, transparent) 58%,
+      transparent 82%
+    );
+  }
 }
 
 /* Flowing gradient identical in spirit & cadence to StartHub clock (.start-hub-clock-gradient) */
@@ -253,31 +329,20 @@ html:has(.landing-page-root[data-lp-theme='light']) {
     );
   }
 
-  @media (prefers-color-scheme: dark) {
-    .landing-page-root:not([data-lp-theme='light']) .landing-title-gradient {
-      background-image: linear-gradient(
-        90deg,
-        var(--lp-grad-strong) 0%,
-        var(--lp-grad-main) 33%,
-        oklch(
-            from var(--lp-grad-strong) clamp(0.7, calc(l + 0.08), 0.92) calc(c * 1.18) calc(h + 48)
-          )
-          66%,
-        var(--lp-grad-strong) 100%
-      );
-    }
-  }
+}
 
-  .landing-page-root[data-lp-theme='dark'] .landing-title-gradient {
-    background-image: linear-gradient(
-      90deg,
-      var(--lp-grad-strong) 0%,
-      var(--lp-grad-main) 33%,
-      oklch(from var(--lp-grad-strong) clamp(0.7, calc(l + 0.08), 0.92) calc(c * 1.18) calc(h + 48))
-        66%,
-      var(--lp-grad-strong) 100%
-    );
+@media (prefers-color-scheme: dark) {
+  .landing-page-root:not([data-lp-theme='light']) .landing-title-gradient {
+    background-image: none;
+    color: var(--lp-fg);
+    animation: none;
   }
+}
+
+.landing-page-root[data-lp-theme='dark'] .landing-title-gradient {
+  background-image: none;
+  color: var(--lp-fg);
+  animation: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {

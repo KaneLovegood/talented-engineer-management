@@ -3,6 +3,8 @@
 import { Check, Pipette } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { cn } from '@/lib/utils';
+
 import {
   applyChromePreset,
   buildThemeFromSeed,
@@ -12,6 +14,115 @@ import {
   type PaletteMode,
 } from '../../lib/appearance-palette';
 import type { AppearanceTheme } from '../../types/appearance-theme.types';
+
+function CompactSwatch({
+  label,
+  primary,
+  secondary,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  primary: string;
+  secondary: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={selected}
+      onClick={onSelect}
+      className="group focus-visible:outline-fg grid min-h-10 min-w-0 cursor-pointer place-items-center rounded-full focus-visible:outline-2 disabled:cursor-wait"
+    >
+      <span
+        className={cn(
+          'relative grid aspect-square w-full max-w-10 place-items-center overflow-hidden rounded-full transition-transform motion-safe:group-hover:scale-105 motion-safe:group-active:scale-95',
+          selected && 'ring-accent ring-offset-surface ring-2 ring-offset-2',
+        )}
+        style={{ backgroundColor: primary }}
+      >
+        <span
+          aria-hidden="true"
+          className="absolute top-[70%] -right-1/2 h-full w-[180%] -rotate-45"
+          style={{ backgroundColor: secondary }}
+        />
+        {selected && (
+          <Check
+            className="text-accent-on relative size-5 rounded-full p-0.5 stroke-[3]"
+            style={{ backgroundColor: primary }}
+            aria-hidden="true"
+          />
+        )}
+      </span>
+    </button>
+  );
+}
+
+export function AppearanceCompactPalette({
+  theme,
+  activePresetId,
+  onChange,
+}: {
+  theme: AppearanceTheme;
+  activePresetId: string | null;
+  onChange: (theme: AppearanceTheme) => void;
+}) {
+  const currentMode = detectPaletteMode(theme);
+  const isCustomActive = activePresetId === null;
+  const [custom, setCustom] = useState<{ seed: string; primary: string } | null>(null);
+  const handleCustomColor = (seed: string) => {
+    const next = buildThemeFromSeed(seed, currentMode, theme);
+    // Preserve the picker position when the palette adjusts the seed's lightness.
+    setCustom({ seed, primary: next.primary });
+    onChange(next);
+  };
+
+  return (
+    <div
+      role="group"
+      aria-label="Chọn bảng màu"
+      className="grid grid-cols-4 gap-x-2 gap-y-3 p-1 @min-[20rem]/controls:grid-cols-8"
+    >
+      {CHROME_PALETTES.map((preset) => (
+        <CompactSwatch
+          key={preset.id}
+          label={preset.label}
+          primary={preset[currentMode].primary}
+          secondary={preset[currentMode].swatch.bottomRight}
+          selected={activePresetId === preset.id}
+          onSelect={() => onChange(applyChromePreset(preset.id, currentMode, theme))}
+        />
+      ))}
+      <label
+        title="Màu tùy chọn"
+        className="focus-within:outline-fg relative grid min-h-10 cursor-pointer place-items-center rounded-full focus-within:outline-2"
+      >
+        <span
+          className={cn(
+            'grid aspect-square w-full max-w-10 place-items-center rounded-full border transition-colors',
+            isCustomActive
+              ? 'border-accent bg-accent text-accent-on ring-accent ring-offset-surface ring-2 ring-offset-2'
+              : 'border-line-strong text-fg-muted hover:bg-surface-2 border-dashed',
+          )}
+        >
+          <Pipette className="size-4" aria-hidden="true" />
+        </span>
+        <input
+          type="color"
+          aria-label="Chọn màu tùy chọn"
+          value={
+            isCustomActive && custom?.primary === theme.primary ? custom.seed : theme.primary
+          }
+          onChange={(event) => handleCustomColor(event.target.value)}
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+        />
+      </label>
+    </div>
+  );
+}
 
 function Swatch({
   label,
