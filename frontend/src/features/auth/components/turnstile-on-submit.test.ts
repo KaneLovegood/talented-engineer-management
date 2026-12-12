@@ -223,7 +223,7 @@ describe('On-submit Cloudflare Turnstile across auth forms', () => {
     expect(authMocks.login).not.toHaveBeenCalled();
   });
 
-  it('executes Turnstile on valid LoginForm submit, shows progress, sends captchaToken, and resets on API error', async () => {
+  it('verifies login in the background, sends captchaToken, and resets on API error', async () => {
     onExecute = (opts) => {
       setTimeout(() => opts.callback?.('cf-token-1'), 0);
     };
@@ -248,8 +248,8 @@ describe('On-submit Cloudflare Turnstile across auth forms', () => {
 
     expect(renderMock).toHaveBeenCalledTimes(1);
     expect(capturedOptions?.execution).toBe('execute');
-    expect(capturedOptions?.appearance).toBe('execute');
-    expect(widgetWrapper?.className).toContain('min-h-[65px]');
+    expect(capturedOptions?.appearance).toBe('interaction-only');
+    expect(widgetWrapper?.className).not.toContain('min-h-[65px]');
     expect(executeMock).toHaveBeenCalledWith('widget-1');
     expect(authMocks.login).toHaveBeenCalledWith({
       captchaToken: 'cf-token-1',
@@ -274,7 +274,7 @@ describe('On-submit Cloudflare Turnstile across auth forms', () => {
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
   });
 
-  it('expands Turnstile wrapper while executing and collapses on error callback', async () => {
+  it('expands only when Turnstile requests interaction and collapses on error', async () => {
     onExecute = () => {};
 
     await act(async () => {
@@ -294,6 +294,13 @@ describe('On-submit Cloudflare Turnstile across auth forms', () => {
     });
     await flushUi();
 
+    expect(executeMock).toHaveBeenCalledTimes(1);
+    expect(widgetWrapper?.className).not.toContain('min-h-[65px]');
+    expect(authMocks.login).not.toHaveBeenCalled();
+
+    await act(async () => {
+      capturedOptions?.['before-interactive-callback']?.();
+    });
     expect(widgetWrapper?.className).toContain('min-h-[65px]');
 
     await act(async () => {
@@ -338,6 +345,7 @@ describe('On-submit Cloudflare Turnstile across auth forms', () => {
     await flushUi();
 
     expect(executeMock).toHaveBeenCalledTimes(1);
+    expect(capturedOptions?.appearance).toBe('interaction-only');
     expect(authMocks.registerStudent).toHaveBeenCalledWith(
       expect.objectContaining({
         captchaToken: 'cf-reg-token',
@@ -377,6 +385,7 @@ describe('On-submit Cloudflare Turnstile across auth forms', () => {
     await flushUi();
 
     expect(executeMock).toHaveBeenCalledTimes(1);
+    expect(capturedOptions?.appearance).toBe('interaction-only');
     expect(authMocks.verifyStudentForgotPassword).toHaveBeenCalledWith({
       captchaToken: 'cf-forgot-token',
       email: '22684551.a@student.iuh.edu.vn',
