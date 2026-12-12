@@ -29,8 +29,12 @@ const CYCLE_TYPE_LABELS: Record<LandingCycleType, string> = {
 };
 
 function getSchedule(cycle: LandingActiveCycle) {
-  if (cycle.phase === 'PAUSED') return 'Tạm dừng nhận hồ sơ';
-  if (cycle.phase === 'REVIEWING') return 'Đang xét duyệt';
+  if (cycle.phase === 'PAUSED') {
+    return 'Tạm dừng nhận hồ sơ';
+  }
+  if (cycle.phase === 'REVIEWING') {
+    return 'Đang xét duyệt';
+  }
 
   const upcoming = cycle.phase === 'UPCOMING';
   const date = new Date(upcoming ? cycle.applicationStartAt : cycle.applicationEndAt);

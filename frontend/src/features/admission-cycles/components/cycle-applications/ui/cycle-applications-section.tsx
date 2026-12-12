@@ -23,10 +23,6 @@ import {
 } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-applications-return';
 import { useCycleEvaluation } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-evaluation';
 import { useCycleOutcome } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-outcome';
-import {
-  replaceWorkspaceUrl,
-  syncWorkspaceQueryParam,
-} from '@/features/workspace-tabs/lib/sync-route-query';
 import { useCyclePaperIntake } from '@/features/admission-cycles/components/cycle-applications/hooks/use-cycle-paper-intake';
 import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import { CycleApplicationsFilterActions } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-filter-actions';
@@ -43,6 +39,10 @@ import {
   type AdmissionCycle,
   isRosterCycleType,
 } from '@/features/admission-cycles/types/admission-cycle.types';
+import {
+  replaceWorkspaceUrl,
+  syncWorkspaceQueryParam,
+} from '@/features/workspace-tabs/lib/sync-route-query';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
