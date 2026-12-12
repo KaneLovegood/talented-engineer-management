@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 
+import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
 import { notification } from '@/lib/notification';
 
 import type { DynamicResourceItem } from '../components/permission-matrix-meta';
@@ -117,6 +118,15 @@ function arePermissionMapsEqual(
   return true;
 }
 
+interface SerializedRoleDraftEntry {
+  baseline: Array<[string, RbacScope]>;
+  baselineMultiScopes: Array<[string, RbacScope[]]>;
+  draft: Array<[string, RbacScope]>;
+  roleCode: string;
+  roleName: string;
+  roleScope: RbacScope;
+}
+
 export function usePermissionMatrixState({
   selectedRoleCode,
   roleDetail,
@@ -124,6 +134,45 @@ export function usePermissionMatrixState({
   dynamicResources,
 }: UsePermissionMatrixStateOptions) {
   const [draftsByRole, setDraftsByRole] = useState<Map<string, RoleDraftEntry>>(() => new Map());
+
+  const serializedDrafts = useMemo<SerializedRoleDraftEntry[]>(() => {
+    const list: SerializedRoleDraftEntry[] = [];
+    for (const entry of draftsByRole.values()) {
+      list.push({
+        baseline: Array.from(entry.baseline.entries()),
+        baselineMultiScopes: Array.from(entry.baselineMultiScopes.entries()),
+        draft: Array.from(entry.draft.entries()),
+        roleCode: entry.roleCode,
+        roleName: entry.roleName,
+        roleScope: entry.roleScope,
+      });
+    }
+    return list;
+  }, [draftsByRole]);
+
+  useWorkspaceFormDraft<SerializedRoleDraftEntry[]>({
+    formKey: 'permissions-edit',
+    enabled: true,
+    isDirty: serializedDrafts.length > 0,
+    value: serializedDrafts,
+    onRestore: (saved) => {
+      if (!Array.isArray(saved) || saved.length === 0) {
+        return;
+      }
+      const next = new Map<string, RoleDraftEntry>();
+      for (const item of saved) {
+        next.set(item.roleCode, {
+          baseline: new Map(item.baseline),
+          baselineMultiScopes: new Map(item.baselineMultiScopes),
+          draft: new Map(item.draft),
+          roleCode: item.roleCode,
+          roleName: item.roleName,
+          roleScope: item.roleScope,
+        });
+      }
+      setDraftsByRole(next);
+    },
+  });
 
   const isActiveDetailReady = Boolean(roleDetail && roleDetail.code === selectedRoleCode);
 

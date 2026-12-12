@@ -1,7 +1,8 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useReducer, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { type PreviewFile } from '@/components/ui/file-preview-modal';
@@ -29,6 +30,7 @@ import { blockedReasonMessage } from '@/features/achievements/lib/student-applic
 import { shouldShowApplicationCriteriaPanel } from '@/features/achievements/lib/student-application-view-policy';
 import type { StudentAchievement } from '@/features/achievements/types/achievement.types';
 import { apiClient } from '@/features/auth/api/auth.api';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 import { useUiStore } from '@/stores/ui.store';
 
 export interface StudentApplicationStepperProps {
@@ -57,6 +59,7 @@ export function StudentApplicationStepper({
   onApplicationChanged,
 }: StudentApplicationStepperProps) {
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
   const setBottomNavHidden = useUiStore((s) => s.setBottomNavHidden);
 
   useEffect(() => {
@@ -64,8 +67,12 @@ export function StudentApplicationStepper({
     return () => setBottomNavHidden(false);
   }, [setBottomNavHidden]);
 
+  const urlTabParam = searchParams.get('tab');
+  const resolvedInitialTab: 'CRITERIA_INFO' | 'APPLY_STEPPER' =
+    urlTabParam === 'CRITERIA_INFO' || urlTabParam === 'APPLY_STEPPER' ? urlTabParam : initialTab;
+
   const [screen, dispatch] = useReducer(applicationScreenReducer, initialScreenState);
-  const [activeTab, setActiveTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(resolvedInitialTab);
   const [expandedCriteria, setExpandedCriteria] = useState<Record<string, boolean>>({});
   const [showFormErrors, setShowFormErrors] = useState(false);
   const [isSubmittingApplication, setIsSubmittingApplication] = useState(false);
@@ -81,14 +88,34 @@ export function StudentApplicationStepper({
   const [previewDoc, setPreviewDoc] = useState<'LETTER' | 'STUDY_PLAN'>('LETTER');
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
 
+  const prevInitialTabRef = useRef(initialTab);
   useEffect(() => {
-    if (initialTab) {
-      setActiveTab(initialTab);
+    if (prevInitialTabRef.current !== initialTab) {
+      prevInitialTabRef.current = initialTab;
+      if (initialTab) {
+        setActiveTab(initialTab);
+      }
     }
   }, [initialTab]);
 
+  useEffect(() => {
+    const rawStep = Number(searchParams.get('step'));
+    if (rawStep === 1 || rawStep === 2 || rawStep === 3 || rawStep === 4) {
+      dispatch({ step: rawStep, type: 'step' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const { applicationForm, draftRevision, message, selections, step, studyPlan, submissionMethod } =
     screen;
+
+  useEffect(() => {
+    syncWorkspaceQueryParam('tab', activeTab, 'CRITERIA_INFO');
+  }, [activeTab]);
+
+  useEffect(() => {
+    syncWorkspaceQueryParam('step', activeTab === 'APPLY_STEPPER' ? String(step) : null, '1');
+  }, [activeTab, step]);
 
   const data = useStepperData({
     achievements,

@@ -18,6 +18,7 @@ import { CycleDetailHero } from '@/features/admission-cycles/components/admissio
 import { CycleDetailInfoSection } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-info-section';
 import { CycleDetailModals } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-modals';
 import { CycleDetailTabs } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-detail-tabs';
+import { CycleStatusSelector } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-status-selector';
 import type { AppListTab } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-constants';
 import { CycleApplicationsSection } from '@/features/admission-cycles/components/cycle-applications/ui/cycle-applications-section';
 import { cn } from '@/lib/utils';
@@ -108,10 +109,14 @@ export function AdmissionCycleDetailView({
         </div>
 
         {/* Khung nội dung căn thẳng hàng với header (đồng bộ ProgramDetailView) */}
-        <div className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-10 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
+        <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 pb-10 sm:px-6 sm:pt-4 lg:px-8 lg:pb-12">
           {!vm.isEditing && (
-            <div className="flex flex-col gap-4">
-              <CycleDetailHero vm={vm} />
+            <div className="flex flex-col gap-3">
+              {/* Mobile title (BreadcrumbBack hides its nav below sm) */}
+              <h1 className="truncate text-base font-bold text-slate-900 sm:hidden dark:text-neutral-100">
+                {vm.cycle.name}
+              </h1>
+              <CycleDetailHero vm={vm} bannerOnly />
               <CycleDetailTabs
                 activeStage={effectiveStage}
                 onSelectStage={switchStage}
@@ -120,6 +125,7 @@ export function AdmissionCycleDetailView({
                 applicationsTabId={APPLICATIONS_TAB_ID}
                 overviewPanelId={OVERVIEW_PANEL_ID}
                 applicationsPanelId={APPLICATIONS_PANEL_ID}
+                rightSlot={<CycleStatusSelector vm={vm} />}
               />
             </div>
           )}

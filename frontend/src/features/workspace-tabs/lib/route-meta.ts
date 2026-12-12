@@ -110,10 +110,27 @@ const EXACT_ROUTE_META: Record<string, WorkspaceRouteMeta> = {
     iconKey: 'palette',
     formKey: null,
   },
-  '/dashboard/system-config': { title: 'Thông tin hệ thống', iconKey: 'info', formKey: null },
-  '/dashboard/seo-config': { title: 'Quản lý SEO', iconKey: 'globe', formKey: null },
+  '/dashboard/system-config/assistant': {
+    title: 'Cấu hình Trợ lý ảo',
+    iconKey: 'info',
+    formKey: 'assistant-config-edit',
+  },
+  '/dashboard/system-config': {
+    title: 'Thông tin hệ thống',
+    iconKey: 'info',
+    formKey: 'system-config-edit',
+  },
+  '/dashboard/seo-config': {
+    title: 'Quản lý SEO',
+    iconKey: 'globe',
+    formKey: 'seo-config-edit',
+  },
   '/dashboard/users': { title: 'Tài khoản', iconKey: 'users', formKey: null },
-  '/dashboard/permissions': { title: 'Cấu hình vai trò', iconKey: 'lock', formKey: null },
+  '/dashboard/permissions': {
+    title: 'Cấu hình vai trò',
+    iconKey: 'lock',
+    formKey: 'permissions-edit',
+  },
   '/dashboard/cycles': { title: 'Đợt xét tuyển', iconKey: 'calendar-range', formKey: null },
   '/dashboard/applications': { title: 'Hồ sơ xét tuyển', iconKey: 'file-user', formKey: null },
   '/dashboard/achievements/declare': {
@@ -155,11 +172,15 @@ const DYNAMIC_ROUTE_META: Array<{ pattern: RegExp; meta: WorkspaceRouteMeta }> =
   },
   {
     pattern: /^\/dashboard\/programs\/[^/]+$/,
-    meta: { title: 'Chi tiết chương trình', iconKey: 'graduation-cap', formKey: null },
+    meta: { title: 'Chi tiết chương trình', iconKey: 'graduation-cap', formKey: 'program-edit' },
   },
   {
     pattern: /^\/dashboard\/admission-cycles\/[^/]+\/edit$/,
-    meta: { title: 'Chỉnh sửa đợt xét tuyển', iconKey: 'calendar-days', formKey: null },
+    meta: {
+      title: 'Chỉnh sửa đợt xét tuyển',
+      iconKey: 'calendar-days',
+      formKey: 'admission-cycle-edit',
+    },
   },
   {
     pattern: /^\/dashboard\/admission-cycles\/[^/]+\/applications\/[^/]+$/,
@@ -171,7 +192,11 @@ const DYNAMIC_ROUTE_META: Array<{ pattern: RegExp; meta: WorkspaceRouteMeta }> =
   },
   {
     pattern: /^\/dashboard\/admission-cycles\/[^/]+$/,
-    meta: { title: 'Chi tiết đợt xét duyệt', iconKey: 'calendar-days', formKey: null },
+    meta: {
+      title: 'Chi tiết đợt xét duyệt',
+      iconKey: 'calendar-days',
+      formKey: 'admission-cycle-edit',
+    },
   },
   {
     pattern: /^\/dashboard\/achievements\/[^/]+\/edit$/,
@@ -210,11 +235,23 @@ export function resolveWorkspaceRouteMeta(href: string): WorkspaceRouteMeta {
       };
     }
     if (action === 'manage') {
-      return { title: 'Chi tiết bộ tiêu chí', iconKey: 'clipboard-list', formKey: null };
+      return {
+        title: 'Chi tiết bộ tiêu chí',
+        iconKey: 'clipboard-list',
+        formKey: 'scoring-ruleset-edit',
+      };
     }
     if (action === 'reuse') {
       return { title: 'Tái sử dụng tiêu chí', iconKey: 'clipboard-list', formKey: null };
     }
+  }
+
+  if (pathname === '/dashboard/templates' && params.get('editId')) {
+    return {
+      title: params.get('mode') === 'edit' ? 'Chỉnh sửa mẫu' : 'Chi tiết mẫu',
+      iconKey: 'file-text',
+      formKey: 'template-edit',
+    };
   }
 
   if (pathname === '/dashboard/templates/new') {

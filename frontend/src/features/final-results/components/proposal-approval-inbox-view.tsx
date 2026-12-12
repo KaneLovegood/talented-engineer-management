@@ -2,8 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ClipboardCheck, RefreshCw } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { DriveFilterDropdown, type DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
@@ -26,6 +26,7 @@ import {
   sortProposalsWithActionPriority,
 } from '@/features/final-results/lib/proposal-queue-helpers';
 import type { ProposalQueueItem } from '@/features/final-results/types/proposal-queue.types';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 import { cn } from '@/lib/utils';
 
 import { ProposalQueueGridMode } from './proposal-queue-grid-mode';
@@ -55,7 +56,15 @@ export function ProposalApprovalInboxView() {
   const queueQuery = useQuery(proposalQueueQueryOptions(true));
   const items = useMemo(() => queueQuery.data?.items ?? [], [queueQuery.data?.items]);
 
-  const [activeTab, setActiveTab] = useState<ProposalInboxTab>('ALL');
+  const searchParams = useSearchParams();
+  const rawTab = searchParams.get('tab') as ProposalInboxTab | null;
+  const [activeTab, setActiveTab] = useState<ProposalInboxTab>(
+    rawTab && ['ALL', 'PENDING', 'APPROVED'].includes(rawTab) ? rawTab : 'ALL',
+  );
+
+  useEffect(() => {
+    syncWorkspaceQueryParam('tab', activeTab, 'ALL');
+  }, [activeTab]);
   const [searchQuery, setSearchQuery] = useState('');
   const [cycleTypeFilter, setCycleTypeFilter] = useState('ALL');
   const [viewMode, setViewMode] = usePersistentViewMode();

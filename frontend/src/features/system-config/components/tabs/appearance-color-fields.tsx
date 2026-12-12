@@ -1,7 +1,6 @@
 'use client';
 
 import { Pipette, RotateCcw } from 'lucide-react';
-import { useEffect, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 
@@ -21,17 +20,17 @@ export const COLOR_SECTIONS: ColorSectionConfig[] = [
   {
     id: 'brand',
     title: 'Màu nhấn chung',
-    description: 'Nhấp vào màu ở các mũi tên chỉ hoặc trực tiếp vào vùng minh hoạ để đổi màu.',
+    description: 'Chọn ô màu hoặc nhấn trực tiếp vào vùng muốn đổi màu trong hình minh họa.',
     fields: [
       {
         key: 'primary',
         label: 'Màu chính',
-        description: 'Màu nhấn chung; màu nút, sidebar và tiêu đề được chỉnh riêng bên dưới.',
+        description: 'Màu nhấn chung cho các thành phần giao diện.',
       },
       {
         key: 'primaryHover',
         label: 'Màu khi rê chuột',
-        description: 'Màu hover cho thành phần dùng màu nhấn chung.',
+        description: 'Màu nhấn khi di chuột qua một thành phần.',
       },
       {
         key: 'primarySoft',
@@ -44,7 +43,7 @@ export const COLOR_SECTIONS: ColorSectionConfig[] = [
   {
     id: 'surface',
     title: 'Nền, chữ và đường viền',
-    description: 'Nhấp vào màu tương ứng với từng mũi tên chỉ các thành phần trên thẻ.',
+    description: 'Chọn màu nền, chữ hoặc đường viền trong thẻ minh họa.',
     fields: [
       { key: 'background', label: 'Nền trang', description: 'Canvas chung của ứng dụng.' },
       { key: 'surface', label: 'Nền thẻ', description: 'Thẻ, hộp thoại và bề mặt chính.' },
@@ -57,16 +56,16 @@ export const COLOR_SECTIONS: ColorSectionConfig[] = [
   {
     id: 'table',
     title: 'Bảng dữ liệu',
-    description: 'Nhấp vào mũi tên chỉ nền header, chữ header hoặc hàng khi rê chuột.',
+    description: 'Chỉnh màu tiêu đề bảng và màu của hàng khi di chuột.',
     fields: [
       {
         key: 'tableHeader',
-        label: 'Nền header bảng',
+        label: 'Nền tiêu đề bảng',
         description: 'Nền tiêu đề bảng trên toàn hệ thống.',
       },
       {
         key: 'tableHeaderText',
-        label: 'Chữ header bảng',
+        label: 'Chữ tiêu đề bảng',
         description: 'Chữ và biểu tượng trên tiêu đề bảng.',
       },
       {
@@ -105,9 +104,9 @@ export function ResetButton({ onClick, label }: { onClick: () => void; label: st
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="drive-outline"
       shape="pill"
-      size="sm"
+      size="pill-sm"
       onClick={onClick}
       className="gap-1.5 rounded-full px-3.5"
     >
@@ -138,31 +137,11 @@ export function CalloutColorNode({
   connectorRef,
   inputRef,
 }: CalloutColorNodeProps) {
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-    };
-  }, []);
-
   const normalizedHex = /^#[\da-f]{6}$/i.test(value) ? value.toUpperCase() : '#0B57D0';
   const iconColor =
     contrastRatio('#FFFFFF', normalizedHex) >= contrastRatio('#1F1F1F', normalizedHex)
       ? '#FFFFFF'
       : '#1F1F1F';
-
-  const handleColorInput = (nextRaw: string) => {
-    const next = nextRaw.toUpperCase();
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-    debounceTimerRef.current = setTimeout(() => {
-      onChange(next);
-    }, 150);
-  };
 
   return (
     <div
@@ -201,8 +180,7 @@ export function CalloutColorNode({
           type="color"
           aria-label={`Chọn màu ${field.label}`}
           value={normalizedHex.toLowerCase()}
-          onInput={(event) => handleColorInput(event.currentTarget.value)}
-          onChange={(event) => handleColorInput(event.target.value)}
+          onChange={(event) => onChange(event.target.value.toUpperCase())}
           className="absolute inset-0 size-full cursor-pointer opacity-0"
         />
       </label>
@@ -210,7 +188,7 @@ export function CalloutColorNode({
       <span
         ref={connectorRef}
         aria-hidden="true"
-        className={`pointer-events-none absolute top-1/2 hidden size-2 -translate-y-1/2 rounded-full transition-transform xl:block ${
+        className={`pointer-events-none absolute top-1/2 hidden size-2 -translate-y-1/2 rounded-full transition-transform @min-[52rem]/advanced:block ${
           side === 'left' ? '-right-1' : '-left-1'
         } ${isHovered ? 'bg-accent scale-125' : 'bg-line-strong'}`}
       />

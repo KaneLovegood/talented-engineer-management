@@ -44,7 +44,7 @@ export function useProgramDetailEffects({
     if (program && searchParams.get('edit') === '1' && canEditProgram && !isEditing) {
       initFormStates();
       setIsEditing(true);
-      router.replace(`/dashboard/programs/${program.id}`, { scroll: false });
+      router.replace(`/dashboard/programs/${program.id}?mode=edit`, { scroll: false });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [program, canEditProgram, searchParams]);

@@ -125,8 +125,11 @@ export function KstnLandingPage({ activeCycles, systemInfo }: KstnLandingPagePro
         />
         <BlueprintBackground>
           <main id="main-content">
-            <BlueprintHero />
-            <LatestCyclesBulletin activeCycles={activeCycles} />
+            <div className="relative isolate">
+              <div aria-hidden="true" className="landing-campus-backdrop" />
+              <BlueprintHero />
+              <LatestCyclesBulletin activeCycles={activeCycles} />
+            </div>
             <CampusEditorialSection />
             <UniversityIntroSection />
           </main>
