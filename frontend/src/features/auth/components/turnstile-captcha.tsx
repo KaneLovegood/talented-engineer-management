@@ -129,7 +129,7 @@ export const TurnstileCaptcha = forwardRef<TurnstileCaptchaRef, TurnstileCaptcha
       onError,
       onInteractiveChange,
       action,
-      appearance = 'execute',
+      appearance = 'interaction-only',
       siteKey = process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY || '0x4AAAAAAGKch0HFuc0GTc7p',
       theme = 'auto',
       className = '',
