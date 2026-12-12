@@ -62,7 +62,7 @@ afterEach(() => {
 });
 
 async function openCycles(search = '') {
-  window.history.replaceState(null, '', '/dashboard/cycles' + search);
+  window.history.replaceState(null, '', `/dashboard/cycles${search}`);
   await act(async () => {
     root.render(createElement(QueryClientProvider, { client }, createElement(CyclesView)));
   });
