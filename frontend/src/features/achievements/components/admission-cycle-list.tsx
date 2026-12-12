@@ -25,7 +25,11 @@ interface AdmissionCycleListProps {
   onSelectCycle: (cycleId: string, tab: 'CRITERIA_INFO' | 'APPLY_STEPPER') => void;
 }
 
-export function AdmissionCycleList({ applications, cycles, onSelectCycle }: AdmissionCycleListProps) {
+export function AdmissionCycleList({
+  applications,
+  cycles,
+  onSelectCycle,
+}: AdmissionCycleListProps) {
   const router = useRouter();
   const profileQuery = useQuery(myProfileQueryOptions(true));
   const isProfileComplete = Boolean(
