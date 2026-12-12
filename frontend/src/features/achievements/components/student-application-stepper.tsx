@@ -100,8 +100,8 @@ export function StudentApplicationStepper({
 
   useEffect(() => {
     const rawStep = Number(searchParams.get('step'));
-    if (Number.isInteger(rawStep) && rawStep >= 1 && rawStep <= 5) {
-      dispatch({ step: rawStep as 1 | 2 | 3 | 4 | 5, type: 'SET_STEP' });
+    if (rawStep === 1 || rawStep === 2 || rawStep === 3 || rawStep === 4) {
+      dispatch({ step: rawStep, type: 'step' });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
