@@ -55,7 +55,9 @@ export function AppearanceTab({
 
   const currentMode = detectPaletteMode(theme);
   // The default blue and the Chrome preset have different borders and row hover colors.
-  const defaultColors = (Object.keys(DEFAULT_APPEARANCE_THEME) as Array<keyof AppearanceTheme>).every(
+  const defaultColors = (
+    Object.keys(DEFAULT_APPEARANCE_THEME) as Array<keyof AppearanceTheme>
+  ).every(
     (key) =>
       key === 'fontFamily' ||
       key === 'baseFontSize' ||
@@ -64,15 +66,16 @@ export function AppearanceTab({
   const activePresetId = defaultColors ? 'chrome-blue' : detectActivePresetId(theme, currentMode);
   const paletteLabel = defaultColors
     ? 'Xanh dương mặc định'
-    : CHROME_PALETTES.find((preset) => preset.id === activePresetId)?.label ?? 'Màu tùy chọn';
+    : (CHROME_PALETTES.find((preset) => preset.id === activePresetId)?.label ?? 'Màu tùy chọn');
 
   const handleModeSwitch = (mode: PaletteMode) => {
     if (mode === currentMode) {
       return;
     }
-    const next = activePresetId === null
-      ? buildThemeFromSeed(theme.primary, mode, theme)
-      : applyChromePreset(activePresetId, mode, theme);
+    const next =
+      activePresetId === null
+        ? buildThemeFromSeed(theme.primary, mode, theme)
+        : applyChromePreset(activePresetId, mode, theme);
     setDraftTheme(next);
     onChange(next, true);
   };

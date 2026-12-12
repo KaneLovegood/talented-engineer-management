@@ -536,7 +536,9 @@ export function TemplateBuilderView() {
                 onClick={() => saveMutation.mutate()}
                 className="h-9 px-5 text-xs font-semibold shadow-xs"
               >
-                {saveMutation.isPending && <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />}
+                {saveMutation.isPending && (
+                  <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
+                )}
                 {saveMutation.isPending ? 'Đang lưu...' : isEditMode ? 'Lưu thay đổi' : 'Tạo mẫu'}
               </Button>
             </div>

@@ -250,7 +250,7 @@ export function AppearanceFontDropdown({
         id="appearance-font-dialog"
         role="dialog"
         aria-label="Chọn phông chữ"
-        className="border-line bg-surface @container/fonts animate-in fade-in-0 zoom-in-95 flex flex-col overflow-hidden rounded-2xl border py-1 shadow-xl"
+        className="border-line bg-surface animate-in fade-in-0 zoom-in-95 @container/fonts flex flex-col overflow-hidden rounded-2xl border py-1 shadow-xl"
       >
         {/* Search / Custom Font Input */}
         <div className="border-line/60 shrink-0 border-b p-2">

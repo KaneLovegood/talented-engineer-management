@@ -151,7 +151,8 @@ export function canEditTemplateInScopes({
   }
   if (publicationScope === 'SECTOR') {
     return scopes.some(
-      (s) => s.publicationScope === 'SECTOR' && s.majorCode?.toUpperCase() === majorCode.toUpperCase(),
+      (s) =>
+        s.publicationScope === 'SECTOR' && s.majorCode?.toUpperCase() === majorCode.toUpperCase(),
     );
   }
   return false;

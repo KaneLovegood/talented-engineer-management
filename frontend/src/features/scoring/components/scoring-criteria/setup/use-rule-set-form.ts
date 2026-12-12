@@ -98,7 +98,7 @@ export function useRuleSetForm({
       : !initialSourceRuleSetId && !initialLibraryTemplateId && !initialSystemTemplateId,
     isDirty: Boolean(
       (isDetailMode ? isEditing : true) &&
-        (name.trim() || description.trim() || applicableCohort.trim()),
+      (name.trim() || description.trim() || applicableCohort.trim()),
     ),
     value: {
       ruleSetId: ruleSet?.id,

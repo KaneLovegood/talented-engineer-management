@@ -69,9 +69,7 @@ export function AppearanceWorkspacePreview({
               onClick={() => setDevice(id)}
               className={cn(
                 'h-9 w-11',
-                device === id
-                  ? 'bg-accent-soft text-accent hover:bg-accent-soft'
-                  : 'text-fg-muted',
+                device === id ? 'bg-accent-soft text-accent hover:bg-accent-soft' : 'text-fg-muted',
               )}
             >
               <Icon className="size-4" aria-hidden="true" />
@@ -123,7 +121,10 @@ export function AppearanceWorkspacePreview({
                   className="grid size-8 place-items-center rounded-full"
                   style={
                     id === 'programs'
-                      ? { color: theme.sidebarActiveText, background: theme.sidebarActiveBackground }
+                      ? {
+                          color: theme.sidebarActiveText,
+                          background: theme.sidebarActiveBackground,
+                        }
                       : undefined
                   }
                 >
@@ -188,7 +189,10 @@ export function AppearanceWorkspacePreview({
         </div>
 
         <div className="border-line/70 flex items-center gap-4 border-t pt-4">
-          <span className="text-accent text-4xl leading-none font-medium tracking-tight" aria-hidden="true">
+          <span
+            className="text-accent text-4xl leading-none font-medium tracking-tight"
+            aria-hidden="true"
+          >
             Aa
           </span>
           <div className="min-w-0">

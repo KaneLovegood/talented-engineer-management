@@ -246,9 +246,7 @@ export function CriteriaTemplateForm(props: CriteriaTemplateFormProps) {
               size="sm"
               onClick={() => setShowTemplateDesigner(true)}
               title={
-                isReadOnly
-                  ? 'Xem mẫu đơn đi kèm bộ mẫu'
-                  : 'Mở trình thiết kế mẫu đơn đi kèm bộ mẫu'
+                isReadOnly ? 'Xem mẫu đơn đi kèm bộ mẫu' : 'Mở trình thiết kế mẫu đơn đi kèm bộ mẫu'
               }
               className="flex items-center gap-1.5 rounded-lg border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50"
             >

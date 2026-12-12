@@ -9,7 +9,11 @@ import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
 import { contrastRatio, DEFAULT_APPEARANCE_THEME } from '../../lib/appearance-theme';
-import type { AppearanceTheme, ColorSectionId, ToastMode } from '../../types/appearance-theme.types';
+import type {
+  AppearanceTheme,
+  ColorSectionId,
+  ToastMode,
+} from '../../types/appearance-theme.types';
 import {
   COLOR_SECTIONS,
   type ColorKey,
@@ -36,7 +40,9 @@ const SECTION_LABELS: Record<ColorSectionId, string> = {
   toast: 'Thông báo',
 };
 
-const ALL_TOAST_KEYS = Object.values(TOAST_FIELDS).flat().map((field) => field.key);
+const ALL_TOAST_KEYS = Object.values(TOAST_FIELDS)
+  .flat()
+  .map((field) => field.key);
 
 // Only flag a text/background pair being edited, never block a personal color choice.
 type ContrastPair = [ColorKey, ColorKey, string];
@@ -202,10 +208,15 @@ export function AppearanceAdvancedColors({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex-1 basis-72">
                   <h3 className="text-fg text-sm font-semibold">{current.title}</h3>
-                  <p className="text-fg-muted mt-1 text-xs leading-relaxed">{current.description}</p>
+                  <p className="text-fg-muted mt-1 text-xs leading-relaxed">
+                    {current.description}
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 @max-[17rem]/advanced:w-full @max-[17rem]/advanced:[&>button]:flex-1 @max-[17rem]/advanced:[&>button]:px-2">
-                  <ResetButton label="Đặt lại" onClick={() => applySection(DEFAULT_APPEARANCE_THEME)} />
+                  <ResetButton
+                    label="Đặt lại"
+                    onClick={() => applySection(DEFAULT_APPEARANCE_THEME)}
+                  />
                   <Button
                     type="button"
                     variant="drive-primary"

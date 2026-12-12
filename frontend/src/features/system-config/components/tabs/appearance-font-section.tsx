@@ -76,9 +76,7 @@ export function AppearanceFontSection({
       <div>
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-fg text-sm font-medium">Cỡ chữ</h3>
-          <span className="text-fg-muted text-xs tabular-nums">
-            {theme.baseFontSize} px
-          </span>
+          <span className="text-fg-muted text-xs tabular-nums">{theme.baseFontSize} px</span>
         </div>
         <div className="mx-[10%]">
           <Slider
@@ -105,7 +103,9 @@ export function AppearanceFontSection({
               aria-pressed={theme.baseFontSize === size}
               className={cn(
                 'focus-visible:outline-accent hover:bg-surface-2 flex min-h-10 cursor-pointer flex-col items-center justify-center rounded-xl text-xs tabular-nums transition-colors focus-visible:outline-2',
-                theme.baseFontSize === size ? 'text-accent bg-accent-soft/60 font-semibold' : 'text-fg-muted',
+                theme.baseFontSize === size
+                  ? 'text-accent bg-accent-soft/60 font-semibold'
+                  : 'text-fg-muted',
               )}
               onClick={() => onChange({ baseFontSize: size })}
             >

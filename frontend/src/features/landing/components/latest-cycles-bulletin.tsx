@@ -44,7 +44,8 @@ function getSchedule(cycle: LandingActiveCycle) {
 function getCycleCopy(cycle: LandingActiveCycle) {
   const { name, academicYear, majorName, programName, entryCohortCode } = cycle;
   const yearSuffix = ` (${academicYear})`;
-  const title = academicYear && name.endsWith(yearSuffix) ? name.slice(0, -yearSuffix.length) : name;
+  const title =
+    academicYear && name.endsWith(yearSuffix) ? name.slice(0, -yearSuffix.length) : name;
   const program = majorName ?? programName;
   const details = [
     CYCLE_TYPE_LABELS[cycle.type],

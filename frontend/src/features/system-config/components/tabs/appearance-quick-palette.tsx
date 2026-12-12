@@ -51,7 +51,7 @@ function CompactSwatch({
         />
         {selected && (
           <Check
-            className="text-accent-on relative size-5 rounded-full p-0.5 stroke-[3]"
+            className="text-accent-on relative size-5 rounded-full stroke-[3] p-0.5"
             style={{ backgroundColor: primary }}
             aria-hidden="true"
           />
@@ -113,9 +113,7 @@ export function AppearanceCompactPalette({
         <input
           type="color"
           aria-label="Chọn màu tùy chọn"
-          value={
-            isCustomActive && custom?.primary === theme.primary ? custom.seed : theme.primary
-          }
+          value={isCustomActive && custom?.primary === theme.primary ? custom.seed : theme.primary}
           onChange={(event) => handleCustomColor(event.target.value)}
           className="absolute inset-0 size-full cursor-pointer opacity-0"
         />

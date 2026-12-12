@@ -69,9 +69,7 @@ export function StudentApplicationStepper({
 
   const urlTabParam = searchParams.get('tab');
   const resolvedInitialTab: 'CRITERIA_INFO' | 'APPLY_STEPPER' =
-    urlTabParam === 'CRITERIA_INFO' || urlTabParam === 'APPLY_STEPPER'
-      ? urlTabParam
-      : initialTab;
+    urlTabParam === 'CRITERIA_INFO' || urlTabParam === 'APPLY_STEPPER' ? urlTabParam : initialTab;
 
   const [screen, dispatch] = useReducer(applicationScreenReducer, initialScreenState);
   const [activeTab, setActiveTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(resolvedInitialTab);
@@ -116,11 +114,7 @@ export function StudentApplicationStepper({
   }, [activeTab]);
 
   useEffect(() => {
-    syncWorkspaceQueryParam(
-      'step',
-      activeTab === 'APPLY_STEPPER' ? String(step) : null,
-      '1',
-    );
+    syncWorkspaceQueryParam('step', activeTab === 'APPLY_STEPPER' ? String(step) : null, '1');
   }, [activeTab, step]);
 
   const data = useStepperData({

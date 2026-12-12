@@ -142,10 +142,7 @@ export function CycleApplicationsSection({
   }, [appTabParam]);
 
   useEffect(() => {
-    syncWorkspaceQueryParam(
-      'tab',
-      activeCycleTab === 'CRITERIA_APPRAISAL' ? 'criteria' : null,
-    );
+    syncWorkspaceQueryParam('tab', activeCycleTab === 'CRITERIA_APPRAISAL' ? 'criteria' : null);
   }, [activeCycleTab]);
 
   useEffect(() => {

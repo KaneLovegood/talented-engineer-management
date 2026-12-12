@@ -60,7 +60,10 @@ export function AppearanceConfigView() {
       <div className="mx-auto w-full max-w-[1200px] space-y-6 px-4 pt-3 pb-8 sm:px-6 sm:pt-4 lg:pt-1 xl:px-8">
         {(query.isError || !query.data || !userId) && <AppearanceHeader />}
         {query.isError ? (
-          <div role="alert" className="bg-danger-soft text-danger space-y-3 rounded-2xl p-5 text-sm">
+          <div
+            role="alert"
+            className="bg-danger-soft text-danger space-y-3 rounded-2xl p-5 text-sm"
+          >
             <p>{getApiErrorMessage(query.error)}</p>
             <Button
               type="button"
