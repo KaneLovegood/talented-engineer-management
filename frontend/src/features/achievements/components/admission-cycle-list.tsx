@@ -2,24 +2,17 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, ChevronRight, Clock } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useMemo } from 'react';
 
-import { BackButton } from '@/components/ui/back-button';
-import { ApplicationSkeleton } from '@/components/ui/skeleton';
 import { AdmissionCycleStatusCell } from '@/features/achievements/components/admission-cycle-list-cells';
 import { AdmissionCyclesEmptyState } from '@/features/achievements/components/admission-cycles-empty-state';
-import { StudentApplicationStepper } from '@/features/achievements/components/student-application-stepper';
-import {
-  admissionCyclesQueryOptions,
-  myApplicationsQueryOptions,
-} from '@/features/achievements/hooks/achievements.queries';
 import {
   blockedReasonMessage,
   deriveStudentApplicationState,
 } from '@/features/achievements/lib/student-application-state';
 import type {
-  StudentAchievement,
+  ActiveCycle,
   StudentApplication,
 } from '@/features/achievements/types/achievement.types';
 import { IntakePausedBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
@@ -27,26 +20,13 @@ import { myProfileQueryOptions } from '@/features/programs/hooks/programs.querie
 import { cn } from '@/lib/utils';
 
 interface AdmissionCycleListProps {
-  achievements: StudentAchievement[];
-  backButton?: React.ReactNode;
-  onApplicationChanged: () => Promise<void>;
-  selectedCycleId?: string | null;
-  onSelectCycleId?: (id: string | null) => void;
+  applications: StudentApplication[];
+  cycles: ActiveCycle[];
+  onSelectCycle: (cycleId: string, tab: 'CRITERIA_INFO' | 'APPLY_STEPPER') => void;
 }
 
-export function AdmissionCycleList({
-  achievements,
-  backButton,
-  onApplicationChanged,
-  selectedCycleId: externalSelectedCycleId,
-  onSelectCycleId,
-}: AdmissionCycleListProps) {
+export function AdmissionCycleList({ applications, cycles, onSelectCycle }: AdmissionCycleListProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const cycleIdParam = searchParams.get('cycleId');
-
-  const cyclesQuery = useQuery(admissionCyclesQueryOptions());
-  const applicationsQuery = useQuery(myApplicationsQueryOptions());
   const profileQuery = useQuery(myProfileQueryOptions(true));
   const isProfileComplete = Boolean(
     profileQuery.data?.phone?.trim() &&
@@ -54,25 +34,6 @@ export function AdmissionCycleList({
     profileQuery.data?.className?.trim(),
   );
 
-  const [internalSelectedCycleId, setInternalSelectedCycleId] = useState<string | null>(
-    cycleIdParam,
-  );
-  const selectedCycleId =
-    externalSelectedCycleId !== undefined ? externalSelectedCycleId : internalSelectedCycleId;
-  const setSelectedCycleId = onSelectCycleId ?? setInternalSelectedCycleId;
-
-  const [initialStepperTab, setInitialStepperTab] = useState<'CRITERIA_INFO' | 'APPLY_STEPPER'>(
-    'APPLY_STEPPER',
-  );
-
-  useEffect(() => {
-    if (cycleIdParam) {
-      setSelectedCycleId(cycleIdParam);
-    }
-  }, [cycleIdParam]);
-
-  const cycles = cyclesQuery.data ?? [];
-  const applications = applicationsQuery.data ?? [];
   // A cycle can hold several attempts. The card always shows the current one,
   // which is the highest attempt number, never whichever arrived last.
   const currentApplicationByCycleId = useMemo(() => {
@@ -88,36 +49,10 @@ export function AdmissionCycleList({
 
   const now = Date.now();
 
-  if (cyclesQuery.isLoading) {
-    return <ApplicationSkeleton />;
-  }
-
-  // 1. Khi đang chọn xem chi tiết / nộp hồ sơ đợt xét tuyển -> Hiển thị toàn trang
-  if (selectedCycleId) {
-    return (
-      <StudentApplicationStepper
-        cycleId={selectedCycleId}
-        achievements={achievements}
-        initialTab={initialStepperTab}
-        backButton={
-          backButton ?? (
-            <BackButton
-              onClick={() => setSelectedCycleId(null)}
-              title="Quay lại danh sách đợt xét tuyển"
-            />
-          )
-        }
-        onApplicationChanged={onApplicationChanged}
-      />
-    );
-  }
-
-  // 2. Khi không có đợt xét tuyển nào
   if (cycles.length === 0) {
     return <AdmissionCyclesEmptyState />;
   }
 
-  // 3. Khi có danh sách đợt xét tuyển: hiển thị dạng bảng danh sách chuẩn
   return (
     <div className="space-y-4">
       {/* Desktop Table View */}
@@ -180,8 +115,7 @@ export function AdmissionCycleList({
                     );
                     return;
                   }
-                  setSelectedCycleId(cycle.id);
-                  setInitialStepperTab(entryTab);
+                  onSelectCycle(cycle.id, entryTab);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 };
 
@@ -306,8 +240,7 @@ export function AdmissionCycleList({
               );
               return;
             }
-            setSelectedCycleId(cycle.id);
-            setInitialStepperTab(entryTab);
+            onSelectCycle(cycle.id, entryTab);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           };
 
