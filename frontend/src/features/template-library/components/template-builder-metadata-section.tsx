@@ -14,6 +14,7 @@ interface TemplateBuilderMetadataSectionProps {
   onDescriptionChange: (value: string) => void;
   onNameChange: (value: string) => void;
   onScopeChange: (value: string) => void;
+  readOnly?: boolean;
   scopes: Scope[];
   scopeValue: string;
 }
@@ -34,11 +35,12 @@ export function TemplateBuilderMetadataSection({
   onDescriptionChange,
   onNameChange,
   onScopeChange,
+  readOnly = false,
   scopes,
   scopeValue,
 }: TemplateBuilderMetadataSectionProps) {
   return (
-    <div>
+    <fieldset disabled={readOnly} className="min-w-0 border-0 p-0">
       {/* Hero Title Underline Input — đồng bộ Tạo đợt xét tuyển */}
       <div className="border-b border-slate-200/80 pb-5 dark:border-neutral-800">
         <label htmlFor="template-builder-name" className="sr-only">
@@ -77,13 +79,15 @@ export function TemplateBuilderMetadataSection({
           </div>
 
           <div className="min-w-0 md:col-span-9">
-            <TemplateScopeSelector
-              isLoading={isLoadingScopes}
-              isSystemAdmin={isSystemAdmin}
-              scopes={scopes}
-              value={scopeValue}
-              onChange={onScopeChange}
-            />
+            <div className={readOnly ? 'pointer-events-none opacity-80' : undefined}>
+              <TemplateScopeSelector
+                isLoading={isLoadingScopes}
+                isSystemAdmin={isSystemAdmin}
+                scopes={scopes}
+                value={scopeValue}
+                onChange={onScopeChange}
+              />
+            </div>
           </div>
         </section>
 
@@ -113,6 +117,6 @@ export function TemplateBuilderMetadataSection({
           </div>
         </section>
       </div>
-    </div>
+    </fieldset>
   );
 }

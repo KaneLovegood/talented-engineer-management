@@ -1,8 +1,8 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams, useRouter } from 'next/navigation';
-import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   getReviewerApplicationsPage,
@@ -35,12 +35,15 @@ import {
   programsQueryOptions,
 } from '@/features/programs/hooks/programs.queries';
 import { scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
+import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 import { notification } from '@/lib/notification';
 import { toLocalDatetimeString } from '@/lib/utils';
 
 export function useAdmissionCycleDetail(initialEditMode = false) {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const cycleId = (params?.cycleId as string) || '';
 
@@ -134,7 +137,9 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
         user.majorCodes.includes(program.majorCode)));
 
   // Form state cho chế độ chỉnh sửa
-  const [isEditing, setIsEditing] = useState(initialEditMode);
+  const [isEditing, setIsEditingRaw] = useState(
+    () => initialEditMode || searchParams.get('mode') === 'edit',
+  );
   const hasInitializedRef = useRef(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -147,6 +152,66 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
   const [status, setStatus] = useState<AdmissionCycleStatus>('DRAFT');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+
+  const { clearDraft, restoredFromDraft } = useWorkspaceFormDraft<{
+    allowPaperSubmission: boolean;
+    cycleId: string;
+    description: string;
+    eligibleUniversityYear: string;
+    endDate: string;
+    name: string;
+    quota: string;
+    replacementReason: string;
+    scoringRuleSetVersionId: string;
+    startDate: string;
+    status: AdmissionCycleStatus;
+  }>({
+    formKey: 'admission-cycle-edit',
+    enabled: isEditing && Boolean(cycleId),
+    isDirty: Boolean(isEditing && name.trim()),
+    value: {
+      allowPaperSubmission,
+      cycleId,
+      description,
+      eligibleUniversityYear,
+      endDate,
+      name,
+      quota,
+      replacementReason,
+      scoringRuleSetVersionId,
+      startDate,
+      status,
+    },
+    onRestore: (draft) => {
+      if (draft.cycleId !== cycleId) {
+        return;
+      }
+      hasInitializedRef.current = true;
+      setName(draft.name);
+      setDescription(draft.description);
+      setQuota(draft.quota);
+      setEligibleUniversityYear(draft.eligibleUniversityYear);
+      setAllowPaperSubmission(draft.allowPaperSubmission);
+      setScoringRuleSetVersionId(draft.scoringRuleSetVersionId);
+      setReplacementReason(draft.replacementReason);
+      setStatus(draft.status);
+      setStartDate(draft.startDate);
+      setEndDate(draft.endDate);
+    },
+  });
+
+  const setIsEditing = useCallback(
+    (next: boolean) => {
+      setIsEditingRaw(next);
+      if (!initialEditMode) {
+        syncWorkspaceQueryParam('mode', next ? 'edit' : null);
+      }
+      if (!next) {
+        clearDraft();
+      }
+    },
+    [clearDraft, initialEditMode],
+  );
 
   const syncFormFromCycle = (source: NonNullable<typeof cycle>) => {
     setName(source.name);
@@ -168,11 +233,11 @@ export function useAdmissionCycleDetail(initialEditMode = false) {
   };
 
   useEffect(() => {
-    if (cycle && (!hasInitializedRef.current || !isEditing)) {
+    if (cycle && (!hasInitializedRef.current || (!isEditing && !restoredFromDraft))) {
       hasInitializedRef.current = true;
       syncFormFromCycle(cycle);
     }
-  }, [cycle, isEditing]);
+  }, [cycle, isEditing, restoredFromDraft]);
 
   const activeCriteriaVersion = useMemo(
     () => availableScoringVersions.find((v) => v.id === cycle?.scoringRuleSetVersionId),

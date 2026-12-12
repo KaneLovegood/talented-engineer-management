@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 import { usePersistentViewMode } from '@/components/ui/view-mode-switch';
@@ -20,6 +21,7 @@ import {
   ROLE_LABELS,
 } from '@/features/users/lib/profile-role-meta';
 import type { User } from '@/features/users/types/users.types';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
 
@@ -61,11 +63,19 @@ export function useUsersManagementView() {
   const defaultFaculty = isAllScopeUser ? 'ALL' : (user?.facultyCodes?.[0] ?? 'FIT');
   const defaultMajor = isAllScopeUser ? 'ALL' : (user?.majorCodes?.[0] ?? 'SE');
 
+  const searchParams = useSearchParams();
+  const rawStatus = searchParams.get('status') as UserStatusTab | null;
   const [search, setSearch] = useState('');
   const [selectedRole, setSelectedRole] = useState<RoleCode | 'ALL'>(defaultRole);
   const [selectedFaculty, setSelectedFaculty] = useState<string>(defaultFaculty);
   const [selectedMajor, setSelectedMajor] = useState<string>(defaultMajor);
-  const [selectedStatus, setSelectedStatus] = useState<UserStatusTab>('ALL');
+  const [selectedStatus, setSelectedStatus] = useState<UserStatusTab>(
+    rawStatus && ['ALL', 'ACTIVE', 'DISABLED'].includes(rawStatus) ? rawStatus : 'ALL',
+  );
+
+  useEffect(() => {
+    syncWorkspaceQueryParam('status', selectedStatus, 'ALL');
+  }, [selectedStatus]);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 

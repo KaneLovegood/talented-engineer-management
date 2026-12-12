@@ -12,15 +12,19 @@ import {
 import { getStudyPlanPreviewProps } from '@/features/achievements/utils/study-plan-sample';
 
 interface StudyPlanTemplateCanvasProps {
+  heading: React.ReactNode;
   config: StudyPlanTemplateConfig;
   onChangeConfig: (cfg: StudyPlanTemplateConfig) => void;
   onReset: () => void;
+  readOnly?: boolean;
 }
 
 export function StudyPlanTemplateCanvas({
+  heading,
   config,
   onChangeConfig,
   onReset,
+  readOnly = false,
 }: StudyPlanTemplateCanvasProps) {
   const paperContainerRef = useRef<HTMLDivElement>(null);
   const [isPreviewWithSample, setIsPreviewWithSample] = useState(false);
@@ -60,77 +64,78 @@ export function StudyPlanTemplateCanvas({
   };
 
   return (
-    <div className="flex flex-col items-start gap-6 lg:flex-row">
-      {/* 1. Vùng hiển thị văn bản A4 ở giữa */}
-      <div
-        ref={paperContainerRef}
-        className="flex min-w-0 flex-1 justify-center overflow-x-auto rounded-2xl bg-slate-200/60 p-4 sm:p-8 dark:bg-neutral-900/60"
-      >
-        <div className="kstn-paper-light min-h-[1050px] w-full max-w-[850px] rounded-sm border border-slate-300 bg-white p-6 shadow-xl sm:p-12">
-          <StudyPlanDocument
-            {...studyPlanPreviewProps}
-            editable
-            onTemplateConfigChange={onChangeConfig}
-          />
+    <div className="w-full min-w-0 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {heading}
+        <div
+          role="group"
+          aria-label="Bộ công cụ"
+          className="flex flex-wrap items-center gap-1 sm:gap-2"
+        >
+          <Button
+            type="button"
+            variant={isPreviewWithSample ? 'drive-tonal' : 'drive-outline'}
+            shape="pill"
+            size="pill-sm"
+            aria-pressed={isPreviewWithSample}
+            className="h-10 min-w-36 px-3"
+            onClick={() => setIsPreviewWithSample((prev) => !prev)}
+          >
+            <Sparkles className="size-3.5" aria-hidden="true" />
+            {isPreviewWithSample ? 'Tắt dữ liệu mẫu' : 'Điền dữ liệu mẫu'}
+          </Button>
+
+          {!readOnly && (
+            <>
+              <Button
+                type="button"
+                variant="drive-outline"
+                shape="pill"
+                size="pill-sm"
+                aria-label="Thêm cột bảng kế hoạch"
+                className="h-10 px-2 sm:px-3"
+                onClick={handleAddColumn}
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                Thêm cột
+              </Button>
+              <Button
+                type="button"
+                variant="drive-ghost"
+                shape="pill"
+                size="pill-sm"
+                className="text-fg-muted h-10 px-2 sm:px-3"
+                onClick={onReset}
+              >
+                <RotateCcw className="size-3.5" aria-hidden="true" />
+                Khôi phục
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
-      {/* 2. Bộ công cụ bên phải */}
-      <aside className="w-full shrink-0 space-y-4 lg:w-72">
-        <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-4.5 shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-neutral-800">
-            <div className="flex items-center gap-2">
-              <PenTool className="text-drive-blue size-4 dark:text-blue-300" />
-              <h3 className="text-xs font-bold tracking-wide text-slate-900 uppercase dark:text-neutral-100">
-                Bộ công cụ
-              </h3>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onReset}
-              className="h-7 text-xs text-slate-500 hover:text-slate-800 dark:text-neutral-400"
-            >
-              <RotateCcw className="mr-1 size-3.5" /> Khôi phục
-            </Button>
-          </div>
+      {!readOnly && (
+        <p className="flex items-start gap-2 text-xs text-slate-600 dark:text-neutral-400">
+          <PenTool
+            className="text-drive-blue size-4 shrink-0 dark:text-blue-300"
+            aria-hidden="true"
+          />
+          Nhấn vào tiêu đề, nhãn, mục tiêu hoặc lời cam kết trên mẫu để chỉnh sửa trực tiếp.
+        </p>
+      )}
 
-          <div className="bg-drive-blue-container/35 space-y-1.5 rounded-xl border border-blue-200/60 p-3 text-xs text-slate-800 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-100">
-            <p className="font-semibold">Chỉnh sửa trực tiếp trên văn bản</p>
-            <p className="text-[11px] leading-relaxed text-slate-600 dark:text-blue-200/80">
-              Nhấn vào bất kỳ dòng chữ nào trên tờ A4 (tiêu đề, nhãn năm học, mục tiêu, lời cam kết)
-              để chỉnh sửa trực tiếp.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Button
-              type="button"
-              variant={isPreviewWithSample ? 'drive-tonal' : 'drive-outline'}
-              shape="pill"
-              size="sm"
-              aria-pressed={isPreviewWithSample}
-              className="h-9 w-full justify-center text-xs font-semibold"
-              onClick={() => setIsPreviewWithSample((prev) => !prev)}
-            >
-              <Sparkles className="mr-1 size-3.5" aria-hidden="true" />
-              {isPreviewWithSample ? 'Tắt dữ liệu mẫu' : 'Điền dữ liệu mẫu'}
-            </Button>
-
-            <Button
-              type="button"
-              variant="drive-outline"
-              shape="pill"
-              size="sm"
-              className="h-9 w-full justify-center text-xs font-semibold"
-              onClick={handleAddColumn}
-            >
-              <Plus className="mr-1 size-3.5" /> Thêm cột bảng kế hoạch
-            </Button>
-          </div>
-        </div>
-      </aside>
+      <div
+        ref={paperContainerRef}
+        className="rounded-2xl bg-slate-200/60 sm:p-4 lg:p-6 dark:bg-neutral-900/60"
+      >
+        <StudyPlanDocument
+          {...studyPlanPreviewProps}
+          fullWidth
+          editable={!readOnly}
+          onTemplateConfigChange={readOnly ? undefined : onChangeConfig}
+        />
+      </div>
     </div>
   );
 }

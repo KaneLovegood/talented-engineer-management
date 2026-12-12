@@ -8,6 +8,7 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 
 import { getWorkspaceIcon, hasActiveDraftForTab } from '../lib/route-meta';
+import { syncCurrentWindowHrefToActiveTab } from '../lib/sync-route-query';
 import { MAX_WORKSPACE_TABS, type WorkspaceTab } from '../types';
 import { useWorkspaceTabsStore } from '../workspace-tabs.store';
 
@@ -40,6 +41,10 @@ export function WorkspaceTabBar({ homeHref }: WorkspaceTabBarProps) {
   const draggedIndex = draggedTabId ? tabs.findIndex((tab) => tab.id === draggedTabId) : -1;
 
   const handleActivate = (tab: WorkspaceTab) => {
+    if (tab.id === activeTabId) {
+      return;
+    }
+    syncCurrentWindowHrefToActiveTab();
     const href = activateTab(tab.id);
     if (href) {
       router.push(href);
@@ -68,6 +73,7 @@ export function WorkspaceTabBar({ homeHref }: WorkspaceTabBarProps) {
     if (isMaxTabs) {
       return;
     }
+    syncCurrentWindowHrefToActiveTab();
     const created = openNewTab(homeHref, { activate: true, insertAfterActive: false });
     if (created) {
       router.push(homeHref);

@@ -2,8 +2,8 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, Search, Trash2, X } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import React, { useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
@@ -21,6 +21,7 @@ import { useNotifications } from '@/features/notifications/hooks/use-notificatio
 import { useNotificationsStore } from '@/features/notifications/stores/notifications.store';
 import type { NotificationResponse } from '@/features/notifications/types/notifications.types';
 import { listProgramClasses } from '@/features/programs/api/programs.api';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 import { notification as toast } from '@/lib/notification';
 import { cn } from '@/lib/utils';
 
@@ -40,7 +41,15 @@ export function NotificationsListView() {
   const deleteNotificationStore = useNotificationsStore((state) => state.deleteNotification);
   const deleteAllStore = useNotificationsStore((state) => state.deleteAllNotifications);
 
-  const [filterTab, setFilterTab] = useState<FilterTab>('ALL');
+  const searchParams = useSearchParams();
+  const rawTab = searchParams.get('tab') as FilterTab | null;
+  const [filterTab, setFilterTab] = useState<FilterTab>(
+    rawTab && ['ALL', 'UNREAD', 'READ'].includes(rawTab) ? rawTab : 'ALL',
+  );
+
+  useEffect(() => {
+    syncWorkspaceQueryParam('tab', filterTab, 'ALL');
+  }, [filterTab]);
   const [searchTerm, setSearchTerm] = useState('');
   const [isDeletingAll, setIsDeletingAll] = useState(false);
   const [isDeleteAllModalOpen, setIsDeleteAllModalOpen] = useState(false);

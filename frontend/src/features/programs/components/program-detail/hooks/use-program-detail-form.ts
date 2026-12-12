@@ -1,9 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useCallback, useMemo, useState } from 'react';
 
 import type { ProgramClass } from '@/features/programs/types/programs.types';
 import { deriveProgramSuggestions } from '@/features/programs/utils/program-sync-suggestions';
+import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 
 interface UseProgramDetailFormArgs {
   classes: ProgramClass[];
@@ -21,7 +24,8 @@ export function useProgramDetailForm({
   majors,
   program,
 }: UseProgramDetailFormArgs) {
-  const [isEditing, setIsEditing] = useState(false);
+  const searchParams = useSearchParams();
+  const [isEditing, setIsEditingRaw] = useState(() => searchParams.get('mode') === 'edit');
 
   // Editable Form States
   const [name, setName] = useState('');
@@ -35,6 +39,55 @@ export function useProgramDetailForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [isSyncingClasses, setIsSyncingClasses] = useState(false);
   const [isConfirmSaveModalOpen, setIsConfirmSaveModalOpen] = useState(false);
+
+  const programId = program?.id ?? '';
+  const { clearDraft } = useWorkspaceFormDraft<{
+    code: string;
+    description: string;
+    entryCohortNumber: string;
+    name: string;
+    programId: string;
+    selectedFacultyCode: string;
+    selectedMajorCode: string;
+    talentedEngineerYear: string;
+  }>({
+    formKey: 'program-edit',
+    enabled: isEditing && Boolean(programId),
+    isDirty: Boolean(isEditing && (name.trim() || code.trim())),
+    value: {
+      code,
+      description,
+      entryCohortNumber,
+      name,
+      programId,
+      selectedFacultyCode,
+      selectedMajorCode,
+      talentedEngineerYear,
+    },
+    onRestore: (draft) => {
+      if (draft.programId !== programId) {
+        return;
+      }
+      setName(draft.name);
+      setCode(draft.code);
+      setEntryCohortNumber(draft.entryCohortNumber);
+      setTalentedEngineerYear(draft.talentedEngineerYear);
+      setDescription(draft.description);
+      setSelectedFacultyCode(draft.selectedFacultyCode);
+      setSelectedMajorCode(draft.selectedMajorCode);
+    },
+  });
+
+  const setIsEditing = useCallback(
+    (next: boolean) => {
+      setIsEditingRaw(next);
+      syncWorkspaceQueryParam('mode', next ? 'edit' : null);
+      if (!next) {
+        clearDraft();
+      }
+    },
+    [clearDraft],
+  );
 
   // Initialize form states when entering edit mode or when program loads
   const initFormStates = () => {

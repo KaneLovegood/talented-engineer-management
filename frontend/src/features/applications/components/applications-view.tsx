@@ -19,6 +19,7 @@ import { WorkspaceTabs } from '@/features/applications/components/reviewer-works
 import { StudentApplicationsView } from '@/features/applications/components/student-applications-view';
 import { DashboardSession } from '@/features/auth/components/dashboard-session';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
+import { replaceWorkspaceUrl } from '@/features/workspace-tabs/lib/sync-route-query';
 
 // Workspace duyệt hồ sơ của cán bộ (đã tách logic ra hooks/lib/ui trong
 // ./reviewer-workspace). Component này chỉ điều phối + render khung.
@@ -44,7 +45,7 @@ function ApplicationsContent() {
       if (url.searchParams.has('id') || url.searchParams.has('appId')) {
         url.searchParams.delete('id');
         url.searchParams.delete('appId');
-        window.history.replaceState(null, '', url.pathname + (url.search ? url.search : ''));
+        replaceWorkspaceUrl(url.pathname + (url.search ? url.search : ''));
       }
     }
   };

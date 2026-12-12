@@ -1,9 +1,9 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { LoaderCircle } from 'lucide-react';
+import { Edit3, LoaderCircle } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
@@ -28,6 +28,7 @@ import {
 import { CriteriaTemplateForm } from '@/features/template-library/components/criteria-template-form';
 import { StudyPlanTemplateCanvas } from '@/features/template-library/components/study-plan-template-canvas';
 import {
+  canEditTemplateInScopes,
   type TemplateBuilderDraft,
   TYPE_INFO,
 } from '@/features/template-library/components/template-builder.types';
@@ -36,19 +37,30 @@ import { useTemplateBuilderScope } from '@/features/template-library/hooks/use-t
 import { useTemplateBuilderSource } from '@/features/template-library/hooks/use-template-builder-source';
 import type { TemplateLibraryType } from '@/features/template-library/types/template-library.types';
 import { useWorkspaceFormDraft } from '@/features/workspace-tabs/hooks/use-workspace-form-draft';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 import { notification, notifyApiError } from '@/lib/notification';
 
 export function TemplateBuilderView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const { user, isSystemAdmin, canCreate, canUpdate } = useRbac();
+  const { user, isSystemAdmin, canRead, canCreate, canUpdate } = useRbac();
   const type = searchParams.get('type') as TemplateLibraryType;
   const sourceId = searchParams.get('sourceId');
   const editId = searchParams.get('editId');
+  const modeParam = searchParams.get('mode');
   const isEditMode = Boolean(editId);
-  const hasBuilderPermission = isEditMode ? canUpdate('CRITERIA') : canCreate('CRITERIA');
+  const [isEditingExisting, setIsEditingExisting] = useState(
+    () => !isEditMode || modeParam === 'edit',
+  );
+  const hasBuilderPermission = isEditMode ? canRead('CRITERIA') : canCreate('CRITERIA');
   const validType = type in TYPE_INFO;
+
+  useEffect(() => {
+    if (isEditMode) {
+      setIsEditingExisting(modeParam === 'edit');
+    }
+  }, [isEditMode, modeParam]);
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -82,11 +94,14 @@ export function TemplateBuilderView() {
       validType,
     });
 
-  const { clearDraft, restoredFromDraft } = useWorkspaceFormDraft<TemplateBuilderDraft>({
-    formKey: 'template-create',
-    enabled: validType && hasBuilderPermission && !isEditMode,
+  const { clearDraft, restoredFromDraft } = useWorkspaceFormDraft<
+    TemplateBuilderDraft & { editId?: string | null }
+  >({
+    formKey: isEditMode ? 'template-edit' : 'template-create',
+    enabled: validType && hasBuilderPermission && (!isEditMode || isEditingExisting),
     isDirty: Boolean(name.trim() || description.trim() || scopeValue || criteria.length > 0),
     value: {
+      editId: editId ?? null,
       templateType: type,
       name,
       description,
@@ -102,6 +117,9 @@ export function TemplateBuilderView() {
     },
     onRestore: (draft) => {
       if (draft.templateType !== type) {
+        return;
+      }
+      if (isEditMode && draft.editId !== editId) {
         return;
       }
       if (draft.name !== undefined) {
@@ -183,8 +201,31 @@ export function TemplateBuilderView() {
     },
   });
 
+  const canEditCurrentTemplate =
+    !isEditMode ||
+    canEditTemplateInScopes({
+      canUpdateCriteria: canUpdate('CRITERIA'),
+      isSystemAdmin,
+      majorCode,
+      managingDepartment,
+      publicationScope,
+      scopes,
+    });
+  const isReadOnly = isEditMode && (!canEditCurrentTemplate || !isEditingExisting);
+
+  const handleEnterEditMode = () => {
+    if (!canEditCurrentTemplate) {
+      return;
+    }
+    setIsEditingExisting(true);
+    syncWorkspaceQueryParam('mode', 'edit');
+  };
+
   const saveMutation = useMutation({
     mutationFn: () => {
+      if (isReadOnly) {
+        throw new Error('Bạn chỉ có quyền xem mẫu này.');
+      }
       if (!validType) {
         throw new Error('Loại mẫu không hợp lệ.');
       }
@@ -267,6 +308,7 @@ export function TemplateBuilderView() {
   });
 
   const canSave = Boolean(
+    !isReadOnly &&
     validType &&
     name.trim() &&
     (isEditMode
@@ -279,16 +321,19 @@ export function TemplateBuilderView() {
 
   const admissionCanvasHost = useMemo(
     () => ({
-      editable: true,
+      editable: !isReadOnly,
       initialBlocks: admissionBlocks,
       onBlocksChange: setAdmissionBlocks,
       onSave: async (blocks: CanvasDocumentBlock[]) => {
+        if (isReadOnly) {
+          return;
+        }
         setAdmissionBlocks(blocks);
         notification.success('Đã cập nhật bố cục trên trang giấy.');
       },
-      readOnlyHint: '',
+      readOnlyHint: isReadOnly ? 'Bạn chỉ có quyền xem mẫu này.' : '',
     }),
-    [admissionBlocks],
+    [admissionBlocks, isReadOnly],
   );
 
   const handleCancel = () => {
@@ -319,6 +364,14 @@ export function TemplateBuilderView() {
   }
 
   const { title, description: typeDesc } = TYPE_INFO[type];
+  const contentHeading = (
+    <div className="min-w-0 flex-1 basis-80">
+      <h2 className="text-sm font-semibold text-slate-900 dark:text-neutral-100">
+        {type === 'ADMISSION_FORM' ? 'Nội dung mẫu đơn xét tuyển' : 'Nội dung mẫu kế hoạch học tập'}
+      </h2>
+      <p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">{typeDesc}</p>
+    </div>
+  );
 
   return (
     <DriveSheetMain>
@@ -329,35 +382,55 @@ export function TemplateBuilderView() {
             <BreadcrumbBack
               href="/dashboard/templates"
               parentLabel="Thư viện mẫu"
-              currentLabel={isEditMode ? `Chỉnh sửa ${title.toLowerCase()}` : title}
+              currentLabel={
+                isEditMode
+                  ? name.trim() || (isReadOnly ? title : `Chỉnh sửa ${title.toLowerCase()}`)
+                  : title
+              }
               backLabel="Quay lại thư viện mẫu"
             />
 
-            <div className="flex shrink-0 items-center gap-2">
-              <Button
-                type="button"
-                variant="drive-outline"
-                shape="pill"
-                disabled={saveMutation.isPending}
-                onClick={handleCancel}
-                className="h-9 px-4 text-xs font-semibold sm:h-10 sm:px-5 sm:text-sm"
-              >
-                Hủy
-              </Button>
-              <Button
-                type="button"
-                variant="drive-primary"
-                shape="pill"
-                disabled={!canSave}
-                onClick={() => saveMutation.mutate()}
-                className="h-9 px-4 text-xs font-semibold shadow-xs sm:h-10 sm:px-6 sm:text-sm"
-              >
-                {saveMutation.isPending && (
-                  <LoaderCircle className="mr-1.5 size-3.5 animate-spin sm:mr-2 sm:size-4" />
-                )}
-                {saveMutation.isPending ? 'Đang lưu...' : isEditMode ? 'Lưu thay đổi' : 'Tạo mẫu'}
-              </Button>
-            </div>
+            {isReadOnly ? (
+              canEditCurrentTemplate ? (
+                <Button
+                  type="button"
+                  variant="drive-outline-accent"
+                  shape="pill"
+                  size="pill"
+                  onClick={handleEnterEditMode}
+                  className="gap-1.5 px-4 sm:px-5"
+                >
+                  <Edit3 className="size-3.5 sm:size-4" aria-hidden="true" />
+                  <span>Chỉnh sửa</span>
+                </Button>
+              ) : null
+            ) : (
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  type="button"
+                  variant="drive-outline"
+                  shape="pill"
+                  disabled={saveMutation.isPending}
+                  onClick={handleCancel}
+                  className="h-9 px-4 text-xs font-semibold sm:h-10 sm:px-5 sm:text-sm"
+                >
+                  Hủy
+                </Button>
+                <Button
+                  type="button"
+                  variant="drive-primary"
+                  shape="pill"
+                  disabled={!canSave}
+                  onClick={() => saveMutation.mutate()}
+                  className="h-9 px-4 text-xs font-semibold shadow-xs sm:h-10 sm:px-6 sm:text-sm"
+                >
+                  {saveMutation.isPending && (
+                    <LoaderCircle className="mr-1.5 size-3.5 animate-spin sm:mr-2 sm:size-4" />
+                  )}
+                  {saveMutation.isPending ? 'Đang lưu...' : isEditMode ? 'Lưu thay đổi' : 'Tạo mẫu'}
+                </Button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -385,9 +458,10 @@ export function TemplateBuilderView() {
                 setPublicationScope={setPublicationScope}
                 faculties={faculties}
                 majors={majors}
-                isReadOnlyFaculty={isFacultyOnly || isMajorOnly}
-                isReadOnlyMajor={isMajorOnly}
-                isReadOnlyScope={isFacultyOnly || isMajorOnly}
+                isReadOnly={isReadOnly}
+                isReadOnlyFaculty={isReadOnly || isFacultyOnly || isMajorOnly}
+                isReadOnlyMajor={isReadOnly || isMajorOnly}
+                isReadOnlyScope={isReadOnly || isFacultyOnly || isMajorOnly}
                 criteria={criteria}
                 setCriteria={setCriteria}
               />
@@ -417,27 +491,24 @@ export function TemplateBuilderView() {
                 onDescriptionChange={setDescription}
                 onNameChange={setName}
                 onScopeChange={setScopeValue}
+                readOnly={isReadOnly}
                 scopes={scopes}
                 scopeValue={scopeValue}
               />
 
               <section className="border-t border-slate-200/80 pt-5 dark:border-neutral-800">
-                <div className="mb-4">
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-neutral-100">
-                    {type === 'ADMISSION_FORM'
-                      ? 'Nội dung mẫu đơn xét tuyển'
-                      : 'Nội dung mẫu kế hoạch học tập'}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-neutral-400">{typeDesc}</p>
-                </div>
-
                 {type === 'ADMISSION_FORM' ? (
-                  <ApplicationFormCanvas host={admissionCanvasHost} />
+                  <>
+                    <div className="mb-4">{contentHeading}</div>
+                    <ApplicationFormCanvas host={admissionCanvasHost} />
+                  </>
                 ) : (
                   <StudyPlanTemplateCanvas
+                    heading={contentHeading}
                     config={studyPlanConfig}
                     onChangeConfig={setStudyPlanConfig}
                     onReset={() => setStudyPlanConfig(DEFAULT_STUDY_PLAN_TEMPLATE)}
+                    readOnly={isReadOnly}
                   />
                 )}
               </section>
@@ -445,29 +516,33 @@ export function TemplateBuilderView() {
           )}
 
           {/* Compact Mobile Footer Actions */}
-          <div className="mt-6 flex items-center justify-end gap-2 border-t border-slate-200/80 pt-4 sm:hidden dark:border-neutral-800">
-            <Button
-              type="button"
-              variant="drive-outline"
-              shape="pill"
-              disabled={saveMutation.isPending}
-              onClick={handleCancel}
-              className="h-9 px-4 text-xs font-semibold"
-            >
-              Hủy
-            </Button>
-            <Button
-              type="button"
-              variant="drive-primary"
-              shape="pill"
-              disabled={!canSave}
-              onClick={() => saveMutation.mutate()}
-              className="h-9 px-5 text-xs font-semibold shadow-xs"
-            >
-              {saveMutation.isPending && <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />}
-              {saveMutation.isPending ? 'Đang lưu...' : 'Tạo mẫu'}
-            </Button>
-          </div>
+          {!isReadOnly && (
+            <div className="mt-6 flex items-center justify-end gap-2 border-t border-slate-200/80 pt-4 sm:hidden dark:border-neutral-800">
+              <Button
+                type="button"
+                variant="drive-outline"
+                shape="pill"
+                disabled={saveMutation.isPending}
+                onClick={handleCancel}
+                className="h-9 px-4 text-xs font-semibold"
+              >
+                Hủy
+              </Button>
+              <Button
+                type="button"
+                variant="drive-primary"
+                shape="pill"
+                disabled={!canSave}
+                onClick={() => saveMutation.mutate()}
+                className="h-9 px-5 text-xs font-semibold shadow-xs"
+              >
+                {saveMutation.isPending && (
+                  <LoaderCircle className="mr-1.5 size-3.5 animate-spin" />
+                )}
+                {saveMutation.isPending ? 'Đang lưu...' : isEditMode ? 'Lưu thay đổi' : 'Tạo mẫu'}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </DriveSheetMain>

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { usePersistentViewMode } from '@/components/ui/view-mode-switch';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { getFaculties, getMajors } from '@/features/departments/api/departments.api';
+import { syncWorkspaceQueryParam } from '@/features/workspace-tabs/lib/sync-route-query';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification, notifyApiError } from '@/lib/notification';
 
@@ -202,14 +203,23 @@ export function useTemplateLibraryView() {
     }
     const found = templatesQuery.data.find((item) => item.id === initialTemplateId);
     if (found) {
-      setDetailing(found);
       setOpenedTemplateId(initialTemplateId);
+      router.push(
+        `/dashboard/templates?editId=${encodeURIComponent(found.id)}&type=${found.templateType}&mode=view`,
+      );
     }
-  }, [initialTemplateId, openedTemplateId, templatesQuery.data]);
+  }, [initialTemplateId, openedTemplateId, router, templatesQuery.data]);
 
   useEffect(() => {
     setPage(1);
   }, [activeType, scopeFilter, search, includeArchived]);
+
+  useEffect(() => {
+    if (searchParams.get('editId')) {
+      return;
+    }
+    syncWorkspaceQueryParam('type', activeType, 'ALL');
+  }, [activeType, searchParams]);
 
   useEffect(() => {
     if (page > totalPages) {
@@ -324,12 +334,14 @@ export function useTemplateLibraryView() {
 
   const openEdit = (template: TemplateLibraryItem) => {
     router.push(
-      `/dashboard/templates?editId=${encodeURIComponent(template.id)}&type=${template.templateType}`,
+      `/dashboard/templates?editId=${encodeURIComponent(template.id)}&type=${template.templateType}&mode=edit`,
     );
   };
 
   const openDetail = (template: TemplateLibraryItem) => {
-    setDetailing(template);
+    router.push(
+      `/dashboard/templates?editId=${encodeURIComponent(template.id)}&type=${template.templateType}&mode=view`,
+    );
   };
 
   const openCopy = (template: TemplateLibraryItem) => {

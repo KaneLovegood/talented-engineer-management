@@ -7,6 +7,7 @@ import type { AdmissionCycleDetailVM } from '@/features/admission-cycles/compone
 import { CycleStatusSelector } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-status-selector';
 
 interface CycleDetailHeroProps {
+  bannerOnly?: boolean;
   vm: AdmissionCycleDetailVM;
 }
 
@@ -14,23 +15,29 @@ interface CycleDetailHeroProps {
  * Shared cycle title and status control anchored above the detail tabs so the cycle header
  * remains stationary across Overview and Applications without repeating card metadata.
  */
-export function CycleDetailHero({ vm }: CycleDetailHeroProps) {
+export function CycleDetailHero({ bannerOnly = false, vm }: CycleDetailHeroProps) {
   const { cycle } = vm;
   if (!cycle) {
     return null;
   }
 
+  if (bannerOnly && !cycle.pausedForRuleSetEditVersionId) {
+    return null;
+  }
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <h1 className="min-w-0 flex-1 text-xl font-bold tracking-tight break-words text-slate-900 sm:text-2xl dark:text-neutral-100">
-          {cycle.name}
-        </h1>
+      {!bannerOnly && (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <h1 className="min-w-0 flex-1 text-xl font-bold tracking-tight break-words text-slate-900 sm:text-2xl dark:text-neutral-100">
+            {cycle.name}
+          </h1>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-center">
-          <CycleStatusSelector vm={vm} />
+          <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-center">
+            <CycleStatusSelector vm={vm} />
+          </div>
         </div>
-      </div>
+      )}
 
       {cycle.pausedForRuleSetEditVersionId ? (
         <div

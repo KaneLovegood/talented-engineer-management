@@ -17,7 +17,7 @@ interface LandingNavbarProps {
 }
 
 const NAV_LINKS = [
-  { href: '#ban-tin', label: 'Bản tin' },
+  { href: '#ban-tin', label: 'Xét tuyển' },
   { href: '#gioi-thieu', label: 'Khám phá' },
   { href: '#ve-iuh', label: 'Về IUH' },
 ];
@@ -63,7 +63,7 @@ export function LandingNavbar({ isDark, onToggleTheme, systemInfo }: LandingNavb
             alt={systemInfo.systemName}
             onError={() => setLogoError(true)}
             style={{ filter: 'var(--lp-logo-filter)' }}
-            className="h-9 w-auto max-w-[185px] object-contain transition-[filter] duration-200 sm:h-10"
+            className="h-9 w-auto max-w-[185px] object-contain transition-[filter] duration-200 max-[380px]:max-w-24 sm:h-10"
           />
         </Link>
 
@@ -73,7 +73,7 @@ export function LandingNavbar({ isDark, onToggleTheme, systemInfo }: LandingNavb
             backgroundColor: 'var(--lp-nav-pill-bg)',
             boxShadow: '0 2px 12px rgba(2, 6, 23, 0.06), 0 0 0 1px var(--lp-ring)',
           }}
-          className="hidden items-center gap-1 rounded-full p-1 backdrop-blur-md md:flex"
+          className="hidden items-center gap-1 rounded-full p-1 backdrop-blur-md lg:flex"
         >
           {NAV_LINKS.map((item) => (
             <a
@@ -86,7 +86,7 @@ export function LandingNavbar({ isDark, onToggleTheme, systemInfo }: LandingNavb
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2 lg:flex">
           <button
             type="button"
             onClick={onToggleTheme}
@@ -117,7 +117,7 @@ export function LandingNavbar({ isDark, onToggleTheme, systemInfo }: LandingNavb
           </Link>
         </div>
 
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
           <button
             type="button"
             onClick={onToggleTheme}
@@ -132,7 +132,7 @@ export function LandingNavbar({ isDark, onToggleTheme, systemInfo }: LandingNavb
             href="/login"
             className={cn(
               buttonVariants({ size: 'pill-sm', shape: 'pill' }),
-              'border-transparent bg-(--lp-accent) text-white hover:bg-(--lp-accent-hover)',
+              'border-transparent bg-(--lp-accent) text-white hover:bg-(--lp-accent-hover) max-[380px]:px-2',
             )}
           >
             Đăng nhập
@@ -170,7 +170,7 @@ export function LandingNavbar({ isDark, onToggleTheme, systemInfo }: LandingNavb
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden bg-(--lp-surface) shadow-(--lp-card-shadow) backdrop-blur-xl md:hidden"
+            className="absolute inset-x-0 top-full overflow-hidden bg-(--lp-surface) shadow-(--lp-card-shadow) backdrop-blur-xl lg:hidden"
           >
             <div className="flex flex-col gap-1.5 px-4 py-3.5">
               {NAV_LINKS.map((item) => (

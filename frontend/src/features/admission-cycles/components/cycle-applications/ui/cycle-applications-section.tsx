@@ -39,6 +39,10 @@ import {
   type AdmissionCycle,
   isRosterCycleType,
 } from '@/features/admission-cycles/types/admission-cycle.types';
+import {
+  replaceWorkspaceUrl,
+  syncWorkspaceQueryParam,
+} from '@/features/workspace-tabs/lib/sync-route-query';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { notification } from '@/lib/notification';
 
@@ -137,6 +141,20 @@ export function CycleApplicationsSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appTabParam]);
 
+  useEffect(() => {
+    syncWorkspaceQueryParam('tab', activeCycleTab === 'CRITERIA_APPRAISAL' ? 'criteria' : null);
+  }, [activeCycleTab]);
+
+  useEffect(() => {
+    const param =
+      filters.appListTab === 'PENDING'
+        ? 'pending'
+        : filters.appListTab === 'DECIDED'
+          ? 'decided'
+          : null;
+    syncWorkspaceQueryParam('appTab', param);
+  }, [filters.appListTab]);
+
   const endSummaryQuery = useQuery(
     cycleEndSummaryQueryOptions(cycleId, Boolean(cycleId) && hasReadPermission),
   );
@@ -182,7 +200,7 @@ export function CycleApplicationsSection({
       if (url.searchParams.has('id') || url.searchParams.has('appId')) {
         url.searchParams.delete('id');
         url.searchParams.delete('appId');
-        window.history.replaceState(null, '', url.pathname + (url.search ? url.search : ''));
+        replaceWorkspaceUrl(url.pathname + (url.search ? url.search : ''));
       }
     }
     const currentDetailStatus = evaluation?.detail?.status;

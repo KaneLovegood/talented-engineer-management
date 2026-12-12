@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { hasCycleApplicationsReturn } from '@/features/admission-cycles/components/cycle-applications/lib/cycle-applications-helpers';
+import { replaceWorkspaceUrl } from '@/features/workspace-tabs/lib/sync-route-query';
 
 export type CycleDetailStage = 'overview' | 'applications';
 
@@ -165,7 +166,7 @@ export function useCycleDetailStage(
         const queryIndex = nextRelativeUrl.indexOf('?');
         const nextSearch = queryIndex >= 0 ? nextRelativeUrl.slice(queryIndex + 1) : '';
         expectedOwnSearchRef.current = nextSearch;
-        window.history.replaceState(null, '', nextRelativeUrl);
+        replaceWorkspaceUrl(nextRelativeUrl);
 
         window.requestAnimationFrame(() => {
           if (isMobile) {

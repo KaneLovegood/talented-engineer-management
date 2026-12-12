@@ -1,11 +1,12 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RotateCcw } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Cloud, CloudCheck, CloudOff, LoaderCircle, RotateCcw } from 'lucide-react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
+import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
+import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -27,6 +28,25 @@ import { DEFAULT_APPEARANCE_THEME } from '../lib/appearance-theme';
 import type { AppearanceTheme } from '../types/appearance-theme.types';
 import { AppearanceTab } from './tabs/appearance-tab';
 
+function AppearanceHeader({ children }: { children?: ReactNode }) {
+  return (
+    <header className="border-line/70 flex flex-wrap items-center justify-between gap-4 border-b pb-5">
+      <div className="flex min-w-0 items-center gap-3">
+        <BackButton fallbackUrl="/dashboard/system-config" className="bg-surface-2 size-10" />
+        <div>
+          <h1 className="text-fg text-xl font-semibold tracking-tight sm:text-2xl">
+            Tùy chỉnh giao diện
+          </h1>
+          <p className="text-fg-muted mt-1 text-xs sm:text-sm">
+            Chỉ áp dụng cho tài khoản của bạn.
+          </p>
+        </div>
+      </div>
+      {children}
+    </header>
+  );
+}
+
 export function AppearanceConfigView() {
   const userId = useAuthSessionStore((state) => state.user?.id);
   const query = useQuery({
@@ -36,17 +56,14 @@ export function AppearanceConfigView() {
   });
 
   return (
-    <main className="bg-bg text-fg min-h-dvh pt-18 pb-16 transition-[padding-left] duration-200 sm:pt-20 lg:pl-(--sidebar-width)">
-      <div className="mx-auto w-full max-w-[1440px] space-y-4 px-4 sm:px-6 lg:px-8">
-        <h1 className="sr-only">Tùy chỉnh giao diện</h1>
-        <BreadcrumbBack
-          href="/dashboard/system-config"
-          parentLabel="Thông tin hệ thống"
-          currentLabel="Tùy chỉnh giao diện"
-          backLabel="Quay lại thông tin hệ thống"
-        />
+    <DriveSheetMain>
+      <div className="mx-auto w-full max-w-[1200px] space-y-6 px-4 pt-3 pb-8 sm:px-6 sm:pt-4 lg:pt-1 xl:px-8">
+        {(query.isError || !query.data || !userId) && <AppearanceHeader />}
         {query.isError ? (
-          <div role="alert" className="space-y-3">
+          <div
+            role="alert"
+            className="bg-danger-soft text-danger space-y-3 rounded-2xl p-5 text-sm"
+          >
             <p>{getApiErrorMessage(query.error)}</p>
             <Button
               type="button"
@@ -69,7 +86,7 @@ export function AppearanceConfigView() {
           />
         )}
       </div>
-    </main>
+    </DriveSheetMain>
   );
 }
 
@@ -84,6 +101,7 @@ function AppearanceConfigForm({
 }) {
   const queryClient = useQueryClient();
   const [theme, setTheme] = useState(initialTheme);
+  const [resetVersion, setResetVersion] = useState(0);
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const latestTheme = useRef(theme);
   const pendingPatch = useRef<Partial<AppearanceTheme>>({});
@@ -150,6 +168,9 @@ function AppearanceConfigForm({
           const next = updated.appearance ?? defaultTheme;
           latestTheme.current = next;
           setTheme(next);
+          if (saved === null) {
+            setResetVersion((version) => version + 1);
+          }
           setStatus('saved');
         }
       }
@@ -180,6 +201,9 @@ function AppearanceConfigForm({
     const patch = pendingPatch.current;
     pendingPatch.current = {};
     lastSaveFailed.current = false;
+    if (mounted.current) {
+      setStatus('saving');
+    }
     mutation.mutate({ snapshot: latestTheme.current, patch });
   };
 
@@ -236,10 +260,11 @@ function AppearanceConfigForm({
   }, [userId]);
 
   const handleChange = (next: AppearanceTheme, replaceColors = false) => {
-    pendingPatch.current = {
-      ...pendingPatch.current,
-      ...appearancePatch(latestTheme.current, next, replaceColors),
-    };
+    const changes = appearancePatch(latestTheme.current, next, replaceColors);
+    if (Object.keys(changes).length === 0) {
+      return;
+    }
+    pendingPatch.current = { ...pendingPatch.current, ...changes };
     latestTheme.current = next;
     lastSaveFailed.current = false;
     setTheme(next);
@@ -252,62 +277,59 @@ function AppearanceConfigForm({
     }, 500);
   };
 
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <p
-          role="status"
-          aria-live="polite"
-          className={cn(
-            'inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs shadow-2xs',
-            status === 'error'
-              ? 'bg-danger-soft text-danger font-semibold'
-              : status === 'saved'
-                ? 'bg-emerald-50 font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300'
-                : status === 'saving'
-                  ? 'bg-amber-50 font-semibold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300'
-                  : 'bg-accent-soft text-accent font-semibold',
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className={cn(
-              'size-2 shrink-0 rounded-full',
-              status === 'error'
-                ? 'bg-rose-500'
-                : status === 'saved'
-                  ? 'bg-emerald-500'
-                  : status === 'saving'
-                    ? 'bg-amber-500'
-                    : 'bg-accent',
-            )}
-          />
-          <span>
-            {status === 'saving'
-              ? 'Đang lưu…'
-              : status === 'saved'
-                ? 'Đã lưu'
-                : status === 'error'
-                  ? 'Chưa lưu được thay đổi. Vui lòng thử lại.'
-                  : 'Áp dụng riêng cho tài khoản của bạn'}
-          </span>
-        </p>
+  const resetAll = () => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    pendingPatch.current = {};
+    resetPending.current = true;
+    setStatus('saving');
+    mutation.mutate(null);
+  };
 
-        <div className="flex flex-wrap items-center gap-2">
-          {status === 'error' && (
-            <Button
-              type="button"
-              variant="drive-primary"
-              shape="pill"
-              size="pill-sm"
-              className="shadow-2xs"
-              onClick={flushSave}
+  const { icon: StatusIcon, label } = {
+    idle: { icon: Cloud, label: 'Tự động lưu' },
+    saving: { icon: LoaderCircle, label: 'Đang lưu…' },
+    saved: { icon: CloudCheck, label: 'Đã lưu' },
+    error: { icon: CloudOff, label: 'Chưa lưu được' },
+  }[status];
+
+  return (
+    <>
+      <AppearanceHeader>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-sm:w-full max-sm:justify-between sm:gap-x-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <p
+              role="status"
+              className={cn(
+                'flex items-center gap-1.5 text-xs font-medium',
+                status === 'error' ? 'text-danger' : 'text-fg-muted',
+              )}
             >
-              Lưu lại
-            </Button>
-          )}
+              <StatusIcon
+                aria-hidden="true"
+                className={cn(
+                  'size-4',
+                  status === 'saving' && 'motion-safe:animate-spin',
+                  status === 'saved' && 'text-ok',
+                )}
+              />
+              {label}
+            </p>
+            {status === 'error' && (
+              <Button
+                type="button"
+                variant="drive-tonal"
+                size="pill-sm"
+                shape="pill"
+                onClick={mutation.variables === null ? resetAll : flushSave}
+                disabled={mutation.isPending}
+              >
+                Thử lại
+              </Button>
+            )}
+          </div>
           <SimpleTooltip
-            content="Khôi phục toàn bộ màu sắc, font chữ và cỡ chữ về mặc định của hệ thống"
+            content="Khôi phục màu sắc, phông chữ và cỡ chữ mặc định"
             side="bottom"
             align="end"
           >
@@ -316,25 +338,20 @@ function AppearanceConfigForm({
               variant="drive-outline"
               shape="pill"
               size="pill-sm"
+              className="h-10"
               disabled={mutation.isPending}
-              onClick={() => {
-                clearTimeout(timer.current);
-                timer.current = undefined;
-                pendingPatch.current = {};
-                resetPending.current = true;
-                setStatus('saving');
-                mutation.mutate(null);
-              }}
+              onClick={resetAll}
             >
               <RotateCcw aria-hidden="true" className="size-3.5" />
-              <span>Đặt lại tất cả</span>
+              Đặt lại tất cả
             </Button>
           </SimpleTooltip>
         </div>
-      </div>
+      </AppearanceHeader>
       <fieldset disabled={mutation.isPending && mutation.variables === null} className="min-w-0">
-        <AppearanceTab theme={theme} onChange={handleChange} />
+        <legend className="sr-only">Giao diện cá nhân</legend>
+        <AppearanceTab key={resetVersion} theme={theme} onChange={handleChange} />
       </fieldset>
-    </div>
+    </>
   );
 }

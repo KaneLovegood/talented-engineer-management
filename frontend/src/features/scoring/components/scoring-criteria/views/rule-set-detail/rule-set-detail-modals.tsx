@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { scoringQueryKeys } from '@/features/scoring/hooks/scoring.queries';
+import { replaceWorkspaceUrl } from '@/features/workspace-tabs/lib/sync-route-query';
 
 import { ScoringCommentsSidebar } from '../../comments/scoring-comments-sidebar';
 import { ScoringCriterionDetailDrawer } from '../../criterion/scoring-criterion-detail-drawer';
@@ -384,7 +385,7 @@ export function RuleSetDetailModals({ isSystemTemplate, vm }: RuleSetDetailModal
                 if (url.searchParams.has('modal') || url.searchParams.has('openShare')) {
                   url.searchParams.delete('modal');
                   url.searchParams.delete('openShare');
-                  window.history.replaceState({}, '', url.toString());
+                  replaceWorkspaceUrl(`${url.pathname}${url.search}`);
                 }
               }
             }}

@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, ChevronDown, Download, Loader2, Search, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AnchoredFloatingPortal } from '@/components/ui/anchored-floating-portal';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import {
   type FontOptionItem,
   getDownloadedGoogleFonts,
+  isStandardFont,
   saveDownloadedGoogleFont,
   searchFontCatalog,
 } from '../../lib/appearance-fonts';
@@ -47,6 +48,9 @@ export function AppearanceFontDropdown({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const selectionId = useRef(0);
 
   const resetSearchState = useCallback(() => {
     setSearchQuery('');
@@ -57,6 +61,11 @@ export function AppearanceFontDropdown({
   }, []);
 
   const handleCloseDropdown = useCallback(() => {
+    if (document.activeElement?.closest('#appearance-font-dialog')) {
+      triggerRef.current?.focus({ preventScroll: true });
+    }
+    selectionId.current += 1;
+    setDownloadingFontName(null);
     setIsOpen(false);
     resetSearchState();
   }, [resetSearchState]);
@@ -70,11 +79,12 @@ export function AppearanceFontDropdown({
     }
   };
 
-  // Focus search input when dropdown opens
   useEffect(() => {
-    if (isOpen && searchInputRef.current) {
-      searchInputRef.current.focus();
+    if (!isOpen) {
+      return;
     }
+    const frame = requestAnimationFrame(() => searchInputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
   }, [isOpen]);
 
   // Tìm kiếm và gợi ý từ catalog hệ thống & Google Fonts
@@ -136,35 +146,51 @@ export function AppearanceFontDropdown({
     }
   };
 
-  const handleDownloadAndSelectFont = async (fontName: string) => {
-    const trimmed = fontName.trim();
-    if (!trimmed) {
+  const selectFont = async (font: FontOptionItem) => {
+    const name = font.name.trim();
+    if (!name || downloadingFontName) {
       return;
     }
-    setDownloadingFontName(trimmed);
+    const request = ++selectionId.current;
+    setDownloadingFontName(name);
     setDownloadError('');
     try {
-      await loadGoogleFontFamily(trimmed);
-      setDownloadedFonts(saveDownloadedGoogleFont(trimmed));
-      onSelectFont(trimmed);
+      // Downloaded fonts can still need their stylesheet after a reload.
+      await loadGoogleFontFamily(name);
+      if (selectionId.current !== request) {
+        return;
+      }
+      if (!font.isDownloaded && !font.isSystem) {
+        setDownloadedFonts(saveDownloadedGoogleFont(name));
+      }
+      onSelectFont(name);
       handleCloseDropdown();
+      triggerRef.current?.focus({ preventScroll: true });
     } catch (error) {
-      setDownloadError(
-        error instanceof Error ? error.message : 'Không thể tải font này từ Google Fonts.',
-      );
-    } finally {
-      setDownloadingFontName(null);
+      if (selectionId.current === request) {
+        setDownloadingFontName(null);
+        setDownloadError(
+          error instanceof Error ? error.message : 'Không thể tải phông chữ này từ Google Fonts.',
+        );
+      }
     }
   };
 
-  const handleFontItemClick = (font: FontOptionItem) => {
-    const isReady = Boolean(font.isDownloaded ?? font.isSystem);
-    if (isReady) {
-      onSelectFont(font.name);
-      handleCloseDropdown();
-    } else {
-      void handleDownloadAndSelectFont(font.name);
+  const moveFocus = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+      return;
     }
+    event.preventDefault();
+    const buttons = resultsRef.current?.querySelectorAll<HTMLButtonElement>('button:enabled');
+    if (!buttons?.length) {
+      return;
+    }
+    const index = Array.from(buttons).findIndex((item) => item === document.activeElement);
+    const target =
+      event.key === 'ArrowDown'
+        ? buttons[index + 1]
+        : buttons[index < 0 ? buttons.length - 1 : index - 1];
+    (target ?? searchInputRef.current)?.focus();
   };
 
   const renderFontAction = (font: FontOptionItem, isSelected: boolean) => {
@@ -181,32 +207,23 @@ export function AppearanceFontDropdown({
       return isSelected ? <Check className="text-accent size-4" /> : null;
     }
     return (
-      <button
-        type="button"
-        title={`Tải font ${font.name} từ Google Fonts`}
-        aria-label={`Tải font ${font.name} từ Google Fonts`}
-        onClick={(e) => {
-          e.stopPropagation();
-          void handleDownloadAndSelectFont(font.name);
-        }}
-        className="border-line hover:border-accent hover:bg-surface-2 hover:text-accent text-fg-muted flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors"
-      >
+      <span className="text-fg-muted flex items-center gap-1 text-xs font-medium">
         <Download className="size-3" />
         <span>Tải về</span>
-      </button>
+      </span>
     );
   };
 
   return (
-    <div ref={containerRef} className="relative flex-1">
+    <div ref={containerRef} className="relative min-w-0 flex-1">
       <button
+        ref={triggerRef}
         type="button"
         id="appearance-font-select-trigger"
-        role="combobox"
-        aria-haspopup="listbox"
+        aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-controls="appearance-font-listbox"
-        aria-label="Chọn font chữ hệ thống"
+        aria-controls={isOpen ? 'appearance-font-dialog' : undefined}
+        aria-label={`Chọn phông chữ, ${previewFont}`}
         onClick={handleToggleDropdown}
         className="border-line bg-surface-2/40 hover:bg-surface-2/70 focus:border-accent flex h-10 w-full cursor-pointer items-center justify-between rounded-full border px-4 text-left text-sm font-medium transition-colors focus:ring-1 focus:outline-none"
       >
@@ -227,34 +244,36 @@ export function AppearanceFontDropdown({
         anchorRef={containerRef}
         onDismiss={handleCloseDropdown}
         matchAnchorWidth
+        minWidth={320}
         maxHeight={320}
         sideOffset={6}
-        id="appearance-font-listbox"
-        role="listbox"
-        aria-label="Danh sách font chữ"
-        className="border-line bg-surface animate-in fade-in-0 zoom-in-95 flex flex-col overflow-hidden rounded-2xl border py-1 shadow-xl"
+        id="appearance-font-dialog"
+        role="dialog"
+        aria-label="Chọn phông chữ"
+        className="border-line bg-surface animate-in fade-in-0 zoom-in-95 @container/fonts flex flex-col overflow-hidden rounded-2xl border py-1 shadow-xl"
       >
         {/* Search / Custom Font Input */}
         <div className="border-line/60 shrink-0 border-b p-2">
-          <div className="bg-surface-2/60 relative flex items-center rounded-full px-3">
+          <div className="bg-surface-2/60 focus-within:ring-accent/50 relative flex items-center rounded-full px-3 focus-within:ring-2">
             <Search className="text-fg-muted size-3.5 shrink-0" />
             <input
               ref={searchInputRef}
               type="text"
+              aria-label="Tìm phông chữ"
               value={searchQuery}
               onChange={(e) => handleSearchInputChange(e.target.value)}
-              placeholder="Tìm kiếm hoặc gợi ý font từ Google..."
-              className="text-fg placeholder:text-fg-muted h-8 w-full bg-transparent px-2 text-xs outline-none"
+              placeholder="Tìm phông chữ…"
+              className="text-fg placeholder:text-fg-muted h-10 min-w-0 flex-1 bg-transparent px-2 text-sm outline-none"
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   if (catalogFonts.length > 0) {
-                    handleFontItemClick(catalogFonts[0]);
+                    void selectFont(catalogFonts[0]);
                   } else if (dynamicSearchResult) {
-                    void handleDownloadAndSelectFont(dynamicSearchResult.family);
+                    void selectFont({ name: dynamicSearchResult.family });
                   }
-                } else if (e.key === 'Escape') {
-                  handleCloseDropdown();
+                } else {
+                  moveFocus(e);
                 }
               }}
             />
@@ -275,22 +294,29 @@ export function AppearanceFontDropdown({
         </div>
 
         {/* Font list */}
-        <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1.5">
+        <div
+          ref={resultsRef}
+          className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain p-1.5"
+        >
           {catalogFonts.map((font) => {
             const isSelected = previewFont.toLowerCase() === font.name.toLowerCase();
             const isReady = Boolean(font.isDownloaded ?? font.isSystem);
 
             return (
-              <div
+              <button
+                type="button"
                 key={font.name}
-                onClick={() => handleFontItemClick(font)}
+                aria-pressed={isSelected}
+                disabled={downloadingFontName !== null}
+                onKeyDown={moveFocus}
+                onClick={() => void selectFont(font)}
                 className={cn(
-                  'hover:bg-surface-2/80 flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors',
+                  'hover:bg-surface-2/80 focus-visible:outline-accent flex min-h-10 w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2',
                   isSelected && 'bg-accent-soft text-accent font-semibold',
                 )}
               >
                 {/* Font info */}
-                <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="flex min-w-0 flex-1 items-center gap-2">
                   <span
                     className="truncate text-sm"
                     style={isReady ? { fontFamily: `'${font.name}', sans-serif` } : undefined}
@@ -299,30 +325,32 @@ export function AppearanceFontDropdown({
                   </span>
 
                   {font.isDefault && (
-                    <span className="border-line text-fg-muted py-0.2 shrink-0 rounded-full border px-1.5 text-[10px]">
+                    <span className="border-line text-fg-muted shrink-0 rounded-full border px-1.5 py-0.5 text-[11px]">
                       Mặc định
                     </span>
                   )}
                   {font.isSystem && !font.isDefault && (
-                    <span className="border-line text-fg-muted py-0.2 shrink-0 rounded-full border px-1.5 text-[10px]">
+                    <span className="border-line text-fg-muted shrink-0 rounded-full border px-1.5 py-0.5 text-[11px]">
                       Hệ thống
                     </span>
                   )}
-                  {font.isDownloaded && !font.isDefault && !font.isSystem && (
-                    <span className="border-accent/30 bg-accent-soft/50 text-accent py-0.2 shrink-0 rounded-full border px-1.5 text-[10px]">
+                  {font.isDownloaded && !font.isSystem && !isStandardFont(font.name) && (
+                    <span className="border-accent/30 bg-accent-soft/50 text-accent shrink-0 rounded-full border px-1.5 py-0.5 text-[11px]">
                       Đã tải
                     </span>
                   )}
                   {!isReady && (
-                    <span className="text-fg-muted/70 shrink-0 text-[10px]">Google Font</span>
+                    <span className="text-fg-muted hidden shrink-0 text-[11px] @min-[24rem]/fonts:inline">
+                      Google Fonts
+                    </span>
                   )}
-                </div>
+                </span>
 
                 {/* Actions / Status */}
-                <div className="ml-2 flex shrink-0 items-center">
+                <span className="ml-2 flex shrink-0 items-center">
                   {renderFontAction(font, isSelected)}
-                </div>
-              </div>
+                </span>
+              </button>
             );
           })}
 
@@ -353,8 +381,9 @@ export function AppearanceFontDropdown({
                     size="sm"
                     shape="pill"
                     variant="drive-primary"
-                    disabled={downloadingFontName === dynamicSearchResult.family}
-                    onClick={() => void handleDownloadAndSelectFont(dynamicSearchResult.family)}
+                    disabled={downloadingFontName !== null}
+                    onKeyDown={moveFocus}
+                    onClick={() => void selectFont({ name: dynamicSearchResult.family })}
                     className="shrink-0 gap-1.5 rounded-full px-3.5 text-xs"
                   >
                     {downloadingFontName === dynamicSearchResult.family ? (
@@ -374,18 +403,19 @@ export function AppearanceFontDropdown({
 
               {dynamicSearchPhase === 'not-found' && (
                 <p className="text-fg-muted px-3 py-3 text-xs">
-                  Không tìm thấy font &ldquo;
+                  Không tìm thấy phông chữ &ldquo;
                   <span className="text-fg font-medium">{debouncedQuery}</span>
                   &rdquo; trên Google Fonts.
                 </p>
               )}
             </>
           )}
-
-          {downloadError && (
-            <p className="text-danger px-3 py-1.5 text-xs font-medium">{downloadError}</p>
-          )}
         </div>
+        {downloadError && (
+          <p role="alert" className="text-danger shrink-0 px-3 py-1.5 text-xs font-medium">
+            {downloadError}
+          </p>
+        )}
       </AnchoredFloatingPortal>
     </div>
   );
