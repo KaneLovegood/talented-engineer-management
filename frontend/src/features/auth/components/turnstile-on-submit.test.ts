@@ -215,7 +215,9 @@ describe('On-submit Cloudflare Turnstile across auth forms', () => {
     });
     await flushUi();
 
-    expect(container.textContent).toContain('Vui lòng nhập mã số sinh viên.');
+    const identifierLabel = container.querySelector('label[for="identifier"]');
+    expect(identifierLabel?.textContent).toContain('Mã số sinh viên / Email');
+    expect(container.textContent).toContain('Vui lòng nhập mã số sinh viên hoặc email.');
     expect(renderMock).not.toHaveBeenCalled();
     expect(executeMock).not.toHaveBeenCalled();
     expect(authMocks.login).not.toHaveBeenCalled();

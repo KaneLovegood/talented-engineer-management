@@ -1,6 +1,6 @@
 import * as dns from 'node:dns';
 
-import { ForbiddenException, ValidationPipe } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -9,6 +9,8 @@ import helmet from 'helmet';
 
 import { AppModule } from './app.module';
 import { DomainExceptionFilter } from './common/filters/domain-exception.filter';
+import { createCorsOriginValidator } from './config/cors-origin.util';
+import { resolveExpressTrustProxy, type TrustProxyMode } from './config/environment';
 
 dns.setServers(['8.8.8.8', '1.1.1.1']);
 
@@ -16,18 +18,9 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
   const frontendUrl = configService.getOrThrow<string>('FRONTEND_URL');
-  const allowedOrigins = frontendUrl
-    .split(',')
-    .map((url) => {
-      try {
-        return new URL(url.trim()).origin;
-      } catch {
-        return url.trim();
-      }
-    })
-    .filter(Boolean);
+  const trustProxyMode = configService.getOrThrow<TrustProxyMode>('TRUST_PROXY');
 
-  app.set('trust proxy', configService.getOrThrow<false | 'loopback'>('TRUST_PROXY'));
+  app.set('trust proxy', resolveExpressTrustProxy(trustProxyMode));
   app.useBodyParser('json', { limit: '8mb' });
   app.useBodyParser('urlencoded', { extended: true, limit: '8mb' });
   app.setGlobalPrefix('api');
@@ -37,16 +30,7 @@ async function bootstrap() {
     }),
   );
   app.enableCors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(
-          new ForbiddenException('Origin không nằm trong danh sách được phép (CORS).'),
-          false,
-        );
-      }
-    },
+    origin: createCorsOriginValidator(frontendUrl),
     credentials: true,
   });
   app.useGlobalFilters(new DomainExceptionFilter());

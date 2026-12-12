@@ -22,7 +22,7 @@ export function BrowserTabPreview({ formState }: BrowserTabPreviewProps) {
 
   return (
     <div className="pt-2">
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <span className="block text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
           Xem trước tab trình duyệt thực tế
         </span>
@@ -97,7 +97,7 @@ export function BrowserTabPreview({ formState }: BrowserTabPreviewProps) {
 
           {/* Active Tab */}
           <div
-            className={`flex max-w-[260px] items-center gap-2 rounded-t-lg px-3 py-1.5 text-xs font-medium shadow-2xs transition-colors ${
+            className={`flex max-w-[260px] min-w-0 items-center gap-2 rounded-t-lg px-3 py-1.5 text-xs font-medium shadow-2xs transition-colors ${
               isDarkMode
                 ? 'bg-[#1e293b] text-slate-100 ring-1 ring-white/10'
                 : 'bg-white text-slate-800 ring-1 ring-black/5'

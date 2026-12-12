@@ -20,7 +20,7 @@ const loginSchema = z.object({
   identifier: z
     .string()
     .trim()
-    .min(1, 'Vui lòng nhập mã số sinh viên.')
+    .min(1, 'Vui lòng nhập mã số sinh viên hoặc email.')
     .max(254, 'Tên đăng nhập quá dài.'),
   password: z.string().min(1, 'Vui lòng nhập mật khẩu.').max(128, 'Mật khẩu quá dài.'),
 });
@@ -106,13 +106,13 @@ export function LoginForm({ turnstileSiteKey }: LoginFormProps = {}) {
             htmlFor="identifier"
             className="text-fg-muted mb-1.5 block text-xs font-semibold tracking-[0.05em]"
           >
-            Mã số sinh viên
+            Mã số sinh viên / Email
           </label>
           <input
             id="identifier"
             type="text"
             autoComplete="username"
-            placeholder="Ví dụ: 20012345"
+            placeholder="Ví dụ: 20012345 hoặc email@iuh.edu.vn"
             aria-describedby={errors.identifier ? 'identifier-error' : undefined}
             aria-invalid={Boolean(errors.identifier)}
             disabled={isSubmitting}

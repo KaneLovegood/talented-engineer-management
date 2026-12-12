@@ -158,9 +158,10 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
         <h1 className="sr-only">Thông tin hệ thống</h1>
         <form id="system-config-form" onSubmit={handleSave} className="space-y-5">
           {/* Pill Tabs & Save Actions cùng hàng chuẩn Google Drive */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5">
             <DrivePillTabs
               ariaLabel="Danh mục cấu hình hệ thống"
+              className="max-w-full min-w-0"
               items={TABS}
               value={activeTab}
               onChange={setActiveTab}
@@ -198,7 +199,7 @@ function SystemConfigForm({ initialConfig }: { initialConfig: SystemConfig }) {
           </div>
 
           {/* Active Tab Panel Content */}
-          <div role="tabpanel">
+          <div role="tabpanel" className="min-w-0">
             {activeTab === 'identity' && (
               <IdentityTab formState={formState} onChange={handleChange} />
             )}

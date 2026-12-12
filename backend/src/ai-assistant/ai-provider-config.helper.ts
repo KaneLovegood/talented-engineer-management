@@ -114,6 +114,10 @@ export function isModelCompatibleWithProvider(
   return !lower.includes(':');
 }
 
+export function isValidOpenRouterApiKey(value: string | undefined): value is string {
+  return Boolean(value && value.trim().startsWith('sk-or-'));
+}
+
 export function buildConfiguredProviderCandidates(
   configService: ConfigService,
 ): ProviderCandidate[] {
@@ -158,9 +162,9 @@ export function buildConfiguredProviderCandidates(
       supportsTools: true,
     });
   }
-  if (openrouterKey) {
+  if (isValidOpenRouterApiKey(openrouterKey)) {
     candidates.push({
-      apiKey: openrouterKey,
+      apiKey: openrouterKey.trim(),
       baseUrl: DEFAULT_PROVIDER_BASE_URLS.openrouter,
       id: 'env:openrouter',
       label: 'OpenRouter',
