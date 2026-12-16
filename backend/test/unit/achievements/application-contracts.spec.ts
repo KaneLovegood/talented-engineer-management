@@ -1,3 +1,5 @@
+import 'reflect-metadata';
+
 import { validateSync } from 'class-validator';
 
 import { ReviewAchievementDto } from '../../../src/achievements/dto/review-achievement.dto';
