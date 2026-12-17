@@ -405,6 +405,22 @@ apiClient.interceptors.response.use(
     );
 
     if (
+      error.response?.status === 503 &&
+      typeof window !== 'undefined' &&
+      (error.response.data as { code?: unknown } | undefined)?.code === 'SYSTEM_MAINTENANCE'
+    ) {
+      try {
+        const stored = localStorage.getItem('kstn_system_config_v1');
+        const parsed = stored ? (JSON.parse(stored) as Record<string, unknown>) : {};
+        const nextConfig = { ...parsed, maintenanceMode: true };
+        localStorage.setItem('kstn_system_config_v1', JSON.stringify(nextConfig));
+        window.dispatchEvent(new CustomEvent('kstn_system_config_updated', { detail: nextConfig }));
+      } catch {
+        // Ignore storage sync error; fallback error message still surfaces.
+      }
+    }
+
+    if (
       error.response?.status === 403 &&
       !isExcludedEndpoint &&
       !request?.url?.includes('/auth/me') &&

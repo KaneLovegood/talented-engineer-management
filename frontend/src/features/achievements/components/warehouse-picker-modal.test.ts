@@ -86,13 +86,20 @@ beforeEach(() => {
 
 afterEach(() => dispose?.());
 
-function mountPicker(hasSelectedAchievement: boolean) {
+function mountPicker(
+  hasSelectedAchievement: boolean,
+  options?: {
+    existingDeclarations?: StudentAchievement[];
+    selectedIds?: string[];
+  },
+) {
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(warehouseQueryKeys.items(), warehouse);
   const onSelectCreated = vi.fn();
+  const onSelectExisting = vi.fn();
   const onOpenDeclarationWithPrefill = vi.fn();
   dispose = () => {
     act(() => root.unmount());
@@ -118,12 +125,15 @@ function mountPicker(hasSelectedAchievement: boolean) {
             pointsDescription: '',
             requiresStudentSelection: true,
           },
+          existingDeclarations: options?.existingDeclarations,
           hasSelectedAchievement,
           isOpen: true,
           onClose: vi.fn(),
           onDeclareNew: vi.fn(),
           onSelectCreated,
+          onSelectExisting,
           onOpenDeclarationWithPrefill,
+          selectedIds: options?.selectedIds,
         }),
       ),
     );
@@ -136,7 +146,7 @@ function mountPicker(hasSelectedAchievement: boolean) {
     expect(button).toBeDefined();
     await act(async () => button!.click());
   }
-  return { host, click, onSelectCreated, onOpenDeclarationWithPrefill };
+  return { host, click, onSelectCreated, onSelectExisting, onOpenDeclarationWithPrefill };
 }
 
 it('adds a compatible item directly when the criterion has no selection', async () => {
@@ -179,4 +189,32 @@ it.each(['add', 'replace'] as const)('opens the form with the chosen %s action',
   await act(async () => (mode === 'add' ? add : replace).click());
   await click('Mở biểu mẫu');
   expect(onOpenDeclarationWithPrefill).toHaveBeenCalledExactlyOnceWith(partial, item, mode);
+});
+
+it('reuses the existing declaration instead of duplicating when an equivalent item is already in the criterion', async () => {
+  const existingCopy: StudentAchievement = { ...item, id: 'existing-copy' };
+  const { host, click, onSelectExisting } = mountPicker(false, {
+    existingDeclarations: [existingCopy],
+    selectedIds: [],
+  });
+  expect(host.textContent).toContain('Đã có trong tiêu chí');
+  await click('Chọn bản khai này');
+
+  expect(checkCriterionCompatibility).not.toHaveBeenCalled();
+  expect(createCriterionDeclaration).not.toHaveBeenCalled();
+  expect(onSelectExisting).toHaveBeenCalledExactlyOnceWith('existing-copy');
+});
+
+it('disables picking a warehouse item that is already selected in the criterion', () => {
+  const existingCopy: StudentAchievement = { ...item, id: 'existing-copy' };
+  const { host } = mountPicker(true, {
+    existingDeclarations: [existingCopy],
+    selectedIds: ['existing-copy'],
+  });
+  expect(host.textContent).toContain('Đang được chọn');
+  const button = [...host.querySelectorAll('button')].find(
+    (candidate) => candidate.textContent?.trim() === 'Đã có trong tiêu chí',
+  );
+  expect(button).toBeDefined();
+  expect(button?.disabled).toBe(true);
 });

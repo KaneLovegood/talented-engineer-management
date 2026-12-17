@@ -2,6 +2,7 @@ import {
   type CanActivate,
   type ExecutionContext,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -40,6 +41,20 @@ export class AccessTokenGuard implements CanActivate {
     }
 
     request.user = await this.authService.authenticateAccessToken(accessToken);
+    const isStudent = request.user.roleCodes.includes('STUDENT');
+    const requestPath = (request.originalUrl ?? request.url ?? '').split('?')[0];
+    const isSessionSelfEndpoint =
+      requestPath === '/api/auth/me' || requestPath.endsWith('/auth/me');
+    if (
+      isStudent &&
+      !isSessionSelfEndpoint &&
+      (await this.authService.isStudentMaintenanceBlocked?.())
+    ) {
+      throw new ServiceUnavailableException({
+        code: 'SYSTEM_MAINTENANCE',
+        message: 'Hệ thống hiện đang bảo trì. Sinh viên tạm thời không thể truy cập.',
+      });
+    }
     return true;
   }
 

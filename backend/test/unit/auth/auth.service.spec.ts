@@ -1,6 +1,11 @@
 import { Readable } from 'node:stream';
 
-import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { JwtService } from '@nestjs/jwt';
 import { compare, hash } from 'bcrypt';
@@ -99,6 +104,9 @@ function createSubject() {
     isUserBlacklisted: jest.fn().mockResolvedValue(false),
     unblacklistUser: jest.fn().mockResolvedValue(undefined),
   };
+  const systemConfigService = {
+    getPublicConfig: jest.fn().mockResolvedValue({ maintenanceMode: false }),
+  };
   const service = new AuthService(
     configService as unknown as ConfigService,
     jwtService as unknown as JwtService,
@@ -108,6 +116,7 @@ function createSubject() {
     roleModel as any,
     minioStorageService as any,
     tokenBlacklistService as any,
+    systemConfigService as any,
   );
 
   return {
@@ -115,6 +124,7 @@ function createSubject() {
     jwtService,
     minioStorageService,
     service,
+    systemConfigService,
     tokenBlacklistService,
     usersRepository,
   };
@@ -396,6 +406,41 @@ describe('AuthService account lock & token blacklist', () => {
 
     await expect(service.authenticateAccessToken('revoked-access-token')).rejects.toThrow(
       new UnauthorizedException('Phiên đăng nhập đã bị thu hồi.'),
+    );
+  });
+});
+
+describe('AuthService maintenance mode for students', () => {
+  it('blocks STUDENT login with 503 while still allowing non-student accounts', async () => {
+    const { service, systemConfigService, usersRepository } = createSubject();
+    systemConfigService.getPublicConfig.mockResolvedValue({ maintenanceMode: true });
+    jest.mocked(compare).mockResolvedValue(true);
+
+    const response = { clearCookie: jest.fn(), cookie: jest.fn() } as unknown as Response;
+
+    await expect(
+      service.login({ identifier: 'student@iuh.edu.vn', password: 'Password@123' }, response),
+    ).rejects.toThrow(ServiceUnavailableException);
+
+    usersRepository.findByIdentifier.mockResolvedValue({
+      ...databaseUser,
+      role: 'SYSTEM_ADMINISTRATOR',
+    });
+    const adminResult = await service.login(
+      { identifier: 'admin@iuh.edu.vn', password: 'Password@123' },
+      response,
+    );
+    expect(adminResult.user.roleCodes).toEqual(['SYSTEM_ADMINISTRATOR']);
+  });
+
+  it('blocks STUDENT refresh token when maintenance mode is enabled', async () => {
+    const { jwtService, service, systemConfigService } = createSubject();
+    systemConfigService.getPublicConfig.mockResolvedValue({ maintenanceMode: true });
+    jwtService.verifyAsync.mockResolvedValue(tokenPayload({ tokenType: 'refresh' }));
+    const response = { clearCookie: jest.fn(), cookie: jest.fn() } as unknown as Response;
+
+    await expect(service.refresh('valid-refresh-token', response)).rejects.toThrow(
+      ServiceUnavailableException,
     );
   });
 });

@@ -115,6 +115,15 @@ export function AchievementSuggestionList({
     onSelect(achievement.id);
   };
 
+  const selectedAchievements = matchingAchievements.filter((achievement) =>
+    selectedIds.includes(achievement.id),
+  );
+  // Khi tiêu chí đã có thành tích đang chọn (Sẽ nộp / Đã nộp), chỉ hiển thị duy nhất thành tích đang dùng.
+  const displayedAchievements =
+    hasSelectedAchievement && selectedAchievements.length > 0
+      ? selectedAchievements
+      : matchingAchievements;
+
   return (
     <div className="w-full max-w-full min-w-0 space-y-3">
       {/* Suggestions Header toolbar */}
@@ -143,7 +152,7 @@ export function AchievementSuggestionList({
 
       {/* Suggestion Cards list */}
       <div className="grid w-full max-w-full min-w-0 grid-cols-1 gap-2.5">
-        {matchingAchievements.map((achievement) => {
+        {displayedAchievements.map((achievement) => {
           const isSelected = selectedIds.includes(achievement.id);
           const floorCheck = isAchievementBelowFloor(achievement, criterion);
           const isBelowFloor = floorCheck.isBelow;

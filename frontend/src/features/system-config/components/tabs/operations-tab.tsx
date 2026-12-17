@@ -146,9 +146,9 @@ export function OperationsTab({ formState, onChange }: OperationsTabProps) {
                 Chế độ bảo trì hệ thống (Maintenance Mode)
               </h3>
               <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
-                Khi kích hoạt, sinh viên sẽ thấy thông báo hệ thống đang bảo trì hoặc tạm ngưng nhận
-                hồ sơ để chuẩn bị dữ liệu. Tài khoản quản trị viên và cán bộ hội đồng vẫn có thể
-                đăng nhập bình thường.
+                Khi kích hoạt, sinh viên sẽ không thể đăng nhập hoặc truy cập hệ thống và sẽ thấy
+                màn hình thông báo hệ thống đang bảo trì. Tài khoản quản trị viên và cán bộ hội đồng
+                vẫn đăng nhập và làm việc bình thường.
               </p>
             </div>
           </div>
@@ -168,7 +168,8 @@ export function OperationsTab({ formState, onChange }: OperationsTabProps) {
           >
             <ShieldAlert className="size-4 shrink-0 text-rose-600" />
             <span>
-              Chế độ bảo trì đang được BẬT. Sinh viên sẽ bị giới hạn các thao tác nộp hồ sơ.
+              Chế độ bảo trì đang được BẬT. Sinh viên sẽ thấy màn hình hệ thống đang bảo trì và
+              không thể truy cập vào hệ thống.
             </span>
           </DismissibleNotice>
         )}

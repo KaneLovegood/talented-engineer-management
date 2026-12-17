@@ -451,6 +451,7 @@ export function AchievementSelector({
         canOmit={canOmit}
         criterion={criterion}
         cycleId={cycleId}
+        existingDeclarations={matchingAchievements}
         isMandatoryOmitBlockedOpen={isMandatoryOmitBlockedOpen}
         isWarehouseModalOpen={isWarehouseModalOpen}
         onChange={onChange}

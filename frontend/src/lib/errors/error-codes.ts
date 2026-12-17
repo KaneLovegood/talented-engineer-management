@@ -93,6 +93,7 @@ export const ERROR_CODE = {
   ACHIEVEMENT_LOCKED: 'ACHIEVEMENT_LOCKED',
   ACHIEVEMENT_WAREHOUSE_LIMIT_REACHED: 'ACHIEVEMENT_WAREHOUSE_LIMIT_REACHED',
   CRITERION_DECLARATION_INVALID: 'CRITERION_DECLARATION_INVALID',
+  CRITERION_DECLARATION_DUPLICATE: 'CRITERION_DECLARATION_DUPLICATE',
   CRITERION_FILES_INVALID: 'CRITERION_FILES_INVALID',
   CRITERION_FILE_BINDINGS_INVALID: 'CRITERION_FILE_BINDINGS_INVALID',
   WAREHOUSE_ACHIEVEMENT_NOT_FOUND: 'WAREHOUSE_ACHIEVEMENT_NOT_FOUND',
@@ -112,6 +113,7 @@ export const ERROR_CODE = {
   FILE_NOT_FOUND: 'FILE_NOT_FOUND',
   FILE_TOO_LARGE: 'FILE_TOO_LARGE',
   UNSUPPORTED_FILE_TYPE: 'UNSUPPORTED_FILE_TYPE',
+  SYSTEM_MAINTENANCE: 'SYSTEM_MAINTENANCE',
   NETWORK_ERROR: 'NETWORK_ERROR',
   UNKNOWN_ERROR: 'UNKNOWN_ERROR',
 } as const;
@@ -219,6 +221,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
     'Kho thành tích cá nhân đã đầy (tối đa 20 mục). Vui lòng xóa bớt mục trong kho trước khi lưu thêm, hoặc bỏ chọn lưu vào kho.',
   CRITERION_DECLARATION_INVALID:
     'Thông tin khai báo chưa hợp lệ theo yêu cầu của tiêu chí. Vui lòng kiểm tra lại.',
+  CRITERION_DECLARATION_DUPLICATE:
+    'Thành tích có nội dung và minh chứng y hệt đã tồn tại trong tiêu chí này. Vui lòng chọn trực tiếp bản khai hiện có.',
   CRITERION_FILES_INVALID: 'Danh sách tệp minh chứng không hợp lệ theo yêu cầu của tiêu chí.',
   CRITERION_FILE_BINDINGS_INVALID:
     'Gán tệp vào câu hỏi không hợp lệ hoặc thiếu tệp cho câu hỏi bắt buộc.',
@@ -243,6 +247,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   FILE_NOT_FOUND: 'Không tìm thấy tệp minh chứng yêu cầu.',
   FILE_TOO_LARGE: 'Tệp tải lên vượt quá dung lượng cho phép.',
   UNSUPPORTED_FILE_TYPE: 'Định dạng tệp không được hỗ trợ.',
+  SYSTEM_MAINTENANCE: 'Hệ thống hiện đang bảo trì dành cho sinh viên. Vui lòng quay lại sau.',
   NETWORK_ERROR: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng của bạn.',
   UNKNOWN_ERROR: 'Đã xảy ra lỗi không xác định. Vui lòng thử lại sau.',
 };

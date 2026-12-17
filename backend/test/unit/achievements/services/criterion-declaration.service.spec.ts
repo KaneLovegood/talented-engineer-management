@@ -34,6 +34,7 @@ describe('criterion declarations', () => {
   beforeEach(() => {
     session = { withTransaction: jest.fn(async (work) => work()), endSession: jest.fn() };
     achievements = {
+      find: jest.fn(() => chain([])),
       findOne: jest.fn(() => chain(source)),
       create: jest.fn(),
       updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
@@ -162,6 +163,33 @@ describe('criterion declarations', () => {
       ],
       { session },
     );
+  });
+
+  it('rejects duplicate declaration when an equivalent record already exists in the same cycle criterion', async () => {
+    achievements.find.mockReturnValue(
+      chain([
+        {
+          _id: 'existing-decl',
+          attributes: { SCORE: 6 },
+          files: [{ fileId: 'file-1', deletedAt: null }],
+          level: null,
+          numericValue: null,
+          textValue: null,
+        },
+      ]),
+    );
+    files.find.mockReturnValue(
+      chain([{ _id: 'file-1', mimeType: 'application/pdf', sizeBytes: 1024 }]),
+    );
+
+    await expect(
+      service.create(user, 'cycle', 'ENG', {
+        expectedCriteriaVersionId: 'version',
+        attributes: { SCORE: 6 },
+        fileIds: ['file-1'],
+      }),
+    ).rejects.toThrow('Thành tích có nội dung và minh chứng y hệt đã tồn tại trong tiêu chí này.');
+    expect(achievements.create).not.toHaveBeenCalled();
   });
 
   it('keeps the source in the warehouse when its replacement fails form validation', async () => {

@@ -12,6 +12,7 @@ import {
 import { CompatibilityIssuesView } from '@/features/achievements/components/compatibility-issues-view';
 import { WarehouseSaveOptions } from '@/features/achievements/components/warehouse-save-options';
 import { achievementWarehouseQueryOptions } from '@/features/achievements/hooks/achievement-warehouse.queries';
+import { findEquivalentCriterionDeclaration } from '@/features/achievements/lib/criterion-declaration-dedup';
 import type {
   ActiveCycleCriterion,
   CriterionCompatibilityResponse,
@@ -25,6 +26,7 @@ import { notification, notifyApiError } from '@/lib/notification';
 interface WarehousePickerModalProps {
   criterion: ActiveCycleCriterion;
   cycleId: string;
+  existingDeclarations?: readonly StudentAchievement[];
   hasSelectedAchievement: boolean;
   isOpen: boolean;
   onClose: () => void;
@@ -35,17 +37,22 @@ interface WarehousePickerModalProps {
     saveMode: WarehouseReuseSaveMode,
   ) => void;
   onSelectCreated: (createdId: string) => Promise<void> | void;
+  onSelectExisting?: (existingId: string) => Promise<void> | void;
+  selectedIds?: readonly string[];
 }
 
 export function WarehousePickerModal({
   criterion,
   cycleId,
+  existingDeclarations = [],
   hasSelectedAchievement,
   isOpen,
   onClose,
   onDeclareNew,
   onOpenDeclarationWithPrefill,
   onSelectCreated,
+  onSelectExisting,
+  selectedIds = [],
 }: WarehousePickerModalProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -104,8 +111,33 @@ export function WarehousePickerModal({
     onClose();
   };
 
-  const handleChooseItem = async (item: StudentAchievement) => {
+  const handleChooseItem = async (
+    item: StudentAchievement,
+    existingMatch: StudentAchievement | null,
+  ) => {
     if (checkingId || isSubmitting) {
+      return;
+    }
+    if (existingMatch) {
+      if (selectedIds.includes(existingMatch.id)) {
+        notification.info('Thành tích này đã có và đang được chọn trong tiêu chí hiện tại.');
+        handleClose();
+        return;
+      }
+      setIsSubmitting(true);
+      setCheckingId(item.id);
+      try {
+        await (onSelectExisting ?? onSelectCreated)(existingMatch.id);
+        notification.info('Thành tích này đã có trong tiêu chí — đã chọn bản khai hiện có.');
+        handleClose();
+      } catch (error) {
+        notifyApiError(error, {
+          fallback: 'Không thể chọn bản khai hiện có. Vui lòng thử lại.',
+        });
+      } finally {
+        setIsSubmitting(false);
+        setCheckingId(null);
+      }
       return;
     }
     setCheckingId(item.id);
@@ -297,6 +329,14 @@ export function WarehousePickerModal({
                 <div className="max-h-80 space-y-2 overflow-y-auto">
                   {displayedItems.map((item) => {
                     const isChecking = checkingId === item.id;
+                    const existingMatch = findEquivalentCriterionDeclaration(
+                      item,
+                      existingDeclarations,
+                      criterion,
+                    );
+                    const isAlreadySelected = Boolean(
+                      existingMatch && selectedIds.includes(existingMatch.id),
+                    );
                     return (
                       <div
                         key={item.id}
@@ -310,6 +350,15 @@ export function WarehousePickerModal({
                             <span className="py-0.2 rounded bg-slate-100 px-1.5 text-[10px] font-semibold text-slate-600">
                               {item.achievementType?.name}
                             </span>
+                            {isAlreadySelected ? (
+                              <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                Đang được chọn
+                              </span>
+                            ) : existingMatch ? (
+                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                Đã có trong tiêu chí
+                              </span>
+                            ) : null}
                           </div>
                           <p className="text-[11px] text-slate-500">
                             {item.issuer ? `Cấp bởi: ${item.issuer} • ` : ''}
@@ -321,15 +370,19 @@ export function WarehousePickerModal({
                         <Button
                           type="button"
                           size="sm"
-                          disabled={Boolean(checkingId)}
-                          onClick={() => handleChooseItem(item)}
-                          className="shrink-0 self-end rounded-xl border border-blue-200 bg-blue-50 text-xs font-semibold text-blue-700 hover:bg-blue-600 hover:text-white sm:self-start"
+                          disabled={Boolean(checkingId) || isAlreadySelected}
+                          onClick={() => handleChooseItem(item, existingMatch)}
+                          className="shrink-0 self-end rounded-xl border border-blue-200 bg-blue-50 text-xs font-semibold text-blue-700 hover:bg-blue-600 hover:text-white disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-500 sm:self-start"
                         >
                           {isChecking ? (
                             <>
                               <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
                               {isSubmitting ? 'Đang thêm…' : 'Đang kiểm tra…'}
                             </>
+                          ) : isAlreadySelected ? (
+                            'Đã có trong tiêu chí'
+                          ) : existingMatch ? (
+                            'Chọn bản khai này'
                           ) : hasSelectedAchievement ? (
                             'Thay trong hồ sơ'
                           ) : (

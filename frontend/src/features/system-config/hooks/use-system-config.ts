@@ -15,6 +15,8 @@ export function useSystemConfig() {
     queryKey: ['system-config'],
     queryFn: getSystemConfig,
     staleTime: 60_000,
+    initialDataUpdatedAt: 0,
+    refetchOnWindowFocus: true,
     initialData: () => {
       if (typeof window !== 'undefined') {
         try {
