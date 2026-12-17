@@ -338,6 +338,27 @@ jobs:
               -o backup/restore.sh
             chmod +x backup/restore.sh
 
+            # 2b. Đồng bộ giới hạn upload (>= 25MB) cho Host Nginx trên VPS nếu có quyền root/sudo
+            SUDO_CMD=""
+            if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+              SUDO_CMD="sudo"
+            fi
+            if [ "$(id -u)" -eq 0 ] || [ -n "$SUDO_CMD" ]; then
+              if [ -d /etc/nginx/conf.d ] && command -v nginx >/dev/null 2>&1; then
+                echo "Syncing host Nginx client_max_body_size=25M..."
+                printf "client_max_body_size 25M;\n" | $SUDO_CMD tee /etc/nginx/conf.d/99-kstn-upload-limit.conf >/dev/null
+                if $SUDO_CMD nginx -t; then
+                  $SUDO_CMD systemctl reload nginx || $SUDO_CMD nginx -s reload || true
+                  $SUDO_CMD nginx -T 2>/dev/null | grep -i client_max_body_size || true
+                else
+                  echo "⚠️ Host nginx -t failed; reverting /etc/nginx/conf.d/99-kstn-upload-limit.conf"
+                  $SUDO_CMD rm -f /etc/nginx/conf.d/99-kstn-upload-limit.conf
+                fi
+              fi
+            else
+              echo "ℹ️ Skipping host Nginx sync (no root/passwordless sudo). Ensure client_max_body_size >= 25M in /etc/nginx."
+            fi
+
             # 3. Validate cấu hình docker compose trước khi thực hiện
             echo "Validating Docker Compose configuration..."
             docker compose -f docker-compose.prod.yml config -q
