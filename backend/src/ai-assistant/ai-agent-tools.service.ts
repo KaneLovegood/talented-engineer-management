@@ -42,7 +42,7 @@ import {
   buildAllToolDeclarations,
   selectScopedToolDeclarations,
 } from './ai-tool-declarations.data';
-import { resolveVisualGuideForEntry } from './ai-visual-guides.data';
+import { resolveVisualGuideForEntry } from './ai-visual-guide-resolver';
 
 function truncateText(text: string | null | undefined, maxLength: number): string | null {
   if (!text) {
@@ -256,7 +256,7 @@ export class AiAgentToolsService {
     const chosen = matched.length > 0 ? matched.slice(0, 4) : permitted.slice(0, 5);
     const topEntry = matched[0];
     const visualGuide = topEntry
-      ? resolveVisualGuideForEntry(topEntry.topic, topEntry.audience)
+      ? resolveVisualGuideForEntry(topEntry.topic, topEntry.audience, topEntry)
       : null;
 
     return {

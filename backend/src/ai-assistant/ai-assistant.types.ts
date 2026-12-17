@@ -50,6 +50,8 @@ export interface AiStreamStatusEvent {
 export type AiVisualTargetArea = 'sidebar' | 'header' | 'main' | 'companion' | 'bottom-nav';
 
 export interface AiVisualStep {
+  /** Keep the user's chosen record/form instead of navigating to a generic list. */
+  navigation?: 'manual';
   description: string;
   hotspotLabel: string;
   href: string;

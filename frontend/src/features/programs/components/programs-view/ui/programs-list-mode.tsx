@@ -62,6 +62,7 @@ export function ProgramsListMode({ vm }: ProgramsListModeProps) {
 
   return (
     <DriveList
+      data-tour="program-list"
       className="hidden flex-1 flex-col sm:flex"
       role="table"
       aria-label="Danh sách chương trình"

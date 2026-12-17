@@ -6,8 +6,10 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
+import { useWorkspaceTabsStore } from '@/features/workspace-tabs/workspace-tabs.store';
 
 import { useAiAssistantStore } from '../ai-assistant.store';
+import { findTargetElement, matchesTourRoute } from '../lib/tour-target';
 import type { AiVisualStep } from '../types';
 import { AiTourStepChat } from './ai-tour-step-chat';
 import { AssistantRobotIcon } from './assistant-robot-icon';
@@ -17,59 +19,6 @@ interface MeasuredRect {
   left: number;
   top: number;
   width: number;
-}
-
-function isElementVisible(element: Element): boolean {
-  const rect = element.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) {
-    return false;
-  }
-  const style = window.getComputedStyle(element);
-  return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
-}
-
-function findTargetElement(step: AiVisualStep): HTMLElement | null {
-  if (step.selector) {
-    const candidates = Array.from(document.querySelectorAll<HTMLElement>(step.selector));
-    const visible = candidates.find(isElementVisible);
-    if (visible) {
-      return visible;
-    }
-  }
-
-  if (step.textMatch) {
-    const scope =
-      step.targetArea === 'main'
-        ? (document.querySelector('main') ?? document.body)
-        : document.body;
-    const lowerTarget = step.textMatch.toLowerCase();
-    const controls = Array.from(
-      scope.querySelectorAll<HTMLElement>('button, a, [role="tab"], [role="button"]'),
-    );
-    const matched = controls.find(
-      (el) => isElementVisible(el) && (el.textContent ?? '').toLowerCase().includes(lowerTarget),
-    );
-    if (matched) {
-      return matched;
-    }
-  }
-
-  if (step.targetArea === 'sidebar') {
-    const anyNavLink = Array.from(
-      document.querySelectorAll<HTMLElement>(`nav a[href="${step.href}"]`),
-    ).find(isElementVisible);
-    if (anyNavLink) {
-      return anyNavLink;
-    }
-    const mobileMenuBtn = document.querySelector<HTMLElement>(
-      'button[aria-label="Mở menu điều hướng"]',
-    );
-    if (mobileMenuBtn && isElementVisible(mobileMenuBtn)) {
-      return mobileMenuBtn;
-    }
-  }
-
-  return null;
 }
 
 function computeCalloutPosition(
@@ -84,8 +33,8 @@ function computeCalloutPosition(
 
   if (!rect) {
     return {
-      left: Math.max(12, Math.round((viewportW - cardWidth) / 2)),
-      top: Math.max(12, Math.round((viewportH - cardHeight) / 2)),
+      left: Math.max(12, viewportW - cardWidth - 12),
+      top: Math.max(12, viewportH - cardHeight - 12),
       width: cardWidth,
     };
   }
@@ -110,6 +59,11 @@ export function AiSpotlightTour() {
   const prevTourStep = useAiAssistantStore((state) => state.prevTourStep);
   const stopTour = useAiAssistantStore((state) => state.stopTour);
 
+  const tourTabId = useAiAssistantStore((state) => state.tourTabId);
+  const activeTabId = useWorkspaceTabsStore((state) => state.activeTabId);
+  const initializedTab = useRef<string | null>(null);
+  const navigatedStep = useRef<AiVisualStep | null>(null);
+
   const calloutRef = useRef<HTMLDivElement>(null);
   const [expandedStepKey, setExpandedStepKey] = useState<string | null>(null);
   const [calloutHeight, setCalloutHeight] = useState(220);
@@ -119,7 +73,8 @@ export function AiSpotlightTour() {
   }>({ rect: null, stepKey: '' });
 
   const step = activeTour?.steps[tourStepIndex] ?? null;
-  const stepKey = activeTour && step ? `${activeTour.topic}:${tourStepIndex}:${pathname}` : '';
+  const stepKey =
+    activeTour && step ? `${tourTabId}:${activeTour.topic}:${tourStepIndex}:${pathname}` : '';
   const hasInlineChat = expandedStepKey === stepKey;
 
   useEffect(() => {
@@ -127,10 +82,21 @@ export function AiSpotlightTour() {
       return;
     }
 
-    const requiresRouteNav =
-      step.targetArea === 'main' && step.href !== '/dashboard' && !pathname.startsWith(step.href);
-    if (requiresRouteNav) {
+    if (activeTabId !== tourTabId) {
+      stopTour(false);
+      return;
+    }
+    if (initializedTab.current !== tourTabId) {
+      initializedTab.current = tourTabId;
+      navigatedStep.current = step;
       router.push(step.href);
+    }
+    if (navigatedStep.current !== step) {
+      navigatedStep.current = step;
+      if (step.navigation !== 'manual' && !matchesTourRoute(pathname, step.href)) {
+        router.push(step.href);
+        return;
+      }
     }
 
     let cancelled = false;
@@ -140,7 +106,11 @@ export function AiSpotlightTour() {
       if (cancelled) {
         return;
       }
-      const element = findTargetElement(step);
+      const onRoute =
+        step.navigation === 'manual' ||
+        step.targetArea !== 'main' ||
+        matchesTourRoute(pathname, step.href);
+      const element = onRoute ? findTargetElement(step) : null;
       if (!element) {
         setMeasurement({ rect: null, stepKey });
         return;
@@ -193,7 +163,7 @@ export function AiSpotlightTour() {
       window.removeEventListener('resize', scheduleMeasure);
       window.removeEventListener('scroll', scheduleMeasure, true);
     };
-  }, [activeTour, step, stepKey, pathname, router]);
+  }, [activeTour, step, stepKey, pathname, router, activeTabId, tourTabId, stopTour]);
 
   useEffect(() => {
     if (!activeTour) {
@@ -304,10 +274,7 @@ export function AiSpotlightTour() {
           </div>
         </>
       ) : (
-        <div
-          className="pointer-events-auto fixed inset-0 bg-slate-950/40"
-          onClick={() => stopTour(false)}
-        />
+        <div className="pointer-events-none fixed inset-0 bg-slate-950/10" />
       )}
 
       {/* Floating Tour Callout Card */}
@@ -320,7 +287,7 @@ export function AiSpotlightTour() {
           width: calloutPos.width,
         }}
       >
-        <div className="flex min-h-0 flex-1 flex-col p-4">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4">
           {/* Header Row */}
           <div className="flex shrink-0 items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
@@ -370,8 +337,9 @@ export function AiSpotlightTour() {
 
           {!paddedRect && (
             <p className="text-fg-subtle bg-surface-2/80 mt-2.5 rounded-xl px-3 py-2 text-[11.5px] leading-relaxed">
-              Gợi ý: Nếu chưa thấy mục này trên màn hình, bạn có thể nhấn &quot;Đi tới trang&quot;
-              hoặc mở menu điều hướng tương ứng.
+              Chọn đúng chương trình, đợt hoặc hồ sơ bạn muốn thao tác trên trang. Hướng dẫn chỉ
+              đánh dấu khi xác định được một mục phù hợp; mục chưa xuất hiện có thể phụ thuộc quyền
+              truy cập hoặc trạng thái dữ liệu.
             </p>
           )}
 
@@ -400,7 +368,7 @@ export function AiSpotlightTour() {
                 <AssistantRobotIcon className="size-4 shrink-0" />
                 <span>Về Trợ lý ảo</span>
               </button>
-              {!pathname.startsWith(step.href) && (
+              {!matchesTourRoute(pathname, step.href) && (
                 <button
                   type="button"
                   onClick={() => router.push(step.href)}
