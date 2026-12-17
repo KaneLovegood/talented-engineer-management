@@ -45,6 +45,7 @@ export interface AiExecutionPlan {
   needsReviewDetails: boolean;
   needsRules: boolean;
   needsSchedule: boolean;
+  needsSystemRoles: boolean;
 }
 
 const CRITERIA_SCORING_RE =
@@ -66,6 +67,7 @@ const COMPLEX_SIGNAL_RE =
   /\b(so sanh|phan tich|tong hop|uoc tinh|tinh thu|chi tiet|quy trinh 4 buoc|vua .* vua|dong thoi|ngoai ra|neu .* thi)\b/;
 const HOWTO_SIGNAL_RE =
   /\b(huong dan|cach |o dau|vao dau|lam sao|lam the nao|xu ly the nao|buoc nao|vao muc nao|nut nao|chi duong)\b/;
+const SYSTEM_ROLES_RE = /\b(?:role|roles|vai tro|tac nhan)\b/;
 
 function resolveQueryIntent(flags: {
   isHowTo: boolean;
@@ -117,9 +119,11 @@ export function planAgentExecution(
     !isPureHowToWithoutOwner &&
     REVIEW_DETAIL_RE.test(normalized) &&
     REVIEW_LIVE_SIGNAL_RE.test(normalized);
+  const needsSystemRoles = !isTourStep && SYSTEM_ROLES_RE.test(normalized);
   const needsLiveStatus =
     hasLiveSignal &&
-    (STATUS_SPECIFIC_RE.test(normalized) || (!needsCycleCriteria && !needsSchedule));
+    (STATUS_SPECIFIC_RE.test(normalized) ||
+      (!needsCycleCriteria && !needsSchedule && !needsSystemRoles));
   const needsRules = !isTourStep && RULES_CONTACT_RE.test(normalized);
   const isHowTo = HOWTO_SIGNAL_RE.test(normalized);
 
@@ -157,6 +161,7 @@ export function planAgentExecution(
     needsReviewDetails,
     needsRules,
     needsSchedule,
+    needsSystemRoles,
   };
 }
 
@@ -217,21 +222,27 @@ export async function runHybridPreGrounding(params: {
   };
 
   const hasPageEntity = Boolean(parseEntityFromPath(currentPath));
-  const [entityRes, statusRes, scheduleRes, cycleRes, reviewRes, guideRes, navRes, kbRes] =
-    await Promise.all([
-      hasPageEntity ? execCached('get_current_page_entity_context') : Promise.resolve(null),
-      plan.needsLiveStatus ? execCached(statusTool) : Promise.resolve(null),
-      plan.needsSchedule ? execCached('get_my_schedule_and_notifications') : Promise.resolve(null),
-      plan.needsCycleCriteria
-        ? execCached('get_cycle_details_and_criteria')
-        : Promise.resolve(null),
-      plan.needsReviewDetails
-        ? execCached('get_application_review_details')
-        : Promise.resolve(null),
-      plan.needsRules ? execCached('get_system_guide_and_rules') : Promise.resolve(null),
-      execCached('get_app_navigation_guide', { topic: userMessage }),
-      execCached('search_knowledge_base', { query: searchQuery }),
-    ]);
+  const [
+    entityRes,
+    statusRes,
+    scheduleRes,
+    cycleRes,
+    reviewRes,
+    guideRes,
+    rolesRes,
+    navRes,
+    kbRes,
+  ] = await Promise.all([
+    hasPageEntity ? execCached('get_current_page_entity_context') : Promise.resolve(null),
+    plan.needsLiveStatus ? execCached(statusTool) : Promise.resolve(null),
+    plan.needsSchedule ? execCached('get_my_schedule_and_notifications') : Promise.resolve(null),
+    plan.needsCycleCriteria ? execCached('get_cycle_details_and_criteria') : Promise.resolve(null),
+    plan.needsReviewDetails ? execCached('get_application_review_details') : Promise.resolve(null),
+    plan.needsRules ? execCached('get_system_guide_and_rules') : Promise.resolve(null),
+    plan.needsSystemRoles ? execCached('get_system_roles') : Promise.resolve(null),
+    execCached('get_app_navigation_guide', { topic: userMessage }),
+    execCached('search_knowledge_base', { query: searchQuery }),
+  ]);
 
   const recordResult = (name: string, res: AiToolExecutionResult | null) => {
     if (!res) {
@@ -250,6 +261,7 @@ export async function runHybridPreGrounding(params: {
   recordResult('get_cycle_details_and_criteria', cycleRes);
   recordResult('get_application_review_details', reviewRes);
   recordResult('get_system_guide_and_rules', guideRes);
+  recordResult('get_system_roles', rolesRes);
 
   const navData = navRes.data as {
     guides?: Array<{ label: string; steps: string[] }>;
@@ -286,6 +298,7 @@ export async function runHybridPreGrounding(params: {
       rules: guideData,
       scheduleData: scheduleRes?.data as Record<string, unknown> | undefined,
       statusData: statusRes?.data,
+      systemRolesData: rolesRes?.data as Record<string, unknown> | undefined,
     }),
     visualGuide: navData.hasExactMatch ? (navRes.visualGuide ?? null) : null,
   };
@@ -301,13 +314,13 @@ const ENUM_DISPLAY_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\bDRAFT\b/g, 'Bản nháp'],
   [/\bENDED\b/g, 'Đã kết thúc'],
   [/\bCONTINUED\b/g, 'Đủ điều kiện chuyển tiếp'],
-  [/\bKSTN_PROGRAM_COORDINATOR\b/g, 'Điều phối viên KSTN'],
+  [/\bKSTN_PROGRAM_COORDINATOR\b/g, 'Người phụ trách chương trình'],
   [/\bSYSTEM_ADMINISTRATOR\b/g, 'Quản trị hệ thống'],
-  [/\bACADEMIC_AFFAIRS_REPRESENTATIVE\b/g, 'Đại diện Phòng Đào tạo'],
+  [/\bACADEMIC_AFFAIRS_REPRESENTATIVE\b/g, 'Phòng Đào tạo'],
   [/\bFACULTY_LEADERSHIP_REPRESENTATIVE\b/g, 'Lãnh đạo Khoa'],
-  [/\bSCHOOL_LEADERSHIP\b/g, 'Ban Giám hiệu'],
-  [/\bFACULTY_ADMINISTRATOR\b/g, 'Quản trị Khoa'],
-  [/\bMAJOR_HEAD\b/g, 'Trưởng ngành'],
+  [/\bSCHOOL_LEADERSHIP\b/g, 'Ban giám hiệu'],
+  [/\bFACULTY_ADMINISTRATOR\b/g, 'Giáo vụ Khoa'],
+  [/\bMAJOR_HEAD\b/g, 'Chủ Nhiệm Ngành'],
 ];
 
 export function polishGroundedOutput(raw: string | null | undefined): string {

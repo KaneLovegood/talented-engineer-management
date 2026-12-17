@@ -4,12 +4,13 @@
 
 ### 8 vai trò người dùng trong hệ thống
 
-- **Điều phối viên / Giảng viên phụ trách KSTN:** Quản lý các chương trình KSTN được phân công; tạo/cập nhật bộ tiêu chí, vận hành đợt xét duyệt, kiểm tra minh chứng và chấm điểm hồ sơ, gửi yêu cầu bổ sung, lập danh sách đề xuất trúng tuyển, xếp lớp, công bố lớp và nhắn tin 1–1 với sinh viên trong chương trình phụ trách.
-- **Trưởng ngành:** Quản lý toàn bộ chương trình đào tạo KSTN thuộc ngành phụ trách; thiết lập bộ tiêu chí, tạo và mở đợt xét duyệt, phân công giảng viên điều phối trong ngành.
-- **Quản trị Khoa & Lãnh đạo Khoa:** Theo dõi, tổng hợp tiến độ các chương trình, đợt xét duyệt và tài khoản giảng viên/cán bộ trong phạm vi Khoa được giao.
-- **Đại diện Phòng Đào tạo:** Rà soát, thẩm định danh sách đề xuất trúng tuyển do các Khoa/ngành gửi lên, chuyển trình Ban Giám hiệu phê duyệt và theo dõi công bố kết quả cấp Trường.
-- **Ban Giám hiệu:** Xem báo cáo tổng hợp toàn trường, phê duyệt và ký quyết định công nhận danh sách trúng tuyển chính thức.
 - **Quản trị hệ thống:** Quản trị toàn diện tài khoản, ma trận phân quyền vai trò, cấu hình thông tin hệ thống, máy chủ email SMTP, SEO và cấu hình Trợ lý ảo.
+- **Ban giám hiệu:** Xem báo cáo tổng hợp toàn trường, phê duyệt và ký quyết định công nhận danh sách trúng tuyển chính thức.
+- **Phòng Đào tạo:** Rà soát, thẩm định danh sách đề xuất trúng tuyển do các Khoa/ngành gửi lên, chuyển trình Ban giám hiệu phê duyệt và theo dõi công bố kết quả cấp Trường.
+- **Giáo vụ Khoa:** Quản trị nghiệp vụ, theo dõi chương trình, đợt xét duyệt và tài khoản trong phạm vi Khoa được giao.
+- **Lãnh đạo Khoa:** Theo dõi, tổng hợp tiến độ các chương trình, đợt xét duyệt và phê duyệt cấp Khoa.
+- **Người phụ trách chương trình:** Quản lý các chương trình KSTN được phân công; tạo/cập nhật bộ tiêu chí, vận hành đợt xét duyệt, kiểm tra minh chứng và chấm điểm hồ sơ, gửi yêu cầu bổ sung, lập danh sách đề xuất trúng tuyển, xếp lớp, công bố lớp và nhắn tin 1–1 với sinh viên trong chương trình phụ trách.
+- **Chủ Nhiệm Ngành:** Quản lý toàn bộ chương trình đào tạo KSTN thuộc ngành phụ trách; thiết lập bộ tiêu chí, tạo và mở đợt xét duyệt, phân công giảng viên phụ trách trong ngành.
 - **Sinh viên:** Chỉ truy cập cổng sinh viên, xem đợt tuyển phù hợp ngành/khóa, quản lý kho thành tích, nộp/bổ sung hồ sơ và xem lớp KSTN của bản thân.
 
 ### Trang Khởi động nhanh (Start Hub) cho Giảng viên & Cán bộ

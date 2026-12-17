@@ -94,9 +94,23 @@ export class AiLocalFallbackService {
     }
 
     const lines: string[] = [];
+    const wantsRoles = this.wantsSystemRoles(normalized);
     const wantsStatus = this.wantsLiveStatus(normalized);
     const wantsRules = this.wantsRulesOrContact(normalized);
     const wantsSchedule = isScheduleOrNotificationQuery(question);
+
+    if (wantsRoles) {
+      const rolesResult = await this.toolsService.executeTool(
+        user,
+        'get_system_roles',
+        {},
+        currentPath,
+      );
+      toolsUsed.push('get_system_roles');
+      this.appendActions(suggestedActions, rolesResult.suggestedActions);
+      mergeCitations(citations, rolesResult.citations);
+      lines.push(this.formatSystemRolesSection(rolesResult.data as Record<string, unknown>));
+    }
 
     if (wantsSchedule) {
       const schedResult = await this.toolsService.executeTool(
@@ -183,6 +197,26 @@ export class AiLocalFallbackService {
       toolsUsed,
       visualGuide: navData.hasExactMatch ? (navResult.visualGuide ?? null) : null,
     };
+  }
+
+  private wantsSystemRoles(normalized: string): boolean {
+    return /\b(?:role|roles)\b|vai tro|tac nhan|phan quyen/.test(normalized);
+  }
+
+  private formatSystemRolesSection(data: Record<string, unknown>): string {
+    const roles = (data.roles as Array<Record<string, unknown>>) ?? [];
+    const total = Number(data.totalRoles ?? roles.length);
+    if (roles.length === 0) {
+      return 'Hiện chưa có vai trò nào đang hoạt động trong cơ sở dữ liệu.';
+    }
+    const parts: string[] = [`### Hệ thống hiện có **${total} vai trò** trong cơ sở dữ liệu`];
+    for (const r of roles) {
+      const name = String(r.name ?? '');
+      const scope = r.scopeLabel ? ` *(${String(r.scopeLabel)})*` : '';
+      const desc = r.description ? `: ${String(r.description)}` : '';
+      parts.push(`- **${name}**${scope}${desc}`);
+    }
+    return parts.join('\n');
   }
 
   private wantsLiveStatus(normalized: string): boolean {

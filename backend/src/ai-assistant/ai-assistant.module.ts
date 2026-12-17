@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { AchievementsModule } from '../achievements/achievements.module';
 import { AuthModule } from '../auth/auth.module';
+import { RoleEntity, RoleSchema } from '../auth/schemas/role.schema';
 import { ChatModule } from '../chat/chat.module';
 import { CyclesModule } from '../cycles/cycles.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -35,7 +36,10 @@ import { AiChatMessageEntity, AiChatMessageSchema } from './schemas/ai-chat-mess
     UserWorkspaceModule,
     ChatModule,
     NotificationsModule,
-    MongooseModule.forFeature([{ name: AiChatMessageEntity.name, schema: AiChatMessageSchema }]),
+    MongooseModule.forFeature([
+      { name: AiChatMessageEntity.name, schema: AiChatMessageSchema },
+      { name: RoleEntity.name, schema: RoleSchema },
+    ]),
   ],
   providers: [
     AiCacheService,
