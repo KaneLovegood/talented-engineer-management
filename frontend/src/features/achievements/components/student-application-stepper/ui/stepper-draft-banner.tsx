@@ -3,6 +3,7 @@
 import { ArrowRight, CloudCheck } from 'lucide-react';
 import React from 'react';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import {
   scrollToStepperTop,
   STEP_LABEL_BY_ID,
@@ -56,9 +57,10 @@ export function StepperDraftBanner({
     : null;
 
   return (
-    <div
+    <DismissibleNotice
       role="region"
       aria-label="Thông tin bản nháp hồ sơ"
+      dismissKey={`${application?.id ?? 'draft'}:${step}`}
       className="flex flex-col gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/50 p-3.5 shadow-2xs transition-all sm:flex-row sm:items-center sm:justify-between sm:p-4"
     >
       <div className="flex items-start gap-3">
@@ -112,6 +114,6 @@ export function StepperDraftBanner({
           <ArrowRight className="size-3.5" />
         </button>
       )}
-    </div>
+    </DismissibleNotice>
   );
 }

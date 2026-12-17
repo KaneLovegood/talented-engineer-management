@@ -4,6 +4,7 @@ import { AlertCircle, Check, ChevronDown, LoaderCircle, RefreshCw, Search, X } f
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { AnchoredFloatingPortal } from '@/components/ui/anchored-floating-portal';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import type { CycleCreationProgramItem } from '@/features/admission-cycles/types/admission-cycle.types';
 import { cn } from '@/lib/utils';
 
@@ -137,7 +138,7 @@ export function CycleProgramCombobox({
   let listContent: ReactNode;
   if (picker.isError) {
     listContent = (
-      <div
+      <DismissibleNotice
         role="alert"
         className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
       >
@@ -153,7 +154,7 @@ export function CycleProgramCombobox({
           <RefreshCw className="size-3" />
           <span>Thử lại</span>
         </button>
-      </div>
+      </DismissibleNotice>
     );
   } else if (picker.isLoading && picker.items.length === 0) {
     listContent = (

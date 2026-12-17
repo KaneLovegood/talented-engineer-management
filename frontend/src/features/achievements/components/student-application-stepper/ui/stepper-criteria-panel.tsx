@@ -4,6 +4,7 @@ import { AlertTriangle, ChevronUp, Eye, User } from 'lucide-react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { CriterionScoringRulesView } from '@/features/achievements/components/criterion-scoring-rules-view';
 import {
   buildStudentProfileUpdateHref,
@@ -47,8 +48,9 @@ export function StepperCriteriaPanel({
   return (
     <div className="space-y-6">
       {!profileIsLoading && profileBlocked && (
-        <div
+        <DismissibleNotice
           role="alert"
+          dismissKey={missingFields.join(',')}
           className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-xs"
         >
           <div className="flex items-start gap-3">
@@ -81,7 +83,7 @@ export function StepperCriteriaPanel({
               </div>
             </div>
           </div>
-        </div>
+        </DismissibleNotice>
       )}
 
       {/* Overview Card */}

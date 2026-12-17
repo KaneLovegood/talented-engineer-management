@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { useRbac } from '@/features/auth/hooks/use-rbac';
 import { notification } from '@/lib/notification';
@@ -124,13 +125,13 @@ export function AdmissionCycleCreateView() {
         {/* Structured F-Pattern Document Body */}
         <div className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-16 sm:px-6 lg:px-8">
           {form.errorMessage && (
-            <div
+            <DismissibleNotice
               role="alert"
               className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
             >
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600 dark:text-rose-400" />
               <span>{form.errorMessage}</span>
-            </div>
+            </DismissibleNotice>
           )}
 
           <form id="create-cycle-form" onSubmit={form.handleSubmit}>

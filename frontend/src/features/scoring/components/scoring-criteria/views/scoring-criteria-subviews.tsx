@@ -3,6 +3,7 @@
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import type { DriveFilterOption } from '@/components/ui/drive-filter-dropdown';
 import { PinnedPaginationFooter } from '@/components/ui/pagination';
 import { useRuleSetActiveEdit } from '@/features/scoring/hooks/use-rule-set-active-edit';
@@ -231,7 +232,7 @@ export function ScoringCriteriaManagerList({
       </div>
 
       {vm.error ? (
-        <div
+        <DismissibleNotice
           role="alert"
           className="border-danger/30 bg-danger/10 text-danger flex shrink-0 items-center justify-between gap-3 rounded-2xl border p-4 text-sm"
         >
@@ -249,7 +250,7 @@ export function ScoringCriteriaManagerList({
             <RefreshCw aria-hidden="true" className="size-3.5" />
             <span>Thử lại</span>
           </Button>
-        </div>
+        </DismissibleNotice>
       ) : null}
 
       <ScoringCriteriaListTable

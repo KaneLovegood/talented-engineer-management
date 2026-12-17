@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { scoringErrorMessage } from '@/features/scoring/api/scoring.api';
@@ -185,7 +186,7 @@ export function RuleSetCreateWizard(props: RuleSetCreateWizardProps) {
           </header>
 
           {!hasHydrationBlock && wizard.error ? (
-            <div
+            <DismissibleNotice
               role="alert"
               className="mx-auto mb-5 flex max-w-[1040px] items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
             >
@@ -194,7 +195,7 @@ export function RuleSetCreateWizard(props: RuleSetCreateWizardProps) {
                 className="mt-0.5 size-4 shrink-0 text-rose-600 dark:text-rose-400"
               />
               <span className="flex-1">{wizard.error}</span>
-            </div>
+            </DismissibleNotice>
           ) : null}
         </div>
       ) : null}

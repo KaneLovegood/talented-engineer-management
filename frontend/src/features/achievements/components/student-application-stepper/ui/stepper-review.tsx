@@ -3,6 +3,7 @@
 import { AlertCircle, Pencil } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { AchievementSelector } from '@/features/achievements/components/achievement-selector';
 import { StepperReviewDocuments } from '@/features/achievements/components/student-application-stepper/ui/stepper-review-documents';
 import { SubmittedReviewPanel } from '@/features/achievements/components/student-application-stepper/ui/submitted-review-panel';
@@ -72,7 +73,11 @@ export function StepperReview({
     <div className="space-y-4">
       {/* Sửa + nộp lại hồ sơ đã nộp (VD: thêm thành tích mới) */}
       {isViewingSubmitted && canEditSubmitted && !editingSubmitted && (
-        <div className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-blue-900 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <DismissibleNotice
+          role="status"
+          dismissKey={application?.id}
+          className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-blue-900 shadow-2xs sm:flex-row sm:items-center sm:justify-between"
+        >
           <div>
             <p className="text-sm font-bold text-blue-950">
               Có thành tích mới muốn thêm vào hồ sơ?
@@ -100,11 +105,12 @@ export function StepperReview({
           >
             <Pencil className="mr-1.5 size-4" /> Chỉnh sửa hồ sơ
           </Button>
-        </div>
+        </DismissibleNotice>
       )}
       {editingSubmitted && (
-        <div
+        <DismissibleNotice
           role="alert"
+          dismissKey={application?.id}
           className="flex flex-col gap-3 rounded-xl border border-orange-300 bg-orange-50 p-4 text-sm text-orange-900 sm:flex-row sm:items-center sm:justify-between dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-100"
         >
           <div className="flex items-start gap-2">
@@ -126,7 +132,7 @@ export function StepperReview({
           >
             Hủy chỉnh sửa
           </Button>
-        </div>
+        </DismissibleNotice>
       )}
       {/* Xem lại tiêu chí & thành tích đã khai báo (chỉ đọc, gọn trong khung cuộn) */}
       {editingSubmitted && submitted && application && (
@@ -197,7 +203,11 @@ export function StepperReview({
       />
 
       {isIntakePaused && !isSupplementMode && !requiresCriteriaResubmission && (
-        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+        <DismissibleNotice
+          role="status"
+          dismissKey={cycleId}
+          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900"
+        >
           <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-600" />
           <div>
             <p className="font-bold">Đợt xét tuyển đang tạm dừng nhận hồ sơ mới</p>
@@ -206,11 +216,15 @@ export function StepperReview({
               thiện thông tin và lưu bản nháp để nộp sau khi đợt tiếp tục nhận hồ sơ.
             </p>
           </div>
-        </div>
+        </DismissibleNotice>
       )}
 
       {cycleClosed && (
-        <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
+        <DismissibleNotice
+          role="status"
+          dismissKey={cycleId}
+          className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700"
+        >
           <AlertCircle className="mt-0.5 size-4 shrink-0 text-slate-500" />
           <div>
             <p className="font-bold">Đợt xét tuyển đã kết thúc</p>
@@ -219,7 +233,7 @@ export function StepperReview({
               sung và chỉnh sửa hồ sơ.
             </p>
           </div>
-        </div>
+        </DismissibleNotice>
       )}
     </div>
   );

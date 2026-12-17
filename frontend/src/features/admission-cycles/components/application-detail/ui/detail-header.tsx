@@ -16,6 +16,7 @@ import { Fragment, useState } from 'react';
 import { BreadcrumbBack, type BreadcrumbItem } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -423,7 +424,7 @@ export function DetailHeader({
 
 export function StaleRevisionBanner({ onReload }: { onReload: () => void }) {
   return (
-    <div
+    <DismissibleNotice
       role="alert"
       className="flex flex-col gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 px-4 py-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between sm:text-sm dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-100"
     >
@@ -437,6 +438,6 @@ export function StaleRevisionBanner({ onReload }: { onReload: () => void }) {
       >
         Tải bản mới
       </Button>
-    </div>
+    </DismissibleNotice>
   );
 }

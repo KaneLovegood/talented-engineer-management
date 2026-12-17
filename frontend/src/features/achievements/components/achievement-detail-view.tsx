@@ -10,6 +10,7 @@ import { AccessDeniedView } from '@/components/layout/access-denied';
 import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
 import { DetailSkeleton } from '@/components/ui/skeleton';
@@ -284,13 +285,17 @@ export function AchievementDetailView() {
             </section>
 
             {achievement.reviewerComment && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/90 p-4 text-sm text-amber-900 shadow-2xs">
+              <DismissibleNotice
+                role="status"
+                dismissKey={achievement.id}
+                className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/90 p-4 text-sm text-amber-900 shadow-2xs"
+              >
                 <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
                 <div>
                   <p className="text-xs font-bold uppercase">Phản hồi từ giảng viên</p>
                   <p className="mt-0.5 leading-relaxed">{achievement.reviewerComment}</p>
                 </div>
-              </div>
+              </DismissibleNotice>
             )}
 
             {/* Các thẻ câu trả lời chuẩn Google Forms */}

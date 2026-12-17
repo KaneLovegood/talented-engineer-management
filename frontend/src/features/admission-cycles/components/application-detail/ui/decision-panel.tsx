@@ -4,6 +4,7 @@ import { AlertTriangle, Check, CheckCircle2, Info, LoaderCircle, XCircle } from 
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { cn } from '@/lib/utils';
 
 type DecisionMode = 'APPROVED' | 'NOT_PASS' | null;
@@ -217,7 +218,7 @@ export function DecisionPanel({
             </label>
 
             {!requireResubmit && (
-              <div
+              <DismissibleNotice
                 role="alert"
                 className="flex items-start gap-2 rounded-xl border border-rose-200/90 bg-rose-50/90 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200"
               >
@@ -226,7 +227,7 @@ export function DecisionPanel({
                   aria-hidden="true"
                 />
                 <span>Sinh viên sẽ không thể nộp lại minh chứng cho tiêu chí này.</span>
-              </div>
+              </DismissibleNotice>
             )}
 
             <div className="space-y-1.5">

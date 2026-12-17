@@ -5,6 +5,7 @@ import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { IconTile } from '@/components/ui/drive-surface';
 import { usePaperApplicationForm } from '@/features/admission-cycles/components/paper-application/hooks/use-paper-application-form';
 import { PaperApplicationSections } from '@/features/admission-cycles/components/paper-application/ui/paper-application-sections';
@@ -147,13 +148,13 @@ export function PaperApplicationDialog({
           className="bg-drive-surface min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5"
         >
           {vm.errorMessage ? (
-            <div
+            <DismissibleNotice
               role="alert"
               className="border-danger/30 bg-danger-soft text-danger flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs leading-relaxed sm:text-[13px]"
             >
               <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>{vm.errorMessage}</span>
-            </div>
+            </DismissibleNotice>
           ) : null}
 
           <PaperApplicationSections vm={vm} />

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DetailSkeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 import { scoringErrorMessage } from '@/features/scoring/api/scoring.api';
@@ -303,13 +304,13 @@ export function ReuseSourceDrawer({
             </div>
 
             {error ? (
-              <div
+              <DismissibleNotice
                 role="alert"
                 className="border-danger/30 bg-danger-soft text-danger mx-5 mt-3 flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium sm:mx-6"
               >
                 <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
-              </div>
+              </DismissibleNotice>
             ) : null}
 
             <div className="bg-surface-2/45 dark:bg-drive-bg min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">

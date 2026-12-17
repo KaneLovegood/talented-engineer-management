@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import {
   admissionCycleErrorMessage,
   updateAdmissionCycleStatus,
@@ -161,13 +162,13 @@ export function CycleCreatedModal({
       {(activateError || hasUpdatePermission) && (
         <div className="space-y-3">
           {activateError && (
-            <div
+            <DismissibleNotice
               role="alert"
               className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
             >
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600 dark:text-rose-400" />
               <span>{activateError}</span>
-            </div>
+            </DismissibleNotice>
           )}
 
           {hasUpdatePermission && (

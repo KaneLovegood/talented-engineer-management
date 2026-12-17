@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, FileText, Info, UserPlus } from 'lucid
 import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { PinnedPaginationFooter } from '@/components/ui/pagination';
 import type { ViewMode } from '@/components/ui/view-mode-switch';
 import type { SortDimension } from '@/features/admission-cycles/components/applications-filter-card';
@@ -218,17 +219,21 @@ export function CycleApplicationsTable({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 pt-1">
       {isCycleEnded && appListTab === 'UNSUBMITTED' && (
-        <div className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-blue-200/70 bg-blue-50/60 px-4 py-3 text-xs text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
+        <DismissibleNotice
+          role="status"
+          dismissKey={cycleId}
+          className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-blue-200/70 bg-blue-50/60 px-4 py-3 text-xs text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300"
+        >
           <Info className="size-4 shrink-0 text-blue-600 dark:text-blue-400" />
           <span>
             Đợt xét duyệt đã kết thúc. Những sinh viên chưa nộp hồ sơ sẽ không được đưa vào danh
             sách xét lên lớp mới và được giữ lại để theo dõi/thống kê.
           </span>
-        </div>
+        </DismissibleNotice>
       )}
 
       {isCriterionMode && isCriteriaError && (
-        <div
+        <DismissibleNotice
           role="alert"
           className="border-danger/20 bg-danger-soft text-danger flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border p-4 text-sm"
         >
@@ -240,12 +245,16 @@ export function CycleApplicationsTable({
           >
             Thử lại
           </button>
-        </div>
+        </DismissibleNotice>
       )}
 
       {/* Nút xác nhận nhanh toàn bộ hồ sơ đạt trong danh sách đang hiển thị */}
       {canApprove && bulkConfirmTargets.length > 0 && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/40">
+        <DismissibleNotice
+          role="status"
+          dismissKey={bulkConfirmTargets.length}
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/40"
+        >
           <p className="text-xs text-emerald-900 dark:text-emerald-200">
             Có <strong>{bulkConfirmTargets.length}</strong> hồ sơ Đạt và chờ xếp lớp trong danh sách
             đang hiển thị. Cho vào lớp tất cả cùng lúc.
@@ -258,7 +267,7 @@ export function CycleApplicationsTable({
             <UserPlus className="size-3.5" />
             {confirmActionLabel}
           </button>
-        </div>
+        </DismissibleNotice>
       )}
 
       {statusBar}

@@ -4,6 +4,7 @@ import { AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import React from 'react';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import type { ApplicationFormPrefillResponse } from '@/features/achievements/types/achievement.types';
 import {
   buildStudentProfileUpdateHref,
@@ -223,7 +224,10 @@ export function ApplicationFormFields({
   return (
     <div className="space-y-6">
       {(hasMissingProfile || hasMissingCommitment) && (
-        <div className="animate-in fade-in rounded-xl border border-rose-200 bg-rose-50/90 p-4 text-xs leading-relaxed text-rose-800">
+        <DismissibleNotice
+          role="alert"
+          className="animate-in fade-in rounded-xl border border-rose-200 bg-rose-50/90 p-4 text-xs leading-relaxed text-rose-800"
+        >
           <p className="flex items-center gap-1.5 font-bold text-rose-900">
             <AlertCircle aria-hidden="true" className="size-4 shrink-0 text-rose-600" />
             Vui lòng kiểm tra lại:
@@ -246,7 +250,7 @@ export function ApplicationFormFields({
               <li>Bạn phải tích chọn cam kết tính trung thực trước khi chuyển bước.</li>
             )}
           </ul>
-        </div>
+        </DismissibleNotice>
       )}
 
       {/* Thông tin sinh viên: lưới 2 cột nhãn-trên/giá-trị-dưới trên điện thoại,

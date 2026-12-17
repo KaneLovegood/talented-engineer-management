@@ -4,6 +4,7 @@ import { ArrowDown, RotateCcw } from 'lucide-react';
 import type { RefObject } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { SimpleTooltip } from '@/components/ui/tooltip';
 
 import {
@@ -161,7 +162,7 @@ export function AiChatTimeline({
           )}
 
           {errorText && (
-            <div
+            <DismissibleNotice
               role="alert"
               className="border-danger/30 bg-danger-soft text-danger ai-msg-enter flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs"
             >
@@ -178,7 +179,7 @@ export function AiChatTimeline({
                   Thử lại
                 </Button>
               )}
-            </div>
+            </DismissibleNotice>
           )}
         </div>
       </div>

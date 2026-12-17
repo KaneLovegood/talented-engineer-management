@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import {
   permissionsCatalogQueryOptions,
   roleDetailQueryOptions,
@@ -131,10 +132,14 @@ export function UserPermissionOverridesDialog({
             className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-700/15"
           />
           {isSystemAdminTarget ? (
-            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+            <DismissibleNotice
+              role="status"
+              dismissKey={user.id}
+              className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
+            >
               Tài khoản Quản trị viên hệ thống mặc định có toàn quyền trên mọi tài nguyên và không
               áp dụng ghi đè quyền riêng.
-            </p>
+            </DismissibleNotice>
           ) : null}
           {isLoading ? (
             <p className="py-8 text-center text-sm text-slate-500">Đang tải danh mục quyền…</p>

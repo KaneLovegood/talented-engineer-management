@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { getApiErrorMessage } from '@/lib/api-error';
 
 import { useAiAssistantStore } from '../ai-assistant.store';
@@ -257,7 +258,7 @@ export function AiTourStepChat({
           )}
 
           {errorText && (
-            <div
+            <DismissibleNotice
               role="alert"
               className="bg-danger-soft text-danger flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs"
             >
@@ -275,7 +276,7 @@ export function AiTourStepChat({
                   Thử lại
                 </Button>
               )}
-            </div>
+            </DismissibleNotice>
           )}
         </div>
       )}
