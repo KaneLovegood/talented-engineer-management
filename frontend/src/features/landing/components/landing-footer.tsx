@@ -1,6 +1,8 @@
 'use client';
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Mail, MapPin, Phone } from 'lucide-react';
+import { useState } from 'react';
 
 import { useSystemConfig } from '@/features/system-config/hooks/use-system-config';
 
@@ -11,6 +13,15 @@ interface LandingFooterProps {
 }
 
 export function LandingFooter({ systemInfo }: LandingFooterProps) {
+  const [queryClient] = useState(() => new QueryClient());
+  return (
+    <QueryClientProvider client={queryClient}>
+      <LandingFooterContent systemInfo={systemInfo} />
+    </QueryClientProvider>
+  );
+}
+
+function LandingFooterContent({ systemInfo }: LandingFooterProps) {
   const { config, dataUpdatedAt } = useSystemConfig();
   const contact = dataUpdatedAt > 0 ? config : systemInfo;
 
