@@ -429,7 +429,25 @@ export class ReviewDecisionService {
             { app, cycle },
           )
         : [];
-    const manualScores = (dto.scoreBreakdown ?? []).filter((item) => item.isAutoScored === false);
+    const sourceBreakdown =
+      dto.scoreBreakdown ?? ((app.scoreBreakdown ?? []) as ScoreBreakdownRowDto[]);
+    const attached = (app.attachedAchievements ?? []) as Array<{
+      criterionCode?: string;
+      reviewStatus?: string;
+    }>;
+    const submittedCodes = new Set(attached.map((item) => item.criterionCode).filter(Boolean));
+    const approvedCodes = new Set(
+      attached
+        .filter((item) => item.reviewStatus === 'APPROVED' && item.criterionCode)
+        .map((item) => item.criterionCode),
+    );
+    const manualScores = sourceBreakdown
+      .filter((item) => item.isAutoScored === false)
+      .map((item) =>
+        submittedCodes.has(item.criterionCode) && !approvedCodes.has(item.criterionCode)
+          ? { ...item, rawScore: 0, score: 0 }
+          : item,
+      );
     const manualCriterionCodes = new Set(manualScores.map((item) => item.criterionCode));
     const scoreBreakdown = [
       ...manualScores,

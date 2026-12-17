@@ -121,7 +121,7 @@ describe('application detail overview UI', () => {
 
     expect(el.textContent).toContain('Lê Nguyễn Duy Khang');
     expect(el.textContent).toContain('KSTN K18');
-    expect(el.textContent).toContain('Máy chấm 162.00đ');
+    expect(el.textContent).toContain('Hệ thống chấm 162.00đ');
     expect(el.textContent).toContain('Bạn chấm 130.00đ');
     expect(el.textContent).not.toContain('Tiến độ duyệt');
 
@@ -143,7 +143,9 @@ describe('application detail overview UI', () => {
     expect(scoreToggle?.getAttribute('aria-expanded')).toBe('true');
     expect(el.querySelector('#application-student-info')?.textContent).toContain('22666191');
     expect(el.querySelector('#application-student-info')?.textContent).toContain('DHKTPM18ATT');
-    expect(el.querySelector('#application-score-info')?.textContent).toContain('Điểm máy chấm');
+    expect(el.querySelector('#application-score-info')?.textContent).toContain(
+      'Điểm hệ thống chấm',
+    );
     expect(el.querySelector('#application-score-info')?.textContent).toContain('162.00đ');
   });
 
@@ -225,7 +227,7 @@ describe('application detail overview UI', () => {
       }),
     );
 
-    expect(el.textContent).toMatch(/Máy chấm\s*130\.00đ/);
+    expect(el.textContent).toMatch(/Hệ thống chấm\s*130\.00đ/);
     expect(el.textContent).not.toContain('145.00');
     expect(el.textContent).toMatch(/Chấm tay\s*120\.00đ/);
     expect(el.textContent).not.toContain('Tự chấm');

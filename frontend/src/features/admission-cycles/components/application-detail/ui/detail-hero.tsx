@@ -232,7 +232,7 @@ export function DetailHero({
           collapsedSummary={
             <p className="text-fg-muted flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs leading-relaxed tabular-nums">
               <span>
-                Máy chấm{' '}
+                Hệ thống chấm{' '}
                 <strong className="text-fg font-bold">{previewTotalScore.toFixed(2)}đ</strong>
               </span>
               <span aria-hidden="true">·</span>
@@ -245,7 +245,7 @@ export function DetailHero({
         >
           <dl className="grid grid-cols-2 gap-4">
             <div className="min-w-0">
-              <dt className="text-fg-muted text-xs font-medium">Điểm máy chấm</dt>
+              <dt className="text-fg-muted text-xs font-medium">Điểm hệ thống chấm</dt>
               <dd className="text-fg mt-1 text-lg font-bold tabular-nums sm:text-xl">
                 {previewTotalScore.toFixed(2)}đ
               </dd>

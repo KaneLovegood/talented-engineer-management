@@ -87,7 +87,7 @@ export function useReviewDerived({ detail }: UseReviewDerivedArgs) {
     [submittedCriteria],
   );
 
-  // Điểm bạn chấm (tổng các tiêu chí đã duyệt Đạt) và điểm máy chấm (tổng tự động của hệ thống).
+  // Điểm bạn chấm (tổng các tiêu chí đã duyệt Đạt) và điểm hệ thống chấm (tổng tự động của hệ thống).
   const validTotalScore = useMemo(
     () => submittedCriteria.reduce((sum: number, c: any) => sum + Number(c.score ?? 0), 0),
     [submittedCriteria],

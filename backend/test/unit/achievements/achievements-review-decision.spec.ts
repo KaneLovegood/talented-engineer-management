@@ -527,4 +527,69 @@ describe('AchievementsService - review decisions', () => {
     });
     expect(applicationModel.updateOne).toHaveBeenCalled();
   });
+
+  it('preserves saved manual scores from app.scoreBreakdown when finishing review without explicit scoreBreakdown', async () => {
+    const query = (result: unknown) => ({
+      select: jest.fn().mockReturnThis(),
+      session: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockReturnThis(),
+      exec: jest.fn().mockResolvedValue(result),
+    });
+    const appWithManualScore = {
+      _id: 'application-1',
+      attachedAchievements: [
+        { criterionCode: 'GPA', reviewStatus: 'APPROVED' },
+        { criterionCode: 'ENG', reviewStatus: 'APPROVED' },
+      ],
+      evaluationCycleId: 'cycle-1',
+      scoreBreakdown: [
+        { criterionCode: 'GPA', isAutoScored: false, rawScore: 20, score: 20 },
+        { criterionCode: 'ENG', isAutoScored: true, rawScore: 10, score: 10 },
+      ],
+      save: jest.fn().mockResolvedValue(undefined),
+      status: 'PENDING',
+    };
+    (service as any).auditModel = { create: jest.fn().mockResolvedValue(undefined) };
+    applicationModel.findById.mockReturnValue(query(appWithManualScore));
+    evaluationCycleModel.findById.mockReturnValue({
+      exec: jest.fn().mockResolvedValue({
+        programId: 'program-1',
+        scoringRuleSetVersionId: 'version-1',
+        status: 'IN_PROGRESS',
+      }),
+    });
+    (service as any).ruleSetVersionModel = {
+      findById: jest.fn().mockReturnValue(
+        query({
+          _id: 'version-1',
+          criteria: [
+            { code: 'GPA', isMandatory: true, name: 'Thành tích học tập' },
+            { code: 'ENG', isMandatory: false, name: 'Chứng chỉ tiếng Anh' },
+          ],
+        }),
+      ),
+    };
+    jest
+      .spyOn(ReviewerApplicationsService.prototype as any, 'getApplicationDetails')
+      .mockResolvedValue({});
+    jest
+      .spyOn(ReviewScoringService.prototype as any, 'calculateCriterionScores')
+      .mockResolvedValue([
+        { criterionCode: 'GPA', isAutoScored: true, rawScore: 30, score: 30 },
+        { criterionCode: 'ENG', isAutoScored: true, rawScore: 10, score: 10 },
+      ]);
+
+    await service.updateApplicationStatus(systemAdmin, 'application-1', {
+      status: 'APPROVED',
+    });
+
+    const updateCall = applicationModel.updateOne.mock.calls.at(-1)?.[1]?.$set;
+    expect(updateCall.totalScore.toString()).toBe('30');
+    expect(updateCall.scoreBreakdown).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ criterionCode: 'GPA', isAutoScored: false, score: 20 }),
+        expect.objectContaining({ criterionCode: 'ENG', isAutoScored: true, score: 10 }),
+      ]),
+    );
+  });
 });
