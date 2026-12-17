@@ -207,7 +207,7 @@ export const DEFAULT_ASSISTANT_CONFIG: AssistantConfigData = {
   orchestration: DEFAULT_ASSISTANT_ORCHESTRATION,
   providers: [],
   systemInstructions:
-    'Luôn trả lời bằng tiếng Việt thân thiện, chính xác, bám sát tài liệu nghiệp vụ KSTN IUH. Không tự bịa nút bấm hay gộp nhầm bước giữa các quy trình, tuân thủ nghiêm phạm vi dữ liệu theo vai trò.',
+    'LUÔN trả lời 100% bằng tiếng Việt tự nhiên, kể cả khi người dùng hỏi bằng tiếng Anh hay ngôn ngữ khác. Bám sát tài liệu nghiệp vụ KSTN IUH, không tự bịa nút bấm hay gộp nhầm bước, tuân thủ nghiêm phạm vi dữ liệu theo vai trò.',
   temperature: 0.15,
   welcomeGreeting:
     'Xin chào! Tôi là Trợ lý ảo của Hệ thống Quản lý Kỹ sư Tài năng IUH. Tôi có thể hỗ trợ gì cho bạn hôm nay?',

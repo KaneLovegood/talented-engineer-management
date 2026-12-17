@@ -438,6 +438,18 @@ describe('AI Orchestration, Anti-Hallucination & Encrypted Provider Config', () 
     expect(prompt.length).toBeLessThanOrEqual(550);
     expect(prompt).toContain('Hệ thống hiện chưa có thông tin');
     expect(prompt).toContain('Spotlight Tour');
+    expect(prompt).toContain('ALWAYS reply strictly in Vietnamese');
+
+    const longInstructions =
+      'LUÔN trả lời 100% bằng tiếng Việt tự nhiên, kể cả khi người dùng hỏi bằng tiếng Anh hay ngôn ngữ khác. Chỉ bám dữ liệu KSTN IUH; không tự bịa; tuân thủ đúng quyền hạn vai trò.';
+    const compactWithCustom = buildAssistantSystemPrompt(
+      STUDENT,
+      '/dashboard',
+      { assistantName: 'TalentBot', systemInstructions: longInstructions },
+      undefined,
+      true,
+    );
+    expect(compactWithCustom).toContain('tuân thủ đúng quyền hạn vai trò.');
 
     const executeTool = jest.fn(async (_u: unknown, name: string) => ({
       citations: [],
