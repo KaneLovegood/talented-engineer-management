@@ -166,7 +166,7 @@ function buildCompactSystemPrompt(params: {
   const pathPart = params.currentPath ? ` | Trang: ${params.currentPath.slice(0, 40)}` : '';
   const roleRule = params.isStudent
     ? 'Điểm ước tính chỉ tham khảo.'
-    : 'Chấm hồ sơ vào Đợt xét duyệt (KHÔNG tạo đợt mới).';
+    : 'Khi hỏi xem/mở danh sách hoặc cách tạo: trích đúng <du_lieu_he_thong_chi_doc> + hướng dẫn bước (chấm hồ sơ vào Đợt xét duyệt, KHÔNG tạo đợt mới).';
   const groundingRule = params.strictGrounding
     ? 'CHỈ bám <du_lieu_he_thong_chi_doc>; thiếu thì nói "Hệ thống hiện chưa có thông tin về nội dung này" — không tự bịa.'
     : 'Ưu tiên <du_lieu_he_thong_chi_doc>; không bịa nút/số liệu.';
@@ -269,7 +269,7 @@ const STATIC_QUANTITY_NOUN_RE =
 const PERSONAL_POSSESSIVE_RE = /\b(cua toi|cua em|cua minh|tai khoan cua|pham vi cua)\b/;
 
 const LIVE_STATE_OR_DATA_RE =
-  /\b(trang thai|kiem tra|tom tat|thong ke|tien do|cho duyet|can duyet|can cham|uu tien|vua nop lai|dang mo|sap het han|chua doc|chua xong|chua hoan thanh|tuan nay|hom nay|thang nay|sap toi|dot nao|ho so nay|chuong trinh nay|con may|con bao nhieu|dang co bao nhieu|duoc may diem|bao nhieu diem|uoc tinh|tinh thu|liet ke|dieu phoi vien cua|ai la dieu phoi vien|dieu phoi vien phu trach)\b|\bdot(?:\s+(?:xet\s+tuyen|xet\s+duyet))?\s+(?:hien\s+tai|dang\s+mo|nay)\b|\bda nop\b.*\bchua\b/;
+  /\b(trang thai|kiem tra|tom tat|thong ke|tien do|cho duyet|can duyet|can cham|uu tien|vua nop lai|dang mo|sap het han|chua doc|chua xong|chua hoan thanh|tuan nay|hom nay|thang nay|sap toi|dot nao|ho so nay|chuong trinh nay|con may|con bao nhieu|dang co bao nhieu|dang co trong he thong|duoc may diem|bao nhieu diem|uoc tinh|tinh thu|liet ke|dieu phoi vien cua|ai la dieu phoi vien|dieu phoi vien phu trach)\b|\b(?:danh sach|xem|mo|hien thi)\s+(?:cho\s+(?:toi|em|minh)\s+)?(?:danh sach\s+)?(?:cac\s+)?(?:chuong trinh|lop)\b|\bmo\s+cho\s+(?:toi|em|minh)\s+(?:danh sach\s+)?(?:cac\s+)?(?:chuong trinh|dot|ho so|lop)\b|\bdot(?:\s+(?:xet\s+tuyen|xet\s+duyet))?\s+(?:hien\s+tai|dang\s+mo|nay)\b|\bda nop\b.*\bchua\b/;
 
 const SCORE_VALUE_SIGNAL_RE = /\b(gpa|ielts|toeic)\s*[:=]?\s*\d/;
 
@@ -278,6 +278,9 @@ const LIVE_COUNT_PHRASE_RE =
 
 export function isLivePersonalOrDataQuery(userMessage: string): boolean {
   const normalized = normalizeVietnameseText(userMessage);
+  if (normalized.startsWith('ve buoc ') || normalized.startsWith('giai thich chi tiet ')) {
+    return false;
+  }
   if (
     PERSONAL_POSSESSIVE_RE.test(normalized) ||
     LIVE_STATE_OR_DATA_RE.test(normalized) ||

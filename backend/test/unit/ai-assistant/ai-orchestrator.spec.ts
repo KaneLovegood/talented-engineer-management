@@ -434,6 +434,33 @@ describe('AI Orchestration, Anti-Hallucination & Encrypted Provider Config', () 
     expect(richSnap.length).toBeGreaterThan(2000);
     expect(richSnap.length).toBeLessThanOrEqual(4800);
 
+    const staffSnap = buildCompactSnapshotText({
+      detailLevel: 'compact',
+      guides: [],
+      hasExactGuideMatch: false,
+      kbHits: [],
+      rules: {},
+      statusData: {
+        applicationStats: { byStatus: { PENDING: 2 }, total: 2 },
+        cyclesSummary: { inProgressCount: 1, recentCycles: [], total: 1 },
+        programsSummary: {
+          activeCount: 1,
+          recentPrograms: [
+            {
+              code: 'KSTN_KTPM_K19',
+              entryCohortCode: 'K19',
+              name: 'KSTN Kỹ thuật Phần mềm K19',
+              status: 'ACTIVE',
+            },
+          ],
+          total: 1,
+        },
+      },
+    });
+    expect(staffSnap).toContain('KSTN Kỹ thuật Phần mềm K19');
+    expect(staffSnap).toContain('Mã KSTN_KTPM_K19');
+    expect(staffSnap).toContain('Đang hoạt động');
+
     const prompt = buildAssistantSystemPrompt(STUDENT, '/dashboard', undefined, 'tour_step', true);
     expect(prompt.length).toBeLessThanOrEqual(550);
     expect(prompt).toContain('Hệ thống hiện chưa có thông tin');
@@ -506,6 +533,15 @@ describe('AI Orchestration, Anti-Hallucination & Encrypted Provider Config', () 
     const p4 = planAgentExecution('Về Bước 2/2 "Lưu cấu hình": bước này dùng làm gì?');
     expect([p4.complexity, p4.intent, p4.needsLiveStatus]).toEqual(['simple', 'tour_step', false]);
     expect(isLivePersonalOrDataQuery('Dung lượng tệp tối đa bao nhiêu MB?')).toBe(false);
+    expect(
+      isLivePersonalOrDataQuery(
+        'mở cho tôi danh sách chương trình kỹ sư tài năng đang có trong hệ thống',
+      ),
+    ).toBe(true);
+    expect(
+      planAgentExecution('mở cho tôi danh sách chương trình kỹ sư tài năng đang có trong hệ thống')
+        .needsLiveStatus,
+    ).toBe(true);
     expect(isScheduleOrNotificationQuery('Lịch sử chỉnh sửa hồ sơ xem ở đâu?')).toBe(false);
   });
 });
