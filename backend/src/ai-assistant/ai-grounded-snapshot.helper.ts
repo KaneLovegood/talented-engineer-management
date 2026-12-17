@@ -149,6 +149,17 @@ function formatReviewSnapshot(
   return message ? [`Chi tiết hồ sơ: ${message}`] : [];
 }
 
+interface StaffProgramsSummarySnapshot {
+  activeCount?: number;
+  recentPrograms?: Array<{
+    code?: string | null;
+    entryCohortCode?: string | null;
+    name?: string | null;
+    status?: string | null;
+  }>;
+  total?: number;
+}
+
 function formatStaffStatusSnapshot(
   appStats: { byStatus?: Record<string, number>; total?: number } | undefined,
   cyclesSummary:
@@ -158,12 +169,29 @@ function formatStaffStatusSnapshot(
         total?: number;
       }
     | undefined,
+  programsSummary: StaffProgramsSummarySnapshot | undefined,
   isRich: boolean,
 ): string[] {
   const byStatus = appStats?.byStatus ?? {};
-  const lines = [
+  const lines: string[] = [];
+  if (programsSummary && (programsSummary.total ?? 0) > 0) {
+    lines.push(
+      `Chương trình KSTN trong phạm vi: Tổng ${String(programsSummary.total ?? 0)} (Đang hoạt động: ${String(programsSummary.activeCount ?? 0)}).`,
+    );
+    for (const prog of (programsSummary.recentPrograms ?? []).slice(0, isRich ? 6 : 4)) {
+      const meta = [
+        prog.code ? `Mã ${prog.code}` : '',
+        prog.entryCohortCode ? `Khóa ${prog.entryCohortCode}` : '',
+        prog.status ? labelStatusVi(prog.status) : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+      lines.push(`  - ${String(prog.name ?? '')}${meta ? ` (${meta})` : ''}`);
+    }
+  }
+  lines.push(
     `Thống kê phạm vi: ${String(cyclesSummary?.total ?? 0)} đợt (${String(cyclesSummary?.inProgressCount ?? 0)} đang diễn ra), ${String(appStats?.total ?? 0)} hồ sơ (Chờ duyệt: ${String(byStatus.PENDING ?? 0)}, Cần bổ sung: ${String(byStatus.NEEDS_SUPPLEMENT ?? 0)}, Đã duyệt: ${String(byStatus.APPROVED ?? 0)}, Từ chối: ${String(byStatus.REJECTED ?? 0)}).`,
-  ];
+  );
   for (const cyc of (cyclesSummary?.recentCycles ?? []).slice(0, isRich ? 5 : 3)) {
     lines.push(
       `  - Đợt ${String(cyc.name ?? '')} (${labelStatusVi(cyc.status)}, hạn duyệt ${formatDateCompact(cyc.reviewEndAt)})`,
@@ -254,9 +282,10 @@ function formatStatusSnapshot(statusData: unknown, isRich: boolean): string[] {
         total?: number;
       }
     | undefined;
+  const programsSummary = statusObj.programsSummary as StaffProgramsSummarySnapshot | undefined;
 
-  if (appStats || cyclesSummary) {
-    return formatStaffStatusSnapshot(appStats, cyclesSummary, isRich);
+  if (appStats || cyclesSummary || programsSummary) {
+    return formatStaffStatusSnapshot(appStats, cyclesSummary, programsSummary, isRich);
   }
   return formatStudentStatusSnapshot(statusObj, isRich);
 }
