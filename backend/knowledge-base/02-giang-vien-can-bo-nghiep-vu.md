@@ -23,8 +23,11 @@
 
 ### Tạo và quản lý chương trình KSTN
 
-- Vào menu **CHƯƠNG TRÌNH → Danh sách chương trình**.
-- Để khởi tạo mới: nhấn nút **Thêm chương trình** → chọn Khoa, Ngành, Khóa tuyển sinh, mã chương trình, tên chương trình, chỉ tiêu và phân công người phụ trách → bấm Lưu.
+- **Xem danh sách chương trình:** Vào menu **CHƯƠNG TRÌNH → Danh sách chương trình** để xem toàn bộ chương trình Kỹ sư Tài năng trong phạm vi quản lý.
+- **Tạo mới chương trình KSTN:**
+  1. Ở thanh menu bên trái vào **CHƯƠNG TRÌNH → Danh sách chương trình** rồi nhấn nút **Thêm chương trình** (hoặc chọn **Tạo chương trình** ở dãy **Tác vụ nhanh** trên trang chủ).
+  2. Điền tên chương trình, mã chương trình, chọn Khoa, Ngành, Khóa tuyển sinh đầu vào, năm học KSTN, chỉ tiêu và thêm lớp học KSTN ban đầu (nếu có).
+  3. Bấm **Lưu** để khởi tạo chương trình.
 - Nhấn vào từng chương trình để mở trang chi tiết gồm thông tin chung, các đợt xét duyệt liên kết, danh sách lớp KSTN và danh sách sinh viên đang theo học.
 
 ### Tạo lớp, xếp sinh viên trúng tuyển và Công bố danh sách lớp
