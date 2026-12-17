@@ -29,6 +29,8 @@ interface UseReviewActionsArgs {
   detail: any;
   isStaleRevision: boolean;
   maxScore: number;
+  onClearPendingManualDraft?: () => void;
+  pendingManualDraft?: { criterionCode: string; score: number } | null;
   rejectedOptionalList: Array<{ code: string; name: string }>;
   reviewOutcome: ApplicationReviewOutcome;
   revisionQuery: { refetch: () => void };
@@ -49,6 +51,8 @@ export function useReviewActions({
   detail,
   isStaleRevision,
   maxScore,
+  onClearPendingManualDraft,
+  pendingManualDraft,
   rejectedOptionalList,
   reviewOutcome,
   revisionQuery,
@@ -181,11 +185,35 @@ export function useReviewActions({
     }
   };
 
+  const flushPendingManualScore = async () => {
+    if (!pendingManualDraft) {
+      return;
+    }
+    const existingRow = Array.isArray((detail as any)?.scoreBreakdown)
+      ? (detail as any).scoreBreakdown.find(
+          (b: any) => b.criterionCode === pendingManualDraft.criterionCode,
+        )
+      : null;
+    const savedIsManual = existingRow?.isAutoScored === false;
+    const savedScore =
+      typeof existingRow?.score === 'number' ? Number(existingRow.score) : undefined;
+    if (savedIsManual && savedScore === pendingManualDraft.score) {
+      onClearPendingManualDraft?.();
+      return;
+    }
+    await updateSingleCriterionScore(applicationId, pendingManualDraft.criterionCode, {
+      score: pendingManualDraft.score,
+      isAutoScored: false,
+    });
+    onClearPendingManualDraft?.();
+  };
+
   const finishReviewMutation = useMutation({
     mutationFn: async ({
       decision,
       reason,
     }: Pick<ApplicationReviewOutcome, 'decision' | 'reason'>) => {
+      await flushPendingManualScore();
       const guard = revisionGuard();
       return updateReviewerApplicationStatus(
         applicationId,
@@ -250,13 +278,14 @@ export function useReviewActions({
         isAutoScored,
       });
     },
-    onSuccess: (_, variables) => {
+    onSuccess: async (_, variables) => {
+      onClearPendingManualDraft?.();
       if (variables.isAutoScored) {
         notification.success('Đã khôi phục điểm tự động của hệ thống.');
       } else {
         notification.success('Đã lưu điểm tự chấm thành công.');
       }
-      void invalidateDetail();
+      await invalidateDetail();
     },
     onError: (err) => {
       notification.error(
@@ -341,13 +370,17 @@ export function useReviewActions({
     const targetComment = noteOverride ?? comment;
     setDecisionBusy('APPROVED');
     try {
-      const normalized = Math.min(maxScore, Math.max(0, Number(targetScore) || 0));
-      const baselineScore = typeof activeScore === 'number' ? activeScore : autoScore;
-      if (normalized !== baselineScore) {
-        await updateSingleCriterionScore(detail.id, selectedCriterion.code, {
-          score: normalized,
-          isAutoScored: normalized === autoScore,
-        });
+      if (pendingManualDraft && pendingManualDraft.criterionCode === selectedCriterion.code) {
+        await flushPendingManualScore();
+      } else {
+        const normalized = Math.min(maxScore, Math.max(0, Number(targetScore) || 0));
+        const baselineScore = typeof activeScore === 'number' ? activeScore : autoScore;
+        if (normalized !== baselineScore) {
+          await updateSingleCriterionScore(detail.id, selectedCriterion.code, {
+            score: normalized,
+            isAutoScored: false,
+          });
+        }
       }
       await reviewApplicationAchievement(
         detail.id,
