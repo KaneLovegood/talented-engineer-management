@@ -441,8 +441,9 @@ export class AcademicUnitsService {
 
   // ---------------- Lecturers (Giảng viên) ----------------
   async getLecturers(user: AuthUser, query: ListLecturersQueryDto) {
+    const role = query.role?.trim().toUpperCase();
     const filter: Record<string, unknown> = {
-      role: { $ne: 'STUDENT' },
+      role: role ? { $eq: role, $ne: 'STUDENT' } : { $ne: 'STUDENT' },
     };
 
     if (this.isAllScope(user)) {

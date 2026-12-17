@@ -34,6 +34,10 @@ export class ListStudentsQueryDto {
 
 export class ListLecturersQueryDto {
   @IsOptional()
+  @IsString()
+  role?: string;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)

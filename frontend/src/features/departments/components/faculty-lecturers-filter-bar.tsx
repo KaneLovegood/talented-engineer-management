@@ -23,8 +23,11 @@ interface FacultyLecturersFilterBarProps {
   onSearchChange: (value: string) => void;
   onSelectFaculty: (code: string) => void;
   onSelectMajor: (code: string) => void;
+  onSelectRole: (code: string) => void;
+  roleLabelMap: Record<string, string>;
   search: string;
   selectedFacultyCode: string;
+  selectedRole: string;
 }
 
 export function FacultyLecturersFilterBar({
@@ -39,8 +42,11 @@ export function FacultyLecturersFilterBar({
   onSearchChange,
   onSelectFaculty,
   onSelectMajor,
+  onSelectRole,
+  roleLabelMap,
   search,
   selectedFacultyCode,
+  selectedRole,
 }: FacultyLecturersFilterBarProps) {
   const facultyFilterOptions = useMemo<DriveFilterOption[]>(
     () => availableFaculties.map((f) => ({ code: f.code, name: `${f.name} (${f.code})` })),
@@ -52,6 +58,15 @@ export function FacultyLecturersFilterBar({
     [availableMajors],
   );
 
+  const roleOptions = useMemo(
+    () =>
+      Object.entries(roleLabelMap)
+        .filter(([code]) => code !== 'STUDENT')
+        .map(([code, name]) => ({ code, name }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'vi')),
+    [roleLabelMap],
+  );
+
   const lockedFacultyLabel =
     availableFaculties.find((f) => f.code === selectedFacultyCode)?.name ??
     availableFaculties[0]?.name ??
@@ -60,6 +75,8 @@ export function FacultyLecturersFilterBar({
   return (
     <DriveListToolbarLayout
       ariaLabel="Bộ lọc giảng viên"
+      className="@container"
+      filtersClassName="sm:@max-5xl:col-span-full sm:@max-5xl:row-start-2"
       actions={actions}
       isFilterActive={isFilterActive}
       onResetFilters={onResetFilters}
@@ -102,6 +119,13 @@ export function FacultyLecturersFilterBar({
                 onSelect={onSelectMajor}
               />
             ))}
+          <DriveFilterDropdown
+            label="Vai trò"
+            allLabel="Tất cả vai trò"
+            value={selectedRole}
+            options={roleOptions}
+            onSelect={onSelectRole}
+          />
         </>
       }
     />
