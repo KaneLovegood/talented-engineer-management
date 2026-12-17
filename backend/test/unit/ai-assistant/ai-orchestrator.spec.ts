@@ -181,7 +181,7 @@ describe('AI Orchestration, Anti-Hallucination & Encrypted Provider Config', () 
         'PENDING APPROVED REJECTED DRAFT ENDED CONTINUED FACULTY_ADMINISTRATOR MAJOR_HEAD\n\n\n\nXong',
       ),
     ).toBe(
-      'Đang chờ xét duyệt Đã duyệt Không đạt / Từ chối Bản nháp Đã kết thúc Đủ điều kiện chuyển tiếp Quản trị Khoa Trưởng ngành\n\nXong',
+      'Đang chờ xét duyệt Đã duyệt Không đạt / Từ chối Bản nháp Đã kết thúc Đủ điều kiện chuyển tiếp Giáo vụ Khoa Chủ Nhiệm Ngành\n\nXong',
     );
   });
 

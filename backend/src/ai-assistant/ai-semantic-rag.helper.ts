@@ -134,9 +134,9 @@ const VIETNAMESE_SEMANTIC_CONCEPTS: SemanticConceptRule[] = [
   },
   {
     expansion:
-      'kiem soat vai tro pham vi don vi dieu phoi vien truong nganh quan tri khoa phong dao tao ban giam hieu cau hinh vai tro ma tran quyen han',
+      'kiem soat vai tro role phan quyen pham vi don vi nguoi phu trach chuong trinh chu nhiem nganh giao vu khoa lanh dao khoa phong dao tao ban giam hieu quan tri he thong sinh vien cau hinh vai tro ma tran quyen han',
     pattern:
-      /khong thay.*(khoa|nganh) khac|pham vi (khoa|nganh|don vi)|vai tro nao|8 vai tro|phan quyen|ma tran quyen/,
+      /khong thay.*(khoa|nganh) khac|pham vi (khoa|nganh|don vi)|\b(?:role|roles)\b|vai tro|tac nhan|phan quyen|ma tran quyen/,
   },
   {
     expansion:

@@ -429,6 +429,26 @@ function formatRulesSnapshot(rules: {
   ];
 }
 
+function formatSystemRolesSnapshot(
+  rolesData: Record<string, unknown> | undefined,
+  isRich: boolean,
+): string[] {
+  const roles = (rolesData?.roles as Array<Record<string, unknown>>) ?? [];
+  if (roles.length === 0) {
+    return [];
+  }
+  const total = Number(rolesData?.totalRoles ?? roles.length);
+  const lines = [`Danh sách vai trò trong cơ sở dữ liệu (${total} vai trò đang hoạt động):`];
+  for (const r of roles.slice(0, isRich ? 20 : 12)) {
+    const scope = r.scopeLabel ? ` (${String(r.scopeLabel)})` : '';
+    const desc = r.description
+      ? `: ${truncateExcerpt(String(r.description), isRich ? 90 : 50)}`
+      : '';
+    lines.push(`  - ${String(r.name ?? '')}${scope}${desc}`);
+  }
+  return lines;
+}
+
 export function buildCompactSnapshotText(params: {
   cycleData?: Record<string, unknown>;
   detailLevel?: 'compact' | 'rich';
@@ -445,11 +465,13 @@ export function buildCompactSnapshotText(params: {
   };
   scheduleData?: Record<string, unknown>;
   statusData?: unknown;
+  systemRolesData?: Record<string, unknown>;
 }): string {
   const isRich = params.detailLevel === 'rich';
   const entityText = formatPageEntitySnapshot(params.pageEntityData);
   const lines: string[] = [
     ...(entityText ? [translateSnapshotEnums(entityText)] : []),
+    ...formatSystemRolesSnapshot(params.systemRolesData, isRich),
     ...formatReviewSnapshot(params.reviewData, isRich),
     ...formatStatusSnapshot(params.statusData, isRich),
     ...formatCycleSnapshot(params.cycleData, isRich),

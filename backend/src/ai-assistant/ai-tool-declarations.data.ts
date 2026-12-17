@@ -19,6 +19,12 @@ export function buildAllToolDeclarations(user: AuthUser): AiToolDeclaration[] {
     },
     {
       description:
+        'Đọc trực tiếp danh sách tất cả vai trò (role) đang hoạt động từ cơ sở dữ liệu hệ thống KSTN (đúng tên vai trò tiếng Việt, mô tả và phạm vi dữ liệu). Gọi ngay khi người dùng hỏi hệ thống có mấy role/vai trò, gồm những role/vai trò nào, hoặc hỏi chức năng của các vai trò.',
+      name: 'get_system_roles',
+      parameters: { properties: {}, type: 'object' },
+    },
+    {
+      description:
         'Tra cứu hướng dẫn thao tác từng bước và đường dẫn điều hướng chính xác trong ứng dụng KSTN theo chủ đề hoặc câu hỏi (nộp hồ sơ, bổ sung minh chứng, thành tích, lớp học, mở đợt, chấm điểm, phân quyền, cấu hình...).',
       name: 'get_app_navigation_guide',
       parameters: {
@@ -183,8 +189,11 @@ export function selectScopedToolDeclarations(
   const coreNames = new Set(['get_app_navigation_guide', 'search_knowledge_base']);
   const isStudent = user.roleCodes.includes('STUDENT');
 
-  if (/quyen|vai tro|pham vi|khoa|nganh|profile|tai khoan/.test(normalized)) {
+  if (
+    /\brole(?:s)?\b|quyen|vai tro|pham vi|khoa|nganh|profile|tai khoan|tac nhan/.test(normalized)
+  ) {
     coreNames.add('get_my_profile_and_permissions');
+    coreNames.add('get_system_roles');
   }
   if (
     /quy dinh|file|tep|minh chung|dung luong|dinh dang|lien he|email|hotline|zalo/.test(normalized)
