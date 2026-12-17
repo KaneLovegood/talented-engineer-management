@@ -6,6 +6,7 @@ import {
   Injectable,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -16,6 +17,7 @@ import type { CookieOptions, Response } from 'express';
 import type { Model } from 'mongoose';
 
 import { MinioStorageService } from '../storage/minio-storage.service';
+import { SystemConfigService } from '../system-config/system-config.service';
 import { ConcurrentRefreshException } from './auth.errors';
 import {
   type AuthUser,
@@ -61,7 +63,17 @@ export class AuthService {
     private readonly minioStorageService: MinioStorageService,
     @Optional()
     private readonly tokenBlacklistService?: TokenBlacklistService,
+    @Optional()
+    private readonly systemConfigService?: SystemConfigService,
   ) {}
+
+  async isStudentMaintenanceBlocked(): Promise<boolean> {
+    if (!this.systemConfigService) {
+      return false;
+    }
+    const config = await this.systemConfigService.getPublicConfig();
+    return Boolean(config?.maintenanceMode);
+  }
 
   async login(dto: LoginDto, response: Response): Promise<{ user: AuthUser }> {
     await this.loginAttemptsService.assertAllowed(dto.identifier);
@@ -99,6 +111,14 @@ export class AuthService {
       }
     }
 
+    if (primaryRole === 'STUDENT' && (await this.isStudentMaintenanceBlocked())) {
+      throw new ServiceUnavailableException({
+        code: 'SYSTEM_MAINTENANCE',
+        message:
+          'Hệ thống hiện đang bảo trì dành cho sinh viên. Quản trị viên và cán bộ hội đồng vẫn có thể đăng nhập bình thường.',
+      });
+    }
+
     const permissions = await this.resolvePermissions(record);
     const user = this.sanitizeUser(record, permissions);
     await this.loginAttemptsService.clear(dto.identifier);
@@ -122,6 +142,12 @@ export class AuthService {
     }
 
     const user = await this.loadTokenDatabaseUser(payload);
+    if (user.roleCodes.includes('STUDENT') && (await this.isStudentMaintenanceBlocked())) {
+      throw new ServiceUnavailableException({
+        code: 'SYSTEM_MAINTENANCE',
+        message: 'Hệ thống hiện đang bảo trì dành cho sinh viên. Vui lòng quay lại sau.',
+      });
+    }
     const tokens = await this.createTokens(user, payload.sessionId);
     const rotationResult = await this.authSessionsRepository.rotate(
       payload.sessionId,

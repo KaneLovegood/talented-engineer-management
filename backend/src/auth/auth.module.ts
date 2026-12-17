@@ -10,6 +10,7 @@ import {
   SystemConfigEntity,
   SystemConfigSchema,
 } from '../system-config/schemas/system-config.schema';
+import { SystemConfigModule } from '../system-config/system-config.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthorizationEngineService } from './authorization-engine.service';
@@ -35,6 +36,7 @@ import { UserAppearanceService } from './user-appearance.service';
   imports: [
     StorageModule,
     MailerModule,
+    SystemConfigModule,
     JwtModule.register({}),
     MongooseModule.forFeature([
       { name: SystemConfigEntity.name, schema: SystemConfigSchema },

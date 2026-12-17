@@ -62,7 +62,14 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
             role="alert"
             className="border-danger-soft bg-danger-soft text-danger w-full max-w-lg rounded-xl border p-5 text-sm"
           >
-            {initializationError}
+            <p>{initializationError}</p>
+            <button
+              type="button"
+              onClick={() => router.replace('/login')}
+              className="mt-3 inline-flex items-center rounded-md border border-current/25 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
+            >
+              Về trang đăng nhập
+            </button>
           </div>
         </main>
       );

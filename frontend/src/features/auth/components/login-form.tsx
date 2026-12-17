@@ -1,10 +1,10 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { Eye, EyeOff, LoaderCircle, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { login } from '@/features/auth/api/auth.api';
 import { canAccessDashboardPath } from '@/features/auth/authorization';
 import type { AuthUser } from '@/features/auth/types/auth.types';
+import { getSystemConfig } from '@/features/system-config/api/system-config.api';
 import { getApiErrorMessage } from '@/lib/api-error';
 
 import { TurnstileCaptcha, type TurnstileCaptchaRef } from './turnstile-captcha';
@@ -52,6 +53,21 @@ export function LoginForm({ turnstileSiteKey }: LoginFormProps = {}) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [isVerifyingCaptcha, setIsVerifyingCaptcha] = useState(false);
+  const [isMaintenanceMode, setIsMaintenanceMode] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void getSystemConfig()
+      .then((cfg) => {
+        if (active) {
+          setIsMaintenanceMode(Boolean(cfg.maintenanceMode));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
   const {
     formState: { errors, isSubmitting },
     handleSubmit,
@@ -100,6 +116,19 @@ export function LoginForm({ turnstileSiteKey }: LoginFormProps = {}) {
 
   return (
     <form className="mt-8 space-y-5" noValidate onSubmit={onSubmit}>
+      {isMaintenanceMode ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
+        >
+          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-rose-600" aria-hidden="true" />
+          <span>
+            Hệ thống đang ở <strong>chế độ bảo trì</strong>: sinh viên tạm thời không thể đăng nhập.
+            Quản trị viên và cán bộ hội đồng vẫn đăng nhập bình thường.
+          </span>
+        </div>
+      ) : null}
+
       <div className="space-y-4">
         <div>
           <label

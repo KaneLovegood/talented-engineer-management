@@ -7,13 +7,17 @@ import { ConfirmationModal } from '@/components/ui/confirmation-modal';
 import { FilePreviewModal } from '@/components/ui/file-preview-modal';
 import { WarehousePickerModal } from '@/features/achievements/components/warehouse-picker-modal';
 import { appendAchievementsToDraftSelections } from '@/features/achievements/lib/application-draft-append';
-import type { ActiveCycleCriterion } from '@/features/achievements/types/achievement.types';
+import type {
+  ActiveCycleCriterion,
+  StudentAchievement,
+} from '@/features/achievements/types/achievement.types';
 import { openOfficialCriterionForm } from '@/features/scoring/utils/criterion-preview';
 
 interface AchievementSelectorModalsProps {
   canOmit: boolean;
   criterion: ActiveCycleCriterion;
   cycleId: string;
+  existingDeclarations?: readonly StudentAchievement[];
   isMandatoryOmitBlockedOpen: boolean;
   isWarehouseModalOpen: boolean;
   onChange: (ids: string[]) => void;
@@ -35,6 +39,7 @@ export function AchievementSelectorModals({
   canOmit,
   criterion,
   cycleId,
+  existingDeclarations = [],
   isMandatoryOmitBlockedOpen,
   isWarehouseModalOpen,
   onChange,
@@ -87,6 +92,7 @@ export function AchievementSelectorModals({
       <WarehousePickerModal
         criterion={criterion}
         cycleId={cycleId}
+        existingDeclarations={existingDeclarations}
         hasSelectedAchievement={selectedIds.length > 0}
         isOpen={isWarehouseModalOpen}
         onClose={onCloseWarehouse}
@@ -110,6 +116,11 @@ export function AchievementSelectorModals({
           onChange([createdId]);
           await appendAchievementsToDraftSelections(cycleId, criterion.code, [createdId]);
         }}
+        onSelectExisting={async (existingId) => {
+          onChange([existingId]);
+          await appendAchievementsToDraftSelections(cycleId, criterion.code, [existingId]);
+        }}
+        selectedIds={selectedIds}
       />
 
       <FilePreviewModal file={previewFile} onClose={onClosePreview} />
