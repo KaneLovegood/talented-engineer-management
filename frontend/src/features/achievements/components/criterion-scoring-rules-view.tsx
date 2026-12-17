@@ -84,7 +84,6 @@ function formatValidationBounds(val?: {
   maxLength?: number;
   min?: number;
   minLength?: number;
-  step?: number;
 }): string[] {
   if (!val) {
     return [];
@@ -102,9 +101,6 @@ function formatValidationBounds(val?: {
     details.push(`Tối đa ${val.max}`);
   }
 
-  if (val.step) {
-    details.push(`Bước nhảy ${val.step}`);
-  }
   if (val.integer) {
     details.push('Số nguyên');
   }

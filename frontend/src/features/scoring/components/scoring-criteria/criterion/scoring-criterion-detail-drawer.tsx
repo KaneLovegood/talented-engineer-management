@@ -129,9 +129,16 @@ export function ScoringCriterionDetailDrawer({
                 {criterion.inputSchema.map((field, index) => (
                   <li
                     key={field.key || index}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
+                    className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
                   >
-                    {field.label || field.key || `Trường ${index + 1}`}
+                    <span className="min-w-0 wrap-anywhere">
+                      {field.label || field.key || `Trường ${index + 1}`}
+                    </span>
+                    {field.type === 'number' && typeof field.validation?.step === 'number' && (
+                      <span className="text-fg-muted tabular-nums">
+                        Bước nhảy {field.validation.step}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
