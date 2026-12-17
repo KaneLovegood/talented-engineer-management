@@ -69,7 +69,7 @@ export function AiVisualGuideCard({ conversationId, guide }: AiVisualGuideCardPr
       </div>
 
       {/* Edge-to-Edge Visual Preview */}
-      {!imageError && (
+      {guide.diagramId && !imageError && (
         <button
           type="button"
           onClick={() => setIsZoomOpen(true)}

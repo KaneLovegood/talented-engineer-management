@@ -4,6 +4,9 @@ import { create } from 'zustand';
 
 import { useChatStore } from '@/features/chat/chat.store';
 import { useCompanionPanelStore } from '@/features/companion-panel/stores/companion-panel.store';
+import { syncCurrentWindowHrefToActiveTab } from '@/features/workspace-tabs/lib/sync-route-query';
+import { useWorkspaceTabsStore } from '@/features/workspace-tabs/workspace-tabs.store';
+import { notification } from '@/lib/notification';
 
 import type { AiVisualGuide } from './types';
 
@@ -16,6 +19,7 @@ export interface AiAssistantStoreState {
   isMinimized: boolean;
   isOpen: boolean;
   tourStepIndex: number;
+  tourTabId: string | null;
   clearAutoSendPrompt: () => void;
   closeAi: () => void;
   minimizeAi: () => void;
@@ -50,6 +54,7 @@ export const useAiAssistantStore = create<AiAssistantStoreState>()((set) => ({
   isMinimized: false,
   isOpen: false,
   tourStepIndex: 0,
+  tourTabId: null,
   clearAutoSendPrompt: () => set({ autoSendPrompt: null }),
   closeAi: () => set({ isMinimized: false, isOpen: false }),
   minimizeAi: () => set((state) => (state.isOpen ? { isMinimized: true } : state)),
@@ -88,6 +93,25 @@ export const useAiAssistantStore = create<AiAssistantStoreState>()((set) => ({
   setTourStepIndex: (index) => set({ tourStepIndex: Math.max(0, index) }),
   startNewConversation: () => set({ activeConversationId: null }),
   startTour: (guide, stepIndex = 0, conversationId) => {
+    const index = Math.max(0, Math.min(stepIndex, guide.steps.length - 1));
+    const step = guide.steps[index];
+    if (!step) {
+      return;
+    }
+    const workspace = useWorkspaceTabsStore.getState();
+    if (!workspace.isHydrated) {
+      return;
+    }
+    syncCurrentWindowHrefToActiveTab();
+    const tab = workspace.openNewTab(step.href, {
+      activate: true,
+      openerTabId: workspace.activeTabId,
+      insertAfterActive: true,
+    });
+    if (!tab) {
+      notification.warning('Hãy đóng bớt tab trước khi mở hướng dẫn mới.');
+      return;
+    }
     dismissCompetingPanels();
     const validConversationId =
       conversationId && conversationId !== 'pending' && conversationId !== 'streaming'
@@ -96,6 +120,7 @@ export const useAiAssistantStore = create<AiAssistantStoreState>()((set) => ({
     set((state) => ({
       activeConversationId: validConversationId ?? state.activeConversationId,
       activeTour: guide,
+      tourTabId: tab.id,
       isMinimized: false,
       isOpen: false,
       tourStepIndex: Math.max(0, Math.min(stepIndex, Math.max(0, guide.steps.length - 1))),

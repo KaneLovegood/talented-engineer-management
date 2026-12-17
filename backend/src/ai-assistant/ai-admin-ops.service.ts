@@ -38,7 +38,7 @@ import {
   testProviderConnection,
 } from './ai-provider-ops.helper';
 import { detectSecurityViolation, sanitizeAssistantOutput } from './ai-security-guard';
-import { resolveVisualGuideForEntry } from './ai-visual-guides.data';
+import { resolveVisualGuideForEntry } from './ai-visual-guide-resolver';
 import type {
   AiAgentHealthCheckDto,
   AiPlaygroundDto,
@@ -221,7 +221,7 @@ export class AiAdminOpsService {
     const matched = matchGuidesByTopic(permittedGuides, dto.query).slice(0, 4);
     const topEntry = matched[0];
     const visualGuide = topEntry
-      ? resolveVisualGuideForEntry(topEntry.topic, topEntry.audience)
+      ? resolveVisualGuideForEntry(topEntry.topic, topEntry.audience, topEntry)
       : null;
 
     const kbHits = await this.knowledgeBaseService.searchByAudience(

@@ -9,7 +9,7 @@ import { evaluateUserDepartmentScope } from '../lib/department-scope';
 
 export function DepartmentLanding() {
   const router = useRouter();
-  const { hasAnyPermission, hasPermission, isSystemAdmin, user } = useRbac();
+  const { hasPermission, isSystemAdmin, user } = useRbac();
   const { isMajorScope } = useMemo(
     () => evaluateUserDepartmentScope(user, isSystemAdmin),
     [isSystemAdmin, user],
@@ -19,7 +19,7 @@ export function DepartmentLanding() {
     if (!user) {
       return;
     }
-    const canFaculties = hasAnyPermission('PROGRAM_READ', 'FACULTY_READ');
+    const canFaculties = hasPermission('FACULTY_READ');
     const canMajors = hasPermission('MAJOR_READ');
     const canStudents = hasPermission('STUDENT_READ');
 
@@ -28,8 +28,10 @@ export function DepartmentLanding() {
         router.replace('/dashboard/departments/majors');
       } else if (canStudents) {
         router.replace('/dashboard/departments/students');
-      } else {
+      } else if (canFaculties) {
         router.replace('/dashboard/departments/faculties');
+      } else {
+        router.replace('/dashboard');
       }
       return;
     }
@@ -41,9 +43,9 @@ export function DepartmentLanding() {
     } else if (canStudents) {
       router.replace('/dashboard/departments/students');
     } else {
-      router.replace('/dashboard/departments/faculties');
+      router.replace('/dashboard');
     }
-  }, [hasAnyPermission, hasPermission, isMajorScope, router, user]);
+  }, [hasPermission, isMajorScope, router, user]);
 
   return (
     <main className="bg-bg text-fg min-h-dvh pb-24 lg:pb-10 lg:pl-(--sidebar-width)">

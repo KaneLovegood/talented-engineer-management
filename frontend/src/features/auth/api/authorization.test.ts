@@ -3,6 +3,28 @@ import { describe, expect, it } from 'vitest';
 import { canAccessDashboardPath, canRoleAccessDashboardPath } from '@/features/auth/authorization';
 
 describe('dashboard page authorization', () => {
+  it.each([
+    'MAJOR_HEAD',
+    'FACULTY_ADMINISTRATOR',
+    'KSTN_PROGRAM_COORDINATOR',
+    'ACADEMIC_AFFAIRS_REPRESENTATIVE',
+    'SCHOOL_LEADERSHIP',
+    'FACULTY_LEADERSHIP_REPRESENTATIVE',
+    'CUSTOM_STAFF',
+  ])('requires faculty read permission for %s regardless of other read permissions', (role) => {
+    const otherPermissions = ['PROGRAM_READ', 'MAJOR_READ', 'STUDENT_READ', 'USER_READ'];
+    for (const path of [
+      '/dashboard/departments/faculties',
+      '/dashboard/departments/faculties/FIT',
+    ]) {
+      expect(canAccessDashboardPath([role], path, otherPermissions)).toBe(false);
+      expect(canAccessDashboardPath([role], path, [...otherPermissions, 'FACULTY_READ'])).toBe(
+        true,
+      );
+      expect(canAccessDashboardPath([role], path, [])).toBe(false);
+    }
+  });
+
   it('allows every role to customize its own appearance without system permissions', () => {
     for (const role of ['STUDENT', 'MAJOR_HEAD', 'FACULTY_ADMINISTRATOR', 'SYSTEM_ADMINISTRATOR']) {
       expect(canAccessDashboardPath([role], '/dashboard/system-config/appearance', [])).toBe(true);
@@ -185,6 +207,11 @@ describe('dashboard page authorization', () => {
     expect(
       canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/departments/faculties', [
         'PROGRAM_READ',
+      ]),
+    ).toBe(false);
+    expect(
+      canAccessDashboardPath(['FACULTY_ADMINISTRATOR'], '/dashboard/departments/faculties', [
+        'FACULTY_READ',
       ]),
     ).toBe(true);
     expect(
