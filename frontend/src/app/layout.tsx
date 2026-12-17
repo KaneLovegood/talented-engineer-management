@@ -5,6 +5,7 @@ import { Be_Vietnam_Pro, Geist_Mono, Lora } from 'next/font/google';
 
 import { CapacitorNativeBridge } from '@/components/capacitor-native-bridge';
 import { DynamicHeadManager } from '@/components/dynamic-head-manager';
+import { NativeValidationViSync } from '@/components/native-validation-vi-sync';
 import { Toaster } from '@/components/ui/sonner';
 import { clientEnv } from '@/config/env';
 import { AppearanceThemeRouteSync } from '@/features/system-config/components/appearance-theme-route-sync';
@@ -161,6 +162,7 @@ export default async function RootLayout({
     >
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
         <DynamicHeadManager />
+        <NativeValidationViSync />
         <AppearanceThemeRouteSync defaultTheme={DEFAULT_APPEARANCE_THEME} />
         <CapacitorNativeBridge />
         {children}
