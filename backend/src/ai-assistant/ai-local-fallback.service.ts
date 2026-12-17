@@ -78,11 +78,11 @@ export class AiLocalFallbackService {
       return {
         citations: [],
         content: [
-          `Chào **${user.name}**, mình là **${botName}**.`,
+          `Chào **${user.name}**, mình là **${botName}** thuộc **Hệ thống Quản lý & Xét tuyển Chương trình Đào tạo Kỹ sư Tài năng (KSTN) — Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp TP.HCM (IUH)**.`,
           isStudent
-            ? 'Mình có thể hỗ trợ bạn:\n- Xem các đợt xét tuyển đang mở, tiêu chí đánh giá và ước tính điểm tham khảo\n- Kiểm tra trạng thái hồ sơ, tiêu chí cần bổ sung và nhận xét giảng viên\n- Theo dõi lịch hạn nộp, nhiệm vụ, thông báo, kho thành tích và lớp KSTN'
-            : 'Mình có thể hỗ trợ thầy/cô:\n- Xem nhanh thống kê đợt xét duyệt và danh sách hồ sơ ưu tiên chờ xử lý\n- Hướng dẫn từng bước tạo đợt, thiết lập bộ tiêu chí, chấm điểm và yêu cầu sinh viên bổ sung\n- Theo dõi lịch xét duyệt, thông báo, trình phê duyệt và xếp lớp KSTN',
-          'Bạn cứ hỏi trực tiếp việc bạn cần thao tác, mình sẽ hướng dẫn cụ thể và chỉ đường ngay trên màn hình nhé.',
+            ? 'Mình hỗ trợ bạn tra cứu và thao tác trên hệ thống KSTN IUH:\n- Xem các đợt xét tuyển đang mở, tiêu chí đánh giá và ước tính điểm tham khảo\n- Kiểm tra trạng thái hồ sơ, tiêu chí cần bổ sung và nhận xét giảng viên\n- Theo dõi lịch hạn nộp, nhiệm vụ, thông báo, kho thành tích và lớp KSTN'
+            : 'Mình hỗ trợ thầy/cô tra cứu và điều phối trên hệ thống KSTN IUH:\n- Xem nhanh thống kê đợt xét duyệt và danh sách hồ sơ ưu tiên chờ xử lý\n- Hướng dẫn từng bước tạo đợt, thiết lập bộ tiêu chí, chấm điểm và yêu cầu sinh viên bổ sung\n- Theo dõi lịch xét duyệt, thông báo, trình phê duyệt và xếp lớp KSTN',
+          'Bạn cứ đặt câu hỏi bằng tiếng Việt về việc cần thực hiện, mình sẽ hướng dẫn chi tiết và chỉ đường ngay trên màn hình nhé.',
         ].join('\n\n'),
         followUpPrompts: buildFollowUpPrompts({ isStudent, toolsUsed: [], userMessage: question }),
         model: 'kstn-grounded-agent',

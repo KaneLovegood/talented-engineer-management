@@ -374,9 +374,16 @@ describe('AiAssistantService & AiAgentToolsService', () => {
   });
 
   it('distinguishes pure greetings/identity queries from feature or spotlight tour step questions', () => {
-    ['Xin chào', 'bạn là ai?', 'Bạn làm được gì?', 'Trợ lý ảo có thể giúp được gì cho em?'].forEach(
-      (q) => expect(isGreetingOrIdentityQuery(q)).toBe(true),
-    );
+    [
+      'Xin chào',
+      'bạn là ai?',
+      'Bạn làm được gì?',
+      'Trợ lý ảo có thể giúp được gì cho em?',
+      'who are you??',
+      'what is system?',
+      'what is this system?',
+      'Hệ thống này là gì?',
+    ].forEach((q) => expect(isGreetingOrIdentityQuery(q)).toBe(true));
     [
       'Về Bước 2/2 "Chỉnh thông số / Cẩm nang & Lưu" (Các tab cấu hình) trong "Cấu hình hệ thống & Cẩm nang hướng dẫn". Mô tả bước này: Chuyển giữa các tab. Câu hỏi: bước này làm được gì',
       'Bước này làm được gì?',
@@ -384,6 +391,7 @@ describe('AiAssistantService & AiAgentToolsService', () => {
       'Điều phối viên là ai?',
       'Chào bạn, hướng dẫn mình nộp hồ sơ xét tuyển',
       'Bắt đầu nộp hồ sơ như thế nào?',
+      'How do I submit my KSTN application?',
     ].forEach((q) => expect(isGreetingOrIdentityQuery(q)).toBe(false));
   });
 

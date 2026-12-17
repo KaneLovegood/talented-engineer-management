@@ -165,8 +165,13 @@ export function isGreetingOrIdentityQuery(message: string): boolean {
     'chao tro ly',
     'chao tro ly ao',
     'hello',
+    'hello there',
     'hi',
+    'hi there',
     'hey',
+    'good morning',
+    'good afternoon',
+    'good evening',
     'bat dau',
   ]);
   if (pureGreetings.has(clean)) {
@@ -177,6 +182,11 @@ export function isGreetingOrIdentityQuery(message: string): boolean {
     /\b(ban|tro ly|tro ly ao|bot|ai)\s+(la ai|ten gi|ten la gi)\b/,
     /\b(ban|tro ly|tro ly ao|bot)\s+(co the\s+)?(lam duoc gi|giup duoc gi|ho tro duoc gi|ho tro gi|giup gi)\b/,
     /\bgioi thieu\s+(ve\s+)?(ban|ban than|tro ly)\b/,
+    /^(he\s+thong\s+nay\s+la\s+gi|kstn\s+la\s+gi|gioi\s+thieu\s+(ve\s+)?he\s+thong(\s+nay)?)$/,
+    /^(who|what)\s+are\s+you$/,
+    /^(what\s+(can|do)\s+you\s+(do|help)(\s+with)?|how\s+can\s+you\s+help)$/,
+    /^(introduce\s+yourself|tell\s+me\s+about\s+(yourself|you))$/,
+    /^(what\s+is\s+(this\s+)?(the\s+)?system|tell\s+me\s+about\s+(this\s+)?system|what\s+is\s+kstn)$/,
   ];
   return identityPatterns.some((pattern) => pattern.test(clean));
 }
