@@ -154,7 +154,7 @@ export async function getServerLandingData(): Promise<{
     logoUrl: config.logoUrl || '/login/logo.webp',
     contactEmail: config.contactEmail || '',
     contactPhone: config.contactPhone || '',
-    address: config.address || '12 Nguyễn Văn Bảo, Phường Hạnh Thông, TP. Hồ Chí Minh',
+    address: config.address || '',
     copyrightText:
       config.copyrightText || '© Trường Đại học Công nghiệp TP.HCM — Chương trình Kỹ sư Tài năng',
     admissionHandbookUrl: config.admissionHandbookUrl?.trim() || undefined,

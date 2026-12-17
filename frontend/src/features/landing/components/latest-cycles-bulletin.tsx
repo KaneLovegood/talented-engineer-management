@@ -1,9 +1,8 @@
 'use client';
 
-import { ArrowRight, ArrowUpRight, CalendarDays, ChevronDown } from 'lucide-react';
+import { ArrowRight, CalendarDays } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState } from 'react';
 
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -67,10 +66,7 @@ function cycleLoginHref(id: string) {
 }
 
 export function LatestCyclesBulletin({ activeCycles }: LatestCyclesBulletinProps) {
-  const [showAll, setShowAll] = useState(false);
-  const [featured, ...others] = activeCycles;
-  const visibleOthers = showAll ? others : others.slice(0, 2);
-  const hiddenCount = others.length - visibleOthers.length;
+  const [featured] = activeCycles;
   const { title, subtitle } = featured
     ? getCycleCopy(featured)
     : {
@@ -130,50 +126,6 @@ export function LatestCyclesBulletin({ activeCycles }: LatestCyclesBulletinProps
           )}
         </div>
       </div>
-
-      {others.length > 0 && (
-        <div className="mt-8">
-          <h2 className="font-[family-name:var(--font-hanken)] text-2xl font-bold tracking-tight">
-            Các đợt khác
-          </h2>
-          <ul className="mt-4 space-y-6">
-            {visibleOthers.map((cycle) => {
-              const copy = getCycleCopy(cycle);
-              return (
-                <li key={cycle.id}>
-                  <Link
-                    href={cycleLoginHref(cycle.id)}
-                    className="group flex items-center justify-between gap-4 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--lp-accent-text)"
-                  >
-                    <div className="min-w-0 wrap-anywhere">
-                      <h3 className="font-[family-name:var(--font-hanken)] text-xl font-bold group-hover:text-(--lp-accent-text)">
-                        {copy.title}
-                      </h3>
-                      <p className="mt-1 text-sm text-(--lp-fg-muted)">{copy.subtitle}</p>
-                      <p className="mt-2 text-sm font-semibold">{getSchedule(cycle)}</p>
-                    </div>
-                    <span className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-(--lp-accent-text)">
-                      <span className="sr-only sm:not-sr-only">Xem chi tiết</span>
-                      <ArrowUpRight className="size-5" aria-hidden="true" />
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-
-          {hiddenCount > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowAll(true)}
-              className="mt-4 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full text-sm font-semibold text-(--lp-accent-text) underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
-            >
-              Xem thêm {hiddenCount} đợt
-              <ChevronDown className="size-4" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      )}
     </section>
   );
 }

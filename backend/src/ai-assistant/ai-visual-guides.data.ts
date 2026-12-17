@@ -29,7 +29,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
           'Điền thông tin cá nhân, gắn thành tích từ kho cho từng tiêu chí. Bạn có thể bấm "Lưu nháp" để lưu tạm hoặc bấm "Nộp hồ sơ" khi hoàn tất.',
         hotspotLabel: 'Lưu nháp / Nộp hồ sơ',
         href: '/dashboard/applications',
-        selector: 'a[href="/dashboard/applications"]',
+        navigation: 'manual',
         stepNumber: 3,
         targetArea: 'main',
         textMatch: 'Lưu nháp',
@@ -60,7 +60,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         href: '/dashboard/applications',
         stepNumber: 2,
         targetArea: 'main',
-        textMatch: 'Chỉnh sửa hồ sơ',
+        textMatch: 'Bổ sung hồ sơ',
         title: 'Xem nhận xét & Chỉnh sửa hồ sơ',
       },
       {
@@ -68,6 +68,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
           'Tải lại tệp minh chứng rõ nét hoặc cập nhật thông tin, sau đó bấm "Nộp lại hồ sơ" / "Nộp lại để duyệt" trước hạn chót.',
         hotspotLabel: 'Nút Nộp lại hồ sơ',
         href: '/dashboard/applications',
+        navigation: 'manual',
         stepNumber: 3,
         targetArea: 'main',
         textMatch: 'Nộp lại',
@@ -105,7 +106,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
       },
       {
         description:
-          'Nhập tên giải thưởng/chứng chỉ, đơn vị cấp, ngày cấp và tải tệp minh chứng (PDF/PNG/JPG, tối đa 10MB) rồi lưu vào kho.',
+          'Nhập thông tin thành tích và tải minh chứng theo định dạng, dung lượng cho phép hiển thị trên biểu mẫu rồi lưu vào kho.',
         hotspotLabel: 'Biểu mẫu khai báo',
         href: '/dashboard/achievements/declare',
         stepNumber: 3,
@@ -163,7 +164,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
           'Chọn tên Điều phối viên KSTN phụ trách chương trình của bạn trong danh bạ để nhắn tin trực tiếp 1–1 theo thời gian thực.',
         hotspotLabel: 'Chọn Điều phối viên KSTN',
         href: '/dashboard',
-        selector: 'button[aria-label^="Tin nhắn"]',
+        navigation: 'manual',
         stepNumber: 2,
         targetArea: 'companion',
         textMatch: 'Danh bạ',
@@ -178,18 +179,16 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     diagramId: 'staff_review_application',
     steps: [
       {
-        description:
-          'Ở menu bên trái dưới nhóm CHƯƠNG TRÌNH, chọn "Đợt xét duyệt" (KHÔNG bấm nút Tạo đợt mới).',
-        hotspotLabel: 'Menu Đợt xét duyệt',
-        href: '/dashboard/admission-cycles',
-        selector: 'a[href="/dashboard/admission-cycles"]',
+        description: 'Mở danh sách hồ sơ được phân công để thẩm định và chấm điểm.',
+        hotspotLabel: 'Danh sách hồ sơ được phân công',
+        href: '/dashboard/applications',
         stepNumber: 1,
-        targetArea: 'sidebar',
-        title: 'Mở danh sách Đợt xét duyệt',
+        targetArea: 'main',
+        title: 'Mở danh sách hồ sơ được phân công',
       },
       {
         description:
-          'Mở chi tiết đợt đang xét, chuyển sang danh sách hồ sơ sinh viên và bấm nút "Duyệt hồ sơ" ở dòng sinh viên cần kiểm tra.',
+          'Chọn đúng đợt và sinh viên trong danh sách được phân công, rồi bấm "Duyệt hồ sơ". Khi có nhiều hồ sơ, bạn cần chọn hồ sơ muốn kiểm tra.',
         hotspotLabel: 'Bấm Duyệt hồ sơ',
         href: '/dashboard/applications',
         stepNumber: 2,
@@ -202,6 +201,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
           'Kiểm tra từng minh chứng tiêu chí: bấm Duyệt/Chấm điểm hoặc chọn Yêu cầu bổ sung kèm nhận xét cụ thể.',
         hotspotLabel: 'Chấm điểm / Yêu cầu bổ sung',
         href: '/dashboard/applications',
+        navigation: 'manual',
         stepNumber: 3,
         targetArea: 'main',
         textMatch: 'Yêu cầu bổ sung',
@@ -243,7 +243,6 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         href: '/dashboard/final-results',
         stepNumber: 3,
         targetArea: 'main',
-        textMatch: 'Công bố kết quả trúng tuyển',
         title: 'Trình phê duyệt & Công bố kết quả',
       },
     ],
@@ -265,24 +264,23 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
       },
       {
         description:
-          'Chọn chương trình KSTN tương ứng (hoặc bấm nút "Thêm chương trình" ở góc trên) để xem các lớp KSTN và sĩ số.',
-        hotspotLabel: 'Thêm / Mở chương trình',
+          'Chọn đúng dòng hoặc thẻ chương trình KSTN cần quản lý để mở chi tiết và xem các lớp. Nút Thêm chương trình dùng để tạo chương trình mới.',
+        hotspotLabel: 'Chọn chương trình hiện có',
         href: '/dashboard/programs',
-        selector:
-          'a[aria-label="Thêm chương trình mới"], button[aria-label="Thêm chương trình mới"]',
+        selector: '[data-tour="program-list"]',
         stepNumber: 2,
         targetArea: 'main',
-        textMatch: 'Thêm chương trình',
         title: 'Mở chương trình & quản lý lớp',
       },
       {
         description:
-          'Trong chi tiết lớp KSTN, xếp sinh viên đã trúng tuyển vào lớp rồi nhấn "Công bố danh sách lớp" để sinh viên nhìn thấy lớp.',
+          'Trong chương trình vừa chọn, mở đúng lớp ở khu vực Lớp học. Kiểm tra danh sách sinh viên rồi dùng nút "Công bố lớp" khi bạn có quyền và lớp đủ điều kiện công bố.',
         hotspotLabel: 'Công bố danh sách lớp',
         href: '/dashboard/programs',
+        navigation: 'manual',
         stepNumber: 3,
         targetArea: 'main',
-        textMatch: 'Công bố danh sách lớp',
+        textMatch: 'Công bố lớp',
         title: 'Xếp lớp & Công bố danh sách lớp',
       },
     ],
@@ -321,31 +319,29 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     topic: 'scoring_criteria',
   },
   staff_departments_staff: {
-    diagramId: 'staff_manage_program',
+    diagramId: '',
     steps: [
       {
-        description:
-          'Ở menu bên trái nhóm CƠ CẤU TỔ CHỨC, chọn "Quản lý khoa", "Quản lý ngành" hoặc mở mục "Phân công chấm duyệt".',
+        description: 'Ở menu bên trái nhóm CƠ CẤU TỔ CHỨC, chọn "Quản lý khoa".',
         hotspotLabel: 'Menu Cơ cấu tổ chức',
         href: '/dashboard/departments/faculties',
-        selector:
-          'a[href="/dashboard/departments/faculties"], a[href="/dashboard/reviewer-assignments"]',
+        selector: 'a[href="/dashboard/departments/faculties"]',
         stepNumber: 1,
         targetArea: 'sidebar',
-        title: 'Mở Cơ cấu tổ chức / Phân công',
+        title: 'Mở Quản lý khoa',
       },
       {
         description:
-          'Xem danh sách Khoa/Ngành, điều phối viên phụ trách hoặc điều chỉnh phân công cán bộ thẩm định hồ sơ.',
-        hotspotLabel: 'Quản lý đơn vị & phân công',
-        href: '/dashboard/reviewer-assignments',
+          'Chọn khoa cần xem để kiểm tra thông tin đơn vị và các chương trình trực thuộc.',
+        hotspotLabel: 'Danh sách khoa',
+        href: '/dashboard/departments/faculties',
         stepNumber: 2,
         targetArea: 'main',
-        title: 'Kiểm tra & cập nhật phân công',
+        title: 'Xem thông tin khoa',
       },
     ],
-    summary: 'Cơ cấu tổ chức -> Quản lý khoa/ngành hoặc Phân công chấm duyệt.',
-    title: 'Quản lý Khoa, Ngành & Phân công cán bộ',
+    summary: 'Cơ cấu tổ chức -> Quản lý khoa -> Xem thông tin khoa.',
+    title: 'Quản lý khoa',
     topic: 'departments_staff',
   },
   staff_system_config: {
@@ -368,7 +364,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         href: '/dashboard/system-config',
         stepNumber: 2,
         targetArea: 'main',
-        textMatch: 'Tài liệu hướng dẫn',
+        selector: '[role="tablist"]',
         title: 'Chỉnh thông số / Cẩm nang & Lưu',
       },
     ],
@@ -377,7 +373,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     topic: 'system_config',
   },
   shared_calendar: {
-    diagramId: 'shared_notifications',
+    diagramId: '',
     steps: [
       {
         description:
@@ -479,29 +475,3 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
     topic: 'notifications',
   },
 };
-
-const VISUAL_GUIDE_TOPIC_MAP: Record<string, string> = {
-  achievement: 'student_achievement',
-  appearance: 'shared_appearance',
-  apply: 'student_apply',
-  calendar: 'shared_calendar',
-  class: 'student_class',
-  contact_staff: 'student_contact_staff',
-  departments_staff: 'staff_departments_staff',
-  manage_cycle: 'staff_manage_cycle',
-  manage_program: 'staff_manage_program',
-  notifications: 'shared_notifications',
-  profile: 'shared_profile',
-  review_application: 'staff_review_application',
-  scoring_criteria: 'staff_scoring_criteria',
-  supplement: 'student_supplement',
-  system_config: 'staff_system_config',
-};
-
-export function resolveVisualGuideForEntry(
-  topic: string,
-  _audience: 'STUDENT' | 'STAFF' | 'BOTH',
-): AiVisualGuide | null {
-  const key = VISUAL_GUIDE_TOPIC_MAP[topic];
-  return key ? (VISUAL_GUIDES_BY_KEY[key] ?? null) : null;
-}
