@@ -24,6 +24,7 @@ interface CriterionDetailProps {
   isSavingScore?: boolean;
   maxScore?: number;
   onDownloadFile: (file: { fileId: string; originalName: string }) => void;
+  onDraftScoreChange?: (score: number | null) => void;
   onPreviewFile: (file: { fileId: string; originalName: string }) => void;
   onRestoreAutoScore?: () => Promise<void> | void;
   onSaveManualScore?: (score: number) => Promise<void> | void;
@@ -45,6 +46,7 @@ export function CriterionDetail({
   isSavingScore = false,
   maxScore,
   onDownloadFile,
+  onDraftScoreChange,
   onPreviewFile,
   onRestoreAutoScore,
   onSaveManualScore,
@@ -65,8 +67,10 @@ export function CriterionDetail({
   const hasBadges = Boolean(selectedCriterion?.isMandatory || reviewStatus || isResubmitted);
 
   const toggleScoreEditor = () => {
+    const nextEditing = !isEditingScore;
     setDraftScore(currentActiveScore);
-    setIsEditingScore((prev) => !prev);
+    setIsEditingScore(nextEditing);
+    onDraftScoreChange?.(nextEditing ? currentActiveScore : null);
   };
 
   return (
@@ -128,22 +132,32 @@ export function CriterionDetail({
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 sm:shrink-0 sm:flex-col sm:items-end sm:justify-start sm:gap-1.5 sm:border-t-0 sm:pt-0 dark:border-neutral-800">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:flex-col sm:items-end sm:gap-1.5">
-                <div className="bg-drive-bg inline-flex items-baseline gap-1.5 rounded-xl px-3 py-1.5 tabular-nums sm:flex-col sm:items-end sm:gap-0.5 sm:px-3.5 sm:py-2 dark:bg-neutral-800">
-                  <span className="text-[11px] font-semibold whitespace-nowrap text-slate-500 dark:text-neutral-400">
-                    Máy chấm
-                  </span>{' '}
-                  <span className="text-drive-blue text-lg leading-none font-bold tracking-tight sm:text-xl dark:text-blue-300">
-                    {displayAutoScore.toFixed(2)}đ
-                  </span>
-                </div>
-
-                {isAutoScored === false && (
-                  <span className="text-fg-muted inline-flex items-baseline gap-1 text-[11px] font-semibold whitespace-nowrap tabular-nums">
-                    Chấm tay{' '}
-                    <strong className="text-accent text-xs font-bold">
-                      {currentActiveScore.toFixed(2)}đ
-                    </strong>
-                  </span>
+                {isAutoScored === false ? (
+                  <>
+                    <div className="border-accent/25 bg-accent/8 inline-flex items-baseline gap-1.5 rounded-xl border px-3 py-1.5 tabular-nums sm:flex-col sm:items-end sm:gap-0.5 sm:px-3.5 sm:py-2">
+                      <span className="text-accent text-[11px] font-semibold whitespace-nowrap">
+                        Chấm tay
+                      </span>{' '}
+                      <span className="text-accent text-lg leading-none font-bold tracking-tight sm:text-xl">
+                        {currentActiveScore.toFixed(2)}đ
+                      </span>
+                    </div>
+                    <span className="text-fg-muted inline-flex items-baseline gap-1 text-[11px] font-semibold whitespace-nowrap tabular-nums">
+                      Hệ thống chấm{' '}
+                      <strong className="font-bold text-slate-600 dark:text-neutral-300">
+                        {displayAutoScore.toFixed(2)}đ
+                      </strong>
+                    </span>
+                  </>
+                ) : (
+                  <div className="bg-drive-bg inline-flex items-baseline gap-1.5 rounded-xl px-3 py-1.5 tabular-nums sm:flex-col sm:items-end sm:gap-0.5 sm:px-3.5 sm:py-2 dark:bg-neutral-800">
+                    <span className="text-[11px] font-semibold whitespace-nowrap text-slate-500 dark:text-neutral-400">
+                      Hệ thống chấm
+                    </span>{' '}
+                    <span className="text-drive-blue text-lg leading-none font-bold tracking-tight sm:text-xl dark:text-blue-300">
+                      {displayAutoScore.toFixed(2)}đ
+                    </span>
+                  </div>
                 )}
               </div>
 
@@ -175,18 +189,21 @@ export function CriterionDetail({
                   inputMode="decimal"
                   min={0}
                   max={displayMaxScore}
-                  step={0.1}
+                  step={0.01}
                   value={draftScore}
                   disabled={isSavingScore}
-                  onChange={(e) =>
-                    setDraftScore(
-                      Math.min(displayMaxScore, Math.max(0, Number(e.target.value) || 0)),
-                    )
-                  }
+                  onChange={(e) => {
+                    const nextScore = Math.min(
+                      displayMaxScore,
+                      Math.max(0, Number(e.target.value) || 0),
+                    );
+                    setDraftScore(nextScore);
+                    onDraftScoreChange?.(nextScore);
+                  }}
                   className="focus:border-drive-blue focus:ring-drive-blue/15 h-9 w-24 rounded-lg border border-slate-300 bg-white px-2.5 text-center text-base font-bold text-slate-900 focus:ring-2 focus:outline-none sm:text-sm dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100"
                 />
                 <span className="text-xs text-slate-500 dark:text-neutral-400">
-                  đ (Máy chấm: {displayAutoScore.toFixed(2)}đ)
+                  đ (Hệ thống chấm: {displayAutoScore.toFixed(2)}đ)
                 </span>
               </div>
 
@@ -201,6 +218,7 @@ export function CriterionDetail({
                     onClick={async () => {
                       try {
                         await onRestoreAutoScore();
+                        onDraftScoreChange?.(null);
                         setIsEditingScore(false);
                       } catch {
                         // Error toast handled by mutation handler
@@ -219,6 +237,7 @@ export function CriterionDetail({
                   onClick={async () => {
                     try {
                       await onSaveManualScore(draftScore);
+                      onDraftScoreChange?.(null);
                       setIsEditingScore(false);
                     } catch {
                       // Error toast handled by mutation handler

@@ -52,6 +52,10 @@ export function ApplicationDetailView() {
   const [showPlan, setShowPlan] = useState(false);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [viewStage, setViewStage] = useState<'overview' | 'form'>('overview');
+  const [pendingManualDraft, setPendingManualDraft] = useState<{
+    criterionCode: string;
+    score: number;
+  } | null>(null);
   const initializedEntryRef = useRef<string | null>(null);
   const topAnchorRef = useRef<HTMLDivElement | null>(null);
   const overviewScrollTopRef = useRef<number | null>(null);
@@ -84,6 +88,8 @@ export function ApplicationDetailView() {
     detail,
     isStaleRevision,
     maxScore,
+    onClearPendingManualDraft: () => setPendingManualDraft(null),
+    pendingManualDraft,
     rejectedOptionalList: derived.rejectedOptionalList,
     reviewOutcome: derived.reviewOutcome,
     revisionQuery,
@@ -119,6 +125,10 @@ export function ApplicationDetailView() {
     setSelectedCode(derived.submittedCriteria[0].criterion.code);
     setViewStage('overview');
   }, [applicationId, derived.submittedCriteria, requestedCriterion]);
+
+  useEffect(() => {
+    setPendingManualDraft(null);
+  }, [selectedCode]);
 
   useLayoutEffect(() => {
     const content = topAnchorRef.current?.closest<HTMLElement>('.drive-sheet-scroll');
@@ -327,6 +337,13 @@ export function ApplicationDetailView() {
               isSavingScore={actions.isUpdatingScore}
               maxScore={maxScore}
               onDownloadFile={(file) => void actions.handleDownloadFile(file)}
+              onDraftScoreChange={(score) => {
+                setPendingManualDraft(
+                  score === null || !selectedCriterion
+                    ? null
+                    : { criterionCode: selectedCriterion.code, score },
+                );
+              }}
               onPreviewFile={(file) => void actions.handlePreviewFile(file)}
               onRestoreAutoScore={actions.handleRestoreAutoScore}
               onSaveManualScore={actions.handleSaveManualScore}
