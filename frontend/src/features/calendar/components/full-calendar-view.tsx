@@ -4,6 +4,7 @@ import { AlertCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { closeAiAssistant } from '@/features/ai-assistant/ai-assistant.store';
 import { useFullCalendar } from '@/features/calendar/hooks/use-full-calendar';
@@ -88,13 +89,13 @@ export function FullCalendarView() {
 
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             {cal.error && (
-              <div
+              <DismissibleNotice
                 role="alert"
                 className="m-4 flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
               >
                 <AlertCircle className="size-4 shrink-0" />
                 <span>Không tải được dữ liệu lịch. Vui lòng thử lại sau.</span>
-              </div>
+              </DismissibleNotice>
             )}
 
             {cal.isLoading ? (

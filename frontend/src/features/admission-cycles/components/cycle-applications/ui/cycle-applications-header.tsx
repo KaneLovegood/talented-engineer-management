@@ -18,6 +18,7 @@ import { memo } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -235,13 +236,17 @@ export const CycleApplicationsHeader = memo(function CycleApplicationsHeader({
 
       {/* Banner chỉ đạo điều chỉnh của BGH khi bị từ chối */}
       {proposalStatus === 'REJECTED' && proposalDetail?.proposal?.rectorNotes && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+        <DismissibleNotice
+          role="alert"
+          dismissKey={proposalDetail.cycle?.id}
+          className="flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+        >
           <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
           <div>
             <strong>Ban Giám hiệu yêu cầu điều chỉnh danh sách:</strong>{' '}
             <span>&quot;{proposalDetail.proposal.rectorNotes}&quot;</span>
           </div>
-        </div>
+        </DismissibleNotice>
       )}
     </>
   );

@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { PinnedPaginationFooter } from '@/components/ui/pagination';
 import { cn } from '@/lib/utils';
 
@@ -104,9 +105,9 @@ export function UsersManagementView() {
         </div>
 
         {vm.error && (
-          <div
+          <DismissibleNotice
             role="alert"
-            className="border-danger/30 bg-danger/10 text-danger flex shrink-0 items-center justify-between rounded-2xl border p-4 text-sm"
+            className="border-danger/30 bg-danger/10 text-danger flex shrink-0 items-center justify-between gap-3 rounded-2xl border p-4 text-sm"
           >
             <span>{vm.error}</span>
             <Button
@@ -118,7 +119,7 @@ export function UsersManagementView() {
             >
               Thử lại
             </Button>
-          </div>
+          </DismissibleNotice>
         )}
 
         <UsersTable vm={vm} />

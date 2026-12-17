@@ -3,6 +3,7 @@
 import { AlertCircle, Pencil } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 
 interface StepperFeedbackAlertsProps {
   application: any;
@@ -34,18 +35,19 @@ export function StepperFeedbackAlerts({
   return (
     <>
       {cycleClosed && (
-        <div
+        <DismissibleNotice
           role="alert"
           className="border-danger-soft bg-danger-soft text-danger flex gap-2 rounded-lg border p-3 text-sm"
         >
           <AlertCircle aria-hidden="true" className="size-5 shrink-0" />
           Đợt xét tuyển đã kết thúc thời gian đăng ký. Hồ sơ được chuyển sang chế độ chỉ xem.
-        </div>
+        </DismissibleNotice>
       )}
 
       {isSupplementMode && !cycleClosed && feedbackReason && (
-        <div
+        <DismissibleNotice
           role="alert"
+          dismissKey={application?.id}
           className="flex gap-2 rounded-xl border border-orange-300 bg-orange-50 p-3.5 text-sm text-orange-900 dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-100"
         >
           <AlertCircle
@@ -55,12 +57,13 @@ export function StepperFeedbackAlerts({
           <div className="rounded-lg border border-orange-200 bg-white/80 p-2.5 text-xs text-orange-950 dark:border-orange-500/30 dark:bg-orange-950/60 dark:text-orange-100">
             <strong>Nhận xét từ Hội đồng:</strong> {feedbackReason}
           </div>
-        </div>
+        </DismissibleNotice>
       )}
 
       {isRejected && (
-        <div
+        <DismissibleNotice
           role="alert"
+          dismissKey={application?.id}
           className="flex gap-2 rounded-lg border border-rose-300 bg-rose-50 p-3.5 text-sm text-rose-900 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-100"
         >
           <AlertCircle
@@ -110,7 +113,7 @@ export function StepperFeedbackAlerts({
               </div>
             )}
           </div>
-        </div>
+        </DismissibleNotice>
       )}
     </>
   );

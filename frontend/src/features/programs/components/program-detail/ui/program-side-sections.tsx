@@ -1,5 +1,6 @@
 'use client';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DriveAddButton } from '@/components/ui/drive-add-button';
 import { MaterialInfoIcon } from '@/components/ui/material-icons';
 import { usePersistentViewMode, ViewModeSwitch } from '@/components/ui/view-mode-switch';
@@ -61,7 +62,11 @@ export function ProgramSideSections({
       >
         {/* Thông báo sinh viên nếu chưa xếp lớp */}
         {isStudent && classes.length === 0 && (
-          <div className="flex items-start gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-4 text-xs text-amber-900 shadow-2xs dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+          <DismissibleNotice
+            role="status"
+            dismissKey={programId}
+            className="flex items-start gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 p-4 text-xs text-amber-900 shadow-2xs dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+          >
             <MaterialInfoIcon className="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-300" />
             <div>
               <p className="text-sm font-bold">Thông báo xếp lớp:</p>
@@ -70,7 +75,7 @@ export function ProgramSideSections({
                 dõi thông báo từ Khoa.
               </p>
             </div>
-          </div>
+          </DismissibleNotice>
         )}
 
         {/* Header Danh sách lớp học */}

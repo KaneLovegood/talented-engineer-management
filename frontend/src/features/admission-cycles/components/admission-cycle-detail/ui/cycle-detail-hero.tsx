@@ -3,6 +3,7 @@
 import { AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import type { AdmissionCycleDetailVM } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
 import { CycleStatusSelector } from '@/features/admission-cycles/components/admission-cycle-detail/ui/cycle-status-selector';
 
@@ -40,8 +41,9 @@ export function CycleDetailHero({ bannerOnly = false, vm }: CycleDetailHeroProps
       )}
 
       {cycle.pausedForRuleSetEditVersionId ? (
-        <div
+        <DismissibleNotice
           role="status"
+          dismissKey={cycle.pausedForRuleSetEditVersionId}
           className="flex flex-col gap-2 rounded-2xl border border-amber-300/80 bg-amber-50/90 px-4 py-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between sm:text-sm dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-100"
         >
           <div className="flex items-start gap-2.5">
@@ -71,7 +73,7 @@ export function CycleDetailHero({ bannerOnly = false, vm }: CycleDetailHeroProps
           >
             Xem bộ tiêu chí
           </Link>
-        </div>
+        </DismissibleNotice>
       ) : null}
     </div>
   );

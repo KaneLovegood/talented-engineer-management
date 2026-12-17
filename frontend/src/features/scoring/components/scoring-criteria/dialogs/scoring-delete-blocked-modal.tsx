@@ -6,6 +6,7 @@ import { type ReactNode, useMemo } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import {
   ruleSetUsageQueryOptions,
   versionUsageQueryOptions,
@@ -149,7 +150,7 @@ export function ScoringDeleteBlockedModal({
           {isLoadingDetails ? (
             <UsageLoadingSkeleton />
           ) : fetchError ? (
-            <div
+            <DismissibleNotice
               role="alert"
               className="flex flex-col gap-2 rounded-2xl bg-amber-50/80 p-3.5 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:bg-amber-950/30 dark:text-amber-200"
             >
@@ -168,7 +169,7 @@ export function ScoringDeleteBlockedModal({
                 <RefreshCw className="size-3.5" aria-hidden="true" />
                 <span>Thử lại</span>
               </Button>
-            </div>
+            </DismissibleNotice>
           ) : (
             <>
               {hasRows ? (

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { type ReactNode, useMemo } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { EmptyState } from '@/components/ui/empty-state';
 import { CycleCriteriaRadioTable } from '@/features/admission-cycles/components/shared/cycle-criteria-radio-table';
 import { CycleFormBand } from '@/features/admission-cycles/components/shared/cycle-f-band';
@@ -121,7 +122,7 @@ export function CycleCreateDetailsSurface({
   let criteriaContent: ReactNode;
   if (isOptionsError) {
     criteriaContent = (
-      <div
+      <DismissibleNotice
         role="alert"
         className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200/90 bg-rose-50/80 px-4 py-3.5 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
       >
@@ -137,7 +138,7 @@ export function CycleCreateDetailsSurface({
           <RefreshCw className="size-3.5" />
           <span>Thử lại</span>
         </button>
-      </div>
+      </DismissibleNotice>
     );
   } else if (isRefreshingOptions && availableVersions.length === 0) {
     criteriaContent = (

@@ -1,5 +1,6 @@
 'use client';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import {
   MaterialErrorIcon,
   MaterialInfoIcon,
@@ -33,8 +34,9 @@ export function ProgramClassBanners({
   return (
     <div className="space-y-3">
       {showWaitingReturn && proposalDetail ? (
-        <div
+        <DismissibleNotice
           role="status"
+          dismissKey={proposalDetail.cycle.id}
           className="border-drive-blue/30 bg-drive-blue-container/60 text-drive-blue-on-container flex items-start gap-3 rounded-2xl border p-3.5 text-xs sm:p-4 sm:text-sm dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-200"
         >
           <MaterialInfoIcon className="text-drive-blue mt-0.5 size-4.5 shrink-0 dark:text-blue-300" />
@@ -55,12 +57,13 @@ export function ProgramClassBanners({
               Đang chờ Phòng Đào tạo hoàn tất thủ tục và trả kết quả chính thức cho đơn vị.
             </p>
           </div>
-        </div>
+        </DismissibleNotice>
       ) : null}
 
       {showRejected && proposalDetail ? (
-        <div
+        <DismissibleNotice
           role="alert"
+          dismissKey={proposalDetail.cycle.id}
           className="flex items-start gap-3 rounded-2xl border border-rose-200/90 bg-rose-50/90 p-3.5 text-xs text-rose-900 sm:p-4 sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
         >
           <MaterialErrorIcon className="mt-0.5 size-4.5 shrink-0 text-rose-600 dark:text-rose-400" />
@@ -73,12 +76,13 @@ export function ProgramClassBanners({
                 'Vui lòng rà soát và cập nhật lại danh sách sinh viên theo ý kiến chỉ đạo.'}
             </p>
           </div>
-        </div>
+        </DismissibleNotice>
       ) : null}
 
       {showUnapproved ? (
-        <div
+        <DismissibleNotice
           role="status"
+          dismissKey={unapprovedCount}
           className="bg-drive-yellow-container text-drive-yellow-on-container flex items-start gap-3 rounded-2xl border border-amber-300/80 p-3.5 text-xs sm:p-4 sm:text-sm dark:border-amber-800/60 dark:bg-amber-950/35 dark:text-amber-200"
         >
           <MaterialWarningIcon className="mt-0.5 size-4.5 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -91,7 +95,7 @@ export function ProgramClassBanners({
               xét lên lớp năm tiếp theo.
             </span>
           </p>
-        </div>
+        </DismissibleNotice>
       ) : null}
     </div>
   );

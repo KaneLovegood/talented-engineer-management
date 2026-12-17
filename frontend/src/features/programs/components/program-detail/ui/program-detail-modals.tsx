@@ -5,6 +5,7 @@ import type { FormEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { Input } from '@/components/ui/input';
 
 interface ProgramDetailModalsProps {
@@ -299,12 +300,12 @@ export function ProgramDetailModals({
       >
         <div className="mt-4 space-y-3 text-left">
           {deleteError && (
-            <div
+            <DismissibleNotice
               role="alert"
               className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700"
             >
               {deleteError}
-            </div>
+            </DismissibleNotice>
           )}
           <div>
             <label

@@ -4,6 +4,7 @@ import { AlertCircle, ArrowUpRight, RefreshCw, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo } from 'react';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { getScopeLabel } from '@/features/admission-cycles/components/admission-cycle-create/lib/cycle-create-utils';
 import {
   type CycleCriteriaVersionOption,
@@ -166,10 +167,13 @@ export function CycleCriteriaRadioTable({
       )}
 
       {!hasSelectableInView && versions.length > 0 && !criteriaSearch.trim() && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+        <DismissibleNotice
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200"
+        >
           <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <span>Chưa có bản công bố — nhấn Hoàn thiện để công bố rồi bấm Làm mới.</span>
-        </div>
+        </DismissibleNotice>
       )}
 
       {/* Clean Single-Frame Flat Radio List */}

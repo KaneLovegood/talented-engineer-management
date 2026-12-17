@@ -3,6 +3,7 @@
 import { AlertCircle, AlertTriangle, CalendarRange } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { PageHeader } from '@/components/ui/page-header';
 import { blockedReasonMessage } from '@/features/achievements/lib/student-application-state';
 import { IntakePausedBadge } from '@/features/admission-cycles/components/admission-cycle-status-badge';
@@ -78,8 +79,9 @@ export function StepperPageHead({
       />
 
       {blockedReasonCode && blockedReasonMessage(blockedReasonCode) && (
-        <div
+        <DismissibleNotice
           role="alert"
+          dismissKey={blockedReasonCode}
           className="mb-6 rounded-xl border border-slate-300 bg-slate-100 p-4 text-slate-800 shadow-xs"
         >
           <div className="flex items-start gap-3">
@@ -91,11 +93,12 @@ export function StepperPageHead({
               </p>
             </div>
           </div>
-        </div>
+        </DismissibleNotice>
       )}
       {requiresCriteriaResubmission && !cycleClosed && (
-        <div
+        <DismissibleNotice
           role="alert"
+          dismissKey={cycle?.id}
           className="mb-6 rounded-xl border border-orange-300 bg-orange-50 p-4 text-orange-950 shadow-xs dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-100"
         >
           <div className="flex items-start gap-3">
@@ -111,7 +114,7 @@ export function StepperPageHead({
               </p>
             </div>
           </div>
-        </div>
+        </DismissibleNotice>
       )}
     </>
   );

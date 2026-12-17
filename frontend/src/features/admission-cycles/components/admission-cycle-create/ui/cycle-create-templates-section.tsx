@@ -5,6 +5,7 @@ import { AlertCircle, ExternalLink, FileText, LoaderCircle, RefreshCw } from 'lu
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DEFAULT_STUDY_PLAN_TEMPLATE } from '@/features/achievements/types/study-plan-template.types';
 import type { CycleCriteriaVersionOption } from '@/features/admission-cycles/types/admission-cycle.types';
 import { DEFAULT_CANVAS_BLOCKS } from '@/features/admission-cycles/types/application-form-template.types';
@@ -137,7 +138,7 @@ export function CycleCreateTemplatesSection({
   return (
     <div className="space-y-2.5">
       {isTemplatesError && (
-        <div
+        <DismissibleNotice
           role="alert"
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
         >
@@ -153,7 +154,7 @@ export function CycleCreateTemplatesSection({
             <RefreshCw className="size-3" />
             <span>Thử lại</span>
           </button>
-        </div>
+        </DismissibleNotice>
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

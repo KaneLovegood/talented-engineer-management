@@ -3,6 +3,7 @@
 import { AlertTriangle, Bell, HardDrive, ShieldAlert } from 'lucide-react';
 import React from 'react';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { Switch } from '@/components/ui/switch';
 
 import type { SystemConfig } from '../../types/system-config.types';
@@ -161,12 +162,15 @@ export function OperationsTab({ formState, onChange }: OperationsTabProps) {
         </div>
 
         {formState.maintenanceMode && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-2.5 text-xs font-medium text-rose-800">
+          <DismissibleNotice
+            role="status"
+            className="mt-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-2.5 text-xs font-medium text-rose-800"
+          >
             <ShieldAlert className="size-4 shrink-0 text-rose-600" />
             <span>
               Chế độ bảo trì đang được BẬT. Sinh viên sẽ bị giới hạn các thao tác nộp hồ sơ.
             </span>
-          </div>
+          </DismissibleNotice>
         )}
       </div>
     </div>

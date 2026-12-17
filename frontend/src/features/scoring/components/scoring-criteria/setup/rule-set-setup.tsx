@@ -4,6 +4,7 @@ import { AlertCircle, LoaderCircle } from 'lucide-react';
 
 import { BreadcrumbBack } from '@/components/ui/breadcrumb-back';
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { getApiErrorMessage } from '@/lib/api-error';
 
@@ -121,13 +122,13 @@ export function RuleSetSetup(props: RuleSetSetupProps) {
   );
 
   const errorBanner = error ? (
-    <div
+    <DismissibleNotice
       role="alert"
       className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
     >
       <AlertCircle className="mt-0.5 size-4 shrink-0 text-rose-600 dark:text-rose-400" />
       <span>{error}</span>
-    </div>
+    </DismissibleNotice>
   ) : null;
 
   if (!isDetailMode && layout === 'sheet') {

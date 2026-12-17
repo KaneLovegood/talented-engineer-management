@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { DetailSkeleton } from '@/components/ui/skeleton';
 import { useAdmissionCycleDetail } from '@/features/admission-cycles/components/admission-cycle-detail/hooks/use-admission-cycle-detail';
@@ -139,13 +140,17 @@ export function AdmissionCycleDetailView({
             className={cn(isApplicationsStage ? 'hidden' : vm.isEditing ? '' : 'pt-5')}
           >
             {vm.proposalStatus === 'REJECTED' && vm.proposalDetail?.proposal?.rectorNotes && (
-              <div className="mb-5 flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+              <DismissibleNotice
+                role="alert"
+                dismissKey={vm.proposalDetail.cycle.id}
+                className="mb-5 flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+              >
                 <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
                 <div>
                   <strong>Ban Giám hiệu yêu cầu điều chỉnh danh sách:</strong>{' '}
                   <span>&quot;{vm.proposalDetail.proposal.rectorNotes}&quot;</span>
                 </div>
-              </div>
+              </DismissibleNotice>
             )}
 
             <CycleDetailInfoSection

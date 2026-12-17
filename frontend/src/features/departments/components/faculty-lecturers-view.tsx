@@ -5,6 +5,7 @@ import { Settings2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { PinnedPaginationFooter } from '@/components/ui/pagination';
 import { usePersistentViewMode, ViewModeSwitch } from '@/components/ui/view-mode-switch';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
@@ -342,9 +343,9 @@ export function FacultyLecturersView({
         </div>
 
         {error && (
-          <div
+          <DismissibleNotice
             role="alert"
-            className="border-danger/30 bg-danger/10 text-danger flex shrink-0 items-center justify-between rounded-2xl border p-4 text-sm"
+            className="border-danger/30 bg-danger/10 text-danger flex shrink-0 items-center justify-between gap-3 rounded-2xl border p-4 text-sm"
           >
             <span>{error}</span>
             <Button
@@ -356,7 +357,7 @@ export function FacultyLecturersView({
             >
               Thử lại
             </Button>
-          </div>
+          </DismissibleNotice>
         )}
 
         <FacultyLecturersTable
