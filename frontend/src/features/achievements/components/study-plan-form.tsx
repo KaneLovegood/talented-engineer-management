@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import React, { useId } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { StudyPlanFormCell } from '@/features/achievements/components/study-plan-form-cell';
 import type { StudyPlanData, StudyPlanItem } from '@/features/achievements/types/achievement.types';
 import {
@@ -150,12 +151,15 @@ export function StudyPlanForm({
     <div className="space-y-6">
       {/* Validation alert */}
       {isItemsEmpty && (
-        <div className="animate-in fade-in rounded-xl border border-rose-200 bg-rose-50/90 p-4 text-xs leading-relaxed text-rose-800">
+        <DismissibleNotice
+          role="alert"
+          className="animate-in fade-in rounded-xl border border-rose-200 bg-rose-50/90 p-4 text-xs leading-relaxed text-rose-800"
+        >
           <p className="font-bold text-rose-900">⚠️ Vui lòng hoàn thiện Kế hoạch học tập:</p>
           <p className="mt-1 text-rose-700">
             Bạn cần nhập ít nhất một nội dung kế hoạch học tập chi tiết trước khi tiếp tục.
           </p>
-        </div>
+        </DismissibleNotice>
       )}
 
       {/* Form Letter Container - Trang A4 */}

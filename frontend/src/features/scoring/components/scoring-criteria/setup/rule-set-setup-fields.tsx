@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronUp, Copy } from 'lucide-react';
 import { useMemo } from 'react';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { SearchableSelect, type SearchableSelectOption } from '@/components/ui/searchable-select';
 import type { MajorOption } from '@/features/programs/types/programs.types';
 import type { CreateRuleSetInput, PublicationScope } from '@/features/scoring/types/scoring.types';
@@ -148,7 +149,11 @@ export function RuleSetSetupFields({
   return (
     <div>
       {!isDetailMode && copySourceName ? (
-        <div className="bg-drive-blue-container/35 mb-5 flex items-start gap-2.5 rounded-xl border border-blue-200/80 px-4 py-3 text-xs text-slate-700 sm:text-sm dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-100">
+        <DismissibleNotice
+          role="status"
+          dismissKey={copySourceName}
+          className="bg-drive-blue-container/35 mb-5 flex items-start gap-2.5 rounded-xl border border-blue-200/80 px-4 py-3 text-xs text-slate-700 sm:text-sm dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-100"
+        >
           <Copy
             className="text-drive-blue mt-0.5 size-4 shrink-0 dark:text-blue-400"
             aria-hidden="true"
@@ -160,7 +165,7 @@ export function RuleSetSetupFields({
             </strong>
             . Sau khi tạo, bộ mới hoạt động hoàn toàn độc lập để bạn chỉnh sửa tự do.
           </span>
-        </div>
+        </DismissibleNotice>
       ) : null}
 
       {/* Hero Title Underline Input — đồng bộ Tạo đợt xét tuyển & Thư viện mẫu */}

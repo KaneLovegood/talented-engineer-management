@@ -5,6 +5,7 @@ import { CircleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { ListSkeleton } from '@/components/ui/skeleton';
 import {
   admissionCyclesQueryOptions,
@@ -45,7 +46,7 @@ export function StudentDashboardContent() {
       <div className="mx-auto max-w-[1440px] space-y-6 px-4 pt-20 sm:px-6 lg:px-8">
         {/* Error Alert */}
         {hasError && (
-          <div
+          <DismissibleNotice
             role="alert"
             className="border-danger/20 bg-danger-soft flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4"
           >
@@ -66,7 +67,7 @@ export function StudentDashboardContent() {
             >
               Thử lại
             </Button>
-          </div>
+          </DismissibleNotice>
         )}
 
         {/* 1. Unified Student Header, Real-time Academic Status & Shortcuts */}

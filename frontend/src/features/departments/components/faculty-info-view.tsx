@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DriveListToolbarLayout, DriveSearchInput } from '@/components/ui/drive-toolbar';
 import { usePersistentViewMode } from '@/components/ui/view-mode-switch';
 import { getCurrentUser } from '@/features/auth/api/auth.api';
@@ -241,9 +242,9 @@ export function FacultyInfoView({
       </div>
 
       {error && (
-        <div
+        <DismissibleNotice
           role="alert"
-          className="border-danger/30 bg-danger/10 text-danger flex shrink-0 items-center justify-between rounded-2xl border p-4 text-sm"
+          className="border-danger/30 bg-danger/10 text-danger flex shrink-0 items-center justify-between gap-3 rounded-2xl border p-4 text-sm"
         >
           <span>{error}</span>
           <Button
@@ -255,7 +256,7 @@ export function FacultyInfoView({
           >
             Thử lại
           </Button>
-        </div>
+        </DismissibleNotice>
       )}
 
       <FacultiesTable

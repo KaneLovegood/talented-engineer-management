@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ConfirmationModal } from '@/components/ui/confirmation-modal';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { SimpleTooltip } from '@/components/ui/tooltip';
@@ -222,7 +223,7 @@ export function WizardCriteriaStep({
     : null;
 
   const renderCriteriaError = () => (
-    <div
+    <DismissibleNotice
       role="alert"
       className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-xs text-rose-800 sm:flex-row sm:items-center sm:justify-between sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
     >
@@ -253,7 +254,7 @@ export function WizardCriteriaStep({
           <span>{isRetrying ? 'Đang thử lại...' : 'Thử lại'}</span>
         </Button>
       ) : null}
-    </div>
+    </DismissibleNotice>
   );
 
   const renderCriteriaBody = () => {

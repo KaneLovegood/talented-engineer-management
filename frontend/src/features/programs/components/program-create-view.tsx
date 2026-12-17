@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { FormSkeleton } from '@/components/ui/skeleton';
 import { useProgramCreate } from '@/features/programs/components/program-create/hooks/use-program-create';
@@ -83,12 +84,13 @@ export function ProgramCreateView() {
         />
 
         {create.error && (
-          <div
+          <DismissibleNotice
             role="alert"
+            onDismiss={() => create.setError(null)}
             className="mt-4 rounded-2xl border border-rose-300/80 bg-rose-50 p-4 text-xs font-medium text-rose-800 sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
           >
             {create.error}
-          </div>
+          </DismissibleNotice>
         )}
 
         <form

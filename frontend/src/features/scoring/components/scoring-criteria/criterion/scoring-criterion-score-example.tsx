@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import type { EvaluationCriterion } from '@/features/scoring/types/scoring.types';
 import { scoreAchievement } from '@/features/scoring/utils/criterion-scoring';
 
@@ -167,7 +168,10 @@ export function ScoringCriterionScoreExampleDialog({
 
             {/* Disqualified Alert */}
             {simulationResult.disqualified && (
-              <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-800">
+              <DismissibleNotice
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-800"
+              >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <div>
                   <div className="font-bold">Hồ sơ bị loại (Disqualified)</div>
@@ -175,12 +179,15 @@ export function ScoringCriterionScoreExampleDialog({
                     Dữ liệu nhập vào không khớp với quy tắc bắt buộc của nhóm có cờ loại trực tiếp.
                   </p>
                 </div>
-              </div>
+              </DismissibleNotice>
             )}
 
             {/* Unmatched Notice */}
             {simulationResult.fellBack && !simulationResult.disqualified && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
+              <DismissibleNotice
+                role="status"
+                className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800"
+              >
                 <HelpCircle className="mt-0.5 size-4 shrink-0" />
                 <div>
                   <div className="font-bold">Chưa khớp quy tắc tính điểm</div>
@@ -189,7 +196,7 @@ export function ScoringCriterionScoreExampleDialog({
                     này.
                   </p>
                 </div>
-              </div>
+              </DismissibleNotice>
             )}
 
             {/* Step-by-step summary */}

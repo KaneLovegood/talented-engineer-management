@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { AccessDeniedView } from '@/components/layout/access-denied';
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import type { CanvasActionRequest } from '@/features/scoring/components/scoring-criteria/application-form-canvas';
@@ -148,7 +149,7 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
         />
 
         {vm.visibleMessage ? (
-          <div
+          <DismissibleNotice
             role={vm.visibleMessage.error ? 'alert' : 'status'}
             className={`mb-5 flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs sm:text-sm ${
               vm.visibleMessage.error
@@ -162,14 +163,16 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
               <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             )}
             <span>{vm.visibleMessage.text}</span>
-          </div>
+          </DismissibleNotice>
         ) : null}
 
         {!isSystemTemplate &&
         Boolean(vm.sharingInfo) &&
         !vm.canEditRuleSet &&
         vm.selectedRuleSet ? (
-          <div
+          <DismissibleNotice
+            role="status"
+            dismissKey={vm.selectedRuleSet.id}
             className={`mx-auto mb-5 flex max-w-[1040px] items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs sm:text-sm ${
               isAmberBanner
                 ? 'border-amber-200/80 bg-amber-50/80 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-100'
@@ -183,12 +186,13 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
               aria-hidden="true"
             />
             <span>{readOnlyBannerText}</span>
-          </div>
+          </DismissibleNotice>
         ) : null}
 
         {!isSystemTemplate && vm.selectedVersion?.editingForActiveCycles === true ? (
-          <div
+          <DismissibleNotice
             role="status"
+            dismissKey={vm.selectedVersion.id}
             className="mx-auto mb-5 flex max-w-[1040px] flex-col gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/90 px-4 py-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between sm:text-sm dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-100"
           >
             <div className="flex items-start gap-2.5">
@@ -229,7 +233,7 @@ export function RuleSetDetailView(props: RuleSetDetailViewProps) {
                 </span>
               </Button>
             ) : null}
-          </div>
+          </DismissibleNotice>
         ) : null}
       </div>
 

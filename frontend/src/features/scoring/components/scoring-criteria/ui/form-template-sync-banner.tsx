@@ -3,6 +3,7 @@
 import { AlertCircle, AlertTriangle, ArrowRight } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import type { FormTemplateSyncStatus } from '@/features/scoring/utils/form-template-sync';
 
 interface FormTemplateSyncBannerProps {
@@ -33,8 +34,9 @@ export function FormTemplateSyncBanner({
     .join(', ');
 
   return (
-    <div
+    <DismissibleNotice
       role={isError ? 'alert' : 'status'}
+      dismissKey={`${status.severity}:${status.orphanedCodes.join(',')}:${unassignedCount}:${status.staleHiddenFieldCount}`}
       className={`flex flex-col gap-3 rounded-xl border px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between ${
         isError
           ? 'border-rose-200 bg-rose-50/90 text-rose-900 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-100'
@@ -102,7 +104,7 @@ export function FormTemplateSyncBanner({
           <ArrowRight className="size-3.5" aria-hidden="true" />
         </Button>
       )}
-    </div>
+    </DismissibleNotice>
   );
 }
 

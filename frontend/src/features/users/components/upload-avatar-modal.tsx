@@ -4,6 +4,7 @@ import { AlertCircle, Camera, Loader2, Upload, UploadCloud, X } from 'lucide-rea
 import React, { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { IconTile } from '@/components/ui/drive-surface';
 import { uploadAvatar } from '@/features/auth/api/auth.api';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -186,13 +187,13 @@ export function UploadAvatarModal({
         </div>
 
         {errorMessage && (
-          <div
+          <DismissibleNotice
             role="alert"
             className="border-danger/30 bg-danger-soft text-danger mt-4 flex items-start gap-2.5 rounded-xl border p-3 text-xs"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <span className="leading-relaxed">{errorMessage}</span>
-          </div>
+          </DismissibleNotice>
         )}
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-5">

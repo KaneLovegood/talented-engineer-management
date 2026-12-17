@@ -3,6 +3,7 @@
 import { RefreshCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { CycleFormBand } from '@/features/admission-cycles/components/shared/cycle-f-band';
 import type { CycleApplicationSummary } from '@/features/admission-cycles/types/admission-cycle.types';
 
@@ -65,7 +66,10 @@ export function CycleCreateSupplementaryCard({
       )}
 
       {isError && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+        <DismissibleNotice
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+        >
           <span>Không thể tải danh sách sinh viên từ đợt trước.</span>
           <Button
             type="button"
@@ -77,7 +81,7 @@ export function CycleCreateSupplementaryCard({
           >
             Tải lại
           </Button>
-        </div>
+        </DismissibleNotice>
       )}
 
       {!isPending && !isError && candidates.length === 0 && (

@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { Textarea } from '@/components/ui/textarea';
 import { useCreateAccessRequest } from '@/features/scoring/hooks/scoring-sharing.queries';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -118,19 +119,23 @@ export function RequestAccessDialog({
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {error ? (
-            <div
+            <DismissibleNotice
               role="alert"
               className="border-danger/30 bg-danger-soft text-danger rounded-xl border p-3 text-xs"
             >
               {error}
-            </div>
+            </DismissibleNotice>
           ) : null}
 
           {alreadyCanComment ? (
-            <div className="border-accent/30 bg-accent-soft text-accent flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium">
+            <DismissibleNotice
+              role="status"
+              dismissKey={ruleSetId}
+              className="border-accent/30 bg-accent-soft text-accent flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium"
+            >
               <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>Bạn đã có quyền bình luận trên bộ tiêu chí này.</span>
-            </div>
+            </DismissibleNotice>
           ) : null}
 
           <div>

@@ -5,6 +5,7 @@ import { AlertCircle, ArrowRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { BackButton } from '@/components/ui/back-button';
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
 import { DriveSheetMain } from '@/components/ui/drive-surface';
 import { PinnedPaginationFooter } from '@/components/ui/pagination';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
@@ -329,13 +330,13 @@ export function ScoringCriteriaReuseView({
       />
 
       {error && !inspectingSource ? (
-        <div
+        <DismissibleNotice
           role="alert"
           className="border-danger/30 bg-danger-soft text-danger flex shrink-0 items-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium"
         >
           <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
-        </div>
+        </DismissibleNotice>
       ) : null}
 
       {sourcesQuery.isPending && !visibleSources.length ? (

@@ -2,6 +2,8 @@
 
 import { AlertCircle, Clock } from 'lucide-react';
 
+import { DismissibleNotice } from '@/components/ui/dismissible-notice';
+
 interface ProgramDetailBannersProps {
   formError: string | null;
   hideAcademicAffairsReturnBanner?: boolean;
@@ -21,12 +23,12 @@ export function ProgramDetailBanners({
   return (
     <>
       {isEditing && formError && (
-        <div
+        <DismissibleNotice
           role="alert"
           className="mt-4 rounded-2xl border border-rose-300/80 bg-rose-50 p-4 text-xs font-medium text-rose-800 sm:text-sm"
         >
           {formError}
-        </div>
+        </DismissibleNotice>
       )}
 
       {/* Thông báo lý do điều chỉnh hoặc quyết định phê duyệt */}
@@ -34,7 +36,11 @@ export function ProgramDetailBanners({
         !hideAcademicAffairsReturnBanner &&
         proposalDetail &&
         proposalStatus === 'WAITING_ACADEMIC_AFFAIRS_RETURN' && (
-          <div className="bg-drive-blue-container/60 text-drive-blue-on-container mt-4 flex items-start gap-3 rounded-2xl p-4 text-xs sm:text-sm">
+          <DismissibleNotice
+            role="status"
+            dismissKey={proposalDetail.cycle?.id}
+            className="bg-drive-blue-container/60 text-drive-blue-on-container mt-4 flex items-start gap-3 rounded-2xl p-4 text-xs sm:text-sm"
+          >
             <Clock className="text-drive-blue mt-0.5 size-4.5 shrink-0" />
             <div>
               <strong className="font-semibold">
@@ -51,11 +57,15 @@ export function ProgramDetailBanners({
                 Đang chờ Phòng Đào tạo chuyển trả kết quả chính thức cho đơn vị.
               </p>
             </div>
-          </div>
+          </DismissibleNotice>
         )}
 
       {!isEditing && proposalDetail && proposalStatus === 'REJECTED' && (
-        <div className="bg-drive-yellow-container text-drive-yellow-on-container mt-4 flex items-start gap-3 rounded-2xl p-4 text-xs sm:text-sm">
+        <DismissibleNotice
+          role="alert"
+          dismissKey={proposalDetail.cycle?.id}
+          className="bg-drive-yellow-container text-drive-yellow-on-container mt-4 flex items-start gap-3 rounded-2xl p-4 text-xs sm:text-sm"
+        >
           <AlertCircle className="mt-0.5 size-4.5 shrink-0 text-amber-700" />
           <div>
             <strong className="font-semibold">Yêu cầu điều chỉnh danh sách:</strong>
@@ -68,7 +78,7 @@ export function ProgramDetailBanners({
                 'Vui lòng rà soát và cập nhật lại danh sách sinh viên theo ý kiến chỉ đạo.'}
             </p>
           </div>
-        </div>
+        </DismissibleNotice>
       )}
     </>
   );
