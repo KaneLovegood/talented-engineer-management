@@ -38,6 +38,16 @@ describe('criterion achievement compatibility', () => {
     expect(result.prefill.attributes).toEqual({ OVERALL: 7 });
   });
 
+  it('accepts decimal values between configured input increments', () => {
+    const result = evaluateCriterionCompatibility(
+      target([{ ...scoreField, validation: { min: 0, max: 4, step: 0.1 } }]),
+      source({ OVERALL: 3.21 }),
+    );
+
+    expect(result.matches).toBe(true);
+    expect(result.prefill.attributes).toEqual({ OVERALL: 3.21 });
+  });
+
   it('keeps invalid suggested data for correction and explains the field error', () => {
     const result = evaluateCriterionCompatibility(target(), source({ OVERALL: 99 }));
     expect(result.matches).toBe(false);

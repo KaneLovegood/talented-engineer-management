@@ -198,20 +198,6 @@ function fieldSchema(field: AchievementAttributeField): z.ZodType {
               : `${field.label} không được vượt quá tối đa ${v.max}.`,
         });
       }
-      if (v.step !== undefined && v.step !== null && v.step > 0) {
-        const step = v.step;
-        const base = v.min !== undefined && v.min !== null ? v.min : 0;
-        numSchema = numSchema.refine(
-          (val) => {
-            if (val === undefined) {
-              return true;
-            }
-            const count = (val - base) / step;
-            return Math.abs(count - Math.round(count)) < 1e-4;
-          },
-          { message: `${field.label} phải chia hết cho bước nhảy ${step}.` },
-        );
-      }
     }
 
     if (field.required) {

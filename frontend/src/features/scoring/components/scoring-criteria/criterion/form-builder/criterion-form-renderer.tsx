@@ -1007,11 +1007,9 @@ export function CriterionFormRenderer({
                       max={field.type === 'number' ? field.validation?.max : undefined}
                       step={
                         field.type === 'number'
-                          ? field.validation?.step !== undefined
-                            ? field.validation.step
-                            : field.validation?.integer
-                              ? '1'
-                              : 'any'
+                          ? field.validation?.integer
+                            ? 1
+                            : 'any'
                           : undefined
                       }
                       minLength={field.type === 'text' ? field.validation?.minLength : undefined}
