@@ -144,3 +144,55 @@ it.each([
   expect(host?.textContent).toContain(`${label} (1)`);
   expect(host?.textContent).not.toContain(label === 'Đã nộp' ? 'Sẽ nộp' : 'Đã nộp');
 });
+
+it('shows only the currently selected achievement card when multiple declarations match the criterion', () => {
+  const first: StudentAchievement = {
+    ...evidence,
+    id: 'first-decl',
+    title: 'Bản khai cũ',
+    declarationCycleId: 'cycle',
+    declarationCriterionCode: 'ENG',
+  };
+  const second: StudentAchievement = {
+    ...evidence,
+    id: 'second-decl',
+    title: 'Bản khai đang dùng',
+    declarationCycleId: 'cycle',
+    declarationCriterionCode: 'ENG',
+  };
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = queryClient;
+  act(() => {
+    root?.render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(AchievementSelector, {
+          achievements: [first, second],
+          criterion: {
+            achievementTypeId: 'english-type',
+            code: 'ENG',
+            condition: '',
+            evidence: '',
+            isMandatory: true,
+            name: 'Chứng chỉ tiếng Anh',
+            pointsDescription: '',
+            requiresStudentSelection: true,
+          },
+          cycleId: 'cycle',
+          disabled: false,
+          selectedIds: [second.id],
+          onChange: vi.fn(),
+        }),
+      ),
+    );
+  });
+
+  const cards = host.querySelectorAll('[role="checkbox"]');
+  expect(cards).toHaveLength(1);
+  expect(host.textContent).toContain('Bản khai đang dùng');
+  expect(host.textContent).not.toContain('Bản khai cũ');
+});

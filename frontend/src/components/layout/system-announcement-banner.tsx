@@ -42,7 +42,8 @@ export function SystemAnnouncementBanner() {
         <div className="flex items-center justify-center gap-2 border-b border-rose-300 bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-xs">
           <AlertTriangle className="size-4 shrink-0" />
           <span>
-            Hệ thống đang ở chế độ bảo trì kỹ thuật. Một số tính năng có thể tạm thời bị giới hạn.
+            Chế độ bảo trì đang BẬT: Sinh viên hiện bị khóa truy cập hệ thống (cán bộ và quản trị
+            viên vẫn thao tác bình thường).
           </span>
         </div>
       )}

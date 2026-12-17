@@ -21,6 +21,7 @@ import {
   type CompatibilityEvidence,
   evaluateCriterionCompatibility,
 } from '../lib/criterion-achievement-compatibility';
+import { areCriterionDeclarationsEquivalent } from '../lib/criterion-declaration-dedup';
 import { type FileDocument, FileEntity } from '../schemas/file.schema';
 import {
   getActiveAchievementFiles,
@@ -248,6 +249,49 @@ export class CriterionDeclarationService {
             criterionCode: criterion.code,
             message: 'Thông tin chưa phù hợp với biểu mẫu tiêu chí.',
             issues: validation.issues,
+          });
+        }
+        const rejectedReturnedIds = new Set(
+          (
+            (application?.attachedAchievements ?? []) as Array<{
+              reviewStatus?: string;
+              sourceAchievementId?: string;
+            }>
+          )
+            .filter((item) => item.reviewStatus === 'REJECTED' && item.sourceAchievementId)
+            .map((item) => String(item.sourceAchievementId)),
+        );
+        const existingInCriterion =
+          typeof this.achievements.find === 'function'
+            ? await this.achievements
+                .find({
+                  studentId: user.id,
+                  declarationCycleId: cycleId,
+                  declarationCriterionCode: criterion.code,
+                  achievementTypeId: criterion.achievementTypeId,
+                  status: { $ne: 'REJECTED' },
+                })
+                .session(session ?? null)
+                .lean()
+                .exec()
+            : [];
+        const duplicateExisting = existingInCriterion.find(
+          (existing) =>
+            !rejectedReturnedIds.has(String(existing._id)) &&
+            areCriterionDeclarationsEquivalent(existing, {
+              attributes: validation.prefill.attributes,
+              fileIds,
+              level: dto.level ?? null,
+              numericValue: dto.numericValue ?? null,
+              textValue: dto.textValue ?? null,
+            }),
+        );
+        if (duplicateExisting) {
+          throw new ConflictException({
+            code: 'CRITERION_DECLARATION_DUPLICATE',
+            existingAchievementId: String(duplicateExisting._id),
+            message:
+              'Thành tích có nội dung và minh chứng y hệt đã tồn tại trong tiêu chí này. Vui lòng chọn trực tiếp bản khai hiện có.',
           });
         }
         if (original && dto.replaceSourceInWarehouse) {
