@@ -1,5 +1,6 @@
 import type { AuthUser } from '../auth/auth.types';
 import type { AssistantConfigData } from '../system-config/assistant-config.defaults';
+import { formatCriteriaMarkdownReply, isPureCriteriaListQuery } from './ai-admission-format.helper';
 import type { AiAgentToolsService } from './ai-agent-tools.service';
 import type {
   AiCitation,
@@ -194,7 +195,11 @@ export async function runHybridPreGrounding(params: {
   toolsUsed: Set<string>;
   user: AuthUser;
   userMessage: string;
-}): Promise<{ text: string; visualGuide: AiVisualGuide | null }> {
+}): Promise<{
+  cycleData?: Record<string, unknown>;
+  text: string;
+  visualGuide: AiVisualGuide | null;
+}> {
   const {
     collectedActions,
     collectedCitations,
@@ -303,6 +308,7 @@ export async function runHybridPreGrounding(params: {
   };
 
   return {
+    cycleData: cycleRes?.data as Record<string, unknown> | undefined,
     text: buildCompactSnapshotText({
       cycleData: cycleRes?.data as Record<string, unknown> | undefined,
       detailLevel,
@@ -435,10 +441,11 @@ export async function runOrchestratedLlmTurn(params: {
     if (grounded.visualGuide && !resolvedVisualGuide) {
       resolvedVisualGuide = grounded.visualGuide;
     }
-    return grounded.text;
+    return grounded;
   };
 
   let preGroundedSnapshot = '';
+  let preGroundedCycleData: Record<string, unknown> | undefined;
   let preGroundedDetailLevel: 'compact' | 'rich' | null = null;
   if (orchestration?.enableHybridPreGrounding !== false) {
     onStatus?.({
@@ -447,8 +454,24 @@ export async function runOrchestratedLlmTurn(params: {
         : 'Đang tra cứu tri thức & dữ liệu KSTN...',
       stage: 'searching_kb',
     });
-    preGroundedSnapshot = await loadGrounded(preferredDetailLevel);
+    const grounded = await loadGrounded(preferredDetailLevel);
+    preGroundedSnapshot = grounded.text;
+    preGroundedCycleData = grounded.cycleData;
     preGroundedDetailLevel = preferredDetailLevel;
+    if (
+      !attachment &&
+      plan.intent === 'criteria_scoring' &&
+      preGroundedCycleData &&
+      isPureCriteriaListQuery(userMessage)
+    ) {
+      const content = formatCriteriaMarkdownReply(preGroundedCycleData);
+      onDelta?.(content);
+      return {
+        llmResult: { content, model: 'kstn-criteria-direct', provider: 'local-fallback' },
+        pendingAction: null,
+        visualGuide: null,
+      };
+    }
     onStatus?.({ label: 'Đang tổng hợp câu trả lời...', stage: 'generating' });
   }
 
@@ -488,7 +511,7 @@ export async function runOrchestratedLlmTurn(params: {
     preloadContext: async (detailLevel = 'compact') =>
       preGroundedSnapshot && preGroundedDetailLevel === detailLevel
         ? preGroundedSnapshot
-        : loadGrounded(detailLevel),
+        : (await loadGrounded(detailLevel)).text,
     queryComplexity: effectiveComplexity,
     runtimeProviders: assistantConfig?.providers,
     signal,

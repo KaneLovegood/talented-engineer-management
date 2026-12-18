@@ -434,5 +434,5 @@ export function buildCompactSnapshotText(params: {
   const maxChars = isRich ? RICH_SNAPSHOT_CHAR_LIMIT : COMPACT_SNAPSHOT_CHAR_LIMIT;
   const joined = lines.join('\n');
   const body = joined.length > maxChars ? joined.slice(0, maxChars) : joined;
-  return [admissionSnapshot(params.cycleData), body].filter(Boolean).join('\n');
+  return [admissionSnapshot(params.cycleData, params.detailLevel), body].filter(Boolean).join('\n');
 }

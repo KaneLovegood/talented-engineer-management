@@ -2,10 +2,11 @@ import type {
   ActiveCycleCriterionResponse,
   ActiveCycleResponse,
 } from '../achievements/achievement.types';
+import { formatAdmissionSnapshot } from './ai-admission-format.helper';
 import { normalizeVietnameseText } from './ai-knowledge.data';
 
 export const ADMISSION_ADVICE_RULE =
-  'Tư vấn xét tuyển: tra cứu tiêu chí của đúng đợt bằng get_cycle_details_and_criteria; nếu nhiều đợt chưa xác định, hỏi tên đợt, không tự chọn. Nêu tên đợt làm căn cứ. Phân biệt điều kiện nộp hồ sơ, điểm ước tính và kết quả trúng tuyển. GPA 3.2 chỉ là giả định người hỏi cung cấp: xác định thang điểm và kỳ tính GPA, đối chiếu điều kiện/công thức thực tế, không tự quy đổi thang điểm hoặc bịa ngưỡng. Chỉ kết luận về tiêu chí có đủ dữ liệu; thiếu dữ liệu không có nghĩa là không đạt. Hỏi các thông tin còn thiếu, yêu cầu minh chứng; không khẳng định đủ điều kiện toàn bộ hay trúng tuyển chỉ từ GPA. Dùng estimate_student_score với đúng mã tiêu chí và khóa trường vừa tra cứu khi cần tính điểm; cấu hình chuyên biệt/manual chưa được công cụ hỗ trợ thì nói rõ giới hạn. Khi dữ liệu tiêu chí bị cắt ngắn, gọi công cụ để lấy đầy đủ trước khi kết luận.';
+  'Tư vấn xét tuyển: trả lời NGẮN GỌN, đúng trọng tâm bằng tiếng Việt; KHÔNG in mã UUID/mã nội bộ/enum tiếng Anh; KHÔNG bịa công thức cho dòng Tổng điểm tối đa. Nêu rõ tên đợt. Với GPA/điểm giả định, đối chiếu đúng điều kiện và hỏi thông tin/minh chứng còn thiếu; không khẳng định trúng tuyển chỉ từ GPA.';
 
 export function selectAdmissionCycle(
   cycles: ActiveCycleResponse[],
@@ -70,17 +71,9 @@ export function summarizeAdmissionCriterion(c: ActiveCycleCriterionResponse) {
   };
 }
 
-export function admissionSnapshot(data?: Record<string, unknown>): string {
-  if (!data) {
-    return '';
-  }
-  const criteria = (data.criteria ?? []) as Array<{ code: string; name: string }>;
-  const names = criteria.map((c) => `${c.code}: ${c.name}`).join('; ');
-  const detail = JSON.stringify(data);
-  const limit = 16000;
-  return `Dữ liệu xét tuyển hiện tại (chỉ đọc):\nDanh mục tiêu chí: ${names}\n${
-    detail.length > limit
-      ? `${detail.slice(0, limit)}\n[Dữ liệu bị rút gọn: gọi get_cycle_details_and_criteria để đọc đầy đủ.]`
-      : detail
-  }`;
+export function admissionSnapshot(
+  data?: Record<string, unknown>,
+  detailLevel: 'compact' | 'rich' = 'compact',
+): string {
+  return formatAdmissionSnapshot(data, detailLevel);
 }
