@@ -110,8 +110,13 @@ export function planAgentExecution(
 
   const hasLiveSignal = !isTourStep && isLivePersonalOrDataQuery(userMessage);
   const needsSchedule = !isTourStep && isScheduleOrNotificationQuery(userMessage);
+  const contextual = normalizeVietnameseText(buildContextAwareSearchQuery(userMessage, history));
   const needsCycleCriteria =
-    !isTourStep && CRITERIA_SCORING_RE.test(normalized) && CRITERIA_LIVE_SIGNAL_RE.test(normalized);
+    !isTourStep &&
+    ((CRITERIA_SCORING_RE.test(contextual) && CRITERIA_LIVE_SIGNAL_RE.test(contextual)) ||
+      /\b(dieu kien|du dieu kien|duoc xet|co xet|dc xet|duoc nop)\b.*\b(tuyen|ho so)\b/.test(
+        contextual,
+      ));
   const isPureHowToWithoutOwner =
     PURE_HOWTO_WORKFLOW_RE.test(normalized) && !REVIEW_OWNERSHIP_RE.test(normalized);
   const needsReviewDetails =
@@ -221,7 +226,9 @@ export async function runHybridPreGrounding(params: {
     return res;
   };
 
-  const hasPageEntity = Boolean(parseEntityFromPath(currentPath));
+  const pageEntity = parseEntityFromPath(currentPath);
+  const hasPageEntity =
+    Boolean(pageEntity) && !(pageEntity?.entityType === 'cycle' && plan.needsCycleCriteria);
   const [
     entityRes,
     statusRes,
@@ -236,11 +243,20 @@ export async function runHybridPreGrounding(params: {
     hasPageEntity ? execCached('get_current_page_entity_context') : Promise.resolve(null),
     plan.needsLiveStatus ? execCached(statusTool) : Promise.resolve(null),
     plan.needsSchedule ? execCached('get_my_schedule_and_notifications') : Promise.resolve(null),
-    plan.needsCycleCriteria ? execCached('get_cycle_details_and_criteria') : Promise.resolve(null),
+    plan.needsCycleCriteria
+      ? execCached(
+          'get_cycle_details_and_criteria',
+          pageEntity?.entityType === 'cycle'
+            ? { cycleQuery: pageEntity.entityId }
+            : { contextQuery: searchQuery },
+        )
+      : Promise.resolve(null),
     plan.needsReviewDetails ? execCached('get_application_review_details') : Promise.resolve(null),
     plan.needsRules ? execCached('get_system_guide_and_rules') : Promise.resolve(null),
     plan.needsSystemRoles ? execCached('get_system_roles') : Promise.resolve(null),
-    execCached('get_app_navigation_guide', { topic: userMessage }),
+    plan.intent === 'criteria_scoring'
+      ? Promise.resolve({ data: {}, name: 'get_app_navigation_guide' } as AiToolExecutionResult)
+      : execCached('get_app_navigation_guide', { topic: userMessage }),
     execCached('search_knowledge_base', { query: searchQuery }),
   ]);
 

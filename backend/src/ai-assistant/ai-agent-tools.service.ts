@@ -159,6 +159,7 @@ export class AiAgentToolsService {
           domainDeps,
           user,
           typeof args.cycleQuery === 'string' ? args.cycleQuery : undefined,
+          typeof args.contextQuery === 'string' ? args.contextQuery : undefined,
         );
       case 'estimate_student_score':
         return runEstimateStudentScoreTool(domainDeps, user, {

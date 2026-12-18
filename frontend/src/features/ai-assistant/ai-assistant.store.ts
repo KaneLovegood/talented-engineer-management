@@ -8,7 +8,7 @@ import { syncCurrentWindowHrefToActiveTab } from '@/features/workspace-tabs/lib/
 import { useWorkspaceTabsStore } from '@/features/workspace-tabs/workspace-tabs.store';
 import { notification } from '@/lib/notification';
 
-import type { AiVisualGuide } from './types';
+import type { AiVisualGuide, AiVisualStep } from './types';
 
 export interface AiAssistantStoreState {
   activeConversationId: string | null;
@@ -24,6 +24,7 @@ export interface AiAssistantStoreState {
   closeAi: () => void;
   minimizeAi: () => void;
   nextTourStep: () => void;
+  insertTourSteps: (steps: AiVisualStep[]) => void;
   openAi: (initialPrompt?: string, options?: { autoSend?: boolean }) => void;
   prevTourStep: () => void;
   restoreAi: () => void;
@@ -58,6 +59,25 @@ export const useAiAssistantStore = create<AiAssistantStoreState>()((set) => ({
   clearAutoSendPrompt: () => set({ autoSendPrompt: null }),
   closeAi: () => set({ isMinimized: false, isOpen: false }),
   minimizeAi: () => set((state) => (state.isOpen ? { isMinimized: true } : state)),
+  insertTourSteps: (steps) =>
+    set((state) => {
+      if (!state.activeTour || !steps.length) {
+        return state;
+      }
+      const at = state.tourStepIndex + 1;
+      const merged = [
+        ...state.activeTour.steps.slice(0, at),
+        ...steps,
+        ...state.activeTour.steps.slice(at),
+      ];
+      return {
+        activeTour: {
+          ...state.activeTour,
+          steps: merged.map((step, i) => ({ ...step, stepNumber: i + 1 })),
+        },
+        tourStepIndex: at,
+      };
+    }),
   nextTourStep: () =>
     set((state) => {
       if (!state.activeTour) {

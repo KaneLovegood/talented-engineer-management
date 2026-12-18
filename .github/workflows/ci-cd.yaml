@@ -5,11 +5,12 @@ on:
     branches:
       - main
       - dev
+      - feat/ai-mongodb-rag
     paths:
-      - 'backend/**'
-      - 'frontend/**'
-      - 'deploy/**'
-      - '.github/workflows/ci-cd.yaml'
+      - "backend/**"
+      - "frontend/**"
+      - "deploy/**"
+      - ".github/workflows/ci-cd.yaml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -25,7 +26,7 @@ jobs:
   # ==========================================
   changes:
     name: Detect Changed Paths
-    if: github.ref == 'refs/heads/dev'
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
@@ -49,7 +50,7 @@ jobs:
   ci-backend:
     name: Backend CI (Lint, Test, Build)
     needs: [changes]
-    if: github.ref == 'refs/heads/dev' && needs.changes.outputs.backend == 'true'
+    if: github.ref != 'refs/heads/main' && needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -102,7 +103,7 @@ jobs:
   ci-frontend:
     name: Frontend CI (Lint, Typecheck, Build)
     needs: [changes]
-    if: github.ref == 'refs/heads/dev' && needs.changes.outputs.frontend == 'true'
+    if: github.ref != 'refs/heads/main' && needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -276,7 +277,13 @@ jobs:
   # ==========================================
   deploy:
     name: Deploy to VPS (Zero-Build Runtime)
-    needs: [prepare, build-and-push-backend, build-and-push-frontend, build-and-push-backup]
+    needs:
+      [
+        prepare,
+        build-and-push-backend,
+        build-and-push-frontend,
+        build-and-push-backup,
+      ]
     runs-on: ubuntu-latest
     steps:
       - name: Connect to Tailscale
@@ -459,6 +466,20 @@ jobs:
 
             echo "Active Slot: $CURRENT_SLOT | Target Deployment Slot: $TARGET_SLOT"
 
+            # Import must finish before the new slot serves AI requests.
+            wait_for_rag() {
+              local slot="$1"
+              for attempt in $(seq 1 60); do
+                if docker logs "kstn-backend-${slot}" 2>&1 | grep -q 'RAG MongoDB corpus ready:'; then
+                  docker exec "kstn-backend-${slot}" node dist/ai-assistant/rag-status.cli.js
+                  return $?
+                fi
+                sleep 3
+              done
+              echo "RAG import did not become ready; keeping the current production slot."
+              return 1
+            }
+
             # 12. Kiểm tra nếu đang có container legacy cũ (kstn-backend, kstn-frontend)
             if docker ps --format '{{.Names}}' | grep -q '^kstn-backend$'; then
               echo "Detected legacy single-container setup. Executing initial migration to Blue/Green..."
@@ -480,6 +501,9 @@ jobs:
                 sleep 3
               done
 
+              if [ "$MIGRATION_HEALTHY" = true ] && ! wait_for_rag blue; then
+                MIGRATION_HEALTHY=false
+              fi
               if [ "$MIGRATION_HEALTHY" = false ]; then
                 echo "❌ Initial migration failed healthcheck! Halting."
                 docker compose -f docker-compose.prod.yml logs --tail 50 backend-blue
@@ -527,6 +551,10 @@ jobs:
               fi
               sleep 3
             done
+
+            if [ "$HEALTHY" = true ] && ! wait_for_rag "$TARGET_SLOT"; then
+              HEALTHY=false
+            fi
 
             # 16. NẾU HEALTH CHECK THẤT BẠI: HỦY TARGET SLOT, GIỮ NGUYÊN SLOT CŨ
             if [ "$HEALTHY" = false ]; then

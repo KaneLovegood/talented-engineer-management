@@ -427,6 +427,7 @@ export class AiProviderClient {
       params.onStatus?.({ label: 'Đang tổng hợp câu trả lời...', stage: 'generating' });
     } else if (
       compactMode &&
+      params.queryComplexity !== 'complex' &&
       !params.attachment?.dataUrl &&
       snapshot.length > COMPACT_SNAPSHOT_REFORMAT_THRESHOLD
     ) {

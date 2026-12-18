@@ -15,21 +15,23 @@ import type { AuthUser } from '../auth/auth.types';
 import type { AssistantProviderConfig } from '../system-config/assistant-config.defaults';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { AiCacheService } from './ai-cache.service';
+import { QueryEmbeddingCache } from './ai-query-embedding.helper';
 import {
   buildChunkDedupKey,
   extractChunkSectionPrefix,
   normalizeRagText,
   rankKnowledgeChunks,
 } from './ai-rag-scorer';
+import { AiRagStoreService, ragChunkIdentity, ragCorpusVersion } from './ai-rag-store.service';
 import { sanitizeUntrustedText } from './ai-security-guard';
 import {
   cosineSimilarity,
   type EmbeddingProviderTarget,
-  embedTextsBatch,
   extractColloquialSemanticTerms,
   fuseBm25AndVectorRanks,
   resolveEmbeddingProvider,
 } from './ai-semantic-rag.helper';
+import { loadDocumentEmbeddings } from './ai-vector-cache.helper';
 
 export interface KnowledgeChunk {
   audience: 'STUDENT' | 'STAFF' | 'BOTH';
@@ -49,8 +51,6 @@ export interface KnowledgeSearchHit {
 
 const SAFE_MD_FILE_PATTERN = /^[a-zA-Z0-9._-]+\.md$/;
 const L1_CACHE_TTL_MS = 300_000;
-const MAX_VECTOR_INDEX_CHUNKS = 120;
-const QUERY_EMBED_TIMEOUT_MS = 1_500;
 const VECTOR_WARMUP_COOLDOWN_MS = 120_000;
 const QUERY_EMBED_COOLDOWN_MS = 60_000;
 
@@ -146,6 +146,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
   private cachedProviders: AssistantProviderConfig[] | undefined;
   private providersLoadedAt = 0;
   private chunkVectors = new Map<string, number[]>();
+  private readonly queryEmbeddings = new QueryEmbeddingCache();
   private vectorCacheTag = '';
   private vectorWarmupTag = '';
   private vectorWarmupPromise: Promise<void> | null = null;
@@ -157,6 +158,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     private readonly configService: ConfigService,
     private readonly systemConfigService: SystemConfigService,
     @Optional() private readonly cacheService?: AiCacheService,
+    @Optional() private readonly ragStore?: AiRagStoreService,
   ) {}
 
   onModuleInit(): void {
@@ -284,7 +286,10 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     if (!target) {
       return null;
     }
-    return { cacheTag: `${target.key}:${this.cachedVersion}:${chunkCount}`, target };
+    return {
+      cacheTag: `${target.key}:${target.baseUrl}:${target.model}:${this.cachedVersion}:${ragCorpusVersion(this.cachedChunks)}`,
+      target,
+    };
   }
 
   private ensureVectorsWarming(
@@ -299,7 +304,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     }
 
     const epoch = this.vectorEpoch;
-    const batchChunks = chunks.slice(0, MAX_VECTOR_INDEX_CHUNKS);
+    const batchChunks = chunks;
     this.vectorWarmupTag = cacheTag;
 
     const task = this.indexChunkVectors(batchChunks, target, cacheTag, epoch).finally(() => {
@@ -319,7 +324,9 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
   ): Promise<void> {
     try {
       const texts = batchChunks.map((c) => `${c.heading}\n${c.content.slice(0, 600)}`);
-      const vectors = await embedTextsBatch(target, texts);
+      const vectors = this.ragStore
+        ? await this.ragStore.loadOrImport(batchChunks, target, this.cacheService)
+        : await loadDocumentEmbeddings(target, texts, this.cacheService);
       if (epoch !== this.vectorEpoch) {
         return;
       }
@@ -330,7 +337,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
       this.chunkVectors.clear();
       batchChunks.forEach((chunk, idx) => {
         if (vectors[idx]?.length) {
-          this.chunkVectors.set(`${chunk.source}::${chunk.heading}`, vectors[idx]);
+          this.chunkVectors.set(ragChunkIdentity(chunk, target), vectors[idx]);
         }
       });
       this.vectorCacheTag = cacheTag;
@@ -358,8 +365,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
       return [];
     }
 
-    const queryVecs = await embedTextsBatch(ctx.target, [query], QUERY_EMBED_TIMEOUT_MS);
-    const qVec = queryVecs?.[0];
+    const qVec = await this.queryEmbeddings.get(ctx.target, query);
     if (!qVec?.length) {
       this.vectorFailedUntil = Date.now() + QUERY_EMBED_COOLDOWN_MS;
       return [];
@@ -367,7 +373,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
 
     return allowedChunks
       .map((chunk) => {
-        const vec = this.chunkVectors.get(`${chunk.source}::${chunk.heading}`);
+        const vec = this.chunkVectors.get(ragChunkIdentity(chunk, ctx.target));
         return { chunk, score: vec ? cosineSimilarity(qVec, vec) : 0 };
       })
       .filter((item) => item.score >= 0.38)

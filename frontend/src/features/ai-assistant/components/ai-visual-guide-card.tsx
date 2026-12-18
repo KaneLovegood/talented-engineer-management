@@ -55,7 +55,7 @@ export function AiVisualGuideCard({ conversationId, guide }: AiVisualGuideCardPr
           </div>
         </div>
 
-        {!imageError && (
+        {guide.diagramId && !imageError && (
           <button
             type="button"
             onClick={() => setIsZoomOpen(true)}
@@ -78,7 +78,7 @@ export function AiVisualGuideCard({ conversationId, guide }: AiVisualGuideCardPr
         >
           <img
             src={screenshotSrc}
-            alt={`Ảnh chụp giao diện: ${guide.title}`}
+            alt={`Ảnh minh họa tham khảo: ${guide.title}`}
             onError={() => setImageError(true)}
             className="block max-h-36 w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.015]"
           />
@@ -163,7 +163,7 @@ export function AiVisualGuideCard({ conversationId, guide }: AiVisualGuideCardPr
                 <div className="overflow-hidden rounded-xl border border-black/8 bg-slate-100 dark:border-white/10 dark:bg-slate-900">
                   <img
                     src={screenshotSrc}
-                    alt={`Ảnh chụp giao diện chi tiết: ${guide.title}`}
+                    alt={`Ảnh minh họa tham khảo: ${guide.title}`}
                     className="block h-auto w-full"
                   />
                 </div>

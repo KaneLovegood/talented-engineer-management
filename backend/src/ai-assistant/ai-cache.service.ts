@@ -7,6 +7,7 @@ import Redis from 'ioredis';
 import { createRedisRetryStrategy, formatRedisError } from '../common/redis/redis-error.util';
 import type { AiAgentRunResult } from './ai-assistant.types';
 import { normalizeVietnameseText } from './ai-knowledge.data';
+import { readEmbeddings, writeEmbeddings } from './ai-vector-cache.helper';
 
 export interface CachedKnowledgeChunk {
   audience: 'STUDENT' | 'STAFF' | 'BOTH';
@@ -110,6 +111,14 @@ export class AiCacheService implements OnModuleDestroy {
 
   isRedisReady(): boolean {
     return this.redis?.status === 'ready';
+  }
+
+  getEmbeddings(keys: string[]): Promise<Array<number[] | null>> {
+    return readEmbeddings(this.redis, keys);
+  }
+
+  setEmbeddings(entries: Array<{ key: string; vector: number[] }>): Promise<void> {
+    return writeEmbeddings(this.redis, entries);
   }
 
   async getCacheStats(): Promise<{
@@ -253,6 +262,9 @@ export class AiCacheService implements OnModuleDestroy {
     }
     const normalized = normalizeVietnameseText(trimmed);
     const normalizedClean = normalized.replaceAll(/[^a-z0-9]+/g, ' ').trim();
+    if (/\b(gpa|ielts|toeic|tieu chi|dieu kien|xet tuyen)\b/.test(normalizedClean)) {
+      return false;
+    }
     const normalizedPadded = ` ${normalizedClean} `;
 
     if (PERSONAL_OR_LIVE_KEYWORDS.some((kw) => normalizedClean.includes(kw))) {
