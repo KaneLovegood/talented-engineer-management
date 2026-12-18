@@ -180,6 +180,8 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     void this.resolveVectorContext(chunks.length).then((ctx) => {
       if (ctx) {
         this.ensureVectorsWarming(chunks, ctx.target, ctx.cacheTag);
+      } else if (chunks.length > 0) {
+        this.logger.warn('RAG MongoDB import skipped: no embedding provider configured.');
       }
     });
     return chunks.length;
@@ -341,7 +343,9 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
         }
       });
       this.vectorCacheTag = cacheTag;
-    } catch {
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`RAG MongoDB import failed: ${msg}`);
       if (epoch === this.vectorEpoch) {
         this.vectorFailedUntil = Date.now() + VECTOR_WARMUP_COOLDOWN_MS;
       }

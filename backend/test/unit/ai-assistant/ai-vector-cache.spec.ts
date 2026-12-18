@@ -53,7 +53,7 @@ describe('document embedding cache', () => {
       [1, 2],
       [3, 4],
     ]);
-    expect(embedTextsBatch).toHaveBeenCalledWith(target, ['edited']);
+    expect(embedTextsBatch).toHaveBeenCalledWith(target, ['edited'], 15_000);
     expect(cache.setEmbeddings).toHaveBeenCalledWith([
       { key: embeddingCacheKey(target, 'edited'), vector: [3, 4] },
     ]);
