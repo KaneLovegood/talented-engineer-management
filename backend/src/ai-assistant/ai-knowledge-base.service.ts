@@ -22,14 +22,14 @@ import {
   normalizeRagText,
   rankKnowledgeChunks,
 } from './ai-rag-scorer';
-import { AiRagStoreService, ragChunkIdentity, ragCorpusVersion } from './ai-rag-store.service';
+import { AiRagStoreService, ragCorpusVersion } from './ai-rag-store.service';
 import { sanitizeUntrustedText } from './ai-security-guard';
 import {
   cosineSimilarity,
   type EmbeddingProviderTarget,
   extractColloquialSemanticTerms,
   fuseBm25AndVectorRanks,
-  resolveEmbeddingProvider,
+  resolveEmbeddingTargetWithLocalFallback,
 } from './ai-semantic-rag.helper';
 import { loadDocumentEmbeddings } from './ai-vector-cache.helper';
 
@@ -143,9 +143,10 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
   private cachedChunks: KnowledgeChunk[] = [];
   private cacheLoadedAt = 0;
   private cachedVersion = 0;
+  private cachedCorpusVersion = '';
   private cachedProviders: AssistantProviderConfig[] | undefined;
   private providersLoadedAt = 0;
-  private chunkVectors = new Map<string, number[]>();
+  private chunkVectors = new Map<KnowledgeChunk, number[]>();
   private readonly queryEmbeddings = new QueryEmbeddingCache();
   private vectorCacheTag = '';
   private vectorWarmupTag = '';
@@ -192,6 +193,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     this.cachedChunks = [];
     this.cacheLoadedAt = 0;
     this.cachedVersion = 0;
+    this.cachedCorpusVersion = '';
     this.cachedProviders = undefined;
     this.providersLoadedAt = 0;
     this.chunkVectors.clear();
@@ -244,19 +246,26 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
       semanticTerms,
     });
 
-    const vectorRanked = await this.rankChunksByVector(allowedChunks, trimmed, maxResults * 2);
-    const finalRanked =
-      vectorRanked.length > 0
-        ? fuseBm25AndVectorRanks({
-            bm25Ranked,
-            getChunkId: (c) => `${c.source}::${c.heading}`,
-            getDedupKey: (c) => buildChunkDedupKey(c.heading),
-            getSectionKey: (c) => extractChunkSectionPrefix(c.source, c.heading),
-            maxPerSection: 2,
-            maxResults,
-            vectorRanked,
-          })
-        : bm25Ranked.slice(0, maxResults);
+    const { ranked: vectorRanked, weight: vectorWeight } = await this.rankChunksByVector(
+      allowedChunks,
+      trimmed,
+      maxResults * 2,
+    );
+    const useVectorFusion =
+      vectorRanked.length > 0 &&
+      (vectorWeight === 1 || bm25Ranked.length < maxResults || (bm25Ranked[0]?.score ?? 0) < 10);
+    const finalRanked = useVectorFusion
+      ? fuseBm25AndVectorRanks({
+          bm25Ranked,
+          getChunkId: (c) => `${c.source}::${c.heading}`,
+          getDedupKey: (c) => buildChunkDedupKey(c.heading),
+          getSectionKey: (c) => extractChunkSectionPrefix(c.source, c.heading),
+          maxPerSection: 2,
+          maxResults,
+          vectorRanked,
+          vectorWeight,
+        })
+      : bm25Ranked.slice(0, maxResults);
 
     return finalRanked.map(({ chunk, score }) => ({
       excerpt: chunk.content.length > 1200 ? `${chunk.content.slice(0, 1200)}...` : chunk.content,
@@ -284,12 +293,12 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
       return null;
     }
     const providers = await this.getCachedProviders();
-    const target = resolveEmbeddingProvider(this.configService, providers);
+    const target = resolveEmbeddingTargetWithLocalFallback(this.configService, providers);
     if (!target) {
       return null;
     }
     return {
-      cacheTag: `${target.key}:${target.baseUrl}:${target.model}:${this.cachedVersion}:${ragCorpusVersion(this.cachedChunks)}`,
+      cacheTag: `${target.key}:${target.baseUrl}:${target.model}:${this.cachedVersion}:${this.cachedCorpusVersion}`,
       target,
     };
   }
@@ -325,6 +334,9 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     epoch: number,
   ): Promise<void> {
     try {
+      if (target.provider === 'local') {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
       const texts = batchChunks.map((c) => `${c.heading}\n${c.content.slice(0, 600)}`);
       const vectors = this.ragStore
         ? await this.ragStore.loadOrImport(batchChunks, target, this.cacheService)
@@ -339,7 +351,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
       this.chunkVectors.clear();
       batchChunks.forEach((chunk, idx) => {
         if (vectors[idx]?.length) {
-          this.chunkVectors.set(ragChunkIdentity(chunk, target), vectors[idx]);
+          this.chunkVectors.set(chunk, vectors[idx]);
         }
       });
       this.vectorCacheTag = cacheTag;
@@ -356,33 +368,36 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     allowedChunks: KnowledgeChunk[],
     query: string,
     maxResults: number,
-  ): Promise<Array<{ chunk: KnowledgeChunk; score: number }>> {
+  ): Promise<{ ranked: Array<{ chunk: KnowledgeChunk; score: number }>; weight: number }> {
+    const empty = { ranked: [], weight: 1 };
     if (allowedChunks.length === 0) {
-      return [];
+      return empty;
     }
     const ctx = await this.resolveVectorContext(this.cachedChunks.length);
     if (!ctx) {
-      return [];
+      return empty;
     }
     if (this.vectorCacheTag !== ctx.cacheTag || this.chunkVectors.size === 0) {
       this.ensureVectorsWarming(this.cachedChunks, ctx.target, ctx.cacheTag);
-      return [];
+      return empty;
     }
 
     const qVec = await this.queryEmbeddings.get(ctx.target, query);
     if (!qVec?.length) {
       this.vectorFailedUntil = Date.now() + QUERY_EMBED_COOLDOWN_MS;
-      return [];
+      return empty;
     }
 
-    return allowedChunks
+    const minScore = ctx.target.provider === 'local' ? 0.45 : 0.38;
+    const ranked = allowedChunks
       .map((chunk) => {
-        const vec = this.chunkVectors.get(ragChunkIdentity(chunk, ctx.target));
+        const vec = this.chunkVectors.get(chunk);
         return { chunk, score: vec ? cosineSimilarity(qVec, vec) : 0 };
       })
-      .filter((item) => item.score >= 0.38)
+      .filter((item) => item.score >= minScore)
       .sort((a, b) => b.score - a.score)
       .slice(0, maxResults);
+    return { ranked, weight: ctx.target.provider === 'local' ? 0.15 : 1 };
   }
 
   private isChunkAllowed(audience: KnowledgeChunk['audience'], isStudent: boolean): boolean {
@@ -405,6 +420,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
       const redisChunks = await this.cacheService.getKnowledgeChunks();
       if (redisChunks && redisChunks.length > 0) {
         this.cachedChunks = redisChunks;
+        this.cachedCorpusVersion = ragCorpusVersion(redisChunks);
         this.cacheLoadedAt = now;
         this.cachedVersion = currentVersion;
         return this.cachedChunks;
@@ -417,6 +433,7 @@ export class AiKnowledgeBaseService implements OnModuleInit, OnModuleDestroy {
     ]);
     const combined = [...configChunks, ...fileChunks];
     this.cachedChunks = combined;
+    this.cachedCorpusVersion = ragCorpusVersion(combined);
     this.cacheLoadedAt = now;
     this.cachedVersion = currentVersion;
     if (combined.length > 0) {
