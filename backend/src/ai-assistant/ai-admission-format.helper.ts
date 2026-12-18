@@ -140,6 +140,11 @@ export function isPureCriteriaListQuery(userMessage: string): boolean {
   return PURE_LIST_INCLUDE_RE.test(normalized) && !PURE_LIST_EXCLUDE_RE.test(normalized);
 }
 
+function readCycleName(data: Record<string, unknown>, fallback: string): string {
+  const nested = (data.cycle as { name?: unknown } | undefined)?.name;
+  return clipText(data.name ?? data.cycleName ?? nested ?? fallback, 120);
+}
+
 export function formatCriteriaMarkdownReply(data: Record<string, unknown>): string {
   if (data.requiresCycleSelection) {
     const cycles = (data.availableCycles ?? []) as Array<{ name?: string }>;
@@ -150,7 +155,7 @@ export function formatCriteriaMarkdownReply(data: Record<string, unknown>): stri
     return `Hiện có nhiều đợt xét tuyển phù hợp. Bạn muốn xem tiêu chí của đợt nào?\n\n${list}`;
   }
   const criteria = (data.criteria ?? []) as CriterionSummaryRow[];
-  const cycleName = clipText(data.name ?? data.cycleName ?? 'đợt xét tuyển hiện tại', 120);
+  const cycleName = readCycleName(data, 'đợt xét tuyển hiện tại');
   if (criteria.length === 0) {
     return `Đợt **${cycleName}** hiện chưa có tiêu chí xét tuyển được công bố.`;
   }
@@ -205,7 +210,7 @@ export function formatAdmissionSnapshot(
     return `Chưa xác định duy nhất đợt xét tuyển. Các đợt hiện có: ${names}. Hỏi người dùng chọn tên đợt.`;
   }
   const criteria = (data.criteria ?? []) as CriterionSummaryRow[];
-  const cycleName = clipText(data.name ?? data.cycleName ?? '', 100);
+  const cycleName = readCycleName(data, '');
   if (criteria.length === 0) {
     return typeof data.message === 'string' ? clipText(data.message, 200) : '';
   }

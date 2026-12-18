@@ -319,7 +319,15 @@ export function isScheduleOrNotificationQuery(userMessage: string): boolean {
 }
 
 const FOLLOW_UP_ANAPHORA_RE =
-  /\b(cai do|cai nay|viec do|viec nay|buoc tren|buoc do|buoc nay|vua roi|vua neu|o tren|tiep theo|sau do|con lai|nhu vay|the thi|vay thi|the con|con neu|dot do|dot nay|tieu chi do|tieu chi nay|ho so do|ho so nay|phan do|phan nay|muc do|muc nay|no la gi|no co|chi tiet hon|giai thich them|cu the hon|them duoc khong|bao lau|khi nao)\b/;
+  /\b(cai do|cai nay|viec do|viec nay|buoc tren|buoc do|buoc nay|vua roi|vua neu|o tren|tiep theo|sau do|con lai|nhu vay|the thi|vay thi|the con|con neu|dot do|dot nay|tieu chi do|tieu chi nay|ho so do|ho so nay|phan do|phan nay|muc do|muc nay|no la gi|no co|chi tiet hon|giai thich them|cu the hon|them duoc khong|bao lau|khi nao|vi du|gia su|neu toi|neu em|neu minh|co nop|nop duoc|nop ho so|du dieu kien|dau duoc|xet duoc|dat khong)\b/;
+
+export function buildCycleContextQuery(userMessage: string, history: AiConversationTurn[]): string {
+  const recent = history
+    .slice(-4)
+    .map((t) => t.content.trim().slice(0, 180))
+    .filter(Boolean);
+  return [...recent, userMessage.trim()].join(' ');
+}
 
 export function buildContextAwareSearchQuery(
   userMessage: string,
@@ -332,7 +340,8 @@ export function buildContextAwareSearchQuery(
     return userMessage;
   }
   const tokens = normalized.split(/[^a-z0-9]+/).filter(Boolean);
-  const needsContext = tokens.length <= 6 || FOLLOW_UP_ANAPHORA_RE.test(normalized);
+  const hasBareScore = /\b\d[.,]\d+\b/.test(normalized);
+  const needsContext = tokens.length <= 6 || hasBareScore || FOLLOW_UP_ANAPHORA_RE.test(normalized);
   if (!needsContext) {
     return userMessage;
   }

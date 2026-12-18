@@ -8,9 +8,15 @@ import {
   isPureCriteriaListQuery,
 } from '../../../src/ai-assistant/ai-admission-format.helper';
 import {
+  buildContextAwareSearchQuery,
+  buildCycleContextQuery,
+} from '../../../src/ai-assistant/ai-assistant-prompt.helper';
+import {
   type DomainToolDeps,
   runCycleDetailsAndCriteriaTool,
 } from '../../../src/ai-assistant/ai-domain-tools.helper';
+import { matchGuidesByTopic } from '../../../src/ai-assistant/ai-knowledge.data';
+import { APP_NAVIGATION_GUIDES } from '../../../src/ai-assistant/ai-navigation-guides.data';
 import { planAgentExecution } from '../../../src/ai-assistant/ai-orchestrator.helper';
 import { runEstimateStudentScoreTool } from '../../../src/ai-assistant/ai-score-estimator.helper';
 import type { AuthUser } from '../../../src/auth/auth.types';
@@ -129,6 +135,34 @@ describe('admission advice grounded in current criteria', () => {
       false,
     );
     expect(isPureCriteriaListQuery('Giải thích chi tiết điều kiện tiêu chí bài báo')).toBe(false);
+  });
+
+  it('retains cycle context and triggers criteria lookup for bare-score eligibility follow-ups', () => {
+    const history = [
+      { role: 'user' as const, content: 'các tiêu chí xét tuyển đợt này gồm những cái nào' },
+      {
+        role: 'assistant' as const,
+        content:
+          'Tiêu chí của Đợt tuyển đầu vào năm 2026 Kỹ sư Tài năng - Kỹ thuật Phần mềm (K18):',
+      },
+    ];
+    const followUp = 'ví dụ tôi 3.2 tôi có nộp hồ sơ được không';
+    expect(planAgentExecution(followUp, history)).toMatchObject({
+      intent: 'criteria_scoring',
+      needsCycleCriteria: true,
+    });
+    expect(planAgentExecution(followUp)).toMatchObject({
+      intent: 'criteria_scoring',
+      needsCycleCriteria: true,
+    });
+    expect(buildContextAwareSearchQuery(followUp, history)).toContain('tiêu chí');
+    expect(buildCycleContextQuery(followUp, history)).toContain('K18');
+    expect(
+      matchGuidesByTopic([...APP_NAVIGATION_GUIDES], followUp).map((g) => g.topic),
+    ).not.toContain('calendar');
+    expect(formatCriteriaMarkdownReply({ cycle: { name: 'Đợt K18' }, criteria: [] })).toContain(
+      'Đợt K18',
+    );
   });
 
   it('does not disqualify an applicant or assign zero when required inputs are missing', async () => {
