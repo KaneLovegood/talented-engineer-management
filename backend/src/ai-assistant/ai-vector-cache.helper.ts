@@ -77,6 +77,7 @@ export async function loadDocumentEmbeddings(
     const fresh = await embedTextsBatch(
       target,
       missing.map((index) => texts[index]),
+      15_000,
     );
     if (!fresh || fresh.length !== missing.length || !fresh.every(validEmbedding)) {
       return null;

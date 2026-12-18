@@ -1,9 +1,12 @@
+import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 
 import type { AssistantProviderConfig } from '../system-config/assistant-config.defaults';
 import { decryptAssistantSecret } from '../system-config/assistant-secret.util';
 import { isValidOpenRouterApiKey } from './ai-provider-config.helper';
 import { normalizeRagText } from './ai-rag-scorer';
+
+const embeddingLogger = new Logger('AiEmbedding');
 
 interface SemanticConceptRule {
   expansion: string;
@@ -188,7 +191,7 @@ export function resolveEmbeddingProvider(
         apiKey: key,
         baseUrl: item.baseUrl.replace(/\/+$/, ''),
         key: `admin-gemini:${item.id}`,
-        model: 'text-embedding-004',
+        model: 'gemini-embedding-001',
         provider: 'gemini',
       };
     }
@@ -212,7 +215,7 @@ export function resolveEmbeddingProvider(
       apiKey: geminiEnvKey,
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
       key: 'env-gemini',
-      model: 'text-embedding-004',
+      model: 'gemini-embedding-001',
       provider: 'gemini',
     };
   }
@@ -266,6 +269,7 @@ export async function embedTextsBatch(
           requests: texts.map((text) => ({
             content: { parts: [{ text: text.slice(0, 1200) }] },
             model: `models/${target.model}`,
+            outputDimensionality: 768,
           })),
         }),
         headers: {
@@ -276,6 +280,7 @@ export async function embedTextsBatch(
         signal: controller.signal,
       });
       if (!res.ok) {
+        embeddingLogger.warn(`Embedding HTTP ${res.status} (${target.provider}/${target.model})`);
         return null;
       }
       const data = (await res.json()) as { embeddings?: Array<{ values?: number[] }> };
@@ -297,6 +302,7 @@ export async function embedTextsBatch(
       signal: controller.signal,
     });
     if (!res.ok) {
+      embeddingLogger.warn(`Embedding HTTP ${res.status} (${target.provider}/${target.model})`);
       return null;
     }
     const data = (await res.json()) as {
@@ -305,7 +311,9 @@ export async function embedTextsBatch(
     const sorted = [...(data.data ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
     const vectors = sorted.map((d) => d.embedding ?? []);
     return vectors.length === texts.length ? vectors : null;
-  } catch {
+  } catch (error) {
+    const label = error instanceof Error ? error.name : 'UnknownError';
+    embeddingLogger.warn(`Embedding request failed (${target.provider}/${target.model}): ${label}`);
     return null;
   } finally {
     clearTimeout(timer);

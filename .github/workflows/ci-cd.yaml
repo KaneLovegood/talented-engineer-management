@@ -470,9 +470,16 @@ jobs:
             wait_for_rag() {
               local slot="$1"
               for attempt in $(seq 1 60); do
-                if docker logs "kstn-backend-${slot}" 2>&1 | grep -q 'RAG MongoDB corpus ready:'; then
+                local logs
+                logs="$(docker logs "kstn-backend-${slot}" 2>&1 || true)"
+                if printf '%s\n' "$logs" | grep -q 'RAG MongoDB corpus ready:'; then
                   docker exec "kstn-backend-${slot}" node dist/ai-assistant/rag-status.cli.js
                   return $?
+                fi
+                if printf '%s\n' "$logs" | grep -Eq 'RAG MongoDB import (skipped|failed):'; then
+                  printf '%s\n' "$logs" | grep -E 'RAG MongoDB|AiEmbedding' | tail -n 10
+                  echo "RAG import failed; keeping the current production slot."
+                  return 1
                 fi
                 sleep 3
               done

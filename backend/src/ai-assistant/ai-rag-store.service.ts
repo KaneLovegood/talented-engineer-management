@@ -72,6 +72,9 @@ export class AiRagStoreService {
         // Imports existing Redis vectors first; only missing embeddings call the provider.
         const fresh = await loadDocumentEmbeddings(target, texts, cache);
         if (!fresh) {
+          this.logger.warn(
+            `RAG MongoDB import failed: embedding provider returned no vectors (${target.provider}/${target.model}).`,
+          );
           return null;
         }
         const writes = missing.map((i, index) => {
