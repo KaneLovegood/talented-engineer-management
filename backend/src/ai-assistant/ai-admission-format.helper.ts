@@ -51,9 +51,9 @@ const SCORING_METHOD_VI: Record<string, string> = {
 };
 
 const PURE_LIST_INCLUDE_RE =
-  /\b(tieu chi|bo tieu chi|gom nhung|gom gi|nhung tieu chi nao|liet ke)\b/;
+  /\b(tieu chi|bo tieu chi|gom nhung|gom gi|nhung tieu chi nao|liet ke|cac thanh tich|nhung thanh tich|thanh tich gi|can(?: phai)? nop(?: cac| nhung)? (?:thanh tich|minh chung|gi))\b/;
 const PURE_LIST_EXCLUDE_RE =
-  /\b(gpa|ielts|toeic|uoc tinh|tinh thu|duoc may diem|bao nhieu diem|neu|vi du|so sanh|phan tich|cach nop|huong dan|o dau|lam sao|minh chung|cong thuc|du dieu kien|dieu kien|giai thich|chi tiet|co xet|dc xet|co duoc khong|con \d)\b|\d[.,]\d/;
+  /\b(gpa|ielts|toeic|uoc tinh|tinh thu|duoc may diem|bao nhieu diem|neu|vi du|so sanh|phan tich|cach nop|huong dan|o dau|lam sao|cong thuc|du dieu kien|dieu kien|giai thich|chi tiet|co xet|dc xet|co duoc khong|quy dinh.*minh chung|dinh dang|dung luong|tai len|con \d)\b|\d[.,]\d/;
 
 export function isInternalCriterionCode(code?: string): boolean {
   const trimmed = code?.trim() ?? '';
@@ -155,6 +155,9 @@ export function formatCriteriaMarkdownReply(data: Record<string, unknown>): stri
     return `Hiện có nhiều đợt xét tuyển phù hợp. Bạn muốn xem tiêu chí của đợt nào?\n\n${list}`;
   }
   const criteria = (data.criteria ?? []) as CriterionSummaryRow[];
+  if (criteria.length === 0 && typeof data.message === 'string' && data.message.trim()) {
+    return clipText(data.message, 220);
+  }
   const cycleName = readCycleName(data, 'đợt xét tuyển hiện tại');
   if (criteria.length === 0) {
     return `Đợt **${cycleName}** hiện chưa có tiêu chí xét tuyển được công bố.`;
