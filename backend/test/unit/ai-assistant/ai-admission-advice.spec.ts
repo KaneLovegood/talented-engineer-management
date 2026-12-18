@@ -4,6 +4,10 @@ import {
   selectAdmissionCycle,
 } from '../../../src/ai-assistant/ai-admission-advice.helper';
 import {
+  formatCriteriaMarkdownReply,
+  isPureCriteriaListQuery,
+} from '../../../src/ai-assistant/ai-admission-format.helper';
+import {
   type DomainToolDeps,
   runCycleDetailsAndCriteriaTool,
 } from '../../../src/ai-assistant/ai-domain-tools.helper';
@@ -79,6 +83,52 @@ describe('admission advice grounded in current criteria', () => {
       scoring: cycle.criteria[0].scoring,
     });
     expect(admissionSnapshot(result.data as Record<string, unknown>)).toContain('C13');
+  });
+
+  it('formats concise Vietnamese criteria replies without UUIDs, raw enums, or fake totals', () => {
+    const k18 = {
+      name: 'Đợt tuyển đầu vào năm 2026 Kỹ sư Tài năng - Kỹ thuật Phần mềm (K18)',
+      criteria: [
+        {
+          code: 'CHUNGCHITIENG_ANH',
+          name: 'Chứng chỉ tiếng Anh',
+          maxScore: 10,
+          scoringMethods: ['MATRIX'],
+        },
+        {
+          code: 'BAIBAOKHOA_HOC',
+          name: 'Bài báo khoa học',
+          maxScore: 7,
+          scoringMethods: ['TIERS'],
+        },
+        {
+          code: 'BOIDUONGCHUYENMONMUPBCRTN',
+          name: 'Bồi dưỡng chuyên môn',
+          maxScore: 15,
+          scoringMethods: ['TIERS'],
+        },
+        {
+          code: '01A2868E-CEF3-745A-8C6B-FF0459C4658B',
+          name: 'Thành tích học tập',
+          maxScore: 30,
+          scoringMethods: ['TIERS'],
+        },
+      ],
+    };
+    const reply = formatCriteriaMarkdownReply(k18);
+    expect(reply).toContain('**Tổng điểm tối đa:** **62 điểm**');
+    expect(reply).toContain('bảng quy đổi');
+    expect(reply).toContain('theo bậc');
+    expect(reply).not.toMatch(/01A2868E|BOIDUONGCHUYENMONMUPBCRTN|MATRIX|TIERS|Tiered|Matrix/);
+
+    const snapshot = admissionSnapshot(k18, 'compact');
+    expect(snapshot.length).toBeLessThan(600);
+    expect(snapshot).not.toContain('01A2868E');
+    expect(isPureCriteriaListQuery('Các tiêu chí xét tuyển đợt này gồm những cái nào?')).toBe(true);
+    expect(isPureCriteriaListQuery('Ví dụ tôi có GPA 3.2 thì có xét tuyển được không?')).toBe(
+      false,
+    );
+    expect(isPureCriteriaListQuery('Giải thích chi tiết điều kiện tiêu chí bài báo')).toBe(false);
   });
 
   it('does not disqualify an applicant or assign zero when required inputs are missing', async () => {
