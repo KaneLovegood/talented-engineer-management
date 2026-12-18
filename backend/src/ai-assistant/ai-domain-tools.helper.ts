@@ -7,6 +7,7 @@ import type { ScoringService } from '../scoring/scoring.service';
 import type { CalendarService } from '../user-workspace/services/calendar.service';
 import type { TasksService } from '../user-workspace/services/tasks.service';
 import {
+  matchCycleByTokens,
   selectAdmissionCycle,
   summarizeAdmissionCriterion,
   unresolvedAdmissionCycle,
@@ -59,19 +60,28 @@ function extractItems<T>(raw: T[] | { items: T[] } | null | undefined): T[] {
 function pickCycleByQuery<T extends { id?: string; name?: string; programName?: string }>(
   cycles: T[],
   cycleQuery?: string,
+  contextQuery?: string,
 ): T | undefined {
   if (!cycles.length) {
     return undefined;
   }
-  if (!cycleQuery?.trim()) {
-    return cycles[0];
+  const needle = normalizeVietnameseText(cycleQuery ?? '').trim();
+  if (needle) {
+    const matched = cycles.find((c) => {
+      const hay = normalizeVietnameseText(`${c.id ?? ''} ${c.name ?? ''} ${c.programName ?? ''}`);
+      return hay.includes(needle);
+    });
+    if (matched) {
+      return matched;
+    }
   }
-  const needle = normalizeVietnameseText(cycleQuery).trim();
-  const matched = cycles.find((c) => {
-    const hay = normalizeVietnameseText(`${c.id ?? ''} ${c.name ?? ''} ${c.programName ?? ''}`);
-    return hay.includes(needle);
-  });
-  return matched ?? cycles[0];
+  if (contextQuery?.trim()) {
+    const byContext = matchCycleByTokens(cycles, contextQuery);
+    if (byContext) {
+      return byContext;
+    }
+  }
+  return cycles[0];
 }
 
 export async function runCycleDetailsAndCriteriaTool(
@@ -134,17 +144,7 @@ export async function runCycleDetailsAndCriteriaTool(
     ...cycles.filter((c) => c.status === 'IN_PROGRESS'),
     ...cycles.filter((c) => c.status !== 'IN_PROGRESS'),
   ];
-  const target =
-    pickCycleByQuery(activeFirst, cycleQuery) ??
-    (contextQuery
-      ? activeFirst.find((c) => {
-          const name = normalizeVietnameseText(c.name ?? '')
-            .replaceAll(/[^a-z0-9]+/g, ' ')
-            .trim();
-          const ctx = ` ${normalizeVietnameseText(contextQuery).replaceAll(/[^a-z0-9]+/g, ' ')} `;
-          return name.length >= 4 && ctx.includes(` ${name} `);
-        })
-      : undefined);
+  const target = pickCycleByQuery(activeFirst, cycleQuery, contextQuery);
   if (!target?.id) {
     return {
       data: { cyclesCount: 0, message: 'Không tìm thấy đợt xét duyệt nào trong phạm vi của bạn.' },

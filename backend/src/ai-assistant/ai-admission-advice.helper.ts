@@ -8,6 +8,34 @@ import { normalizeVietnameseText } from './ai-knowledge.data';
 export const ADMISSION_ADVICE_RULE =
   'Tư vấn xét tuyển: trả lời NGẮN GỌN, đúng trọng tâm bằng tiếng Việt; KHÔNG in mã UUID/mã nội bộ/enum tiếng Anh; KHÔNG bịa công thức cho dòng Tổng điểm tối đa. Nêu rõ tên đợt. Với GPA/điểm giả định, đối chiếu đúng điều kiện và hỏi thông tin/minh chứng còn thiếu; không khẳng định trúng tuyển chỉ từ GPA.';
 
+export function matchCycleByTokens<T extends { name?: string; programName?: string }>(
+  cycles: T[],
+  rawContext: string,
+): T | undefined {
+  const text = ` ${normalizeVietnameseText(rawContext).replaceAll(/[^a-z0-9]+/g, ' ')} `;
+  const fullMatches = cycles.filter((c) => {
+    const name = normalizeVietnameseText(c.name ?? '')
+      .replaceAll(/[^a-z0-9]+/g, ' ')
+      .trim();
+    return name.length >= 4 && text.includes(` ${name} `);
+  });
+  if (fullMatches.length) {
+    return fullMatches.length === 1 ? fullMatches[0] : undefined;
+  }
+  // Match explicit cohort tokens such as "K18", "K19", "K20" when full cycle name is omitted.
+  const cohortTokens = [...new Set(text.match(/\bk\d{2}\b/g) ?? [])];
+  if (cohortTokens.length === 1) {
+    const cohortMatches = cycles.filter((c) => {
+      const hay = ` ${normalizeVietnameseText(`${c.name ?? ''} ${c.programName ?? ''}`).replaceAll(/[^a-z0-9]+/g, ' ')} `;
+      return hay.includes(` ${cohortTokens[0]} `);
+    });
+    if (cohortMatches.length === 1) {
+      return cohortMatches[0];
+    }
+  }
+  return undefined;
+}
+
 export function selectAdmissionCycle(
   cycles: ActiveCycleResponse[],
   query?: string,
@@ -26,15 +54,9 @@ export function selectAdmissionCycle(
     return matches.length === 1 ? matches[0] : undefined;
   }
   if (context) {
-    const text = ` ${normalizeVietnameseText(context).replaceAll(/[^a-z0-9]+/g, ' ')} `;
-    const mentioned = cycles.filter((c) => {
-      const name = normalizeVietnameseText(c.name)
-        .replaceAll(/[^a-z0-9]+/g, ' ')
-        .trim();
-      return name.length >= 4 && text.includes(` ${name} `);
-    });
-    if (mentioned.length) {
-      return mentioned.length === 1 ? mentioned[0] : undefined;
+    const matched = matchCycleByTokens(cycles, context);
+    if (matched) {
+      return matched;
     }
   }
   return cycles.length === 1 ? cycles[0] : undefined;

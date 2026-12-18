@@ -165,6 +165,37 @@ describe('admission advice grounded in current criteria', () => {
     );
   });
 
+  it('handles student cohort K18 criteria and required-achievements prompts directly', () => {
+    const q1 =
+      'xin chào bạn, tôi hiện tại là sinh viên K18 đang có ý định xét tuyển vào chương trình KSTN thì bạn có thể cho tôi biết tôi cần phải nộp các thành tích gì';
+    const q2 = 'cho tôi biết tiêu chí xét tuyển chương trình kstn K18';
+    for (const q of [q1, q2]) {
+      expect(planAgentExecution(q)).toMatchObject({
+        intent: 'criteria_scoring',
+        needsCycleCriteria: true,
+      });
+      expect(isPureCriteriaListQuery(q)).toBe(true);
+    }
+    const k18 = {
+      ...cycle,
+      id: 'k18',
+      name: 'Đợt tuyển đầu vào năm 2026 Kỹ sư Tài năng - Kỹ thuật Phần mềm (K18)',
+    };
+    const k19 = {
+      ...cycle,
+      id: 'k19',
+      name: 'Đợt tuyển đầu vào năm 2026 Kỹ sư Tài năng - Kỹ thuật Phần mềm (K19)',
+    };
+    expect(selectAdmissionCycle([k18, k19], undefined, q2)?.id).toBe('k18');
+    expect(selectAdmissionCycle([k18, k19], undefined, q1)?.id).toBe('k18');
+    expect(
+      formatCriteriaMarkdownReply({
+        requiresCycleSelection: false,
+        message: 'Không có đợt xét tuyển phù hợp trong phạm vi tài khoản hiện tại.',
+      }),
+    ).toBe('Không có đợt xét tuyển phù hợp trong phạm vi tài khoản hiện tại.');
+  });
+
   it('does not disqualify an applicant or assign zero when required inputs are missing', async () => {
     const result = await runEstimateStudentScoreTool(deps([cycle]), user, {
       entries: { ielts: 6.5 },

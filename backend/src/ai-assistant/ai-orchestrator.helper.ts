@@ -51,9 +51,9 @@ export interface AiExecutionPlan {
 }
 
 const CRITERIA_SCORING_RE =
-  /\b(tieu chi|thang diem|cach tinh diem|uoc tinh diem|tinh thu diem|diem cua toi|gpa|ielts|toeic|ma tran|tuyen tinh|theo bac|bo tieu chi|barem|chi tieu)\b/;
+  /\b(tieu chi|thang diem|cach tinh diem|uoc tinh diem|tinh thu diem|diem cua toi|gpa|ielts|toeic|ma tran|tuyen tinh|theo bac|bo tieu chi|barem|chi tieu|thanh tich gi|cac thanh tich|nhung thanh tich|can(?: phai)? nop(?: cac| nhung)? (?:thanh tich|minh chung|gi))\b/;
 const CRITERIA_LIVE_SIGNAL_RE =
-  /\b(uoc tinh|tinh thu|duoc may diem|bao nhieu diem|diem cua toi|diem cua em|diem cua minh|dot tuyen|dot k\d+|dang mo|cua toi|cua em|cua minh|kiem tra)\b|\bdot(?:\s+(?:xet\s+tuyen|xet\s+duyet))?\s+(?:hien\s+tai|dang\s+mo|nay)\b|\b(gpa|ielts|toeic)\s*[:=]?\s*\d/;
+  /\b(uoc tinh|tinh thu|duoc may diem|bao nhieu diem|diem cua toi|diem cua em|diem cua minh|dot tuyen|dot k\d+|k\d{2}|xet tuyen|dang mo|cua toi|cua em|cua minh|kiem tra|can(?: phai)? nop)\b|\bdot(?:\s+(?:xet\s+tuyen|xet\s+duyet))?\s+(?:hien\s+tai|dang\s+mo|nay)\b|\b(gpa|ielts|toeic)\s*[:=]?\s*\d/;
 const REVIEW_DETAIL_RE =
   /\b(nhan xet|ly do|chi tiet ho so|danh sach ho so|ho so uu tien|can cham|vua nop lai)\b|ho so.*(can bo sung|yeu cau bo sung|tu choi|cho duyet|vua nop lai)/;
 const REVIEW_LIVE_SIGNAL_RE =
