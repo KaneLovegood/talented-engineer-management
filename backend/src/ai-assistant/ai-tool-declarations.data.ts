@@ -61,7 +61,7 @@ export function buildAllToolDeclarations(user: AuthUser): AiToolDeclaration[] {
         properties: {
           cycleQuery: {
             description:
-              'Tên, mã hoặc từ khóa của đợt cần tra cứu (có thể bỏ trống để lấy đợt gần nhất).',
+              'Tên hoặc ID đợt cần tra cứu. Nếu có nhiều đợt phù hợp, hỏi sinh viên chọn trước.',
             type: 'string',
           },
         },
@@ -148,12 +148,12 @@ export function buildAllToolDeclarations(user: AuthUser): AiToolDeclaration[] {
           properties: {
             cycleQuery: {
               description:
-                'Tên đợt xét tuyển cần ước tính (bỏ trống để chọn đợt đang mở đầu tiên).',
+                'Tên hoặc ID đợt cần ước tính. Nếu có nhiều đợt phù hợp, hỏi sinh viên chọn trước.',
               type: 'string',
             },
             entries: {
               description:
-                'Chuỗi JSON ánh xạ mã tiêu chí hoặc tên trường sang giá trị (VD: {"gpa": 3.6, "ielts": 6.5}).',
+                'Chuỗi JSON ánh xạ mã tiêu chí sang các trường đã tra cứu bằng get_cycle_details_and_criteria. Dùng đúng code và fields.key, không đoán khóa trường; chỉ truyền giá trị sinh viên cung cấp.',
               type: 'string',
             },
           },
@@ -232,7 +232,12 @@ export function selectScopedToolDeclarations(
   ) {
     coreNames.add('propose_personal_reminder');
   }
-  if (isStudent && /uoc tinh|tinh thu|duoc may diem|bao nhieu diem|gpa|ielts/.test(normalized)) {
+  if (
+    isStudent &&
+    /uoc tinh|tinh thu|duoc may diem|bao nhieu diem|gpa|ielts|toeic|dieu kien|xet tuyen/.test(
+      normalized,
+    )
+  ) {
     coreNames.add('estimate_student_score');
     coreNames.add('get_cycle_details_and_criteria');
   }

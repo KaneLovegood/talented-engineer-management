@@ -2,11 +2,14 @@ import type { AiVisualStep } from '../types';
 
 export function matchesTourRoute(pathname: string, href: string): boolean {
   const path = href.split('?')[0];
+  if (path === '/dashboard') {
+    return pathname === path;
+  }
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
-function visible(element: HTMLElement): boolean {
-  if (element.closest('[data-ai-assistant-overlay], [hidden], [aria-hidden="true"]')) {
+export function isTourTargetVisible(element: HTMLElement): boolean {
+  if (element.closest('[data-ai-assistant-overlay], [hidden], [aria-hidden="true"], [inert]')) {
     return false;
   }
   const rect = element.getBoundingClientRect();
@@ -20,13 +23,24 @@ function visible(element: HTMLElement): boolean {
   );
 }
 
+export function getTourMainScope(): HTMLElement | null {
+  const dialogs = Array.from(
+    document.querySelectorAll<HTMLElement>('[role="dialog"], dialog[open]'),
+  ).filter(isTourTargetVisible);
+  // The active modal owns the interaction; never highlight a control behind it.
+  if (dialogs.length) {
+    return dialogs[dialogs.length - 1];
+  }
+  return document.querySelector<HTMLElement>('main');
+}
+
 export function findTargetElement(step: AiVisualStep): HTMLElement | null {
-  const scope = step.targetArea === 'main' ? document.querySelector('main') : document.body;
+  const scope = step.targetArea === 'main' ? getTourMainScope() : document.body;
   if (!scope) {
     return null;
   }
   const eligible = (el: HTMLElement) =>
-    visible(el) && (step.targetArea !== 'sidebar' || !!el.closest('nav, aside'));
+    isTourTargetVisible(el) && (step.targetArea !== 'sidebar' || !!el.closest('nav, aside'));
   if (step.selector) {
     try {
       const matches = Array.from(scope.querySelectorAll<HTMLElement>(step.selector)).filter(
@@ -47,7 +61,7 @@ export function findTargetElement(step: AiVisualStep): HTMLElement | null {
       (el) =>
         eligible(el) &&
         (normalize(el.getAttribute('aria-label') ?? '') === target ||
-          normalize(el.textContent ?? '') === target),
+          normalize(el.innerText ?? el.textContent ?? '') === target),
     );
     return matches.length === 1 ? matches[0] : null;
   }

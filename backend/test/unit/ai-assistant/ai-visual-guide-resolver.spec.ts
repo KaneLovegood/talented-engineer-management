@@ -5,6 +5,7 @@ describe('visual guide destinations', () => {
   it.each(APP_NAVIGATION_GUIDES)('starts at the matched entry: $href', (entry) => {
     const guide = resolveVisualGuideForEntry(entry.topic, entry.audience, entry);
     expect(guide?.steps[0].href).toBe(entry.href);
+    expect(guide!.steps.length).toBeGreaterThan(1);
   });
 
   it('keeps faculty management on its own page', () => {
