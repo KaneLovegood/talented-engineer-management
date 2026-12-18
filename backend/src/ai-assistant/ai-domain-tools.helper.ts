@@ -134,7 +134,17 @@ export async function runCycleDetailsAndCriteriaTool(
     ...cycles.filter((c) => c.status === 'IN_PROGRESS'),
     ...cycles.filter((c) => c.status !== 'IN_PROGRESS'),
   ];
-  const target = pickCycleByQuery(activeFirst, cycleQuery);
+  const target =
+    pickCycleByQuery(activeFirst, cycleQuery) ??
+    (contextQuery
+      ? activeFirst.find((c) => {
+          const name = normalizeVietnameseText(c.name ?? '')
+            .replaceAll(/[^a-z0-9]+/g, ' ')
+            .trim();
+          const ctx = ` ${normalizeVietnameseText(contextQuery).replaceAll(/[^a-z0-9]+/g, ' ')} `;
+          return name.length >= 4 && ctx.includes(` ${name} `);
+        })
+      : undefined);
   if (!target?.id) {
     return {
       data: { cyclesCount: 0, message: 'Không tìm thấy đợt xét duyệt nào trong phạm vi của bạn.' },
@@ -160,15 +170,24 @@ export async function runCycleDetailsAndCriteriaTool(
   return {
     citations: [{ label: `Đợt: ${target.name ?? target.id}`, source: 'cycle_criteria' }],
     data: sanitizeUntrustedPayload({
-      criteria: criteriaList.slice(0, 12).map((c) => ({
-        code: c.code,
-        description: truncate(c.description, 200),
-        isMandatory: c.isMandatory,
-        maxScore: c.maxScore,
-        name: c.name,
-        scoringMethods: Array.from(new Set((c.scoring?.groups ?? []).map((g) => g.method))),
-        weight: c.weight,
-      })),
+      criteria: criteriaList.slice(0, 14).map((c) => {
+        const extra = c as unknown as Record<string, unknown>;
+        return {
+          code: c.code,
+          condition: typeof extra.condition === 'string' ? truncate(extra.condition, 200) : null,
+          creditConfig: extra.creditConfig ?? null,
+          description: truncate(c.description, 200),
+          evidence: typeof extra.evidence === 'string' ? truncate(extra.evidence, 160) : null,
+          gpaConfig: extra.gpaConfig ?? null,
+          isMandatory: c.isMandatory,
+          maxScore: c.maxScore,
+          name: c.name,
+          professionalTrainingConfig: extra.professionalTrainingConfig ?? null,
+          scoring: c.scoring ?? null,
+          scoringMethods: Array.from(new Set((c.scoring?.groups ?? []).map((g) => g.method))),
+          weight: c.weight,
+        };
+      }),
       cycle: {
         applicationEndAt: target.applicationEndAt ?? null,
         applicationStartAt: target.applicationStartAt ?? null,

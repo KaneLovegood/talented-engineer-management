@@ -15,6 +15,7 @@ import type {
 import {
   buildAssistantSystemPrompt,
   buildContextAwareSearchQuery,
+  buildCycleContextQuery,
   compactConversationTurns,
   isLivePersonalOrDataQuery,
   isScheduleOrNotificationQuery,
@@ -69,6 +70,9 @@ const COMPLEX_SIGNAL_RE =
 const HOWTO_SIGNAL_RE =
   /\b(huong dan|cach |o dau|vao dau|lam sao|lam the nao|xu ly the nao|buoc nao|vao muc nao|nut nao|chi duong)\b/;
 const SYSTEM_ROLES_RE = /\b(?:role|roles|vai tro|tac nhan)\b/;
+const ELIGIBILITY_FOLLOWUP_RE =
+  /\b(nop ho so|xet tuyen|du dieu kien|trung tuyen)\b.*\b(duoc khong|dc khong|duoc ko|co duoc|khong|chua)\b|\b(co|dc|duoc)\s+(nop|xet|du)\s+(ho so|tuyen|dieu kien)\b/;
+const BARE_SCORE_RE = /\b\d[.,]\d+\b/;
 
 function resolveQueryIntent(flags: {
   isHowTo: boolean;
@@ -114,7 +118,9 @@ export function planAgentExecution(
   const contextual = normalizeVietnameseText(buildContextAwareSearchQuery(userMessage, history));
   const needsCycleCriteria =
     !isTourStep &&
-    ((CRITERIA_SCORING_RE.test(contextual) && CRITERIA_LIVE_SIGNAL_RE.test(contextual)) ||
+    ((CRITERIA_SCORING_RE.test(contextual) &&
+      (CRITERIA_LIVE_SIGNAL_RE.test(contextual) || BARE_SCORE_RE.test(normalized))) ||
+      ELIGIBILITY_FOLLOWUP_RE.test(normalized) ||
       /\b(dieu kien|du dieu kien|duoc xet|co xet|dc xet|duoc nop)\b.*\b(tuyen|ho so)\b/.test(
         contextual,
       ));
@@ -186,6 +192,7 @@ export async function runHybridPreGrounding(params: {
   collectedActions: AiSuggestedAction[];
   collectedCitations: AiCitation[];
   currentPath?: string;
+  cycleContextQuery?: string;
   detailLevel: 'compact' | 'rich';
   permittedHrefs: Set<string>;
   plan: AiExecutionPlan;
@@ -204,6 +211,7 @@ export async function runHybridPreGrounding(params: {
     collectedActions,
     collectedCitations,
     currentPath,
+    cycleContextQuery,
     detailLevel,
     permittedHrefs,
     plan,
@@ -253,7 +261,7 @@ export async function runHybridPreGrounding(params: {
           'get_cycle_details_and_criteria',
           pageEntity?.entityType === 'cycle'
             ? { cycleQuery: pageEntity.entityId }
-            : { contextQuery: searchQuery },
+            : { contextQuery: cycleContextQuery || searchQuery },
         )
       : Promise.resolve(null),
     plan.needsReviewDetails ? execCached('get_application_review_details') : Promise.resolve(null),
@@ -262,7 +270,12 @@ export async function runHybridPreGrounding(params: {
     plan.intent === 'criteria_scoring'
       ? Promise.resolve({ data: {}, name: 'get_app_navigation_guide' } as AiToolExecutionResult)
       : execCached('get_app_navigation_guide', { topic: userMessage }),
-    execCached('search_knowledge_base', { query: searchQuery }),
+    plan.intent === 'criteria_scoring'
+      ? Promise.resolve({
+          data: { hits: [] },
+          name: 'search_knowledge_base',
+        } as AiToolExecutionResult)
+      : execCached('search_knowledge_base', { query: searchQuery }),
   ]);
 
   const recordResult = (name: string, res: AiToolExecutionResult | null) => {
@@ -410,6 +423,7 @@ export async function runOrchestratedLlmTurn(params: {
 
   const compactHistory = compactConversationTurns(history, isCompactPrimary ? 4 : 6);
   const contextSearchQuery = buildContextAwareSearchQuery(userMessage, history);
+  const cycleContextQuery = buildCycleContextQuery(userMessage, history);
   const systemPrompt = buildAssistantSystemPrompt(
     user,
     currentPath,
@@ -428,6 +442,7 @@ export async function runOrchestratedLlmTurn(params: {
       collectedActions,
       collectedCitations,
       currentPath,
+      cycleContextQuery,
       detailLevel,
       permittedHrefs,
       plan,

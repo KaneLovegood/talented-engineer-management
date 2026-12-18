@@ -220,7 +220,7 @@ export function matchGuidesByTopic(guides: AppGuideEntry[], topic?: string): App
   return guides
     .map((entry) => {
       const haystack = normalizeVietnameseText(
-        `${entry.topic} ${entry.label} ${entry.summary} ${entry.keywords.join(' ')}`,
+        `${entry.topic} ${entry.label} ${entry.keywords.join(' ')}`,
       );
       const hayWords = new Set(haystack.split(/[^a-z0-9]+/).filter(Boolean));
       const phraseMatch = entry.keywords.reduce(
@@ -228,9 +228,13 @@ export function matchGuidesByTopic(guides: AppGuideEntry[], topic?: string): App
         0,
       );
       const tokenMatches = tokens.reduce((acc, token) => acc + (hayWords.has(token) ? 1 : 0), 0);
-      return { entry, score: phraseMatch + tokenMatches };
+      return {
+        entry,
+        matched: phraseMatch > 0 || tokenMatches >= 2,
+        score: phraseMatch + tokenMatches,
+      };
     })
-    .filter((item) => item.score > 0)
+    .filter((item) => item.matched && item.score > 0)
     .sort((a, b) => b.score - a.score)
     .map((item) => item.entry);
 }

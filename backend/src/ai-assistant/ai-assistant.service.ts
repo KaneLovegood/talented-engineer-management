@@ -452,7 +452,12 @@ export class AiAssistantService implements OnModuleInit, OnModuleDestroy {
         onDelta?.(safeContent);
       }
 
-      if (collectedActions.length === 0 && !toolsUsed.has('get_app_navigation_guide')) {
+      if (
+        collectedActions.length === 0 &&
+        !toolsUsed.has('get_app_navigation_guide') &&
+        !toolsUsed.has('get_cycle_details_and_criteria') &&
+        !toolsUsed.has('estimate_student_score')
+      ) {
         const navResult = await this.toolsService.executeTool(
           user,
           'get_app_navigation_guide',
