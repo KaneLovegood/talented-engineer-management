@@ -19,6 +19,12 @@ export function buildAllToolDeclarations(user: AuthUser): AiToolDeclaration[] {
     },
     {
       description:
+        'Đọc trực tiếp danh sách tất cả vai trò (role) đang hoạt động từ cơ sở dữ liệu hệ thống KSTN (đúng tên vai trò tiếng Việt, mô tả và phạm vi dữ liệu). Gọi ngay khi người dùng hỏi hệ thống có mấy role/vai trò, gồm những role/vai trò nào, hoặc hỏi chức năng của các vai trò.',
+      name: 'get_system_roles',
+      parameters: { properties: {}, type: 'object' },
+    },
+    {
+      description:
         'Tra cứu hướng dẫn thao tác từng bước và đường dẫn điều hướng chính xác trong ứng dụng KSTN theo chủ đề hoặc câu hỏi (nộp hồ sơ, bổ sung minh chứng, thành tích, lớp học, mở đợt, chấm điểm, phân quyền, cấu hình...).',
       name: 'get_app_navigation_guide',
       parameters: {
@@ -55,7 +61,7 @@ export function buildAllToolDeclarations(user: AuthUser): AiToolDeclaration[] {
         properties: {
           cycleQuery: {
             description:
-              'Tên, mã hoặc từ khóa của đợt cần tra cứu (có thể bỏ trống để lấy đợt gần nhất).',
+              'Tên hoặc ID đợt cần tra cứu. Nếu có nhiều đợt phù hợp, hỏi sinh viên chọn trước.',
             type: 'string',
           },
         },
@@ -142,12 +148,12 @@ export function buildAllToolDeclarations(user: AuthUser): AiToolDeclaration[] {
           properties: {
             cycleQuery: {
               description:
-                'Tên đợt xét tuyển cần ước tính (bỏ trống để chọn đợt đang mở đầu tiên).',
+                'Tên hoặc ID đợt cần ước tính. Nếu có nhiều đợt phù hợp, hỏi sinh viên chọn trước.',
               type: 'string',
             },
             entries: {
               description:
-                'Chuỗi JSON ánh xạ mã tiêu chí hoặc tên trường sang giá trị (VD: {"gpa": 3.6, "ielts": 6.5}).',
+                'Chuỗi JSON ánh xạ mã tiêu chí sang các trường đã tra cứu bằng get_cycle_details_and_criteria. Dùng đúng code và fields.key, không đoán khóa trường; chỉ truyền giá trị sinh viên cung cấp.',
               type: 'string',
             },
           },
@@ -183,8 +189,11 @@ export function selectScopedToolDeclarations(
   const coreNames = new Set(['get_app_navigation_guide', 'search_knowledge_base']);
   const isStudent = user.roleCodes.includes('STUDENT');
 
-  if (/quyen|vai tro|pham vi|khoa|nganh|profile|tai khoan/.test(normalized)) {
+  if (
+    /\brole(?:s)?\b|quyen|vai tro|pham vi|khoa|nganh|profile|tai khoan|tac nhan/.test(normalized)
+  ) {
     coreNames.add('get_my_profile_and_permissions');
+    coreNames.add('get_system_roles');
   }
   if (
     /quy dinh|file|tep|minh chung|dung luong|dinh dang|lien he|email|hotline|zalo/.test(normalized)
@@ -223,7 +232,12 @@ export function selectScopedToolDeclarations(
   ) {
     coreNames.add('propose_personal_reminder');
   }
-  if (isStudent && /uoc tinh|tinh thu|duoc may diem|bao nhieu diem|gpa|ielts/.test(normalized)) {
+  if (
+    isStudent &&
+    /uoc tinh|tinh thu|duoc may diem|bao nhieu diem|gpa|ielts|toeic|dieu kien|xet tuyen/.test(
+      normalized,
+    )
+  ) {
     coreNames.add('estimate_student_score');
     coreNames.add('get_cycle_details_and_criteria');
   }

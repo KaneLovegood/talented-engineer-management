@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { AchievementsModule } from '../achievements/achievements.module';
 import { AuthModule } from '../auth/auth.module';
+import { RoleEntity, RoleSchema } from '../auth/schemas/role.schema';
 import { ChatModule } from '../chat/chat.module';
 import { CyclesModule } from '../cycles/cycles.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -19,8 +20,10 @@ import { AiCacheService } from './ai-cache.service';
 import { AiKnowledgeBaseService } from './ai-knowledge-base.service';
 import { AiLocalFallbackService } from './ai-local-fallback.service';
 import { AiProviderClient } from './ai-provider.client';
+import { AiRagStoreService } from './ai-rag-store.service';
 import { AiWarmupService } from './ai-warmup.service';
 import { AiChatMessageEntity, AiChatMessageSchema } from './schemas/ai-chat-message.schema';
+import { AiRagChunkEntity, AiRagChunkSchema } from './schemas/ai-rag-chunk.schema';
 
 @Module({
   controllers: [AiAssistantController],
@@ -35,9 +38,14 @@ import { AiChatMessageEntity, AiChatMessageSchema } from './schemas/ai-chat-mess
     UserWorkspaceModule,
     ChatModule,
     NotificationsModule,
-    MongooseModule.forFeature([{ name: AiChatMessageEntity.name, schema: AiChatMessageSchema }]),
+    MongooseModule.forFeature([
+      { name: AiRagChunkEntity.name, schema: AiRagChunkSchema },
+      { name: AiChatMessageEntity.name, schema: AiChatMessageSchema },
+      { name: RoleEntity.name, schema: RoleSchema },
+    ]),
   ],
   providers: [
+    AiRagStoreService,
     AiCacheService,
     AiKnowledgeBaseService,
     AiAgentToolsService,

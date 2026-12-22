@@ -1,9 +1,17 @@
+import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 
 import type { AssistantProviderConfig } from '../system-config/assistant-config.defaults';
 import { decryptAssistantSecret } from '../system-config/assistant-secret.util';
+import {
+  computeLocalEmbedding,
+  fetchOllamaEmbeddings,
+  LOCAL_EMBEDDING_MODEL,
+} from './ai-local-embedding.helper';
 import { isValidOpenRouterApiKey } from './ai-provider-config.helper';
 import { normalizeRagText } from './ai-rag-scorer';
+
+const embeddingLogger = new Logger('AiEmbedding');
 
 interface SemanticConceptRule {
   expansion: string;
@@ -134,9 +142,9 @@ const VIETNAMESE_SEMANTIC_CONCEPTS: SemanticConceptRule[] = [
   },
   {
     expansion:
-      'kiem soat vai tro pham vi don vi dieu phoi vien truong nganh quan tri khoa phong dao tao ban giam hieu cau hinh vai tro ma tran quyen han',
+      'kiem soat vai tro role phan quyen pham vi don vi nguoi phu trach chuong trinh chu nhiem nganh giao vu khoa lanh dao khoa phong dao tao ban giam hieu quan tri he thong sinh vien cau hinh vai tro ma tran quyen han',
     pattern:
-      /khong thay.*(khoa|nganh) khac|pham vi (khoa|nganh|don vi)|vai tro nao|8 vai tro|phan quyen|ma tran quyen/,
+      /khong thay.*(khoa|nganh) khac|pham vi (khoa|nganh|don vi)|\b(?:role|roles)\b|vai tro|tac nhan|phan quyen|ma tran quyen/,
   },
   {
     expansion:
@@ -166,8 +174,15 @@ export interface EmbeddingProviderTarget {
   baseUrl: string;
   key: string;
   model: string;
-  provider: 'gemini' | 'openai-compatible' | 'ollama';
+  provider: 'gemini' | 'openai-compatible' | 'ollama' | 'local';
 }
+
+export const LOCAL_EMBEDDING_TARGET: EmbeddingProviderTarget = {
+  baseUrl: 'local://in-process',
+  key: LOCAL_EMBEDDING_MODEL,
+  model: LOCAL_EMBEDDING_MODEL,
+  provider: 'local',
+};
 
 export function resolveEmbeddingProvider(
   configService: ConfigService,
@@ -188,7 +203,7 @@ export function resolveEmbeddingProvider(
         apiKey: key,
         baseUrl: item.baseUrl.replace(/\/+$/, ''),
         key: `admin-gemini:${item.id}`,
-        model: 'text-embedding-004',
+        model: 'gemini-embedding-001',
         provider: 'gemini',
       };
     }
@@ -212,7 +227,7 @@ export function resolveEmbeddingProvider(
       apiKey: geminiEnvKey,
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
       key: 'env-gemini',
-      model: 'text-embedding-004',
+      model: 'gemini-embedding-001',
       provider: 'gemini',
     };
   }
@@ -228,7 +243,32 @@ export function resolveEmbeddingProvider(
     };
   }
 
+  const ollamaBaseUrl = configService.get<string>('OLLAMA_BASE_URL')?.trim();
+  const ollamaEmbedModel = configService.get<string>('OLLAMA_EMBEDDING_MODEL')?.trim();
+  if (ollamaBaseUrl && ollamaEmbedModel) {
+    return {
+      baseUrl: ollamaBaseUrl.replace(/\/+$/, ''),
+      key: 'env-ollama',
+      model: ollamaEmbedModel,
+      provider: 'ollama',
+    };
+  }
+
   return null;
+}
+
+export function resolveEmbeddingTargetWithLocalFallback(
+  configService: ConfigService,
+  adminProviders?: AssistantProviderConfig[],
+): EmbeddingProviderTarget | null {
+  const configured = resolveEmbeddingProvider(configService, adminProviders);
+  if (configured) {
+    return configured;
+  }
+  if (configService.get<string>('AI_LOCAL_VECTOR_ENABLED') === 'false') {
+    return null;
+  }
+  return LOCAL_EMBEDDING_TARGET;
 }
 
 export function cosineSimilarity(a: number[], b: number[]): number {
@@ -255,10 +295,26 @@ export async function embedTextsBatch(
   if (texts.length === 0) {
     return [];
   }
+  if (target.provider === 'local') {
+    const vectors = texts.map((t) => computeLocalEmbedding(expandColloquialVietnameseQuery(t)));
+    return vectors.every((v) => v.length > 0) ? vectors : null;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   timer.unref?.();
   try {
+    if (target.provider === 'ollama') {
+      const { status, vectors } = await fetchOllamaEmbeddings(
+        target.baseUrl,
+        target.model,
+        texts,
+        controller.signal,
+      );
+      if (!vectors && status !== undefined) {
+        embeddingLogger.warn(`Embedding HTTP ${status} (ollama/${target.model})`);
+      }
+      return vectors;
+    }
     if (target.provider === 'gemini') {
       const url = `${target.baseUrl}/models/${encodeURIComponent(target.model)}:batchEmbedContents`;
       const res = await fetch(url, {
@@ -266,6 +322,7 @@ export async function embedTextsBatch(
           requests: texts.map((text) => ({
             content: { parts: [{ text: text.slice(0, 1200) }] },
             model: `models/${target.model}`,
+            outputDimensionality: 768,
           })),
         }),
         headers: {
@@ -276,6 +333,7 @@ export async function embedTextsBatch(
         signal: controller.signal,
       });
       if (!res.ok) {
+        embeddingLogger.warn(`Embedding HTTP ${res.status} (${target.provider}/${target.model})`);
         return null;
       }
       const data = (await res.json()) as { embeddings?: Array<{ values?: number[] }> };
@@ -297,6 +355,7 @@ export async function embedTextsBatch(
       signal: controller.signal,
     });
     if (!res.ok) {
+      embeddingLogger.warn(`Embedding HTTP ${res.status} (${target.provider}/${target.model})`);
       return null;
     }
     const data = (await res.json()) as {
@@ -305,7 +364,9 @@ export async function embedTextsBatch(
     const sorted = [...(data.data ?? [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
     const vectors = sorted.map((d) => d.embedding ?? []);
     return vectors.length === texts.length ? vectors : null;
-  } catch {
+  } catch (error) {
+    const label = error instanceof Error ? error.name : 'UnknownError';
+    embeddingLogger.warn(`Embedding request failed (${target.provider}/${target.model}): ${label}`);
     return null;
   } finally {
     clearTimeout(timer);
@@ -417,6 +478,7 @@ export function fuseBm25AndVectorRanks<T>(params: {
   maxPerSection?: number;
   maxResults: number;
   vectorRanked: Array<{ chunk: T; score: number }>;
+  vectorWeight?: number;
 }): Array<{ chunk: T; score: number }> {
   const {
     bm25Ranked,
@@ -426,6 +488,7 @@ export function fuseBm25AndVectorRanks<T>(params: {
     maxPerSection = 2,
     maxResults,
     vectorRanked,
+    vectorWeight = 1,
   } = params;
   const K = 60;
   const fused = new Map<string, { chunk: T; score: number }>();
@@ -442,7 +505,10 @@ export function fuseBm25AndVectorRanks<T>(params: {
     }
     const id = getChunkId(item.chunk);
     const prev = fused.get(id);
-    fused.set(id, { chunk: item.chunk, score: (prev?.score ?? 0) + 1 / (K + rank + 1) });
+    fused.set(id, {
+      chunk: item.chunk,
+      score: (prev?.score ?? 0) + vectorWeight / (K + rank + 1),
+    });
   });
 
   const sorted = Array.from(fused.values()).sort((a, b) => b.score - a.score);

@@ -166,16 +166,6 @@ export class AchievementAttributesValidatorService {
               message: `"${field.label}" không được lớn hơn ${v.max}.`,
             });
           }
-          if (v.step !== undefined && v.step !== null && v.step > 0) {
-            const base = v.min !== undefined && v.min !== null ? v.min : 0;
-            const count = (num - base) / v.step;
-            if (Math.abs(count - Math.round(count)) > 1e-4) {
-              throw new BadRequestException({
-                code: 'STEP_VIOLATION',
-                message: `"${field.label}" phải chia hết cho bước nhảy ${v.step}.`,
-              });
-            }
-          }
         }
       } else if (field.type === 'text' || field.type === 'textarea') {
         if (typeof rawValue !== 'string') {

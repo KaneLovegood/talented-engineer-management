@@ -1,10 +1,13 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import type { Model } from 'mongoose';
 
 import type { StudentApplicationResponse } from '../achievements/achievement.types';
 import { ReviewerScopeService } from '../achievements/services/reviewer-scope.service';
 import { StudentAchievementService } from '../achievements/services/student-achievement.service';
 import { StudentApplicationQueryService } from '../achievements/services/student-application-query.service';
 import type { AuthUser } from '../auth/auth.types';
+import { type RoleDocument, RoleEntity } from '../auth/schemas/role.schema';
 import { ChatDirectoryService } from '../chat/chat-directory.service';
 import { ProgramCyclesService } from '../cycles/program-cycles.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -31,12 +34,9 @@ import {
   buildPersonalReminderProposal,
   resolveCurrentPageEntityContext,
 } from './ai-entity-context.helper';
-import {
-  filterPermittedGuides,
-  matchGuidesByTopic,
-  ROLE_DISPLAY_LABELS,
-} from './ai-knowledge.data';
+import { filterPermittedGuides, matchGuidesByTopic } from './ai-knowledge.data';
 import { AiKnowledgeBaseService } from './ai-knowledge-base.service';
+import { resolveUserRoleNamesFromDb, runSystemRolesLookup } from './ai-role-tools.helper';
 import { computeUserScopeSummary, sanitizeUntrustedPayload } from './ai-security-guard';
 import {
   buildAllToolDeclarations,
@@ -96,6 +96,9 @@ export class AiAgentToolsService {
     @Optional() private readonly scoringService?: ScoringService,
     @Optional() private readonly calendarService?: CalendarService,
     @Optional() private readonly tasksService?: TasksService,
+    @Optional()
+    @InjectModel(RoleEntity.name)
+    private readonly roleModel?: Model<RoleDocument>,
   ) {}
 
   getDeclarations(user: AuthUser): AiToolDeclaration[] {
@@ -131,6 +134,11 @@ export class AiAgentToolsService {
         return this.runSystemGuideTool(user);
       case 'get_my_profile_and_permissions':
         return this.runProfileTool(user);
+      case 'get_system_roles':
+        return this.safeCall(() => runSystemRolesLookup(this.roleModel), {
+          data: { roles: [], totalRoles: 0 },
+          name: 'get_system_roles',
+        });
       case 'get_app_navigation_guide':
         return this.runNavigationGuideTool(
           user,
@@ -151,6 +159,7 @@ export class AiAgentToolsService {
           domainDeps,
           user,
           typeof args.cycleQuery === 'string' ? args.cycleQuery : undefined,
+          typeof args.contextQuery === 'string' ? args.contextQuery : undefined,
         );
       case 'estimate_student_score':
         return runEstimateStudentScoreTool(domainDeps, user, {
@@ -226,8 +235,8 @@ export class AiAgentToolsService {
     };
   }
 
-  private runProfileTool(user: AuthUser): AiToolExecutionResult {
-    const primaryRole = user.roleCodes[0] ?? 'STUDENT';
+  private async runProfileTool(user: AuthUser): Promise<AiToolExecutionResult> {
+    const roleNames = await resolveUserRoleNamesFromDb(user.roleCodes, this.roleModel);
     const permittedGuides = filterPermittedGuides(user).map((guide) => ({
       href: guide.href,
       label: guide.label,
@@ -243,7 +252,7 @@ export class AiAgentToolsService {
         name: user.name,
         permittedRoutes: permittedGuides,
         programIdsCount: user.programIds?.length ?? 0,
-        roleLabel: ROLE_DISPLAY_LABELS[primaryRole] ?? primaryRole,
+        roleLabel: roleNames.join(', ') || 'Người dùng',
         scopeSummary: computeUserScopeSummary(user),
       }),
       name: 'get_my_profile_and_permissions',

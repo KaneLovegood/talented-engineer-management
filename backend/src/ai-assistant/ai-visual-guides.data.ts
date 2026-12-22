@@ -28,7 +28,7 @@ export const VISUAL_GUIDES_BY_KEY: Record<string, AiVisualGuide> = {
         description:
           'Điền thông tin cá nhân, gắn thành tích từ kho cho từng tiêu chí. Bạn có thể bấm "Lưu nháp" để lưu tạm hoặc bấm "Nộp hồ sơ" khi hoàn tất.',
         hotspotLabel: 'Lưu nháp / Nộp hồ sơ',
-        href: '/dashboard/applications',
+        href: '/dashboard/cycles',
         navigation: 'manual',
         stepNumber: 3,
         targetArea: 'main',

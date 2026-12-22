@@ -285,7 +285,11 @@ export function PermissionMatrixView() {
 
   return (
     <main className="bg-bg text-fg min-h-dvh pt-16 pb-40 transition-[padding-left] duration-200 sm:pb-32 lg:pt-20 lg:pb-16 lg:pl-(--sidebar-width)">
-      <div className="mx-auto max-w-[1440px] space-y-3 px-4 sm:px-6 lg:space-y-4 lg:px-8">
+      <div
+        className={`mx-auto max-w-[1440px] space-y-3 px-4 sm:px-6 lg:space-y-4 lg:px-8 ${
+          isDirty && (isSystemAdmin || canUpdateMatrix) ? 'lg:pb-24' : ''
+        }`}
+      >
         <h1 className="sr-only">Cấu hình vai trò</h1>
 
         {/* Mobile Sticky Role Switcher & Bottom Sheet Picker */}

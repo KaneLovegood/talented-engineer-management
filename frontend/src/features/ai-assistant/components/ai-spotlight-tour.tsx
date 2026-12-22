@@ -11,6 +11,7 @@ import { useWorkspaceTabsStore } from '@/features/workspace-tabs/workspace-tabs.
 import { useAiAssistantStore } from '../ai-assistant.store';
 import { findTargetElement, matchesTourRoute } from '../lib/tour-target';
 import type { AiVisualStep } from '../types';
+import { AiTourFormButton } from './ai-tour-form-button';
 import { AiTourStepChat } from './ai-tour-step-chat';
 import { AssistantRobotIcon } from './assistant-robot-icon';
 
@@ -89,7 +90,9 @@ export function AiSpotlightTour() {
     if (initializedTab.current !== tourTabId) {
       initializedTab.current = tourTabId;
       navigatedStep.current = step;
-      router.push(step.href);
+      if (step.navigation !== 'manual' && !matchesTourRoute(pathname, step.href)) {
+        router.push(step.href);
+      }
     }
     if (navigatedStep.current !== step) {
       navigatedStep.current = step;
@@ -101,26 +104,40 @@ export function AiSpotlightTour() {
 
     let cancelled = false;
     let scrolledKey = '';
+    let observedTarget: HTMLElement | null = null;
+    let resizeObserver: ResizeObserver | null = null;
 
     const measure = () => {
       if (cancelled) {
         return;
       }
-      const onRoute =
-        step.navigation === 'manual' ||
-        step.targetArea !== 'main' ||
-        matchesTourRoute(pathname, step.href);
+      const onRoute = step.targetArea !== 'main' || matchesTourRoute(pathname, step.href);
       const element = onRoute ? findTargetElement(step) : null;
+      if (element !== observedTarget) {
+        resizeObserver?.disconnect();
+        observedTarget = element;
+        if (element) {
+          resizeObserver?.observe(element);
+        }
+      }
       if (!element) {
-        setMeasurement({ rect: null, stepKey });
+        setMeasurement((previous) =>
+          previous.stepKey === stepKey && !previous.rect ? previous : { rect: null, stepKey },
+        );
         return;
       }
       if (scrolledKey !== stepKey) {
         scrolledKey = stepKey;
-        element.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        element.scrollIntoView({
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'instant'
+            : 'smooth',
+          block: 'center',
+          inline: 'nearest',
+        });
       }
       const r = element.getBoundingClientRect();
-      setMeasurement({
+      const nextMeasurement = {
         rect: {
           height: Math.round(r.height),
           left: Math.round(r.left),
@@ -128,7 +145,16 @@ export function AiSpotlightTour() {
           width: Math.round(r.width),
         },
         stepKey,
-      });
+      };
+      setMeasurement((previous) =>
+        previous.stepKey === stepKey &&
+        previous.rect?.height === nextMeasurement.rect.height &&
+        previous.rect?.width === nextMeasurement.rect.width &&
+        previous.rect?.left === nextMeasurement.rect.left &&
+        previous.rect?.top === nextMeasurement.rect.top
+          ? previous
+          : nextMeasurement,
+      );
     };
 
     let rafScheduled = false;
@@ -143,11 +169,13 @@ export function AiSpotlightTour() {
       });
     };
 
+    resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleMeasure) : null;
     const rafId = window.requestAnimationFrame(measure);
     const observer = new MutationObserver(scheduleMeasure);
     observer.observe(document.body, {
       attributes: true,
-      attributeFilter: ['class', 'style', 'aria-expanded', 'hidden'],
+      attributeFilter: ['class', 'style', 'aria-expanded', 'aria-hidden', 'inert', 'hidden'],
       childList: true,
       subtree: true,
     });
@@ -159,6 +187,7 @@ export function AiSpotlightTour() {
       cancelled = true;
       window.cancelAnimationFrame(rafId);
       observer.disconnect();
+      resizeObserver?.disconnect();
       window.clearInterval(fallbackTimerId);
       window.removeEventListener('resize', scheduleMeasure);
       window.removeEventListener('scroll', scheduleMeasure, true);
@@ -171,7 +200,13 @@ export function AiSpotlightTour() {
     }
     const onKeyDown = (event: KeyboardEvent) => {
       const tag = (event.target as HTMLElement | null)?.tagName;
-      const isEditingInput = tag === 'INPUT' || tag === 'TEXTAREA';
+      const target = event.target as HTMLElement | null;
+      const isEditingInput =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable ||
+        !!target?.closest('[role="combobox"], [role="listbox"], [role="slider"]');
 
       if (event.key === 'Escape') {
         stopTour(false);
@@ -301,7 +336,7 @@ export function AiSpotlightTour() {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              {activeTour.steps.length > 1 && (
+              {activeTour.steps.length > 1 && activeTour.steps.length <= 8 && (
                 <div className="flex items-center gap-1" aria-hidden="true">
                   {activeTour.steps.map((s, idx) => (
                     <span
@@ -344,6 +379,7 @@ export function AiSpotlightTour() {
           )}
 
           {/* In-tour interactive ask & inline answer area */}
+          <AiTourFormButton key={`form:${stepKey}`} />
           <AiTourStepChat
             key={stepKey}
             activeTour={activeTour}
@@ -407,7 +443,7 @@ export function AiSpotlightTour() {
                 {isLastStep ? (
                   <>
                     <Check className="size-3.5" />
-                    Hoàn tất
+                    Kết thúc hướng dẫn
                   </>
                 ) : (
                   <>

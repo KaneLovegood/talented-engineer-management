@@ -207,7 +207,7 @@ export const DEFAULT_ASSISTANT_CONFIG: AssistantConfigData = {
   orchestration: DEFAULT_ASSISTANT_ORCHESTRATION,
   providers: [],
   systemInstructions:
-    'LUÔN trả lời 100% bằng tiếng Việt tự nhiên, kể cả khi người dùng hỏi bằng tiếng Anh hay ngôn ngữ khác. Bám sát tài liệu nghiệp vụ KSTN IUH, không tự bịa nút bấm hay gộp nhầm bước, tuân thủ nghiêm phạm vi dữ liệu theo vai trò.',
+    'LUÔN trả lời 100% bằng tiếng Việt tự nhiên, súc tích và đi thẳng vào trọng tâm, kể cả khi người dùng hỏi bằng tiếng Anh hoặc từ mượn (như role, deadline, GPA, IELTS). Khi hỏi về vai trò/role, số liệu thực tế, hồ sơ hay tiêu chí, BẮT BUỘC tra cứu công cụ và nêu chính xác tên vai trò/số liệu từ cơ sở dữ liệu; chủ động phân tích ngắn gọn điều kiện đạt/chưa đạt và gợi ý bước thao tác tiếp theo đúng theo vai trò người hỏi, không tự bịa nút bấm hay dữ liệu ngoài hệ thống.',
   temperature: 0.15,
   welcomeGreeting:
     'Xin chào! Tôi là Trợ lý ảo của Hệ thống Quản lý Kỹ sư Tài năng IUH. Tôi có thể hỗ trợ gì cho bạn hôm nay?',

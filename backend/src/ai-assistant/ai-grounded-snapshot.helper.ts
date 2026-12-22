@@ -1,3 +1,4 @@
+import { admissionSnapshot } from './ai-admission-advice.helper';
 import { formatPageEntitySnapshot } from './ai-entity-context.helper';
 
 export const COMPACT_SNAPSHOT_CHAR_LIMIT = 2000;
@@ -290,56 +291,6 @@ function formatStatusSnapshot(statusData: unknown, isRich: boolean): string[] {
   return formatStudentStatusSnapshot(statusObj, isRich);
 }
 
-function formatSingleCycleCriteria(
-  cyc: Record<string, unknown>,
-  criteria: Array<Record<string, unknown>>,
-  isRich: boolean,
-): string[] {
-  const pausedTag = cyc.intakePaused ? ', tạm dừng nhận' : '';
-  const statusTag = cyc.status ? `, ${labelStatusVi(cyc.status)}` : '';
-  const lines = [
-    `- Đợt "${String(cyc.name ?? '')}" (hạn nộp ${formatDateCompact(cyc.applicationEndAt)}${statusTag}${pausedTag}, ${criteria.length} tiêu chí):`,
-  ];
-  for (const crit of criteria.slice(0, isRich ? 8 : 5)) {
-    const mandatory = crit.isMandatory ? ' (bắt buộc)' : '';
-    const condition = crit.condition ? ` — ĐK: ${String(crit.condition)}` : '';
-    lines.push(
-      `  * ${String(crit.name ?? crit.code ?? '')}: tối đa ${String(crit.maxScore ?? 0)} điểm, trọng số ${String(crit.weight ?? 1)}${mandatory}${condition}`,
-    );
-  }
-  return lines;
-}
-
-function formatCycleSnapshot(
-  cycleData: Record<string, unknown> | undefined,
-  isRich: boolean,
-): string[] {
-  if (!cycleData) {
-    return [];
-  }
-  const singleCycle = cycleData.cycle as Record<string, unknown> | undefined;
-  const singleCriteria = (cycleData.criteria as Array<Record<string, unknown>>) ?? [];
-  if (singleCycle) {
-    return [
-      'Chi tiết đợt & tiêu chí đánh giá:',
-      ...formatSingleCycleCriteria(singleCycle, singleCriteria, isRich),
-    ];
-  }
-
-  const cycles = (cycleData.cycles as Array<Record<string, unknown>>) ?? [];
-  if (cycles.length > 0) {
-    const lines = ['Chi tiết đợt & tiêu chí đánh giá:'];
-    for (const cyc of cycles.slice(0, isRich ? 3 : 2)) {
-      const criteria = (cyc.criteria as Array<Record<string, unknown>>) ?? [];
-      lines.push(...formatSingleCycleCriteria(cyc, criteria, isRich));
-    }
-    return lines;
-  }
-
-  const message = typeof cycleData.message === 'string' ? cycleData.message.trim() : '';
-  return message ? [`Đợt & tiêu chí: ${message}`] : [];
-}
-
 function formatScheduleSnapshot(
   scheduleData: Record<string, unknown> | undefined,
   isRich: boolean,
@@ -429,6 +380,26 @@ function formatRulesSnapshot(rules: {
   ];
 }
 
+function formatSystemRolesSnapshot(
+  rolesData: Record<string, unknown> | undefined,
+  isRich: boolean,
+): string[] {
+  const roles = (rolesData?.roles as Array<Record<string, unknown>>) ?? [];
+  if (roles.length === 0) {
+    return [];
+  }
+  const total = Number(rolesData?.totalRoles ?? roles.length);
+  const lines = [`Danh sách vai trò trong cơ sở dữ liệu (${total} vai trò đang hoạt động):`];
+  for (const r of roles.slice(0, isRich ? 20 : 12)) {
+    const scope = r.scopeLabel ? ` (${String(r.scopeLabel)})` : '';
+    const desc = r.description
+      ? `: ${truncateExcerpt(String(r.description), isRich ? 90 : 50)}`
+      : '';
+    lines.push(`  - ${String(r.name ?? '')}${scope}${desc}`);
+  }
+  return lines;
+}
+
 export function buildCompactSnapshotText(params: {
   cycleData?: Record<string, unknown>;
   detailLevel?: 'compact' | 'rich';
@@ -445,14 +416,15 @@ export function buildCompactSnapshotText(params: {
   };
   scheduleData?: Record<string, unknown>;
   statusData?: unknown;
+  systemRolesData?: Record<string, unknown>;
 }): string {
   const isRich = params.detailLevel === 'rich';
   const entityText = formatPageEntitySnapshot(params.pageEntityData);
   const lines: string[] = [
     ...(entityText ? [translateSnapshotEnums(entityText)] : []),
+    ...formatSystemRolesSnapshot(params.systemRolesData, isRich),
     ...formatReviewSnapshot(params.reviewData, isRich),
     ...formatStatusSnapshot(params.statusData, isRich),
-    ...formatCycleSnapshot(params.cycleData, isRich),
     ...formatScheduleSnapshot(params.scheduleData, isRich),
     ...formatGuidesSnapshot(params.guides, params.hasExactGuideMatch, isRich),
     ...formatKbSnapshot(params.kbHits, isRich),
@@ -461,5 +433,6 @@ export function buildCompactSnapshotText(params: {
 
   const maxChars = isRich ? RICH_SNAPSHOT_CHAR_LIMIT : COMPACT_SNAPSHOT_CHAR_LIMIT;
   const joined = lines.join('\n');
-  return joined.length > maxChars ? joined.slice(0, maxChars) : joined;
+  const body = joined.length > maxChars ? joined.slice(0, maxChars) : joined;
+  return [admissionSnapshot(params.cycleData, params.detailLevel), body].filter(Boolean).join('\n');
 }

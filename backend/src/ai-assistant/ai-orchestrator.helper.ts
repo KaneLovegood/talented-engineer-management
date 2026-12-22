@@ -1,5 +1,6 @@
 import type { AuthUser } from '../auth/auth.types';
 import type { AssistantConfigData } from '../system-config/assistant-config.defaults';
+import { formatCriteriaMarkdownReply, isPureCriteriaListQuery } from './ai-admission-format.helper';
 import type { AiAgentToolsService } from './ai-agent-tools.service';
 import type {
   AiCitation,
@@ -14,6 +15,7 @@ import type {
 import {
   buildAssistantSystemPrompt,
   buildContextAwareSearchQuery,
+  buildCycleContextQuery,
   compactConversationTurns,
   isLivePersonalOrDataQuery,
   isScheduleOrNotificationQuery,
@@ -45,12 +47,13 @@ export interface AiExecutionPlan {
   needsReviewDetails: boolean;
   needsRules: boolean;
   needsSchedule: boolean;
+  needsSystemRoles: boolean;
 }
 
 const CRITERIA_SCORING_RE =
-  /\b(tieu chi|thang diem|cach tinh diem|uoc tinh diem|tinh thu diem|diem cua toi|gpa|ielts|toeic|ma tran|tuyen tinh|theo bac|bo tieu chi|barem|chi tieu)\b/;
+  /\b(tieu chi|thang diem|cach tinh diem|uoc tinh diem|tinh thu diem|diem cua toi|gpa|ielts|toeic|ma tran|tuyen tinh|theo bac|bo tieu chi|barem|chi tieu|thanh tich gi|cac thanh tich|nhung thanh tich|can(?: phai)? nop(?: cac| nhung)? (?:thanh tich|minh chung|gi))\b/;
 const CRITERIA_LIVE_SIGNAL_RE =
-  /\b(uoc tinh|tinh thu|duoc may diem|bao nhieu diem|diem cua toi|diem cua em|diem cua minh|dot tuyen|dot k\d+|dang mo|cua toi|cua em|cua minh|kiem tra)\b|\bdot(?:\s+(?:xet\s+tuyen|xet\s+duyet))?\s+(?:hien\s+tai|dang\s+mo|nay)\b|\b(gpa|ielts|toeic)\s*[:=]?\s*\d/;
+  /\b(uoc tinh|tinh thu|duoc may diem|bao nhieu diem|diem cua toi|diem cua em|diem cua minh|dot tuyen|dot k\d+|k\d{2}|xet tuyen|dang mo|cua toi|cua em|cua minh|kiem tra|can(?: phai)? nop)\b|\bdot(?:\s+(?:xet\s+tuyen|xet\s+duyet))?\s+(?:hien\s+tai|dang\s+mo|nay)\b|\b(gpa|ielts|toeic)\s*[:=]?\s*\d/;
 const REVIEW_DETAIL_RE =
   /\b(nhan xet|ly do|chi tiet ho so|danh sach ho so|ho so uu tien|can cham|vua nop lai)\b|ho so.*(can bo sung|yeu cau bo sung|tu choi|cho duyet|vua nop lai)/;
 const REVIEW_LIVE_SIGNAL_RE =
@@ -66,6 +69,10 @@ const COMPLEX_SIGNAL_RE =
   /\b(so sanh|phan tich|tong hop|uoc tinh|tinh thu|chi tiet|quy trinh 4 buoc|vua .* vua|dong thoi|ngoai ra|neu .* thi)\b/;
 const HOWTO_SIGNAL_RE =
   /\b(huong dan|cach |o dau|vao dau|lam sao|lam the nao|xu ly the nao|buoc nao|vao muc nao|nut nao|chi duong)\b/;
+const SYSTEM_ROLES_RE = /\b(?:role|roles|vai tro|tac nhan)\b/;
+const ELIGIBILITY_FOLLOWUP_RE =
+  /\b(nop ho so|xet tuyen|du dieu kien|trung tuyen)\b.*\b(duoc khong|dc khong|duoc ko|co duoc|khong|chua)\b|\b(co|dc|duoc)\s+(nop|xet|du)\s+(ho so|tuyen|dieu kien)\b/;
+const BARE_SCORE_RE = /\b\d[.,]\d+\b/;
 
 function resolveQueryIntent(flags: {
   isHowTo: boolean;
@@ -108,8 +115,15 @@ export function planAgentExecution(
 
   const hasLiveSignal = !isTourStep && isLivePersonalOrDataQuery(userMessage);
   const needsSchedule = !isTourStep && isScheduleOrNotificationQuery(userMessage);
+  const contextual = normalizeVietnameseText(buildContextAwareSearchQuery(userMessage, history));
   const needsCycleCriteria =
-    !isTourStep && CRITERIA_SCORING_RE.test(normalized) && CRITERIA_LIVE_SIGNAL_RE.test(normalized);
+    !isTourStep &&
+    ((CRITERIA_SCORING_RE.test(contextual) &&
+      (CRITERIA_LIVE_SIGNAL_RE.test(contextual) || BARE_SCORE_RE.test(normalized))) ||
+      ELIGIBILITY_FOLLOWUP_RE.test(normalized) ||
+      /\b(dieu kien|du dieu kien|duoc xet|co xet|dc xet|duoc nop)\b.*\b(tuyen|ho so)\b/.test(
+        contextual,
+      ));
   const isPureHowToWithoutOwner =
     PURE_HOWTO_WORKFLOW_RE.test(normalized) && !REVIEW_OWNERSHIP_RE.test(normalized);
   const needsReviewDetails =
@@ -117,9 +131,11 @@ export function planAgentExecution(
     !isPureHowToWithoutOwner &&
     REVIEW_DETAIL_RE.test(normalized) &&
     REVIEW_LIVE_SIGNAL_RE.test(normalized);
+  const needsSystemRoles = !isTourStep && SYSTEM_ROLES_RE.test(normalized);
   const needsLiveStatus =
     hasLiveSignal &&
-    (STATUS_SPECIFIC_RE.test(normalized) || (!needsCycleCriteria && !needsSchedule));
+    (STATUS_SPECIFIC_RE.test(normalized) ||
+      (!needsCycleCriteria && !needsSchedule && !needsSystemRoles));
   const needsRules = !isTourStep && RULES_CONTACT_RE.test(normalized);
   const isHowTo = HOWTO_SIGNAL_RE.test(normalized);
 
@@ -157,6 +173,7 @@ export function planAgentExecution(
     needsReviewDetails,
     needsRules,
     needsSchedule,
+    needsSystemRoles,
   };
 }
 
@@ -175,6 +192,7 @@ export async function runHybridPreGrounding(params: {
   collectedActions: AiSuggestedAction[];
   collectedCitations: AiCitation[];
   currentPath?: string;
+  cycleContextQuery?: string;
   detailLevel: 'compact' | 'rich';
   permittedHrefs: Set<string>;
   plan: AiExecutionPlan;
@@ -184,11 +202,16 @@ export async function runHybridPreGrounding(params: {
   toolsUsed: Set<string>;
   user: AuthUser;
   userMessage: string;
-}): Promise<{ text: string; visualGuide: AiVisualGuide | null }> {
+}): Promise<{
+  cycleData?: Record<string, unknown>;
+  text: string;
+  visualGuide: AiVisualGuide | null;
+}> {
   const {
     collectedActions,
     collectedCitations,
     currentPath,
+    cycleContextQuery,
     detailLevel,
     permittedHrefs,
     plan,
@@ -216,22 +239,44 @@ export async function runHybridPreGrounding(params: {
     return res;
   };
 
-  const hasPageEntity = Boolean(parseEntityFromPath(currentPath));
-  const [entityRes, statusRes, scheduleRes, cycleRes, reviewRes, guideRes, navRes, kbRes] =
-    await Promise.all([
-      hasPageEntity ? execCached('get_current_page_entity_context') : Promise.resolve(null),
-      plan.needsLiveStatus ? execCached(statusTool) : Promise.resolve(null),
-      plan.needsSchedule ? execCached('get_my_schedule_and_notifications') : Promise.resolve(null),
-      plan.needsCycleCriteria
-        ? execCached('get_cycle_details_and_criteria')
-        : Promise.resolve(null),
-      plan.needsReviewDetails
-        ? execCached('get_application_review_details')
-        : Promise.resolve(null),
-      plan.needsRules ? execCached('get_system_guide_and_rules') : Promise.resolve(null),
-      execCached('get_app_navigation_guide', { topic: userMessage }),
-      execCached('search_knowledge_base', { query: searchQuery }),
-    ]);
+  const pageEntity = parseEntityFromPath(currentPath);
+  const hasPageEntity =
+    Boolean(pageEntity) && !(pageEntity?.entityType === 'cycle' && plan.needsCycleCriteria);
+  const [
+    entityRes,
+    statusRes,
+    scheduleRes,
+    cycleRes,
+    reviewRes,
+    guideRes,
+    rolesRes,
+    navRes,
+    kbRes,
+  ] = await Promise.all([
+    hasPageEntity ? execCached('get_current_page_entity_context') : Promise.resolve(null),
+    plan.needsLiveStatus ? execCached(statusTool) : Promise.resolve(null),
+    plan.needsSchedule ? execCached('get_my_schedule_and_notifications') : Promise.resolve(null),
+    plan.needsCycleCriteria
+      ? execCached(
+          'get_cycle_details_and_criteria',
+          pageEntity?.entityType === 'cycle'
+            ? { cycleQuery: pageEntity.entityId }
+            : { contextQuery: cycleContextQuery || searchQuery },
+        )
+      : Promise.resolve(null),
+    plan.needsReviewDetails ? execCached('get_application_review_details') : Promise.resolve(null),
+    plan.needsRules ? execCached('get_system_guide_and_rules') : Promise.resolve(null),
+    plan.needsSystemRoles ? execCached('get_system_roles') : Promise.resolve(null),
+    plan.intent === 'criteria_scoring'
+      ? Promise.resolve({ data: {}, name: 'get_app_navigation_guide' } as AiToolExecutionResult)
+      : execCached('get_app_navigation_guide', { topic: userMessage }),
+    plan.intent === 'criteria_scoring'
+      ? Promise.resolve({
+          data: { hits: [] },
+          name: 'search_knowledge_base',
+        } as AiToolExecutionResult)
+      : execCached('search_knowledge_base', { query: searchQuery }),
+  ]);
 
   const recordResult = (name: string, res: AiToolExecutionResult | null) => {
     if (!res) {
@@ -250,6 +295,7 @@ export async function runHybridPreGrounding(params: {
   recordResult('get_cycle_details_and_criteria', cycleRes);
   recordResult('get_application_review_details', reviewRes);
   recordResult('get_system_guide_and_rules', guideRes);
+  recordResult('get_system_roles', rolesRes);
 
   const navData = navRes.data as {
     guides?: Array<{ label: string; steps: string[] }>;
@@ -275,6 +321,7 @@ export async function runHybridPreGrounding(params: {
   };
 
   return {
+    cycleData: cycleRes?.data as Record<string, unknown> | undefined,
     text: buildCompactSnapshotText({
       cycleData: cycleRes?.data as Record<string, unknown> | undefined,
       detailLevel,
@@ -286,6 +333,7 @@ export async function runHybridPreGrounding(params: {
       rules: guideData,
       scheduleData: scheduleRes?.data as Record<string, unknown> | undefined,
       statusData: statusRes?.data,
+      systemRolesData: rolesRes?.data as Record<string, unknown> | undefined,
     }),
     visualGuide: navData.hasExactMatch ? (navRes.visualGuide ?? null) : null,
   };
@@ -301,13 +349,13 @@ const ENUM_DISPLAY_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\bDRAFT\b/g, 'Bản nháp'],
   [/\bENDED\b/g, 'Đã kết thúc'],
   [/\bCONTINUED\b/g, 'Đủ điều kiện chuyển tiếp'],
-  [/\bKSTN_PROGRAM_COORDINATOR\b/g, 'Điều phối viên KSTN'],
+  [/\bKSTN_PROGRAM_COORDINATOR\b/g, 'Người phụ trách chương trình'],
   [/\bSYSTEM_ADMINISTRATOR\b/g, 'Quản trị hệ thống'],
-  [/\bACADEMIC_AFFAIRS_REPRESENTATIVE\b/g, 'Đại diện Phòng Đào tạo'],
+  [/\bACADEMIC_AFFAIRS_REPRESENTATIVE\b/g, 'Phòng Đào tạo'],
   [/\bFACULTY_LEADERSHIP_REPRESENTATIVE\b/g, 'Lãnh đạo Khoa'],
-  [/\bSCHOOL_LEADERSHIP\b/g, 'Ban Giám hiệu'],
-  [/\bFACULTY_ADMINISTRATOR\b/g, 'Quản trị Khoa'],
-  [/\bMAJOR_HEAD\b/g, 'Trưởng ngành'],
+  [/\bSCHOOL_LEADERSHIP\b/g, 'Ban giám hiệu'],
+  [/\bFACULTY_ADMINISTRATOR\b/g, 'Giáo vụ Khoa'],
+  [/\bMAJOR_HEAD\b/g, 'Chủ Nhiệm Ngành'],
 ];
 
 export function polishGroundedOutput(raw: string | null | undefined): string {
@@ -375,6 +423,7 @@ export async function runOrchestratedLlmTurn(params: {
 
   const compactHistory = compactConversationTurns(history, isCompactPrimary ? 4 : 6);
   const contextSearchQuery = buildContextAwareSearchQuery(userMessage, history);
+  const cycleContextQuery = buildCycleContextQuery(userMessage, history);
   const systemPrompt = buildAssistantSystemPrompt(
     user,
     currentPath,
@@ -393,6 +442,7 @@ export async function runOrchestratedLlmTurn(params: {
       collectedActions,
       collectedCitations,
       currentPath,
+      cycleContextQuery,
       detailLevel,
       permittedHrefs,
       plan,
@@ -406,10 +456,11 @@ export async function runOrchestratedLlmTurn(params: {
     if (grounded.visualGuide && !resolvedVisualGuide) {
       resolvedVisualGuide = grounded.visualGuide;
     }
-    return grounded.text;
+    return grounded;
   };
 
   let preGroundedSnapshot = '';
+  let preGroundedCycleData: Record<string, unknown> | undefined;
   let preGroundedDetailLevel: 'compact' | 'rich' | null = null;
   if (orchestration?.enableHybridPreGrounding !== false) {
     onStatus?.({
@@ -418,8 +469,24 @@ export async function runOrchestratedLlmTurn(params: {
         : 'Đang tra cứu tri thức & dữ liệu KSTN...',
       stage: 'searching_kb',
     });
-    preGroundedSnapshot = await loadGrounded(preferredDetailLevel);
+    const grounded = await loadGrounded(preferredDetailLevel);
+    preGroundedSnapshot = grounded.text;
+    preGroundedCycleData = grounded.cycleData;
     preGroundedDetailLevel = preferredDetailLevel;
+    if (
+      !attachment &&
+      plan.intent === 'criteria_scoring' &&
+      preGroundedCycleData &&
+      isPureCriteriaListQuery(userMessage)
+    ) {
+      const content = formatCriteriaMarkdownReply(preGroundedCycleData);
+      onDelta?.(content);
+      return {
+        llmResult: { content, model: 'kstn-criteria-direct', provider: 'local-fallback' },
+        pendingAction: null,
+        visualGuide: null,
+      };
+    }
     onStatus?.({ label: 'Đang tổng hợp câu trả lời...', stage: 'generating' });
   }
 
@@ -459,7 +526,7 @@ export async function runOrchestratedLlmTurn(params: {
     preloadContext: async (detailLevel = 'compact') =>
       preGroundedSnapshot && preGroundedDetailLevel === detailLevel
         ? preGroundedSnapshot
-        : loadGrounded(detailLevel),
+        : (await loadGrounded(detailLevel)).text,
     queryComplexity: effectiveComplexity,
     runtimeProviders: assistantConfig?.providers,
     signal,

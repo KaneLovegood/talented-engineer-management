@@ -763,7 +763,7 @@ export function QuestionCard({
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <label className="text-fg-muted text-xs font-medium">Bước nhảy</label>
+                    <label className="text-fg-muted text-xs font-medium">Bước nhảy thử điểm</label>
                     <input
                       type="number"
                       min={field.validation?.integer ? 1 : undefined}

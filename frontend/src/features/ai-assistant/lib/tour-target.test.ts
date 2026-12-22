@@ -35,7 +35,18 @@ function render(html: string) {
 }
 
 describe('tour targets', () => {
+  it('targets the active portal dialog instead of controls behind it', () => {
+    render('<main><button>Review</button></main><div role="dialog"><button>Review</button></div>');
+    expect(findTargetElement(step)).toBe(document.querySelector('[role="dialog"] button'));
+  });
+  it('ignores inert controls and does not fall through a modal to the background', () => {
+    render(
+      '<main><button>Review</button></main><div role="dialog"><button inert>Review</button></div>',
+    );
+    expect(findTargetElement(step)).toBeNull();
+  });
   it('does not confuse neighboring route names', () => {
+    expect(matchesTourRoute('/dashboard/users', '/dashboard')).toBe(false);
     expect(matchesTourRoute('/dashboard/programs/new', '/dashboard/programs')).toBe(true);
     expect(matchesTourRoute('/dashboard/programs-old', '/dashboard/programs')).toBe(false);
   });

@@ -65,6 +65,7 @@ export interface ListLecturersParams {
   limit?: number;
   majorCode?: string;
   page?: number;
+  role?: string;
   search?: string;
 }
 

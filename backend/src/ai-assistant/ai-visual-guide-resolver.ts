@@ -1,4 +1,5 @@
 import type { AiVisualGuide } from './ai-assistant.types';
+import { buildRouteWorkflow } from './ai-route-workflows.data';
 import { VISUAL_GUIDES_BY_KEY } from './ai-visual-guides.data';
 
 const VISUAL_GUIDE_TOPIC_MAP: Record<string, string> = {
@@ -41,22 +42,5 @@ export function resolveVisualGuideForEntry(
   if (guide && topic !== 'departments_staff' && guide.steps[0]?.href === entry.href) {
     return guide;
   }
-  return {
-    diagramId: '',
-    title: entry.label,
-    topic,
-    summary: entry.summary ?? `Mở ${entry.label} và chọn mục bạn cần thao tác.`,
-    steps: [
-      {
-        stepNumber: 1,
-        title: `Mở ${entry.label}`,
-        hotspotLabel: entry.label,
-        href: entry.href,
-        targetArea: 'main',
-        description:
-          entry.steps?.join(' ') ||
-          `Bạn đang ở trang ${entry.label}. Chọn đúng mục cần xem hoặc chỉnh sửa; các thao tác hiển thị phụ thuộc quyền truy cập và trạng thái dữ liệu.`,
-      },
-    ],
-  };
+  return buildRouteWorkflow(topic, entry);
 }

@@ -160,6 +160,7 @@ export interface DriveListToolbarLayoutProps {
   ariaLabel?: string;
   className?: string;
   filters?: ReactNode;
+  filtersClassName?: string;
   isFilterActive?: boolean;
   onResetFilters?: () => void;
   search: ReactNode;
@@ -177,6 +178,7 @@ export function DriveListToolbarLayout({
   ariaLabel,
   className,
   filters,
+  filtersClassName,
   isFilterActive = false,
   onResetFilters,
   search,
@@ -232,6 +234,7 @@ export function DriveListToolbarLayout({
               : actions
                 ? 'row-start-2 sm:col-span-1 sm:row-start-1'
                 : 'row-start-2 sm:col-span-2 sm:row-start-1',
+            filtersClassName,
           )}
         >
           {filters}

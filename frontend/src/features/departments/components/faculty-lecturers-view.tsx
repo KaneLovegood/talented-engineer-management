@@ -127,6 +127,7 @@ export function FacultyLecturersView({
   const isFacultyLocked = !isAllScope && availableFaculties.length <= 1;
 
   const [search, setSearch] = useState('');
+  const [selectedRole, setSelectedRole] = useState('ALL');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [sortField, setSortField] = useState<LecturerSortField>('code');
@@ -205,6 +206,7 @@ export function FacultyLecturersView({
       limit: pageSize,
       majorCode: effectiveMajorCode,
       page,
+      role: selectedRole === 'ALL' ? undefined : selectedRole,
       search: search.trim() || undefined,
     }),
   );
@@ -249,11 +251,13 @@ export function FacultyLecturersView({
 
   const isFilterActive =
     Boolean(search.trim()) ||
+    selectedRole !== 'ALL' ||
     (!isFacultyLocked && selectedFacultyCode !== 'ALL') ||
     (groupByMajor && availableMajors.length !== 1 && effectiveSelectedMajorCode !== 'ALL');
 
   const handleResetFilters = () => {
     setSearch('');
+    setSelectedRole('ALL');
     if (!isFacultyLocked) {
       setSelectedFacultyCode('ALL');
     }
@@ -330,8 +334,14 @@ export function FacultyLecturersView({
               setSelectedMajorCode(code);
               setPage(1);
             }}
+            onSelectRole={(code) => {
+              setSelectedRole(code);
+              setPage(1);
+            }}
+            roleLabelMap={roleLabelMap}
             search={search}
             selectedFacultyCode={selectedFacultyCode}
+            selectedRole={selectedRole}
           />
 
           {!canUpdateAccountPermissions && (
