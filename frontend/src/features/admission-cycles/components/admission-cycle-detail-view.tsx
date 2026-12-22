@@ -102,7 +102,10 @@ export function AdmissionCycleDetailView({
   const isApplicationsStage = effectiveStage === 'applications';
 
   return (
-    <DriveSheetMain footer={isApplicationsStage ? <div ref={setPaginationHost} /> : undefined}>
+    <DriveSheetMain
+      footer={isApplicationsStage ? <div ref={setPaginationHost} /> : undefined}
+      scrollClassName={isApplicationsStage ? 'lg:[container-type:size]' : undefined}
+    >
       <div ref={overviewScrollRef}>
         {/* Thanh điều hướng & thao tác cố định toàn chiều rộng sheet (đồng bộ ProgramDetailView) */}
         <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 sm:pt-4 lg:px-8 lg:pt-0">
@@ -110,7 +113,12 @@ export function AdmissionCycleDetailView({
         </div>
 
         {/* Khung nội dung căn thẳng hàng với header (đồng bộ ProgramDetailView) */}
-        <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 pb-10 sm:px-6 sm:pt-4 lg:px-8 lg:pb-12">
+        <div
+          className={cn(
+            'mx-auto w-full max-w-[1440px] px-4 pt-3 pb-10 sm:px-6 sm:pt-4 lg:px-8',
+            isApplicationsStage ? 'lg:pb-0' : 'lg:pb-12',
+          )}
+        >
           {!vm.isEditing && (
             <div className="flex flex-col gap-3">
               {/* Mobile title (BreadcrumbBack hides its nav below sm) */}

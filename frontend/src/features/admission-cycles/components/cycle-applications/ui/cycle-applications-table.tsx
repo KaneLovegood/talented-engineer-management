@@ -342,15 +342,18 @@ export function CycleApplicationsTable({
             <div className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-t-2xl md:flex">
               <div
                 ref={tableScrollRef}
-                className={
+                role="region"
+                aria-label="Danh sách hồ sơ xét tuyển"
+                tabIndex={0}
+                className={`w-full overflow-auto focus-visible:-outline-offset-2 [&::-webkit-scrollbar]:h-3 [&::-webkit-scrollbar-track:horizontal]:bg-(--scrollbar-track-main) [&::-webkit-scrollbar-thumb:horizontal]:bg-(--scrollbar-thumb-active) ${
                   isFullViewport
-                    ? 'min-h-0 w-full flex-1 overflow-auto overscroll-contain'
-                    : 'w-full overflow-x-auto'
-                }
+                    ? 'min-h-0 flex-1 overscroll-contain'
+                    : 'max-h-[60dvh] lg:max-h-[max(12rem,calc(100cqh-3.5rem))]'
+                }`}
               >
                 <table
                   style={{ minWidth: `${tableMinWidth}px` }}
-                  className="w-full table-fixed border-collapse text-left text-sm"
+                  className="w-full table-fixed border-collapse text-left text-sm [&_td]:py-1.5 [&_th]:py-1.5"
                 >
                   <colgroup>
                     <col />
