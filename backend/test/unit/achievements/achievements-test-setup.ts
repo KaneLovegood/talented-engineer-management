@@ -67,7 +67,7 @@ export function createAchievementsMocks(): AchievementsTestMocks {
       .mockReturnValue({ exec: jest.fn().mockResolvedValue({ matchedCount: 1 }) }),
   };
   const applicationSubmissionModel = {
-    create: jest.fn().mockResolvedValue([]),
+    updateOne: jest.fn().mockResolvedValue({ matchedCount: 0, upsertedCount: 1 }),
   };
   const applicationModel = {
     countDocuments: jest.fn(),

@@ -38,12 +38,16 @@ export class SubmissionContentService {
   }): Promise<void> {
     const { currentLinks, currentRevision, lockedApplication, session, userId } = input;
     try {
-      await this.applicationSubmissionModel.create(
-        [
-          {
+      // Một số hồ sơ đã có snapshot của revision hiện hành. Giữ nguyên cả
+      // timestamps của snapshot đó. Bước chốt hồ sơ vẫn kiểm tra revision.
+      const now = new Date();
+      await this.applicationSubmissionModel.updateOne(
+        { applicationId: lockedApplication._id, submissionRevision: currentRevision },
+        {
+          $setOnInsert: {
             _id: uuidv7(),
-            applicationId: lockedApplication._id,
-            submissionRevision: currentRevision,
+            createdAt: now,
+            updatedAt: now,
             isBaseline: false,
             applicationForm: lockedApplication.applicationForm ?? null,
             selections: (() => {
@@ -72,8 +76,8 @@ export class SubmissionContentService {
             submittedAt: lockedApplication.submittedAt ?? null,
             submittedByUserId: userId,
           },
-        ],
-        { session },
+        },
+        { session, upsert: true, timestamps: false },
       );
     } catch (error) {
       // Hai request nộp đồng thời: bên thua báo bản mới để tải lại thay

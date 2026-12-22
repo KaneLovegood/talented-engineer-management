@@ -21,6 +21,7 @@ describe('AchievementsService - re-application', () => {
   let service: AchievementsService;
   let evaluationCycleModel: any;
   let applicationModel: any;
+  let applicationSubmissionModel: any;
   let session: any;
 
   beforeEach(() => {
@@ -28,6 +29,7 @@ describe('AchievementsService - re-application', () => {
     service = harness.service;
     evaluationCycleModel = harness.evaluationCycleModel;
     applicationModel = harness.applicationModel;
+    applicationSubmissionModel = harness.applicationSubmissionModel;
     session = harness.session;
   });
 
@@ -409,8 +411,22 @@ describe('AchievementsService - re-application', () => {
       .spyOn(ApplicationViewService.prototype as any, 'mapApplication')
       .mockResolvedValue({ id: 'app-1' });
 
-    await service.submitApplication(student, 'cycle-1', { acknowledgeInvalidation: true });
+    // Revision 1 đã có lịch sử từ trước khi giảng viên yêu cầu bổ sung.
+    applicationSubmissionModel.updateOne.mockResolvedValueOnce({
+      matchedCount: 1,
+      modifiedCount: 0,
+      upsertedCount: 0,
+    });
+    await service.submitApplication(student, 'cycle-1', {
+      acknowledgeInvalidation: true,
+      expectedSubmissionRevision: 1,
+    });
 
+    expect(applicationSubmissionModel.updateOne).toHaveBeenCalledWith(
+      { applicationId: 'app-1', submissionRevision: 1 },
+      { $setOnInsert: expect.objectContaining({ achievements: expect.any(Array) }) },
+      { session, upsert: true, timestamps: false },
+    );
     expect(updateOne).toHaveBeenCalledWith(
       { _id: 'app-1' },
       { $set: { attachedAchievements: expect.any(Array) } },

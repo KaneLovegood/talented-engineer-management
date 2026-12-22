@@ -51,7 +51,7 @@ export function createFacadeHarness(): AchievementsFacadeHarness {
       .mockReturnValue({ exec: jest.fn().mockResolvedValue({ matchedCount: 1 }) }),
   };
   const applicationSubmissionModel: any = {
-    create: jest.fn().mockResolvedValue([]),
+    updateOne: jest.fn().mockResolvedValue({ matchedCount: 0, upsertedCount: 1 }),
   };
   const applicationModel: any = {
     countDocuments: jest.fn(),
