@@ -345,7 +345,7 @@ export function CycleApplicationsTable({
                 role="region"
                 aria-label="Danh sách hồ sơ xét tuyển"
                 tabIndex={0}
-                className={`w-full overflow-auto focus-visible:-outline-offset-2 [&::-webkit-scrollbar]:h-3 [&::-webkit-scrollbar-track:horizontal]:bg-(--scrollbar-track-main) [&::-webkit-scrollbar-thumb:horizontal]:bg-(--scrollbar-thumb-active) ${
+                className={`w-full overflow-auto focus-visible:-outline-offset-2 [&::-webkit-scrollbar]:h-3 [&::-webkit-scrollbar-thumb:horizontal]:bg-(--scrollbar-thumb-active) [&::-webkit-scrollbar-track:horizontal]:bg-(--scrollbar-track-main) ${
                   isFullViewport
                     ? 'min-h-0 flex-1 overscroll-contain'
                     : 'max-h-[60dvh] lg:max-h-[max(12rem,calc(100cqh-3.5rem))]'
